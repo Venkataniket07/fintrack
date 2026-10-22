@@ -1,6 +1,7 @@
 """repo.db.connect(): pragmas, building a fresh DB, and refusing databases it does not own."""
 
 import sqlite3
+import threading
 from pathlib import Path
 
 import pytest
@@ -96,3 +97,24 @@ def test_connect_without_url_uses_config(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(config, "DB_URL", f"sqlite:///{path.as_posix()}")
     connect().close()
     assert path.exists()
+
+
+def test_a_connection_can_be_used_from_another_thread(tmp_path: Path) -> None:
+    """FastAPI opens a request's connection, runs the route and closes it on whichever worker threads are
+    free, so the three steps often run on different threads (one connection per request, never shared)."""
+    conn = connect(str(tmp_path / "threads.db"))
+    seen: list[object] = []
+    errors: list[BaseException] = []
+
+    def use() -> None:
+        try:
+            seen.append(conn.execute("SELECT count(*) FROM party").fetchone()[0])
+            conn.close()
+        except BaseException as e:  # reported by the assert below, not swallowed by the thread
+            errors.append(e)
+
+    t = threading.Thread(target=use)
+    t.start()
+    t.join()
+    assert errors == []
+    assert seen == [1]

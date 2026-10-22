@@ -110,7 +110,9 @@ def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlit
     """
     steps = migrations(MIGRATIONS if migrations_dir is None else migrations_dir)  # before any file is touched
     latest = steps[-1][0] if steps else SCHEMA_VERSION
-    conn = sqlite3.connect(db_path(url or config.DB_URL), isolation_level=None)
+    # check_same_thread=False: FastAPI opens a request's connection, runs the route and closes it on
+    # whichever worker threads are free. Each connection serves one request, one step at a time.
+    conn = sqlite3.connect(db_path(url or config.DB_URL), isolation_level=None, check_same_thread=False)
     try:
         conn.execute("PRAGMA foreign_keys = ON")
         version = conn.execute("PRAGMA user_version").fetchone()[0]
