@@ -1,0 +1,45 @@
+<header class="head">
+  <h1>Import statements</h1>
+  <p class="lede">
+    Choose up to {{ maxFiles }} statement files (PDF, xlsx, xls or csv). Each one is read and
+    checked first; nothing is saved until you press Import on it.
+  </p>
+</header>
+
+<div class="picker">
+  <input
+    id="statement-files"
+    class="sr-only"
+    type="file"
+    multiple
+    accept=".pdf,.xlsx,.xls,.csv"
+    (change)="pick($event)"
+  />
+  <label for="statement-files" class="pick-button">Choose statements</label>
+</div>
+
+<p class="notice" aria-live="polite">{{ notice() }}</p>
+@if (leftOut()) {
+  <p class="warn" role="status">{{ leftOut() }}</p>
+}
+
+@if (entries().length === 0) {
+  <app-empty-state
+    icon="upload"
+    heading="No statements chosen"
+    message="Choose the statement files you have downloaded from your bank. Spreadsheets are read most reliably; a PDF is checked the same way."
+  />
+} @else {
+  <div class="cards">
+    @for (e of entries(); track e.id) {
+      <app-import-card
+        [entry]="e"
+        [accounts]="accounts.accounts()"
+        (unlock)="read(e.id, $event)"
+        (bankChosen)="chooseBank(e.id, $event)"
+        (confirm)="commit(e.id, $event)"
+        (dismiss)="remove(e.id)"
+      />
+    }
+  </div>
+}

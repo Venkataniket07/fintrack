@@ -41,6 +41,8 @@ export class AccountForm {
   readonly kinds = input<AccountKind[]>(ALL_KINDS); // the kinds a new account may have
   readonly parents = input<Account[]>([]); // every account; a deposit's parent is picked from these
   readonly bankHints = input<string[]>([]);
+  // The bank and number were read from a statement: shown as text and sent as given, not edited.
+  readonly fromStatement = input(false);
   readonly busy = input(false);
   readonly error = input(''); // why the caller could not save
   readonly submitted = output<AccountValues>();
@@ -69,8 +71,8 @@ export class AccountForm {
   protected readonly hasBank = computed(() => this.currentKind() !== 'cash');
   protected readonly nameError = computed(() => (this.name().trim() ? '' : 'Enter a name.'));
   protected readonly numberError = computed(() =>
-    FULL_NUMBER.test(this.number())
-      ? 'Enter only the last 4 digits, for example XXXX1234. The full number is not kept.'
+    !this.fromStatement() && FULL_NUMBER.test(this.number())
+      ?'Enter only the last 4 digits, for example XXXX1234. The full number is not kept.'
       : '',
   );
   protected readonly problem = computed(() => this.nameError() || this.numberError());
@@ -122,12 +124,13 @@ export class AccountForm {
     }
     const a = this.account();
     const kind = a?.kind ?? this.kind();
-    const bank = a ? a.bank : kind === 'cash' ? null : tidy(this.bank());
+    const given = this.fromStatement() && !a ? this.initial() : null; // what the statement said
+    const bank = a ? a.bank : given ? (given.bank ?? null) : kind === 'cash' ? null : tidy(this.bank());
     this.submitted.emit({
       kind,
       name: tidy(this.name()) ?? '',
       bank,
-      account_no_masked: tidy(this.number()),
+      account_no_masked: given ? (given.account_no_masked ?? null) : tidy(this.number()),
       parent_account_id: kind === 'deposit' && this.parent() ? Number(this.parent()) : null,
     });
   }

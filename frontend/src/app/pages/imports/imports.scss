@@ -1,0 +1,71 @@
+:host {
+  display: block;
+  max-width: 960px;
+}
+
+.head {
+  margin-bottom: 20px;
+}
+
+.lede {
+  margin: 8px 0 0;
+  color: var(--ft-text-2);
+  max-width: 64ch;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.picker {
+  margin-bottom: 16px;
+}
+
+.pick-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--ft-accent);
+  border-radius: 8px;
+  background: var(--ft-accent);
+  color: var(--ft-on-accent);
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+}
+
+input:focus-visible + .pick-button {
+  outline: 2px solid var(--ft-text);
+  outline-offset: 2px;
+}
+
+.notice {
+  margin: 0 0 16px;
+  color: var(--ft-healthy);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.warn {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ft-accent);
+  background: var(--ft-raised);
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

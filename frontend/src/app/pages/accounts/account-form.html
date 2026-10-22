@@ -22,7 +22,23 @@
         }
       </select>
     </div>
-    @if (hasBank()) {
+    @if (fromStatement()) {
+      <dl class="fixed">
+        @if (initial().bank) {
+          <div>
+            <dt>Bank</dt>
+            <dd>{{ initial().bank }}</dd>
+          </div>
+        }
+        @if (initial().account_no_masked) {
+          <div>
+            <dt>Account number</dt>
+            <dd>{{ initial().account_no_masked }}</dd>
+          </div>
+        }
+      </dl>
+      <p class="hint">Read from the statement.</p>
+    } @else if (hasBank()) {
       <div class="field">
         <label [for]="id + '-bank'">Bank</label>
         <input
@@ -58,22 +74,24 @@
     />
   </div>
 
-  <div class="field">
-    <label [for]="id + '-number'">Account number (last digits)</label>
-    <input
-      #numberInput
-      [id]="id + '-number'"
-      type="text"
-      autocomplete="off"
-      [value]="number()"
-      [attr.aria-invalid]="tried() && numberError() ? 'true' : null"
-      [attr.aria-describedby]="id + '-number-hint' + (tried() && numberError() ? ' ' + id + '-problem' : '')"
-      (input)="typed('number', $event)"
-    />
-    <span [id]="id + '-number-hint'" class="hint">
-      Optional. Only the last 4 digits, for example XXXX1234.
-    </span>
-  </div>
+  @if (!fromStatement()) {
+    <div class="field">
+      <label [for]="id + '-number'">Account number (last digits)</label>
+      <input
+        #numberInput
+        [id]="id + '-number'"
+        type="text"
+        autocomplete="off"
+        [value]="number()"
+        [attr.aria-invalid]="tried() && numberError() ? 'true' : null"
+        [attr.aria-describedby]="id + '-number-hint' + (tried() && numberError() ? ' ' + id + '-problem' : '')"
+        (input)="typed('number', $event)"
+      />
+      <span [id]="id + '-number-hint'" class="hint">
+        Optional. Only the last 4 digits, for example XXXX1234.
+      </span>
+    </div>
+  }
 
   @if (hasParent()) {
     <div class="field">
@@ -91,7 +109,7 @@
 
   <div class="actions">
     <button type="submit" class="primary" [disabled]="busy()">
-      {{ editing() ? 'Save changes' : 'Create account' }}
+      {{ editing() ? 'Save changes' : fromStatement() ? 'Use this account' : 'Create account' }}
     </button>
     <button type="button" (click)="cancelled.emit()">Cancel</button>
   </div>

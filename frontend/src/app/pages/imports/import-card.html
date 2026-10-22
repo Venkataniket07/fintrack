@@ -1,0 +1,361 @@
+<article class="card" [attr.aria-labelledby]="'file-' + entry().id">
+  <h3 [id]="'file-' + entry().id">{{ entry().file.name }}</h3>
+
+  @switch (entry().status) {
+    @case ('waiting') {
+      <p class="quiet">Waiting for the files before it to be read.</p>
+      <div class="actions"><button type="button" (click)="dismiss.emit()">Remove</button></div>
+    }
+    @case ('reading') {
+      <p role="status" class="quiet">Reading and checking this file…</p>
+    }
+    @case ('password') {
+      <form class="password" (submit)="open($event)">
+        <p>
+          This PDF is password protected. The password opens this file once and is not stored.
+        </p>
+        @if (entry().message) {
+          <p class="error" role="alert">{{ entry().message }}</p>
+        }
+        <div class="field">
+          <label [for]="'pw-' + entry().id">Password</label>
+          <input
+            #password
+            [id]="'pw-' + entry().id"
+            type="password"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary">Open file</button>
+          <button type="button" (click)="dismiss.emit()">Remove</button>
+        </div>
+      </form>
+    }
+    @case ('failed') {
+      <p class="error" role="alert">{{ entry().message }}</p>
+      <div class="actions"><button type="button" (click)="dismiss.emit()">Remove</button></div>
+    }
+    @case ('done') {
+      @if (entry().result; as r) {
+        @if (r.counts_changed) {
+          <p class="warn" role="status">
+            The new-row count changed since the preview
+            @if (entry().preview?.rows_new != null) {
+              (you saw {{ entry().preview?.rows_new }}).
+            }
+            {{ r.rows_new }} {{ plural(r.rows_new, 'new row was', 'new rows were') }} added.
+          </p>
+        }
+        <p class="done">
+          Imported {{ r.rows_new }} new {{ plural(r.rows_new, 'row', 'rows') }} into
+          <strong>{{ accountName(r.account_id) }}</strong
+          >; {{ r.rows_duplicate }} {{ plural(r.rows_duplicate, 'duplicate', 'duplicates') }} skipped.
+        </p>
+        <ul class="notes">
+          @if (r.account_created) {
+            <li>A new account was created for this statement.</li>
+          }
+          @if (r.breaks_accepted) {
+            <li>
+              Marked as imported with breaks: the balance check failed and you chose to keep these
+              rows.
+            </li>
+          }
+          @if (r.deposit_account_id !== null) {
+            <li>
+              The MOD deposit balance was recorded on {{ accountName(r.deposit_account_id) }}.
+            </li>
+          }
+          @if (r.account_number_saved) {
+            <li>The account number from the statement was saved on the account.</li>
+          }
+          @if (r.holder_name_suggested) {
+            <li>
+              The statement names its holder.
+              <a routerLink="/accounts">Say on Accounts whether that is you</a>.
+            </li>
+          }
+        </ul>
+        <div class="actions"><button type="button" (click)="dismiss.emit()">Dismiss</button></div>
+      }
+    }
+    @default {
+      @if (preview(); as p) {
+        @if (p.already_imported; as again) {
+          <p class="warn" role="status">
+            This exact file was already imported on {{ again.created_at.slice(0, 10) | isoDate }}.
+            Importing it again adds no rows that are already there.
+          </p>
+        }
+
+        <div class="field bank">
+          <label [for]="'bank-' + entry().id">Bank</label>
+          <select [id]="'bank-' + entry().id" [value]="p.bank ?? ''" (change)="chooseBank($event)">
+            @if (p.bank === null) {
+              <option value="" selected>Choose a bank…</option>
+            }
+            @for (b of p.known_banks; track b) {
+              <option [value]="b" [selected]="b === p.bank">{{ b }}</option>
+            }
+          </select>
+          <span class="hint">
+            @if (p.bank === null) {
+              No bank was detected in this file. Choose the bank the statement is from.
+            } @else if (p.bank_source === 'user') {
+              Bank chosen by you.
+            } @else {
+              Bank detected from the file, confidence {{ p.bank_confidence }} of 100.
+            }
+          </span>
+        </div>
+
+        <dl class="facts">
+          <div>
+            <dt>Period</dt>
+            <dd>{{ p.period_from | isoDate }} to {{ p.period_to | isoDate }}</dd>
+          </div>
+          <div>
+            <dt>Rows</dt>
+            <dd>
+              {{ p.rows }} rows ({{ p.totals.debit_count }} debits, {{ p.totals.credit_count }} credits)
+            </dd>
+          </div>
+          <div>
+            <dt>Debits</dt>
+            <dd><app-money [paise]="p.totals.debit_paise" /></dd>
+          </div>
+          <div>
+            <dt>Credits</dt>
+            <dd><app-money [paise]="p.totals.credit_paise" /></dd>
+          </div>
+          @if (p.totals.opening_paise !== null) {
+            <div>
+              <dt>Opening balance</dt>
+              <dd><app-money [paise]="p.totals.opening_paise" /></dd>
+            </div>
+          }
+          @if (p.totals.closing_paise !== null) {
+            <div>
+              <dt>Closing balance</dt>
+              <dd><app-money [paise]="p.totals.closing_paise" /></dd>
+            </div>
+          }
+        </dl>
+
+        <section class="check" [class.failed]="fail()" aria-label="Balance check">
+          @switch (p.balance.status) {
+            @case ('pass') {
+              <p class="verdict">Balance check passed: every row follows from the one before it.</p>
+            }
+            @case ('fail') {
+              <p class="verdict">
+                Balance check failed: {{ p.balance.problem_count }}
+                {{ plural(p.balance.problem_count, 'problem', 'problems') }} found. Nothing is
+                imported unless you choose Import anyway.
+              </p>
+            }
+            @default {
+              <p class="verdict">
+                Balance check not run: the statement has no balance column, so continuity could not
+                be checked.
+              </p>
+            }
+          }
+
+          @if (p.balance.footer.length) {
+            <ul class="footer">
+              @for (c of p.balance.footer; track c.name) {
+                <li>
+                  {{ c.name }}: statement
+                  @if (isCount(c)) {
+                    {{ c.expected }}, parsed {{ c.got }}
+                  } @else {
+                    <app-money [paise]="c.expected" />, parsed <app-money [paise]="c.got" />
+                  }
+                  — {{ c.ok ? 'matches' : 'mismatch' }}
+                </li>
+              }
+            </ul>
+          }
+
+          @if (p.balance.breaks.length) {
+            <table class="breaks">
+              <caption class="sr-only">
+                Rows where the balance does not follow from the row before
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Row</th>
+                  <th scope="col">Date</th>
+                  <th scope="col" class="num">Debit</th>
+                  <th scope="col" class="num">Credit</th>
+                  <th scope="col" class="num">Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of shownBreaks(); track b.row) {
+                  <tr>
+                    <td>{{ b.row }}</td>
+                    <td>{{ b.txn_date | isoDate }}</td>
+                    <td class="num">
+                      @if (b.debit_paise) {
+                        <app-money [paise]="b.debit_paise" />
+                      }
+                    </td>
+                    <td class="num">
+                      @if (b.credit_paise) {
+                        <app-money [paise]="b.credit_paise" />
+                      }
+                    </td>
+                    <td class="num"><app-money [paise]="b.balance_paise" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (p.balance.breaks.length > shownBreaks().length) {
+              <button type="button" class="link" (click)="allBreaks.set(true)">
+                Show all {{ p.balance.breaks.length }}
+              </button>
+            }
+          }
+
+          @if (p.balance.unreadable.length) {
+            <p class="quiet">Rows that could not be read:</p>
+            <ul class="footer">
+              @for (u of p.balance.unreadable; track $index) {
+                <li>{{ u }}</li>
+              }
+            </ul>
+          }
+        </section>
+
+        <section class="account" aria-label="Account">
+          @if (p.bank === null) {
+            <p class="quiet">Choose the bank to see which account this statement belongs to.</p>
+          } @else {
+            @if (options().length || proposal()) {
+              <fieldset>
+                <legend>Import into</legend>
+                @for (o of options(); track o.id) {
+                  <label class="option">
+                    <input
+                      type="radio"
+                      [name]="'account-' + entry().id"
+                      [checked]="selected() === o.id"
+                      (change)="picked.set(o.id)"
+                    />
+                    <span>
+                      {{ o.name }}@if (o.number) {
+                        <span class="sub"> · {{ o.number }}</span>
+                      }
+                      @if (p.account.status === 'choose') {
+                        <span class="sub">
+                          · {{ o.duplicates }}
+                          {{ plural(o.duplicates, 'of these rows is', 'of these rows are') }} already in
+                          it
+                        </span>
+                      }
+                    </span>
+                  </label>
+                }
+                @if (proposal() && options().length) {
+                  <label class="option">
+                    <input
+                      type="radio"
+                      [name]="'account-' + entry().id"
+                      [checked]="selected() === 'new'"
+                      (change)="picked.set('new')"
+                    />
+                    <span>A new account</span>
+                  </label>
+                }
+              </fieldset>
+            }
+
+            @if (selected() === 'new' && newAccount(); as n) {
+              @if (editingNew()) {
+                <app-account-form
+                  [initial]="{
+                    kind: n.kind,
+                    name: n.name,
+                    bank: proposal()?.bank,
+                    account_no_masked: proposal()?.account_no_masked,
+                  }"
+                  [kinds]="kinds"
+                  [fromStatement]="true"
+                  (submitted)="useNew($event)"
+                  (cancelled)="editingNew.set(false)"
+                />
+              } @else {
+                <p class="proposal">
+                  New account <strong>{{ n.name }}</strong>, created when you import.
+                  <button type="button" class="link" (click)="editingNew.set(true)">Change</button>
+                </p>
+              }
+            }
+          }
+        </section>
+
+        @if (counts(); as c) {
+          <p class="counts">
+            <strong>{{ c.fresh }} new</strong>, {{ c.duplicate }} already in the account.
+            @if (nothingNew()) {
+              Nothing new to import.
+            }
+          </p>
+        } @else if (p.bank !== null) {
+          <p class="quiet">Choose an account to see how many rows are new.</p>
+        }
+
+        @if (p.deposit; as d) {
+          @if (d.ambiguous) {
+            <p class="quiet">
+              This account has several deposits and the statement prints one balance for all of them,
+              so it is not recorded on any.
+            </p>
+          } @else {
+            <div class="deposit">
+              <input
+                type="checkbox"
+                [id]="'dep-' + entry().id"
+                [checked]="takeDeposit()"
+                (change)="takeDeposit.set(!takeDeposit())"
+              />
+              <label [for]="'dep-' + entry().id">Record the MOD balance</label>
+              <span class="sub">
+                <app-money [paise]="d.balance_paise" /> as of {{ d.balance_date | isoDate }}, from the
+                statement header, on
+                {{ d.account_id !== null ? 'the existing deposit' : 'a new deposit account' }}
+                “{{ depositName() }}”.
+              </span>
+            </div>
+          }
+        }
+
+        @if (entry().message) {
+          <p class="error" role="alert">{{ entry().message }}</p>
+        }
+
+        <div class="actions">
+          @if (fail()) {
+            <button type="button" class="warning" [disabled]="!canImport()" (click)="send(true)">
+              Import anyway
+            </button>
+          } @else {
+            <button type="button" class="primary" [disabled]="!canImport()" (click)="send(false)">
+              Import
+            </button>
+          }
+          <button type="button" (click)="dismiss.emit()">Remove</button>
+        </div>
+        @if (fail()) {
+          <p class="hint">
+            The rows are kept as they were read and the import is marked as imported with breaks.
+          </p>
+        }
+      }
+    }
+  }
+</article>

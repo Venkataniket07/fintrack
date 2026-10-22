@@ -28,7 +28,7 @@ export const routes: Routes = [
       { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/accounts/accounts').then((m) => m.Accounts) },
       { path: 'transfers', title: 'Transfers', loadComponent: () => import('./pages/transfers').then((m) => m.Transfers) },
       { path: 'recurring', title: 'Recurring', loadComponent: () => import('./pages/recurring').then((m) => m.Recurring) },
-      { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports').then((m) => m.Imports) },
+      { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports/imports').then((m) => m.Imports) },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

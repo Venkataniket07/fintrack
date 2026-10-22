@@ -166,6 +166,41 @@ describe('AccountForm', () => {
     });
   });
 
+  describe('proposed from a statement', () => {
+    beforeEach(() => {
+      set('kinds', ['savings', 'current', 'credit_card'] satisfies AccountKind[]);
+      set('initial', { name: 'HDFC savings ending 0001', bank: 'HDFC', account_no_masked: 'XXXX0001' });
+      set('fromStatement', true);
+    });
+
+    it('shows the bank and number as read from the statement, not as inputs', () => {
+      expect(field('Bank')).toBeNull();
+      expect(field('Account number (last digits)')).toBeNull();
+      expect(text()).toContain('HDFC');
+      expect(text()).toContain('XXXX0001');
+      expect(text()).toContain('from the statement');
+      expect(field('Name')!.value).toBe('HDFC savings ending 0001');
+    });
+
+    it('lets the name and type be changed and sends the statement bank and number with them', () => {
+      type('Name', 'Test Joint Account');
+      type('Type', 'current');
+      send();
+      expect(submitted).toEqual([
+        { kind: 'current', name: 'Test Joint Account', bank: 'HDFC', account_no_masked: 'XXXX0001', parent_account_id: null },
+      ]);
+    });
+
+    it('has a number-less statement without the number line', () => {
+      set('initial', { name: 'SBI savings', bank: 'SBI', account_no_masked: null });
+      expect(text()).not.toContain('Account number');
+    });
+
+    it('offers Use this account instead of Create account', () => {
+      expect(buttons()).toEqual(['Use this account', 'Cancel']);
+    });
+  });
+
   describe('existing account', () => {
     const deposit = () =>
       account({ id: 2, kind: 'deposit', name: 'Test MOD', bank: 'SBI', account_no_masked: null, parent_account_id: 1 });
