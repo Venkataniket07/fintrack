@@ -1,0 +1,279 @@
+"""/api/auth and the session guard on every other route (task 4.1). All data is invented."""
+
+import hashlib
+import logging
+import re
+import sqlite3
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+from httpx import Response
+
+from app import config
+from app.main import app
+from app.services import auth
+from tests.api.conftest import BASE, PASSWORD
+
+OPEN = {"/api/health", "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"}
+OTHER = "another-pass-phrase-2"
+
+
+class Clock:
+    """Stands in for auth.clock, so expiry and lockout tests need no sleeping."""
+
+    def __init__(self) -> None:
+        self.now = datetime(2026, 1, 1, 9, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, seconds: int) -> None:
+        self.now += timedelta(seconds=seconds)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
+    """Request it before `client` so the session is created on this clock."""
+    c = Clock()
+    monkeypatch.setattr(auth, "clock", c)
+    return c
+
+
+def new_client() -> TestClient:
+    return TestClient(app, base_url=BASE)
+
+
+def login(c: TestClient, password: str = PASSWORD) -> Response:
+    return c.post("/api/auth/login", json={"password": password})
+
+
+def status(c: TestClient) -> dict[str, bool]:
+    r = c.get("/api/auth/status")
+    assert r.status_code == 200
+    return r.json()
+
+
+def token(c: TestClient) -> str:
+    t = c.cookies.get(config.SESSION_COOKIE)
+    assert t
+    return t
+
+
+def with_cookie(value: str) -> TestClient:
+    c = new_client()
+    c.cookies.set(config.SESSION_COOKIE, value, domain="127.0.0.1", path="/api")
+    return c
+
+
+def failures(db: sqlite3.Connection) -> int:
+    return db.execute("SELECT failed_count FROM app_auth").fetchone()[0]
+
+
+def api_routes() -> list[tuple[str, str]]:
+    """(method, path) of every API route, read from the OpenAPI schema: FastAPI keeps included routers
+    nested, so app.routes alone misses them."""
+    paths: dict[str, dict[str, object]] = app.openapi()["paths"]
+    return [(m.upper(), p) for p, ops in paths.items() for m in ops]
+
+
+# --- setup, login, logout ---
+
+def test_first_run_has_no_password(anon: TestClient) -> None:
+    assert status(anon) == {"password_set": False, "logged_in": False}
+    assert login(anon).status_code == 409
+
+
+def test_setup_sets_the_password_and_logs_in(anon: TestClient) -> None:
+    r = anon.post("/api/auth/setup", json={"password": PASSWORD})
+    assert (r.status_code, r.json()) == (200, {"password_set": True, "logged_in": True})
+    cookie = r.headers["set-cookie"].lower()
+    assert all(flag in cookie for flag in ("httponly", "samesite=strict", "path=/api"))
+    assert "max-age" not in cookie and "expires" not in cookie  # it also ends when the browser closes
+    assert anon.get("/api/accounts").status_code == 200
+
+
+@pytest.mark.usefixtures("client")
+def test_setup_works_only_once() -> None:
+    other = new_client()
+    assert other.post("/api/auth/setup", json={"password": OTHER}).status_code == 409
+    assert login(other, OTHER).status_code == 401
+    assert login(other).status_code == 200
+
+
+@pytest.mark.parametrize("password", ["", "seven77", "x" * 257])
+def test_setup_refuses_a_bad_length(anon: TestClient, db: sqlite3.Connection, password: str) -> None:
+    r = anon.post("/api/auth/setup", json={"password": password})
+    assert r.status_code == 400 and "8 to 256 characters" in r.json()["detail"]
+    assert status(anon)["password_set"] is False
+    assert db.execute("SELECT count(*) FROM app_auth").fetchone()[0] == 0
+
+
+@pytest.mark.usefixtures("client")
+def test_login_right_and_wrong() -> None:
+    other = new_client()
+    r = login(other, OTHER)
+    assert r.status_code == 401 and r.json()["detail"] == "Wrong password."
+    assert status(other) == {"password_set": True, "logged_in": False}
+    assert login(other).status_code == 200
+    assert status(other)["logged_in"] is True
+    assert other.get("/api/accounts").status_code == 200
+
+
+def test_logout_ends_the_session(client: TestClient, db: sqlite3.Connection) -> None:
+    old = token(client)
+    assert client.post("/api/auth/logout").status_code == 204
+    assert client.get("/api/accounts").status_code == 401
+    assert db.execute("SELECT count(*) FROM session").fetchone()[0] == 0
+    assert with_cookie(old).get("/api/accounts").status_code == 401  # a copied cookie is dead too
+    assert new_client().post("/api/auth/logout").status_code == 204  # harmless without a session
+
+
+def test_the_session_token_is_stored_only_as_a_hash(client: TestClient, db: sqlite3.Connection) -> None:
+    assert db.execute("SELECT token_hash FROM session").fetchall() == [
+        (hashlib.sha256(token(client).encode()).hexdigest(),)]
+
+
+@pytest.mark.usefixtures("client")
+def test_a_made_up_cookie_is_refused() -> None:
+    assert with_cookie("not-a-session").get("/api/accounts").status_code == 401
+
+
+# --- the guard and the Host check ---
+
+def test_every_api_route_needs_a_session(anon: TestClient) -> None:
+    guarded = [(m, p) for m, p in api_routes() if p not in OPEN]
+    assert ("POST", "/api/auth/password") in guarded and ("GET", "/api/accounts") in guarded
+    for method, path in guarded:
+        r = anon.request(method, re.sub(r"\{\w+\}", "1", path))
+        assert r.status_code == 401, (method, path, r.status_code)
+
+
+def test_only_health_and_login_routes_are_open() -> None:
+    paths = {p for _, p in api_routes()}
+    assert OPEN <= paths
+    assert all(p.startswith("/api/") for p in paths)
+
+
+@pytest.mark.usefixtures("db")
+def test_a_foreign_host_is_refused() -> None:
+    assert TestClient(app, base_url="http://evil.example").get("/api/health").status_code == 400
+    assert TestClient(app, base_url="http://localhost:4300").get("/api/health").status_code == 200
+
+
+# --- failed logins ---
+
+def test_the_wait_doubles_up_to_the_cap() -> None:
+    assert [auth.lock_seconds(n) for n in (0, 4, 5, 6, 7, 9, 10, 50)] == [0, 0, 30, 60, 120, 480, 900, 900]
+
+
+@pytest.mark.usefixtures("clock", "client")
+def test_failed_logins_lock_with_a_doubling_wait(clock: Clock) -> None:
+    other = new_client()
+    for _ in range(4):
+        r = login(other, OTHER)
+        assert r.status_code == 401 and "retry-after" not in r.headers
+    r = login(other, OTHER)
+    assert (r.status_code, r.headers["retry-after"]) == (401, "30")
+    assert "30 seconds" in r.json()["detail"]
+    r = login(other)  # even the right password waits
+    assert (r.status_code, r.headers["retry-after"]) == (429, "30")
+    clock.advance(29)
+    assert login(other).headers["retry-after"] == "1"
+    clock.advance(1)
+    r = login(other, OTHER)
+    assert (r.status_code, r.headers["retry-after"]) == (401, "60")
+    clock.advance(60)
+    assert login(other).status_code == 200
+    r = login(other, OTHER)  # the good login reset the count
+    assert r.status_code == 401 and "retry-after" not in r.headers
+
+
+@pytest.mark.usefixtures("clock", "client")
+def test_the_wait_survives_a_restart(db: sqlite3.Connection) -> None:
+    for _ in range(5):
+        login(new_client(), OTHER)
+    assert db.execute("SELECT failed_count, locked_until FROM app_auth").fetchone() == (
+        5, "2026-01-01T09:00:30+00:00")
+    with new_client() as restarted:  # the context manager runs the startup again
+        assert login(restarted).status_code == 429
+
+
+# --- session expiry ---
+
+def test_an_idle_session_expires(clock: Clock, client: TestClient) -> None:
+    clock.advance(29 * 60)
+    assert client.get("/api/accounts").status_code == 200
+    clock.advance(29 * 60)  # 29 min since the last request, 58 since login
+    assert client.get("/api/accounts").status_code == 200
+    clock.advance(31 * 60)
+    assert client.get("/api/accounts").status_code == 401
+    assert status(client)["logged_in"] is False
+
+
+def test_a_session_ends_after_the_absolute_limit(clock: Clock, client: TestClient) -> None:
+    for _ in range(35):  # a request every 20 min keeps it from idling out, up to 11 h 40 min
+        clock.advance(20 * 60)
+        assert client.get("/api/accounts").status_code == 200
+    clock.advance(20 * 60)
+    assert client.get("/api/accounts").status_code == 401
+
+
+def test_last_seen_is_written_at_most_once_a_minute(clock: Clock, client: TestClient,
+                                                    db: sqlite3.Connection) -> None:
+    def seen() -> str:
+        return db.execute("SELECT last_seen_at FROM session").fetchone()[0]
+
+    start = seen()
+    clock.advance(30)
+    client.get("/api/accounts")
+    assert seen() == start
+    clock.advance(31)
+    client.get("/api/accounts")
+    assert seen() == "2026-01-01T09:01:01+00:00"
+
+
+# --- password change ---
+
+def test_change_needs_the_current_password(client: TestClient, db: sqlite3.Connection) -> None:
+    r = client.post("/api/auth/password", json={"current": OTHER, "new": "third-pass-phrase"})
+    assert r.status_code == 403  # not 401: the UI sends a 401 to the login screen
+    assert failures(db) == 1
+    r = client.post("/api/auth/password", json={"current": PASSWORD, "new": "short"})
+    assert r.status_code == 400
+    assert failures(db) == 1  # a bad new password costs no attempt
+    assert login(new_client()).status_code == 200
+
+
+def test_change_ends_the_other_sessions(client: TestClient) -> None:
+    other = new_client()
+    assert login(other).status_code == 200
+    assert client.post("/api/auth/password", json={"current": PASSWORD, "new": OTHER}).status_code == 204
+    assert client.get("/api/accounts").status_code == 200
+    assert other.get("/api/accounts").status_code == 401
+    assert login(new_client()).status_code == 401
+    assert login(new_client(), OTHER).status_code == 200
+
+
+# --- the password stays secret ---
+
+def test_the_password_is_never_returned_logged_or_stored(anon: TestClient, db: sqlite3.Connection,
+                                                         caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    responses = [
+        anon.post("/api/auth/setup", json={"password": PASSWORD}),
+        anon.post("/api/auth/setup", json={"password": PASSWORD}),
+        anon.post("/api/auth/login", json={"pasword": PASSWORD}),  # FastAPI's own 422 would echo the body
+        anon.post("/api/auth/login", json={"password": PASSWORD, "extra": OTHER}),
+        login(anon, PASSWORD + "x"),
+        login(anon),
+        anon.post("/api/auth/password", json={"current": PASSWORD, "new": "x"}),
+        anon.post("/api/auth/password", json={"current": PASSWORD, "new": OTHER}),
+    ]
+    assert [r.status_code for r in responses] == [200, 409, 422, 422, 401, 200, 400, 204]
+    for r in responses:
+        seen = r.text + str(r.headers)
+        assert PASSWORD not in seen and OTHER not in seen
+    assert PASSWORD not in caplog.text and OTHER not in caplog.text
+    dump = "\n".join(db.iterdump())
+    assert PASSWORD not in dump and OTHER not in dump

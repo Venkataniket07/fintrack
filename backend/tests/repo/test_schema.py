@@ -8,7 +8,7 @@ import pytest
 from tests.repo.conftest import NOW, SCHEMA, add_account, add_import, add_party, apply_schema, count, self_id
 
 TABLES = {"party", "party_alias", "account", "import", "transaction", "import_transaction", "transfer_link",
-          "recurring_series", "recurring_series_txn", "account_snapshot"}
+          "recurring_series", "recurring_series_txn", "account_snapshot", "app_auth", "session"}
 
 
 def tables(conn: sqlite3.Connection) -> set[str]:
@@ -221,3 +221,38 @@ def test_snapshot_source_and_import_must_agree(db: sqlite3.Connection) -> None:
 def test_snapshot_has_no_link_to_transactions(db: sqlite3.Connection) -> None:
     targets = {r[2] for r in db.execute("PRAGMA foreign_key_list(account_snapshot)")}
     assert targets == {"account", "import"}
+
+
+# --- app_auth and session (task 4.1) ---
+
+def add_auth(conn: sqlite3.Connection, row_id: int = 1, failed: object = 0) -> None:
+    conn.execute(
+        "INSERT INTO app_auth (id, scrypt_hash, salt, scrypt_n, scrypt_r, scrypt_p, failed_count, created_at,"
+        " changed_at) VALUES (?, ?, ?, 16384, 8, 1, ?, ?, ?)", (row_id, "a" * 64, "b" * 32, failed, NOW, NOW))
+
+
+def add_session(conn: sqlite3.Connection, token_hash: str = "c" * 64) -> None:
+    conn.execute("INSERT INTO session (token_hash, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?)",
+                 (token_hash, NOW, NOW, NOW))
+
+
+def test_there_is_one_app_password_row(db: sqlite3.Connection) -> None:
+    add_auth(db)
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        add_auth(db)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        add_auth(db, row_id=2)
+
+
+@pytest.mark.parametrize("failed", [-1, 1.5, "one"])
+def test_failed_count_is_a_count(db: sqlite3.Connection, failed: object) -> None:
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        add_auth(db, failed=failed)
+
+
+def test_session_token_hash_is_unique_and_full_length(db: sqlite3.Connection) -> None:
+    add_session(db)
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        add_session(db)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        add_session(db, "plain-token")

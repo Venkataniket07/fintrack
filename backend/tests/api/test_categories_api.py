@@ -1,15 +1,12 @@
 """GET /api/categories and POST /api/categories/reload (task 2.4). All data is invented."""
 
 import sqlite3
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import categorize, config
-from app.main import app
-from app.repo.db import connect
+from app import categorize
 from tests.repo.conftest import add_account, add_txn
 
 CATS = """
@@ -22,21 +19,19 @@ categories:
 
 
 @pytest.fixture
-def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Path, sqlite3.Connection]]:
-    """A tmp database and a tmp categories.yaml; the categories in force are reset per test."""
-    db_path, cat_file = tmp_path / "api.db", tmp_path / "categories.yaml"
+def env(db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, sqlite3.Connection]:
+    """The tmp database (tests/api/conftest.py) and a tmp categories.yaml; the categories in force are
+    reset per test."""
+    cat_file = tmp_path / "categories.yaml"
     cat_file.write_text(CATS, encoding="utf-8")
-    monkeypatch.setattr(config, "DB_URL", f"sqlite:///{db_path.as_posix()}")
     monkeypatch.setattr(categorize, "CATEGORIES_FILE", cat_file)
     monkeypatch.setattr(categorize, "_active", None)
-    conn = connect()
-    yield cat_file, conn
-    conn.close()
+    return cat_file, db
 
 
 @pytest.mark.usefixtures("env")
-def test_list_categories() -> None:
-    r = TestClient(app).get("/api/categories")
+def test_list_categories(client: TestClient) -> None:
+    r = client.get("/api/categories")
     assert r.status_code == 200
     assert r.json() == [
         {"key": "food", "label": "Food & Dining", "kind": "expense", "keywords": ["swiggy"], "channels": [],
@@ -48,14 +43,13 @@ def test_list_categories() -> None:
     ]
 
 
-def test_reload_recategorizes_non_manual_rows(env: tuple[Path, sqlite3.Connection]) -> None:
+def test_reload_recategorizes_non_manual_rows(env: tuple[Path, sqlite3.Connection], client: TestClient) -> None:
     cat_file, conn = env
     acc = add_account(conn)
     swiggy = add_txn(conn, acc, narration="UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026989-ORDER")
     atm = add_txn(conn, acc, narration="ATM WDL TEST BRANCH 000321", date="2026-01-06")
     manual = add_txn(conn, acc, narration="UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026990-ORDER", date="2026-01-07")
     conn.execute("UPDATE \"transaction\" SET category_key = 'refund', category_source = 'manual' WHERE id = ?", (manual,))
-    client = TestClient(app)
 
     r = client.post("/api/categories/reload")
     assert r.status_code == 200
@@ -68,11 +62,11 @@ def test_reload_recategorizes_non_manual_rows(env: tuple[Path, sqlite3.Connectio
     assert client.get("/api/categories").json()[0]["keywords"] == ["zomato"]
 
 
-def test_bad_file_is_reported_and_the_old_categories_stay(env: tuple[Path, sqlite3.Connection]) -> None:
+def test_bad_file_is_reported_and_the_old_categories_stay(env: tuple[Path, sqlite3.Connection],
+                                                          client: TestClient) -> None:
     cat_file, conn = env
     acc = add_account(conn)
     add_txn(conn, acc, narration="UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026989-ORDER")
-    client = TestClient(app)
     client.post("/api/categories/reload")
 
     cat_file.write_text(CATS.replace("kind: expense", "kind: spend"), encoding="utf-8")

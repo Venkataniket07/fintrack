@@ -1,0 +1,90 @@
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, ConfigDict
+
+from app import config
+from app.api.deps import Conn, require_session
+from app.services import auth as service
+from app.services.auth import AlreadySetUp, AuthError, BadNewPassword, LockedOut, NotSetUp, Status, WrongPassword
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+class StatusOut(BaseModel):
+    password_set: bool
+    logged_in: bool
+
+
+class PasswordIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: str
+
+
+class ChangeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current: str
+    new: str
+
+
+def _out(s: Status) -> StatusOut:
+    return StatusOut(password_set=s.password_set, logged_in=s.logged_in)
+
+
+def _http(e: AuthError, wrong_status: int = 401) -> HTTPException:
+    if isinstance(e, LockedOut):
+        return HTTPException(status_code=429, detail=str(e), headers={"Retry-After": str(e.wait_seconds)})
+    if isinstance(e, WrongPassword):
+        headers = {"Retry-After": str(e.wait_seconds)} if e.wait_seconds else None
+        return HTTPException(status_code=wrong_status, detail=str(e), headers=headers)
+    if isinstance(e, (NotSetUp, AlreadySetUp)):
+        return HTTPException(status_code=409, detail=str(e))
+    assert isinstance(e, BadNewPassword)
+    return HTTPException(status_code=400, detail=str(e))
+
+
+def _set_cookie(response: Response, token: str) -> None:
+    # No Max-Age: the browser drops it on close; the server ends it on the session limits.
+    response.set_cookie(config.SESSION_COOKIE, token, httponly=True, samesite="strict", path="/api")
+
+
+@router.get("/status", response_model=StatusOut)
+def get_status(request: Request, conn: Conn) -> StatusOut:
+    return _out(service.status(conn, request.cookies.get(config.SESSION_COOKIE)))
+
+
+@router.post("/setup", response_model=StatusOut)
+def setup(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
+    """First run only: set the app password and log in."""
+    try:
+        _set_cookie(response, service.setup(conn, body.password))
+    except AuthError as e:
+        raise _http(e) from None  # from None: no traceback holds the request
+    return StatusOut(password_set=True, logged_in=True)
+
+
+@router.post("/login", response_model=StatusOut)
+def login(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
+    try:
+        _set_cookie(response, service.login(conn, body.password))
+    except AuthError as e:
+        raise _http(e) from None
+    return StatusOut(password_set=True, logged_in=True)
+
+
+@router.post("/logout", status_code=204)
+def logout(request: Request, conn: Conn) -> Response:
+    service.logout(conn, request.cookies.get(config.SESSION_COOKIE))
+    response = Response(status_code=204)
+    response.delete_cookie(config.SESSION_COOKIE, httponly=True, samesite="strict", path="/api")
+    return response
+
+
+@router.post("/password", status_code=204, dependencies=[Depends(require_session)])
+def change_password(body: ChangeIn, request: Request, conn: Conn) -> Response:
+    """Needs the current password. Ends every other session; this one stays."""
+    token = request.cookies.get(config.SESSION_COOKIE)
+    assert token is not None  # require_session ran
+    try:
+        service.change_password(conn, token, body.current, body.new)
+    except AuthError as e:
+        raise _http(e, wrong_status=403) from None  # a 401 here would send the UI to the login screen
+    return Response(status_code=204)

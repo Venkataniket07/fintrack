@@ -1,9 +1,14 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import accounts, categories
+from app import config
+from app.api import accounts, auth, categories
+from app.api.deps import require_session
 from app.categorize import active_categories
 from app.repo.db import connect
 
@@ -16,8 +21,19 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(title="FinTrack", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
-app.include_router(accounts.router)
-app.include_router(categories.router)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(config.ALLOWED_HOSTS))
+
+_guarded = [Depends(require_session)]  # every router but auth; a test walks the routes to check
+app.include_router(auth.router)
+app.include_router(accounts.router, dependencies=_guarded)
+app.include_router(categories.router, dependencies=_guarded)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, e: RequestValidationError) -> JSONResponse:
+    """FastAPI's own 422 echoes the request body ("input"), which can hold the password."""
+    errors = [{"loc": list(err["loc"]), "msg": err["msg"], "type": err["type"]} for err in e.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.get("/api/health")

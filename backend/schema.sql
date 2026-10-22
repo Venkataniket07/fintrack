@@ -207,6 +207,32 @@ CREATE TABLE IF NOT EXISTS account_snapshot (
     UNIQUE (account_id, snapshot_date, source)
 );
 
+-- The one app password (task 4.1): a single row, written by setup. Only the scrypt hash, its salt
+-- and its cost are stored (hex), never the password. The failed-login count and the wait it set
+-- are kept here so a restart does not reset them.
+CREATE TABLE IF NOT EXISTS app_auth (
+    id            INTEGER PRIMARY KEY CHECK (id = 1),
+    scrypt_hash   TEXT NOT NULL CHECK (length(scrypt_hash) = 64),
+    salt          TEXT NOT NULL CHECK (length(salt) = 32),
+    scrypt_n      INTEGER NOT NULL CHECK (typeof(scrypt_n) = 'integer' AND scrypt_n > 1),
+    scrypt_r      INTEGER NOT NULL CHECK (typeof(scrypt_r) = 'integer' AND scrypt_r > 0),
+    scrypt_p      INTEGER NOT NULL CHECK (typeof(scrypt_p) = 'integer' AND scrypt_p > 0),
+    failed_count  INTEGER NOT NULL CHECK (typeof(failed_count) = 'integer' AND failed_count >= 0),
+    locked_until  TEXT CHECK (locked_until IS NULL OR locked_until LIKE '____-__-__T__:__:__%'),
+    created_at    TEXT NOT NULL CHECK (created_at LIKE '____-__-__T__:__:__%'),
+    changed_at    TEXT NOT NULL CHECK (changed_at LIKE '____-__-__T__:__:__%')
+);
+
+-- A logged-in browser. Only the sha256 of its cookie token is stored. It ends at expires_at
+-- (the absolute limit) or when last_seen_at is older than the idle limit (both in app.config).
+CREATE TABLE IF NOT EXISTS session (
+    id            INTEGER PRIMARY KEY,
+    token_hash    TEXT NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+    created_at    TEXT NOT NULL CHECK (created_at LIKE '____-__-__T__:__:__%'),
+    last_seen_at  TEXT NOT NULL CHECK (last_seen_at LIKE '____-__-__T__:__:__%'),
+    expires_at    TEXT NOT NULL CHECK (expires_at LIKE '____-__-__T__:__:__%')
+);
+
 -- The one self party. Its name is set from the statement holder in phase 3.
 INSERT INTO party (kind, name) VALUES ('self', 'Self') ON CONFLICT DO NOTHING;
 

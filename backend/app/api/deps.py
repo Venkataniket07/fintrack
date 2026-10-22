@@ -1,9 +1,11 @@
 from collections.abc import Iterator
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, Request
 
+from app import config
 from app.repo.db import Connection, connect
+from app.services import auth
 
 
 def get_conn() -> Iterator[Connection]:
@@ -16,3 +18,9 @@ def get_conn() -> Iterator[Connection]:
 
 
 Conn = Annotated[Connection, Depends(get_conn)]
+
+
+def require_session(request: Request, conn: Conn) -> None:
+    """Router-level guard: every /api route except health and the login routes needs a live session."""
+    if not auth.session_valid(conn, request.cookies.get(config.SESSION_COOKIE)):
+        raise HTTPException(status_code=401, detail="Log in to continue.")

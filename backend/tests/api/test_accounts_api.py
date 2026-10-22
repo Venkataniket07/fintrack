@@ -2,33 +2,14 @@
 saved only when the user confirms it. All data is invented."""
 
 import sqlite3
-from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config
-from app.main import app
 from app.repo import accounts, parties
-from app.repo.db import connect
 
 EMPTY = {"snapshot": None, "holder_name": None, "holder_name_status": None}
-
-
-@pytest.fixture
-def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[sqlite3.Connection]:
-    """A tmp database that the API opens too; the test inspects it through this connection."""
-    monkeypatch.setattr(config, "DB_URL", f"sqlite:///{(tmp_path / 'api.db').as_posix()}")
-    conn = connect()
-    yield conn
-    conn.close()
-
-
-@pytest.fixture
-def client(db: sqlite3.Connection) -> TestClient:
-    return TestClient(app)
 
 
 def create(client: TestClient, **fields: Any) -> dict[str, Any]:

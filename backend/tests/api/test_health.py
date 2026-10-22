@@ -7,10 +7,11 @@ from fastapi.testclient import TestClient
 from app import config
 from app.main import app
 from app.repo.db import SCHEMA_VERSION
+from tests.api.conftest import BASE
 
 
 def test_health():
-    r = TestClient(app).get("/api/health")
+    r = TestClient(app, base_url=BASE).get("/api/health")
     assert r.status_code == 200
     assert r.json() == {"status": "ok"}
 

@@ -1,0 +1,183 @@
+"""The one app password and login sessions (task 4.1). Limits are in app.config. The password and the
+session token are never stored, logged or returned; only their hashes reach the database."""
+
+import hashlib
+import hmac
+import math
+import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
+from app import config
+from app.repo import auth
+from app.repo.auth import Credential, NewHash
+from app.repo.db import Connection
+
+# Stored with each hash, so a later cost change still verifies old hashes.
+SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1
+MIN_LENGTH, MAX_LENGTH = 8, 256
+_TOUCH_EVERY = timedelta(minutes=1)  # last_seen_at is written at most this often
+
+
+class AuthError(Exception):
+    """The message is shown to the user."""
+
+
+class NotSetUp(AuthError):
+    pass
+
+
+class AlreadySetUp(AuthError):
+    pass
+
+
+class BadNewPassword(AuthError):
+    pass
+
+
+class WrongPassword(AuthError):
+    def __init__(self, wait_seconds: int) -> None:
+        msg = "Wrong password."
+        if wait_seconds:
+            msg += f" Too many attempts: try again in {_wait_text(wait_seconds)}."
+        super().__init__(msg)
+        self.wait_seconds = wait_seconds  # 0 when this failure did not start a wait
+
+
+class LockedOut(AuthError):
+    def __init__(self, wait_seconds: int) -> None:
+        super().__init__(f"Too many attempts. Try again in {_wait_text(wait_seconds)}.")
+        self.wait_seconds = wait_seconds
+
+
+@dataclass(frozen=True)
+class Status:
+    password_set: bool
+    logged_in: bool
+
+
+def clock() -> datetime:
+    """Tests replace this."""
+    return datetime.now(UTC)
+
+
+def _now() -> datetime:
+    return clock().astimezone(UTC).replace(microsecond=0)  # whole seconds: one text format in the DB
+
+
+def _iso(t: datetime) -> str:
+    return t.isoformat(timespec="seconds")
+
+
+def _wait_text(seconds: int) -> str:
+    return f"{seconds} seconds" if seconds < 120 else f"{math.ceil(seconds / 60)} minutes"
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, maxmem=256 * n * r * p, dklen=32)
+
+
+def _new_hash(password: str) -> NewHash:
+    if not MIN_LENGTH <= len(password) <= MAX_LENGTH:
+        raise BadNewPassword(f"Use {MIN_LENGTH} to {MAX_LENGTH} characters.")
+    salt = secrets.token_bytes(16)
+    return NewHash(_scrypt(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P).hex(), salt.hex(),
+                   SCRYPT_N, SCRYPT_R, SCRYPT_P)
+
+
+def lock_seconds(failed_count: int) -> int:
+    """The wait after `failed_count` failures in a row: none at first, then doubling up to the cap."""
+    over = failed_count - config.LOGIN_FAILURES_BEFORE_WAIT
+    if over < 0:
+        return 0
+    return min(config.LOGIN_WAIT_FIRST_SECONDS * 2 ** min(over, 30), config.LOGIN_WAIT_MAX_SECONDS)
+
+
+def _credential(conn: Connection) -> Credential:
+    cred = auth.get_credential(conn)
+    if cred is None:
+        raise NotSetUp("No password is set yet.")
+    return cred
+
+
+def _verify(conn: Connection, password: str) -> None:
+    """Check the password, counting a failure. While a wait is running nothing is checked."""
+    cred, now = _credential(conn), _now()
+    if cred.locked_until is not None:
+        left = math.ceil((datetime.fromisoformat(cred.locked_until) - now).total_seconds())
+        if left > 0:
+            raise LockedOut(left)
+    got = _scrypt(password, bytes.fromhex(cred.salt), cred.scrypt_n, cred.scrypt_r, cred.scrypt_p)
+    if hmac.compare_digest(got, bytes.fromhex(cred.scrypt_hash)):
+        if cred.failed_count or cred.locked_until:
+            auth.clear_failures(conn)
+        return
+    wait = lock_seconds(auth.add_failure(conn))
+    if wait:
+        auth.set_lock(conn, _iso(now + timedelta(seconds=wait)))
+    raise WrongPassword(wait)
+
+
+def _start_session(conn: Connection) -> str:
+    now = _now()
+    auth.purge_sessions(conn, _iso(now), _iso(now - timedelta(seconds=config.SESSION_IDLE_SECONDS)))
+    token = secrets.token_urlsafe(32)
+    auth.create_session(conn, _token_hash(token), _iso(now),
+                        _iso(now + timedelta(seconds=config.SESSION_MAX_SECONDS)))
+    return token
+
+
+def status(conn: Connection, token: str | None) -> Status:
+    return Status(auth.get_credential(conn) is not None, session_valid(conn, token))
+
+
+def setup(conn: Connection, password: str) -> str:
+    """Set the first password and return a session token. Only while none is set."""
+    if not auth.create_credential(conn, _new_hash(password), _iso(_now())):
+        raise AlreadySetUp("A password is already set. Log in instead.")
+    return _start_session(conn)
+
+
+def login(conn: Connection, password: str) -> str:
+    _verify(conn, password)
+    return _start_session(conn)
+
+
+def logout(conn: Connection, token: str | None) -> None:
+    if token:
+        auth.delete_session(conn, _token_hash(token))
+
+
+def change_password(conn: Connection, token: str, current: str, new: str) -> None:
+    """Needs the current password; ends every other session. A bad new password costs no attempt."""
+    h = _new_hash(new)
+    _verify(conn, current)
+    auth.replace_credential(conn, h, _iso(_now()), keep_token_hash=_token_hash(token))
+
+
+def reset_password(conn: Connection, new: str) -> None:
+    """The way back from a forgotten password (app.tools.reset_password): no current password needed, so
+    it is for someone at this machine only. Ends every session and clears any lockout."""
+    h = _new_hash(new)
+    _credential(conn)
+    auth.replace_credential(conn, h, _iso(_now()), keep_token_hash=None)
+
+
+def session_valid(conn: Connection, token: str | None) -> bool:
+    """True for a live session, which counts as activity. An expired one is deleted."""
+    if not token:
+        return False
+    s = auth.get_session(conn, _token_hash(token))
+    if s is None:
+        return False
+    now, last = _now(), datetime.fromisoformat(s.last_seen_at)
+    if now >= datetime.fromisoformat(s.expires_at) or now - last >= timedelta(seconds=config.SESSION_IDLE_SECONDS):
+        auth.delete_session(conn, s.token_hash)
+        return False
+    if now - last >= _TOUCH_EVERY:
+        auth.touch_session(conn, s.id, _iso(now))
+    return True
