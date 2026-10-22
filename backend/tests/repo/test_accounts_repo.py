@@ -228,3 +228,23 @@ def test_snapshot_source_and_import_must_agree(db: sqlite3.Connection) -> None:
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         accounts.add_snapshot(db, 9999, "2026-03-31", 100, "manual")
     assert count(db, "account_snapshot") == 0
+
+
+# --- the number a statement prints, for an account that has none ---
+
+def test_a_missing_account_number_is_filled_in(db: sqlite3.Connection) -> None:
+    a = accounts.create_account(db, parties.get_self_party(db).id, "savings", "Test", "HDFC").id
+    assert accounts.set_number_if_missing(db, a, "XXXXXXXXXX0001") is True
+    found = accounts.get_account(db, a)
+    assert found is not None and found.account_no_masked == "XXXXXXXXXX0001"
+
+
+def test_an_existing_account_number_is_never_replaced(db: sqlite3.Connection) -> None:
+    a = accounts.create_account(db, parties.get_self_party(db).id, "savings", "Test", "HDFC", "XXXXXXXXXX0001").id
+    assert accounts.set_number_if_missing(db, a, "XXXXXXXXXX0002") is False
+    found = accounts.get_account(db, a)
+    assert found is not None and found.account_no_masked == "XXXXXXXXXX0001"
+
+
+def test_filling_in_a_number_for_a_missing_account_does_nothing(db: sqlite3.Connection) -> None:
+    assert accounts.set_number_if_missing(db, 999, "XXXXXXXXXX0001") is False

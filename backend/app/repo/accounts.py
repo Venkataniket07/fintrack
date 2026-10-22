@@ -66,6 +66,14 @@ def rename_account(conn: sqlite3.Connection, account_id: int, name: str) -> Acco
     return get_account(conn, account_id)
 
 
+def set_number_if_missing(conn: sqlite3.Connection, account_id: int, masked: str) -> bool:
+    """Save the masked number a statement printed on an account that has none. A number already there is
+    never replaced; False then, or when the account does not exist."""
+    cur = conn.execute("UPDATE account SET account_no_masked = ? WHERE id = ? AND account_no_masked IS NULL",
+                       (masked, account_id))
+    return cur.rowcount == 1
+
+
 def update_account(conn: sqlite3.Connection, account_id: int, name: str, account_no_masked: str | None,
                    parent_account_id: int | None) -> Account | None:
     """Replace the editable fields. What the account is (kind, bank, owner) stays fixed."""

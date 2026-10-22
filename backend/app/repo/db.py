@@ -2,6 +2,8 @@
 
 import re
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -30,6 +32,25 @@ def db_path(url: str) -> str:
 def utc_now() -> str:
     """Timestamp for created_at columns: ISO 8601, UTC. The schema has no default."""
     return datetime.now(UTC).isoformat()
+
+
+@contextmanager
+def transaction(conn: sqlite3.Connection) -> Iterator[None]:
+    """All or nothing. Repo functions that write several rows open their own; inside one of these they
+    become a savepoint, so a service can make several of them one unit."""
+    nested = conn.in_transaction
+    if nested:
+        conn.execute("SAVEPOINT nested")
+    else:
+        conn.execute("BEGIN")
+    try:
+        yield
+    except BaseException:
+        conn.execute("ROLLBACK TO nested" if nested else "ROLLBACK")
+        if nested:
+            conn.execute("RELEASE nested")
+        raise
+    conn.execute("RELEASE nested" if nested else "COMMIT")
 
 
 def require_paise(value: object, what: str) -> int:

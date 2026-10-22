@@ -25,8 +25,8 @@ from app.repo.transactions import ImportRef, NewTxn
 
 PROFILE_CONFIDENCE = 90  # coarse: a bank profile matched the columns and the bank's own text
 KEYWORD_CONFIDENCE = 50  # only a bank name in the header text, no profile
-STORED_FLAGS = ("balance-break", "long-narration", "header-text")  # what transaction.flags may hold
-_STATEMENT_KINDS = ("savings", "current", "credit_card")  # accounts a bank statement can belong to
+STORED_FLAGS = transactions.ROW_FLAGS  # what transaction.flags may hold
+STATEMENT_KINDS = ("savings", "current", "credit_card")  # accounts a bank statement can belong to
 
 
 class PreviewError(Exception):
@@ -381,7 +381,13 @@ def same_number(a: str | None, b: str | None) -> bool:
     return last is not None and last == _last4(b)
 
 
-def _proposal(kind: str, bank: str, masked: str | None, parent: int | None = None, label: str = "") -> NewAccount:
+def different_number(a: str | None, b: str | None) -> bool:
+    """Both show at least four digits and they differ: not the same account."""
+    la, lb = _last4(a), _last4(b)
+    return la is not None and lb is not None and la != lb
+
+
+def propose(kind: str, bank: str, masked: str | None, parent: int | None = None, label: str = "") -> NewAccount:
     last = _last4(masked)
     name = " ".join(filter(None, [bank, label or kind, f"ending {last}" if last else None]))
     return NewAccount(kind, name, bank, masked, parent)
@@ -393,9 +399,9 @@ def _choice(conn: Connection, held_: Held, bank: str | None) -> tuple[AccountCho
     if bank is None:
         return AccountChoice("needs_bank", None, (), None), None, None
     pool = [a for a in accounts.list_accounts(conn)
-            if a.kind in _STATEMENT_KINDS and (a.bank or "").casefold() == bank.casefold()]
+            if a.kind in STATEMENT_KINDS and (a.bank or "").casefold() == bank.casefold()]
     masked = held_.header.account_no_masked
-    proposal = _proposal("savings", bank, masked)
+    proposal = propose("savings", bank, masked)
     if masked is not None:
         same = [a for a in pool if same_number(a.account_no_masked, masked)]
         if len(same) == 1:
@@ -423,16 +429,22 @@ def _deposit(conn: Connection, held_: Held, bank: str | None, choice: AccountCho
         found = [a for a in accounts.list_accounts(conn) if a.kind == "deposit" and a.parent_account_id == choice.account_id]
         if len(found) == 1:
             return DepositChoice(found[0].id, None, h.mod_balance_paise, h.mod_balance_date)
-    return DepositChoice(None, _proposal("deposit", bank, None, choice.account_id, "MOD deposit"),
+    return DepositChoice(None, propose("deposit", bank, None, choice.account_id, "MOD deposit"),
                          h.mod_balance_paise, h.mod_balance_date)
 
 
-def _view(conn: Connection, held_: Held, override: str | None) -> Preview:
+def resolve_bank(held_: Held, override: str | None) -> tuple[str | None, str, int | None]:
+    """The bank to use, whether it was `detected` or chosen by the `user`, and the detection confidence."""
     bank = _canonical_bank(override) if override and override.strip() else held_.detected_bank
     source = "detected" if bank == held_.detected_bank else "user"
     confidence = None
     if source == "detected" and bank is not None:
         confidence = PROFILE_CONFIDENCE if bank in {p.name for p in sheets.load_profiles()} else KEYWORD_CONFIDENCE
+    return bank, source, confidence
+
+
+def _view(conn: Connection, held_: Held, override: str | None) -> Preview:
+    bank, source, confidence = resolve_bank(held_, override)
     choice, new, dup = _choice(conn, held_, bank)
     again = transactions.active_imports_with_hash(conn, held_.file_hash)
     h = held_.header

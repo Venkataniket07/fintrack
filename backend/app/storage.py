@@ -14,6 +14,7 @@ from app import config
 from app.dedupe import file_hash
 
 _HASH = re.compile(r"[0-9a-f]{64}")
+_PART = re.compile(r"[0-9a-f]{64}\.[0-9a-f]{8}\.part")  # the temp name put() writes
 
 
 class FileMissing(Exception):
@@ -54,6 +55,17 @@ def put(data: bytes) -> Stored:
         tmp.unlink(missing_ok=True)
         raise
     return Stored(digest, created=True)
+
+
+def sweep_partial() -> int:
+    """Remove temp files left by a write that was cut short (a crash between write and rename). Run at
+    startup, when no write is in progress. Returns how many were removed."""
+    if not config.UPLOADS_DIR.is_dir():
+        return 0
+    found = [p for p in config.UPLOADS_DIR.iterdir() if _PART.fullmatch(p.name) and p.is_file()]
+    for p in found:
+        p.unlink(missing_ok=True)
+    return len(found)
 
 
 def path_of(name: str) -> Path:

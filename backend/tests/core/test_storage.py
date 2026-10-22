@@ -103,3 +103,28 @@ def test_other_files_in_the_directory_are_left_alone(uploads: Path) -> None:
     storage.put(DATA)
     storage.delete(HASH)
     assert (uploads / "notes.txt").read_text() == "keep"
+
+
+# --- leftovers of a write that was cut short ---
+
+PART = f"{HASH}.0a1b2c3d.part"
+
+
+def test_sweep_removes_only_unfinished_writes(uploads: Path) -> None:
+    storage.put(DATA)
+    (uploads / PART).write_bytes(b"half")
+    (uploads / "notes.txt").write_text("keep")
+    (uploads / "other.part").write_text("not ours")  # not named like a temp file of ours
+    assert storage.sweep_partial() == 1
+    assert sorted(p.name for p in uploads.iterdir()) == sorted([HASH, "notes.txt", "other.part"])
+    assert storage.read(HASH) == DATA
+
+
+def test_sweep_without_a_directory_does_nothing(uploads: Path) -> None:
+    assert not uploads.exists()
+    assert storage.sweep_partial() == 0 and not uploads.exists()
+
+
+def test_sweep_of_a_clean_directory_removes_nothing(uploads: Path) -> None:
+    storage.put(DATA)
+    assert storage.sweep_partial() == 0 and storage.exists(HASH)

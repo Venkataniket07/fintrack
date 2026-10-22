@@ -5,7 +5,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.dedupe import dedupe_key
-from app.repo.db import require_paise, utc_now
+from app.repo.db import require_paise, transaction, utc_now
+
+ROW_FLAGS = ("balance-break", "long-narration", "header-text")  # what "transaction".flags may hold
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,10 @@ class NewImport:
     footer_closing_paise: int | None = None
     footer_dr_count: int | None = None
     footer_cr_count: int | None = None
+    file_size: int | None = None  # bytes of the stored original
+    period_from: str | None = None  # ISO dates, both or neither
+    period_to: str | None = None
+    breaks_accepted: bool = False  # the user chose "Import anyway"; only with balance_check 'fail'
 
 
 @dataclass(frozen=True)
@@ -36,6 +42,10 @@ class NewTxn:
     balance_paise: int | None  # running balance; None when the statement has none
     narration: str
     ref_no: str | None
+    flags: tuple[str, ...] = ()  # from ROW_FLAGS
+    channel: str | None = None  # read from the narration
+    category_key: str | None = None
+    category_source: str = "none"  # none | rule
 
 
 @dataclass(frozen=True)
@@ -96,22 +106,24 @@ def insert_import(conn: sqlite3.Connection, imp: NewImport, rows: Sequence[NewTx
         require_paise(r.amount_paise, "amount")
         if r.balance_paise is not None:
             require_paise(r.balance_paise, "balance")
+        if any(f not in ROW_FLAGS for f in r.flags) or len(set(r.flags)) != len(r.flags):
+            raise ValueError(f"row flags must be distinct names from {ROW_FLAGS}")
     if any(a.txn_date > b.txn_date for a, b in zip(rows, rows[1:])):
         raise ValueError("rows must be oldest first")
     keys = _keys(imp.account_id, rows)
     now = utc_now()
 
-    conn.execute("BEGIN")
-    try:
+    with transaction(conn):  # a savepoint when the caller already has a transaction open
         import_id = _insert_import_row(conn, imp, now)
         new = 0
         for r, key in zip(rows, keys):
             cur = conn.execute(
                 'INSERT INTO "transaction" (account_id, txn_date, direction, amount_paise, balance_paise, narration,'
-                " ref_no, category_source, dedupe_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'none', ?, ?)"
+                " ref_no, flags, channel, category_key, category_source, dedupe_key, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT (account_id, dedupe_key) DO NOTHING",
                 (imp.account_id, r.txn_date, r.direction, r.amount_paise, r.balance_paise, r.narration, r.ref_no,
-                 key, now),
+                 ",".join(r.flags) or None, r.channel, r.category_key, r.category_source, key, now),
             )
             new += cur.rowcount
             txn_id = conn.execute('SELECT id FROM "transaction" WHERE account_id = ? AND dedupe_key = ?',
@@ -120,10 +132,6 @@ def insert_import(conn: sqlite3.Connection, imp: NewImport, rows: Sequence[NewTx
                          " ON CONFLICT DO NOTHING", (import_id, txn_id))
         conn.execute('UPDATE "import" SET rows_new = ?, rows_duplicate = ? WHERE id = ?',
                      (new, len(rows) - new, import_id))
-        conn.execute("COMMIT")
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
     return ImportResult(import_id, new, len(rows) - new)
 
 
@@ -131,11 +139,13 @@ def _insert_import_row(conn: sqlite3.Connection, imp: NewImport, now: str) -> in
     cur = conn.execute(
         'INSERT INTO "import" (account_id, bank, bank_source, bank_confidence, file_name, file_hash, file_type,'
         " rows_new, rows_duplicate, balance_check, balance_breaks, footer_opening_paise, footer_debits_paise,"
-        " footer_credits_paise, footer_closing_paise, footer_dr_count, footer_cr_count, status, created_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)",
+        " footer_credits_paise, footer_closing_paise, footer_dr_count, footer_cr_count, file_size, period_from,"
+        " period_to, breaks_accepted, status, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)",
         (imp.account_id, imp.bank, imp.bank_source, imp.bank_confidence, imp.file_name, imp.file_hash,
          imp.file_type, imp.balance_check, imp.balance_breaks, imp.footer_opening_paise, imp.footer_debits_paise,
-         imp.footer_credits_paise, imp.footer_closing_paise, imp.footer_dr_count, imp.footer_cr_count, now),
+         imp.footer_credits_paise, imp.footer_closing_paise, imp.footer_dr_count, imp.footer_cr_count,
+         imp.file_size, imp.period_from, imp.period_to, int(imp.breaks_accepted), now),
     )
     assert cur.lastrowid is not None
     return cur.lastrowid

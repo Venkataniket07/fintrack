@@ -6,7 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import config
+from app import config, storage
 from app.api import accounts, auth, categories, imports
 from app.api.deps import require_session
 from app.categorize import active_categories
@@ -17,6 +17,7 @@ from app.repo.db import connect
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     connect().close()  # build or check the database before serving, so a bad DB fails at startup
     active_categories()  # and a bad categories.yaml
+    storage.sweep_partial()  # temp files of a write that a crash cut short
     yield
 
 

@@ -2,6 +2,7 @@
 All data is invented."""
 
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from app import config
 from app.repo import accounts, parties
 from app.services import preview
+from tests.fixtures import statements as s
 from tests.fixtures.make import PW
 
 UPLOADS = Path(__file__).resolve().parents[3] / "uploads"
@@ -161,3 +163,88 @@ def test_the_preview_routes_need_a_session(anon: TestClient, fx: dict[str, bytes
     assert upload(anon, fx).status_code == 401
     assert anon.get("/api/imports/preview/x").status_code == 401
     assert anon.get("/api/imports/preview/x/rows").status_code == 401
+
+
+# --- POST /api/imports/commit (task 5.5) ---
+
+@pytest.fixture
+def uploads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(config, "UPLOADS_DIR", tmp_path / "uploads")
+    return tmp_path / "uploads"
+
+
+def commit(client: TestClient, token: str, **body: Any) -> Any:
+    return client.post("/api/imports/commit", json={"token": token, **body})
+
+
+def test_commit_returns_the_real_counts(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes],
+                                        uploads: Path) -> None:
+    acc = accounts.create_account(db, parties.get_self_party(db).id, "savings", "Test", "HDFC", "XXXXXXXXXX0001").id
+    p = upload(client, fx).json()
+    r = commit(client, p["token"], account_id=acc, expected_rows_new=p["rows_new"])
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["account_id"], body["account_created"], body["rows_new"], body["rows_duplicate"],
+            body["counts_changed"]) == (acc, False, p["rows"], 0, False)
+    assert all(isinstance(body[k], int) for k in ("import_id", "rows", "rows_new", "rows_duplicate"))
+    assert [f.name for f in uploads.iterdir()] == [p["file_hash"]]
+    again = commit(client, p["token"], account_id=acc, expected_rows_new=p["rows_new"]).json()
+    assert (again["rows_new"], again["rows_duplicate"], again["counts_changed"]) == (0, p["rows"], True)
+
+
+def test_commit_can_create_the_proposed_account(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes],
+                                                uploads: Path) -> None:
+    p = upload(client, fx).json()
+    prop = p["account"]["proposal"]
+    r = commit(client, p["token"], new_account={"kind": prop["kind"], "name": prop["name"]})
+    assert r.status_code == 200 and r.json()["account_created"] is True
+    assert accounts.get_account(db, r.json()["account_id"]) is not None
+
+
+@pytest.mark.parametrize("body, status, code", [
+    ({}, 400, "account_required"),
+    ({"account_id": 999}, 404, "account_not_found"),
+    ({"new_account": {"kind": "savings", "name": " "}}, 400, "invalid_account"),
+    ({"account_id": 1, "bank": "Nowhere Bank"}, 400, "unknown_bank"),
+])
+def test_commit_refusals_have_a_code(client: TestClient, fx: dict[str, bytes], uploads: Path,
+                                     body: dict[str, Any], status: int, code: str) -> None:
+    token = upload(client, fx).json()["token"]
+    r = commit(client, token, **body)
+    assert (r.status_code, error(r)["code"]) == (status, code)
+    assert not uploads.exists()
+
+
+def test_commit_refuses_a_mismatched_account(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes],
+                                             uploads: Path) -> None:
+    other = accounts.create_account(db, parties.get_self_party(db).id, "savings", "Other", "HDFC", "XXXXXXXXXX0002").id
+    token = upload(client, fx).json()["token"]
+    r = commit(client, token, account_id=other)
+    assert (r.status_code, error(r)["code"]) == (409, "account_number_mismatch")
+
+
+def test_commit_of_an_unknown_token_is_a_410(client: TestClient, uploads: Path) -> None:
+    r = commit(client, "not-a-token", account_id=1)
+    assert r.status_code == 410 and error(r)["code"] == "preview_expired"
+
+
+def test_commit_checks_its_body(client: TestClient) -> None:
+    assert client.post("/api/imports/commit", json={}).status_code == 422
+    assert commit(client, "t", expected_rows_new=-1).status_code == 422
+    assert commit(client, "t", new_account={"kind": "savings"}).status_code == 422
+
+
+def test_a_failed_balance_check_needs_accept_breaks(client: TestClient, db: sqlite3.Connection, uploads: Path) -> None:
+    rows = s.hdfc_rows()
+    rows[3] = replace(rows[3], bal=rows[3].bal + 100)
+    p = client.post("/api/imports/preview", files={"file": ("x.xlsx", s.hdfc_statement_xlsx(rows))}).json()
+    assert p["balance"]["status"] == "fail"
+    acc = accounts.create_account(db, parties.get_self_party(db).id, "savings", "Test", "HDFC", "XXXXXXXXXX0001").id
+    r = commit(client, p["token"], account_id=acc)
+    assert (r.status_code, error(r)["code"]) == (409, "balance_check_failed")
+    ok = commit(client, p["token"], account_id=acc, accept_breaks=True)
+    assert ok.status_code == 200 and ok.json()["breaks_accepted"] is True
+
+
+def test_commit_needs_a_session(anon: TestClient) -> None:
+    assert anon.post("/api/imports/commit", json={"token": "x", "account_id": 1}).status_code == 401

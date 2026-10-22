@@ -1,11 +1,14 @@
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from pydantic import BaseModel, Field
 
 from app import config
 from app.api.deps import Conn
 from app.parsers import PasswordRequired
+from app.services import imports as commit_service
 from app.services import preview as service
+from app.services.imports import CommitRequest, CommitResult, NewAccountRequest
 from app.services.preview import Preview, PreviewError, RowsPage
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
@@ -15,6 +18,9 @@ _STATUS = {
     "file_too_large": 413, "too_many_pages": 413, "too_many_rows": 413, "unsupported_file": 415,
     "password_required": 422, "encrypted_workbook": 422, "unreadable": 422, "no_transactions": 422,
     "unknown_bank": 400, "preview_expired": 410, "one_file": 400,
+    "bank_required": 400, "account_required": 400, "invalid_account": 400, "wrong_account_kind": 400,
+    "account_not_found": 404, "bank_mismatch": 409, "account_number_mismatch": 409, "account_exists": 409,
+    "balance_check_failed": 409, "storage_failed": 500,
 }
 
 
@@ -61,5 +67,34 @@ def get_preview(token: str, conn: Conn, bank: str | None = None) -> Preview:
     """The held preview again, matched against the accounts as they are now, optionally for another bank."""
     try:
         return service.get_preview(conn, token, bank)
+    except PreviewError as e:
+        raise _http(e.code, str(e)) from None
+
+
+class NewAccountBody(BaseModel):
+    kind: str
+    name: str
+
+
+class CommitBody(BaseModel):
+    token: str
+    account_id: int | None = None
+    new_account: NewAccountBody | None = None
+    bank: str | None = None
+    accept_breaks: bool = False
+    expected_rows_new: int | None = Field(None, ge=0)
+    skip_deposit: bool = False
+
+
+@router.post("/commit", response_model=CommitResult)
+def commit_preview(body: CommitBody, conn: Conn) -> CommitResult:
+    """Import a held preview into an account. Refuses a failed balance check unless `accept_breaks`, and
+    an account whose number is not the statement's. `expected_rows_new` is the count the user saw: the
+    result says `counts_changed` when the real count differs."""
+    new = NewAccountRequest(body.new_account.kind, body.new_account.name) if body.new_account else None
+    try:
+        return commit_service.commit(conn, CommitRequest(
+            body.token, body.account_id, new, body.bank, body.accept_breaks, body.expected_rows_new,
+            body.skip_deposit))
     except PreviewError as e:
         raise _http(e.code, str(e)) from None
