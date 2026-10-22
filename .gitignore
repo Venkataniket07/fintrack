@@ -13,3 +13,6 @@ frontend/.angular/
 test-data/
 review/
 uploads/
+
+# project docs stay local
+docs/
