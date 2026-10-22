@@ -1,0 +1,200 @@
+"""schema.sql: structure, portability, parties, aliases, accounts and balance snapshots."""
+
+import re
+import sqlite3
+
+import pytest
+
+from tests.repo.conftest import NOW, SCHEMA, add_account, add_import, add_party, apply_schema, count, self_id
+
+TABLES = {"party", "party_alias", "account", "import", "transaction", "import_transaction", "transfer_link",
+          "recurring_series", "recurring_series_txn", "account_snapshot"}
+
+
+def tables(conn: sqlite3.Connection) -> set[str]:
+    rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
+    return {r[0] for r in rows}
+
+
+def columns(conn: sqlite3.Connection, table: str) -> list[tuple[str, str]]:
+    """(name, declared type) of each column."""
+    return [(r[1], r[2]) for r in conn.execute(f'PRAGMA table_info("{table}")')]
+
+
+# --- structure and portability ---
+
+def test_all_tables_exist_and_version_is_1(db: sqlite3.Connection) -> None:
+    assert tables(db) == TABLES
+    assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+
+
+def test_columns_are_only_integer_or_text(db: sqlite3.Connection) -> None:
+    bad = [(t, c, ty) for t in TABLES for c, ty in columns(db, t) if ty not in ("INTEGER", "TEXT")]
+    assert bad == []
+
+
+def test_no_password_column_anywhere(db: sqlite3.Connection) -> None:
+    names = [c for t in TABLES for c, _ in columns(db, t)]
+    assert not [n for n in names if re.search(r"pass(word)?|pwd|secret", n, re.I)]
+
+
+def test_schema_text_avoids_non_portable_constructs() -> None:
+    sql = re.sub(r"--[^\n]*", "", SCHEMA.read_text(encoding="utf-8")).upper()  # comments may name them
+    for word in ("INSERT OR IGNORE", "INSERT OR REPLACE", "AUTOINCREMENT", "WITHOUT ROWID", "STRICT", "GLOB",
+                 "REAL", "FLOAT", "DOUBLE", "NUMERIC", "DECIMAL", "DATETIME", "TIMESTAMP", "BOOLEAN", "BLOB"):
+        assert not re.search(rf"\b{word}\b", sql), word
+    # typeof() is the one accepted SQLite-only construct; it must only appear as an integer guard
+    assert set(re.findall(r"TYPEOF\([A-Z_]+\) = '([A-Z]+)'", sql)) == {"INTEGER"}
+
+
+def test_foreign_keys_are_enforced(db: sqlite3.Connection) -> None:
+    assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+
+
+def test_schema_applied_twice_is_harmless(db: sqlite3.Connection) -> None:
+    add_account(db)
+    apply_schema(db)  # IF NOT EXISTS everywhere; the seed is ON CONFLICT DO NOTHING
+    assert count(db, "party") == 1
+    assert count(db, "account") == 1
+    assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+
+
+# --- party ---
+
+def test_exactly_one_self_party_is_seeded(db: sqlite3.Connection) -> None:
+    assert db.execute("SELECT kind, name FROM party").fetchall() == [("self", "Self")]
+
+
+def test_second_self_party_rejected(db: sqlite3.Connection) -> None:
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        add_party(db, "Test User One", "self")
+    add_party(db, "Test User Two", "person")  # boundary: other kinds are unlimited
+    add_party(db, "Test User Three", "person")
+
+
+def test_seed_statement_is_idempotent(db: sqlite3.Connection) -> None:
+    db.execute("INSERT INTO party (kind, name) VALUES ('self', 'Self') ON CONFLICT DO NOTHING")
+    assert count(db, "party") == 1
+
+
+@pytest.mark.parametrize("kind", ["company", "", None])
+def test_party_kind_checked(db: sqlite3.Connection, kind: str | None) -> None:
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("INSERT INTO party (kind, name) VALUES (?, 'Test Bank One')", (kind,))
+
+
+def test_party_with_an_account_cannot_be_deleted(db: sqlite3.Connection) -> None:
+    add_account(db)
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        db.execute("DELETE FROM party WHERE id = ?", (self_id(db),))
+
+
+# --- party_alias ---
+
+def add_alias(conn: sqlite3.Connection, party: int, kind: str, value: str) -> None:
+    conn.execute("INSERT INTO party_alias (party_id, kind, value, source) VALUES (?, ?, ?, 'auto')",
+                 (party, kind, value))
+
+
+def test_one_vpa_points_at_one_party(db: sqlite3.Connection) -> None:
+    a, b = add_party(db, "Test Merchant One"), add_party(db, "Test Merchant Two")
+    add_alias(db, a, "vpa", "testmerchant1@okbank")
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        add_alias(db, b, "vpa", "testmerchant1@okbank")
+    add_alias(db, b, "name", "testmerchant1@okbank")  # boundary: same text under another kind
+    add_alias(db, a, "vpa", "testmerchant1@okhdfc")  # a party may have several VPAs
+
+
+def test_alias_kind_and_orphan_rejected(db: sqlite3.Connection) -> None:
+    p = add_party(db)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        add_alias(db, p, "email", "x@example.com")
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        add_alias(db, 9999, "vpa", "nobody@okbank")
+
+
+def test_aliases_go_with_their_party(db: sqlite3.Connection) -> None:
+    p = add_party(db)
+    add_alias(db, p, "account_no", "XXXXXXXX0002")
+    db.execute("DELETE FROM party WHERE id = ?", (p,))
+    assert count(db, "party_alias") == 0
+
+
+# --- account ---
+
+@pytest.mark.parametrize("kind", ["savings", "current", "deposit", "cash", "credit_card"])
+def test_account_kinds_accepted(db: sqlite3.Connection, kind: str) -> None:
+    add_account(db, kind)
+
+
+@pytest.mark.parametrize("kind", ["fd", "Savings", "", None])
+def test_account_kind_rejected(db: sqlite3.Connection, kind: str | None) -> None:
+    with pytest.raises(sqlite3.IntegrityError):
+        add_account(db, kind)
+
+
+def test_account_has_no_stored_balance(db: sqlite3.Connection) -> None:
+    assert not [c for c, _ in columns(db, "account") if "balance" in c]
+
+
+def test_mod_deposit_points_at_its_savings_account(db: sqlite3.Connection) -> None:
+    sav = add_account(db, "savings", "Test SBI Savings", "sbi")
+    mod = add_account(db, "deposit", "Test SBI MOD", "sbi", parent=sav)
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        db.execute("DELETE FROM account WHERE id = ?", (sav,))
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        db.execute("UPDATE account SET parent_account_id = id WHERE id = ?", (mod,))
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        add_account(db, "deposit", parent=9999)
+
+
+# --- account_snapshot ---
+
+def add_snapshot(conn: sqlite3.Connection, account: int, balance: object, date: str = "2026-03-31",
+                 source: str = "statement_header", imp: int | None = None) -> None:
+    conn.execute(
+        "INSERT INTO account_snapshot (account_id, import_id, snapshot_date, balance_paise, source, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?)", (account, imp, date, balance, source, NOW))
+
+
+def test_mod_balance_is_a_snapshot_and_unique_per_date_and_source(db: sqlite3.Connection) -> None:
+    sav = add_account(db, "savings", bank="sbi")
+    mod = add_account(db, "deposit", "Test SBI MOD", "sbi", parent=sav)
+    imp = add_import(db, sav)
+    add_snapshot(db, mod, 2500000, imp=imp)
+    with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+        add_snapshot(db, mod, 2500000, imp=imp)  # a re-import does not stack
+    add_snapshot(db, mod, 2600000, date="2026-04-30", imp=imp)  # boundary: another date
+    add_snapshot(db, mod, 2600000, date="2026-04-30", source="manual")  # boundary: another source
+    db.execute("INSERT INTO account_snapshot (account_id, import_id, snapshot_date, balance_paise, source, created_at)"
+               " VALUES (?, ?, '2026-03-31', 1, 'statement_header', ?) ON CONFLICT DO NOTHING", (mod, imp, NOW))
+    assert count(db, "account_snapshot") == 3
+
+
+@pytest.mark.parametrize("balance", [12.5, "12.5", None])
+def test_snapshot_balance_is_integer_paise(db: sqlite3.Connection, balance: object) -> None:
+    a = add_account(db)
+    with pytest.raises(sqlite3.IntegrityError):
+        add_snapshot(db, a, balance, source="manual")
+
+
+def test_snapshot_accepts_negative_and_zero(db: sqlite3.Connection) -> None:
+    a = add_account(db, "credit_card")
+    add_snapshot(db, a, -150000, source="manual")
+    add_snapshot(db, a, 0, date="2026-04-30", source="manual")
+
+
+def test_snapshot_source_and_import_must_agree(db: sqlite3.Connection) -> None:
+    a = add_account(db)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        add_snapshot(db, a, 100, source="statement_header")  # from a statement but no import
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        add_snapshot(db, a, 100, source="computed", imp=add_import(db, a))
+    with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
+        add_snapshot(db, 9999, 100, source="manual")
+
+
+def test_snapshot_has_no_link_to_transactions(db: sqlite3.Connection) -> None:
+    targets = {r[2] for r in db.execute("PRAGMA foreign_key_list(account_snapshot)")}
+    assert targets == {"account", "import"}

@@ -1,0 +1,45 @@
+"""The one place a database connection is opened."""
+
+import sqlite3
+from pathlib import Path
+
+from app import config
+
+SCHEMA = Path(__file__).resolve().parents[2] / "schema.sql"
+SCHEMA_VERSION = 1  # the PRAGMA user_version that schema.sql sets
+_SQLITE = "sqlite:///"
+
+
+def db_path(url: str) -> str:
+    """`sqlite:///<path>` or a bare file path -> the path sqlite3 opens."""
+    if url.startswith(_SQLITE):
+        url = url.removeprefix(_SQLITE)
+    elif "://" in url:
+        raise ValueError(f"unsupported database URL scheme: {url.partition('://')[0]}")
+    if not url:
+        raise ValueError("empty database path")  # sqlite3 would open a throwaway temp DB
+    return url
+
+
+def connect(url: str | None = None) -> sqlite3.Connection:
+    """Open the database, building it from schema.sql when it is new.
+
+    Autocommit (isolation_level=None): repo functions open their own BEGIN, so no write is left in
+    an implicit transaction. A newer schema, or an unversioned database that already has tables
+    (such as the old app's ref_test.db), is refused and left untouched.
+    """
+    conn = sqlite3.connect(db_path(url or config.DB_URL), isolation_level=None)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if version > SCHEMA_VERSION:
+            raise RuntimeError(f"database schema {version} is newer than this app ({SCHEMA_VERSION})")
+        if version == 0 and conn.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]:
+            raise RuntimeError("not a FinTrack v2 database: it has tables but no schema version")
+        conn.execute("PRAGMA journal_mode = WAL")
+        if version == 0:
+            conn.executescript(SCHEMA.read_text(encoding="utf-8"))  # one transaction, see schema.sql
+    except BaseException:
+        conn.close()
+        raise
+    return conn

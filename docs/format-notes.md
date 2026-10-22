@@ -33,9 +33,9 @@ Rules the parser relies on, per bank. **Status** says whether I saw it in a real
 | I8 | Dates are real datetimes at midnight, amounts are numbers formatted `###,##0.00`, and the balance is **text** with three decimals and a suffix (`171703.170 CR`). The cheque column is empty. | Same file | seen |
 | I9 | The spreadsheet has no `INR` token (F3 is PDF-only). The UPI/IMPS reference is inside the description (`/UPI/<12 digits>/`); 15 of 19 rows have one. | Same file | seen |
 | I10 | The PDF Indian Bank statement covers Apr to Sep; the spreadsheet covers 27 Jul to 19 Oct. Only 14 rows overlap, so only those can be compared across formats. | Both files | seen |
+| I11 | An encrypted xlsx (password-protected) was seen in `test-data/` earlier. It is an OLE container with `EncryptionInfo` and `EncryptedPackage`. The importer reports it as encrypted; decrypting needs an extra dependency and is not supported. | Earlier file, since removed | seen |
 | I12 | PDF amounts are left-aligned behind `INR`, and an empty side is `-`. Rows are top-aligned: the date line comes first and the narration continues below it. Narrations break mid-word (`pdf_wrap: none`) and lose the space at some breaks. | Word positions; PDF vs spreadsheet over the 14 shared rows | seen |
 | I13 | The spreadsheet appends the same trailing `/Remark...` field to every description, and the PDF does not print it. A PDF narration is therefore the start of the spreadsheet's (12 of 14). The other 2 rows are worded differently in the two formats, for example a NEFT line where only the PDF prints "Txn Amt. ... Charges". | PDF vs spreadsheet | seen |
-| I11 | An encrypted xlsx (password-protected) was seen in `test-data/` earlier. It is an OLE container with `EncryptionInfo` and `EncryptedPackage`. The importer reports it as encrypted; decrypting needs an extra dependency and is not supported. | Earlier file, since removed | seen |
 
 ## SBI
 

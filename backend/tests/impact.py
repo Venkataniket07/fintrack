@@ -19,7 +19,7 @@ BACKEND = Path(__file__).resolve().parents[1]
 ROOTS = ("app", "tests")
 
 # Data files that code reads at run time: path prefix -> module that reads it.
-DATA_READERS = {"banks/": "app.sheets", "categories.yaml": "app.categorize", "schema.sql": "app.repo"}
+DATA_READERS = {"banks/": "app.sheets", "categories.yaml": "app.categorize", "schema.sql": "app.repo.db"}
 
 
 def module_name(path: Path) -> str | None:
