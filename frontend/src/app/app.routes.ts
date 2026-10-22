@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard, loginGuard, setupGuard } from './auth.guard';
 import { IconName } from './shared/icon';
 
 // Nav entries and routes share this list; pages load lazily.
@@ -14,12 +15,21 @@ export const NAV: readonly { path: string; label: string; icon: IconName }[] = [
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
-  { path: 'dashboard', title: 'Dashboard', loadComponent: () => import('./pages/dashboard').then((m) => m.Dashboard) },
-  { path: 'transactions', title: 'Transactions', loadComponent: () => import('./pages/transactions').then((m) => m.Transactions) },
-  { path: 'people', title: 'People & payees', loadComponent: () => import('./pages/people').then((m) => m.People) },
-  { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/accounts/accounts').then((m) => m.Accounts) },
-  { path: 'transfers', title: 'Transfers', loadComponent: () => import('./pages/transfers').then((m) => m.Transfers) },
-  { path: 'recurring', title: 'Recurring', loadComponent: () => import('./pages/recurring').then((m) => m.Recurring) },
-  { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports').then((m) => m.Imports) },
+  { path: 'login', title: 'Log in', canActivate: [loginGuard], loadComponent: () => import('./pages/auth/login').then((m) => m.Login) },
+  { path: 'setup', title: 'Set a password', canActivate: [setupGuard], loadComponent: () => import('./pages/auth/setup').then((m) => m.Setup) },
+  // Every page sits behind the login.
+  {
+    path: '',
+    canActivate: [authGuard],
+    children: [
+      { path: 'dashboard', title: 'Dashboard', loadComponent: () => import('./pages/dashboard').then((m) => m.Dashboard) },
+      { path: 'transactions', title: 'Transactions', loadComponent: () => import('./pages/transactions').then((m) => m.Transactions) },
+      { path: 'people', title: 'People & payees', loadComponent: () => import('./pages/people').then((m) => m.People) },
+      { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/accounts/accounts').then((m) => m.Accounts) },
+      { path: 'transfers', title: 'Transfers', loadComponent: () => import('./pages/transfers').then((m) => m.Transfers) },
+      { path: 'recurring', title: 'Recurring', loadComponent: () => import('./pages/recurring').then((m) => m.Recurring) },
+      { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports').then((m) => m.Imports) },
+    ],
+  },
   { path: '**', redirectTo: 'dashboard' },
 ];

@@ -1,0 +1,22 @@
+<div class="card">
+  <div class="brand"><span class="mark" aria-hidden="true">&#8377;</span><span>FinTrack</span></div>
+  <h1>Set a password</h1>
+  <p>
+    This one password protects the app on this computer. It is not sent anywhere else. If you
+    forget it, the reset tool on this computer sets a new one and keeps your data.
+  </p>
+
+  <form (submit)="submit($event)">
+    <div class="field">
+      <label for="password">Password</label>
+      <input #pw id="password" type="password" autocomplete="new-password" aria-describedby="rule" />
+      <span id="rule" class="hint">8 to 256 characters.</span>
+    </div>
+    <div class="field">
+      <label for="again">Password again</label>
+      <input #again id="again" type="password" autocomplete="new-password" />
+    </div>
+    <p id="setup-error" class="error" role="alert">{{ error() }}</p>
+    <button type="submit" class="primary" [disabled]="busy()">Set password</button>
+  </form>
+</div>

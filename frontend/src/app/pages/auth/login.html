@@ -1,0 +1,21 @@
+<div class="card">
+  <div class="brand"><span class="mark" aria-hidden="true">&#8377;</span><span>FinTrack</span></div>
+  <h1>Log in</h1>
+  <p>Enter the app password. It protects this app on this computer.</p>
+
+  <form (submit)="submit($event)">
+    <div class="field">
+      <label for="password">Password</label>
+      <input
+        #pw
+        id="password"
+        type="password"
+        autocomplete="current-password"
+        [attr.aria-describedby]="error() ? 'login-error' : null"
+        [attr.aria-invalid]="error() ? 'true' : null"
+      />
+    </div>
+    <p id="login-error" class="error" role="alert">{{ error() }}</p>
+    <button type="submit" class="primary" [disabled]="busy() || waiting()">Log in</button>
+  </form>
+</div>

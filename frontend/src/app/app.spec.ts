@@ -1,8 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
+import { AuthService } from './auth.service';
 import { routes } from './app.routes';
 
 describe('App shell', () => {
@@ -14,6 +15,7 @@ describe('App shell', () => {
       providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    TestBed.inject(AuthService).status.set({ password_set: true, logged_in: true });
   });
 
   function render() {
@@ -56,5 +58,31 @@ describe('App shell', () => {
     const chip = (fixture.nativeElement as HTMLElement).querySelector('.api-status');
     expect(chip?.textContent).toContain('API: down');
     expect(chip?.classList.contains('down')).toBe(true);
+  });
+
+  it('shows no navigation, only the page, while logged out', () => {
+    TestBed.inject(AuthService).expire();
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('nav')).toBeNull();
+    expect(root.querySelector('main#main')).not.toBeNull();
+    http.expectOne('/api/health');
+  });
+
+  it('logs out from the sidebar and goes to the login', async () => {
+    const fixture = render();
+    http.expectOne('/api/health');
+    const root = fixture.nativeElement as HTMLElement;
+    const button = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Log out');
+    button?.click();
+    http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+    // The login route's guard asks the API where things stand.
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/login');
+    expect(TestBed.inject(AuthService).loggedIn()).toBe(false);
+    expect(root.querySelector('nav')).toBeNull();
   });
 });
