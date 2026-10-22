@@ -1,0 +1,138 @@
+"""connect() applies backend/migrations/NNN_*.sql after schema.sql (version 1), in order, once each."""
+
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from app.repo.db import MIGRATIONS, SCHEMA, connect
+from tests.repo.conftest import add_account, count
+
+
+def version(conn: sqlite3.Connection) -> int:
+    return conn.execute("PRAGMA user_version").fetchone()[0]
+
+
+def write(folder: Path, name: str, sql: str) -> None:
+    folder.mkdir(exist_ok=True)
+    (folder / name).write_text(sql, encoding="utf-8")
+
+
+def shape(conn: sqlite3.Connection) -> set[tuple[str, str]]:
+    rows = conn.execute("SELECT name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").fetchall()
+    return {(n, " ".join(s.split())) for n, s in rows}
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    return tmp_path / "migrations"
+
+
+def test_the_real_migrations_folder_exists_and_is_empty_of_gaps() -> None:
+    assert MIGRATIONS.is_dir()
+    numbers = sorted(int(p.name[:3]) for p in MIGRATIONS.glob("*.sql"))
+    assert numbers == list(range(2, 2 + len(numbers)))
+
+
+def test_applied_once_and_in_order(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_first.sql", "CREATE TABLE step (n INTEGER); INSERT INTO step VALUES (2);")
+    write(folder, "003_second.sql", "INSERT INTO step VALUES (3);")
+    path = str(tmp_path / "m.db")
+    conn = connect(path, migrations_dir=folder)
+    assert version(conn) == 3
+    assert [r[0] for r in conn.execute("SELECT n FROM step ORDER BY rowid")] == [2, 3]
+    conn.close()
+
+    conn = connect(path, migrations_dir=folder)  # reopening applies nothing again
+    assert [r[0] for r in conn.execute("SELECT n FROM step ORDER BY rowid")] == [2, 3]
+    conn.close()
+
+
+def test_a_database_at_an_older_version_gets_only_the_newer_ones(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_first.sql", "CREATE TABLE step (n INTEGER); INSERT INTO step VALUES (2);")
+    path = str(tmp_path / "old.db")
+    connect(path, migrations_dir=folder).close()
+    write(folder, "003_second.sql", "INSERT INTO step VALUES (3);")
+    conn = connect(path, migrations_dir=folder)
+    assert version(conn) == 3
+    assert [r[0] for r in conn.execute("SELECT n FROM step ORDER BY rowid")] == [2, 3]
+    conn.close()
+
+
+def test_a_failing_migration_rolls_back_and_keeps_the_version(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_ok.sql", "CREATE TABLE step (n INTEGER);")
+    path = str(tmp_path / "f.db")
+    connect(path, migrations_dir=folder).close()
+    write(folder, "003_bad.sql", "INSERT INTO step VALUES (3); INSERT INTO no_such_table VALUES (1);")
+    with pytest.raises(sqlite3.OperationalError, match="no_such_table"):
+        connect(path, migrations_dir=folder)
+    raw = sqlite3.connect(path)
+    assert version(raw) == 2
+    assert raw.execute("SELECT count(*) FROM step").fetchone()[0] == 0  # the first statement was undone
+    raw.close()
+
+
+def test_a_failing_migration_leaves_earlier_ones_applied(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_ok.sql", "CREATE TABLE step (n INTEGER);")
+    write(folder, "003_bad.sql", "SELECT * FROM no_such_table;")
+    path = str(tmp_path / "p.db")
+    with pytest.raises(sqlite3.OperationalError):
+        connect(path, migrations_dir=folder)
+    raw = sqlite3.connect(path)
+    assert version(raw) == 2
+    raw.close()
+
+
+@pytest.mark.parametrize("names", [["003_skips_two.sql"], ["002_a.sql", "004_c.sql"], ["002_a.sql", "002_b.sql"]])
+def test_a_gap_or_duplicate_is_refused_before_the_database_is_touched(
+    tmp_path: Path, folder: Path, names: list[str]
+) -> None:
+    for n in names:
+        write(folder, n, "SELECT 1;")
+    path = tmp_path / "g.db"
+    with pytest.raises(RuntimeError, match="numbers"):
+        connect(str(path), migrations_dir=folder)
+    assert not path.exists() or path.stat().st_size == 0
+
+
+def test_a_misnamed_file_is_refused_not_skipped(tmp_path: Path, folder: Path) -> None:
+    write(folder, "2_short.sql", "SELECT 1;")
+    with pytest.raises(RuntimeError, match="NNN_name.sql"):
+        connect(str(tmp_path / "n.db"), migrations_dir=folder)
+
+
+def test_a_database_newer_than_the_migrations_is_refused(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_ok.sql", "CREATE TABLE step (n INTEGER);")
+    path = str(tmp_path / "newer.db")
+    connect(path, migrations_dir=folder).close()
+    folder.joinpath("002_ok.sql").unlink()
+    with pytest.raises(RuntimeError, match="newer"):
+        connect(path, migrations_dir=folder)
+
+
+def test_data_survives_a_migration(tmp_path: Path, folder: Path) -> None:
+    path = str(tmp_path / "d.db")
+    conn = connect(path, migrations_dir=folder)  # folder does not exist yet: no migrations
+    add_account(conn)
+    conn.close()
+    write(folder, "002_col.sql", "ALTER TABLE account ADD COLUMN note TEXT;")
+    conn = connect(path, migrations_dir=folder)
+    assert count(conn, "account") == 1
+    assert conn.execute("SELECT note FROM account").fetchone() == (None,)
+    conn.close()
+
+
+def test_a_fresh_database_equals_schema_plus_all_migrations(tmp_path: Path, folder: Path) -> None:
+    sql2 = "ALTER TABLE account ADD COLUMN note TEXT;"
+    sql3 = "CREATE TABLE extra (id INTEGER PRIMARY KEY, label TEXT NOT NULL);"
+    write(folder, "002_note.sql", sql2)
+    write(folder, "003_extra.sql", sql3)
+    fresh = connect(str(tmp_path / "fresh.db"), migrations_dir=folder)
+
+    by_hand = sqlite3.connect(tmp_path / "hand.db")
+    by_hand.executescript(SCHEMA.read_text(encoding="utf-8"))
+    by_hand.executescript(sql2 + sql3)
+    assert shape(fresh) == shape(by_hand)
+    assert version(fresh) == 3
+    fresh.close()
+    by_hand.close()

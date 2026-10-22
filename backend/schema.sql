@@ -75,12 +75,23 @@ CREATE TABLE IF NOT EXISTS "import" (
     footer_closing_paise  INTEGER CHECK (footer_closing_paise IS NULL OR typeof(footer_closing_paise) = 'integer'),
     footer_dr_count       INTEGER CHECK (footer_dr_count IS NULL OR (typeof(footer_dr_count) = 'integer' AND footer_dr_count >= 0)),
     footer_cr_count       INTEGER CHECK (footer_cr_count IS NULL OR (typeof(footer_cr_count) = 'integer' AND footer_cr_count >= 0)),
+    -- the stored original file (uploads/<file_hash>): its size, and when the user deleted it (rows stay)
+    file_size             INTEGER CHECK (file_size IS NULL OR (typeof(file_size) = 'integer' AND file_size >= 0)),
+    file_deleted_at       TEXT CHECK (file_deleted_at IS NULL OR file_deleted_at LIKE '____-__-__T__:__:__%'),
+    -- statement period: the printed one, else first and last row date; NULL for both when unknown
+    period_from           TEXT CHECK (period_from IS NULL OR (period_from LIKE '____-__-__' AND length(period_from) = 10)),
+    period_to             TEXT CHECK (period_to IS NULL OR (period_to LIKE '____-__-__' AND length(period_to) = 10)),
+    -- the user chose "Import anyway" on a failed balance check
+    breaks_accepted       INTEGER NOT NULL DEFAULT 0 CHECK (typeof(breaks_accepted) = 'integer' AND breaks_accepted IN (0, 1)),
     status                TEXT NOT NULL CHECK (status IN ('active', 'undone')),
     created_at            TEXT NOT NULL CHECK (created_at LIKE '____-__-__T__:__:__%'),
     undone_at             TEXT CHECK (undone_at IS NULL OR undone_at LIKE '____-__-__T__:__:__%'),
     CHECK ((status = 'active' AND undone_at IS NULL) OR (status = 'undone' AND undone_at IS NOT NULL)),
     CHECK (balance_check <> 'pass' OR balance_breaks = 0),
-    CHECK (balance_check <> 'fail' OR balance_breaks > 0)
+    CHECK (balance_check <> 'fail' OR balance_breaks > 0),
+    CHECK ((period_from IS NULL) = (period_to IS NULL)),
+    CHECK (period_from IS NULL OR period_from <= period_to),
+    CHECK (breaks_accepted = 0 OR balance_check = 'fail')
 );
 CREATE INDEX IF NOT EXISTS import_file_hash ON "import" (file_hash);
 
@@ -97,6 +108,10 @@ CREATE TABLE IF NOT EXISTS "transaction" (
     ref_no           TEXT,
     channel          TEXT,  -- UPI, IMPS, NEFT, NACH, ATM, CDM, ...; set by the categoriser
     party_id         INTEGER REFERENCES party (id) ON DELETE SET NULL,  -- counterparty or merchant
+    -- row flags from checks.row_flags (balance-break, long-narration, header-text), comma-separated, no
+    -- spaces; NULL when none. The repo layer checks the names; this only refuses an empty or ragged list.
+    flags            TEXT CHECK (flags IS NULL OR (flags <> '' AND flags NOT LIKE '% %' AND flags NOT LIKE ',%'
+                                                   AND flags NOT LIKE '%,' AND flags NOT LIKE '%,,%')),
     category_key     TEXT,  -- a key in categories.yaml
     category_source  TEXT NOT NULL CHECK (category_source IN ('none', 'rule', 'manual')),  -- re-categorising never touches 'manual'
     -- dedupe.dedupe_key(): sha1 of date, debit, credit, balance (narration only without a balance)

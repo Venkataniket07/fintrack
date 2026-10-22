@@ -1,5 +1,6 @@
 """The one place a database connection is opened."""
 
+import re
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -7,7 +8,9 @@ from pathlib import Path
 from app import config
 
 SCHEMA = Path(__file__).resolve().parents[2] / "schema.sql"
-SCHEMA_VERSION = 1  # the PRAGMA user_version that schema.sql sets
+MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
+SCHEMA_VERSION = 1  # the PRAGMA user_version that schema.sql sets; migrations take it higher
+_MIGRATION_NAME = re.compile(r"(\d{3})_[a-z0-9_]+\.sql")
 _SQLITE = "sqlite:///"
 
 Connection = sqlite3.Connection  # for type hints above the repo layer, which never imports sqlite3
@@ -44,24 +47,60 @@ def clean_name(name: str) -> str:
     return name
 
 
-def connect(url: str | None = None) -> sqlite3.Connection:
-    """Open the database, building it from schema.sql when it is new.
+def migrations(folder: Path) -> list[tuple[int, Path]]:
+    """The `NNN_name.sql` files in `folder`, numbered 002, 003, ... with no gap or repeat.
+
+    A misnamed file would otherwise never run, so it is refused rather than skipped.
+    """
+    found: list[tuple[int, Path]] = []
+    for path in sorted(folder.glob("*.sql")) if folder.is_dir() else []:
+        m = _MIGRATION_NAME.fullmatch(path.name)
+        if m is None:
+            raise RuntimeError(f"migration {path.name} must be named NNN_name.sql (lowercase)")
+        found.append((int(m.group(1)), path))
+    if [n for n, _ in found] != list(range(SCHEMA_VERSION + 1, SCHEMA_VERSION + 1 + len(found))):
+        raise RuntimeError(f"migration numbers must run {SCHEMA_VERSION + 1:03d}, {SCHEMA_VERSION + 2:03d}, ... "
+                           "without a gap or repeat")
+    return found
+
+
+def _migrate(conn: sqlite3.Connection, steps: list[tuple[int, Path]]) -> None:
+    """Apply each step above the database's version: one transaction per file, which also sets the
+    version, so a failure leaves that file entirely unapplied. Files hold no BEGIN or COMMIT."""
+    for number, path in steps:
+        if number <= conn.execute("PRAGMA user_version").fetchone()[0]:
+            continue
+        try:
+            body = path.read_text(encoding="utf-8")
+            conn.executescript("\n".join(["BEGIN;", body, f"PRAGMA user_version = {number};", "COMMIT;"]))
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+
+
+def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlite3.Connection:
+    """Open the database, building it from schema.sql when it is new, then applying any newer
+    migrations (backend/migrations/NNN_*.sql; `migrations_dir` is for tests).
 
     Autocommit (isolation_level=None): repo functions open their own BEGIN, so no write is left in
     an implicit transaction. A newer schema, or an unversioned database that already has tables
     (such as the old app's ref_test.db), is refused and left untouched.
     """
+    steps = migrations(MIGRATIONS if migrations_dir is None else migrations_dir)  # before any file is touched
+    latest = steps[-1][0] if steps else SCHEMA_VERSION
     conn = sqlite3.connect(db_path(url or config.DB_URL), isolation_level=None)
     try:
         conn.execute("PRAGMA foreign_keys = ON")
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version > SCHEMA_VERSION:
-            raise RuntimeError(f"database schema {version} is newer than this app ({SCHEMA_VERSION})")
+        if version > latest:
+            raise RuntimeError(f"database schema {version} is newer than this app ({latest})")
         if version == 0 and conn.execute("SELECT count(*) FROM sqlite_master").fetchone()[0]:
             raise RuntimeError("not a FinTrack v2 database: it has tables but no schema version")
         conn.execute("PRAGMA journal_mode = WAL")
         if version == 0:
             conn.executescript(SCHEMA.read_text(encoding="utf-8"))  # one transaction, see schema.sql
+        _migrate(conn, steps)
     except BaseException:
         conn.close()
         raise
