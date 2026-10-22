@@ -19,3 +19,11 @@ SESSION_MAX_SECONDS = 12 * 60 * 60
 LOGIN_FAILURES_BEFORE_WAIT = 5
 LOGIN_WAIT_FIRST_SECONDS = 30  # doubles with each further failure
 LOGIN_WAIT_MAX_SECONDS = 15 * 60
+
+# Import limits (plan/limits-and-risks.md). Read at call time, so tests can lower them.
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+MAX_PDF_PAGES = 500
+MAX_IMPORT_ROWS = 50_000
+PREVIEW_MAX_HELD = 20
+PREVIEW_MAX_HELD_BYTES = 100 * 1024 * 1024  # the held files together; a preview holds its original file
+PREVIEW_TTL_SECONDS = 15 * 60

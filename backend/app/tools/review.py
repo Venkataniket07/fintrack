@@ -120,15 +120,7 @@ def render(name, df, bank, pages):
 
 def golden_rows(df):
     """Exact rows for a golden file: integer paise, plus narration and reference."""
-    out = []
-    for r in df.itertuples():
-        if "balance_paise" in df:
-            dr, cr, bal = r.debit_paise, r.credit_paise, r.balance_paise
-        else:  # a ruled-table PDF or an unknown bank: rupee floats
-            dr, cr, bal = (x if pd.isna(x) else round(x * 100) for x in (r.debit, r.credit, r.balance))
-        out.append({"txn_date": r.txn_date, "description": r.description, "ref_no": None if pd.isna(r.ref_no) else r.ref_no,
-                    "debit_paise": int(dr), "credit_paise": int(cr), "balance_paise": None if pd.isna(bal) else int(bal)})
-    return out
+    return parsers.paise_rows(df)
 
 
 def golden(name, bank, df, password):

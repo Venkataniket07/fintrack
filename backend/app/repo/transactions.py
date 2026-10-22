@@ -141,6 +141,36 @@ def _insert_import_row(conn: sqlite3.Connection, imp: NewImport, now: str) -> in
     return cur.lastrowid
 
 
+@dataclass(frozen=True)
+class ImportRef:
+    id: int
+    account_id: int
+    created_at: str  # ISO 8601 UTC
+
+
+_CHUNK = 500  # keys per query, well under SQLite's variable limit
+
+
+def count_existing(conn: sqlite3.Connection, account_id: int, rows: Sequence[NewTxn]) -> int:
+    """How many of `rows` (oldest first) the account already has: what an import of them would skip."""
+    keys = _keys(account_id, rows)
+    found = 0
+    for i in range(0, len(keys), _CHUNK):
+        part = keys[i:i + _CHUNK]
+        marks = ", ".join("?" * len(part))
+        found += conn.execute(
+            f'SELECT count(*) FROM "transaction" WHERE account_id = ? AND dedupe_key IN ({marks})',
+            (account_id, *part)).fetchone()[0]
+    return found
+
+
+def active_imports_with_hash(conn: sqlite3.Connection, file_hash: str) -> list[ImportRef]:
+    """Imports of exactly this file that have not been undone, newest first."""
+    return [ImportRef(*r) for r in conn.execute(
+        'SELECT id, account_id, created_at FROM "import" WHERE file_hash = ? AND status = \'active\''
+        " ORDER BY created_at DESC, id DESC", (file_hash,))]
+
+
 def list_transactions(conn: sqlite3.Connection, account_id: int | None = None) -> list[Transaction]:
     """One account's rows, or every row when `account_id` is None."""
     if account_id is None:

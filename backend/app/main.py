@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import config
-from app.api import accounts, auth, categories
+from app.api import accounts, auth, categories, imports
 from app.api.deps import require_session
 from app.categorize import active_categories
 from app.repo.db import connect
@@ -27,6 +27,7 @@ _guarded = [Depends(require_session)]  # every router but auth; a test walks the
 app.include_router(auth.router)
 app.include_router(accounts.router, dependencies=_guarded)
 app.include_router(categories.router, dependencies=_guarded)
+app.include_router(imports.router, dependencies=_guarded)
 
 
 @app.exception_handler(RequestValidationError)

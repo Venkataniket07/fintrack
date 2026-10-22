@@ -39,6 +39,13 @@ class PasswordRequired(Exception):
     pass
 
 
+class TooManyPages(ValueError):
+    def __init__(self, pages: int, limit: int) -> None:
+        super().__init__(f"PDF has {pages} pages; the limit is {limit}")
+        self.pages = pages
+        self.limit = limit
+
+
 def _clean_header(s):
     s = re.sub(r"\(.*?\)", "", str(s or "").lower())
     return re.sub(r"[^a-z0-9]", "", s)
@@ -172,10 +179,10 @@ def finalize(recs):
             r["credit" if side == "cr" else "debit"] = r["amt"]
         if r["balance"] is not None:
             prev = r["balance"]
-    df = pd.DataFrame(recs)[COLS]
+    df = pd.DataFrame(recs, columns=COLS)
     df["ref_no"] = df["ref_no"].astype(object).where(df["ref_no"].notna(), None)
     df = df[(df["debit"] > 0) | (df["credit"] > 0)].reset_index(drop=True)
-    df["description"] = df["description"].replace("", "UNKNOWN")
+    df.loc[df["description"] == "", "description"] = "UNKNOWN"
     return df
 
 
@@ -210,8 +217,9 @@ def parse_excel(data, name):
     return finalize(recs), detect_bank(head_text)
 
 
-def parse_pdf(data, password=None):
-    """Rows by column position (pdf_layout); the ruled-table reader only when no such rows exist."""
+def parse_pdf(data, password=None, max_pages=None):
+    """Rows by column position (pdf_layout); the ruled-table reader only when no such rows exist.
+    More than `max_pages` pages raises TooManyPages before any page is read."""
     import pdfplumber
     from pdfminer.pdfdocument import PDFPasswordIncorrect
     from pdfplumber.utils.exceptions import PdfminerException
@@ -226,6 +234,8 @@ def parse_pdf(data, password=None):
             raise PasswordRequired("PDF is password protected or password is wrong") from e
         raise
     with pdf:
+        if max_pages is not None and len(pdf.pages) > max_pages:
+            raise TooManyPages(len(pdf.pages), max_pages)
         pages = [[pdf_layout.Word(w["text"], w["x0"], w["x1"], w["top"], w["size"])
                   for w in p.extract_words(x_tolerance=1.5, y_tolerance=2, extra_attrs=["size"])]
                  for p in pdf.pages]
@@ -237,10 +247,23 @@ def parse_pdf(data, password=None):
     return (finalize(table_to_records(rows, continuation=True)) if rows else pd.DataFrame(columns=COLS)), bank
 
 
-def parse_file(name, data, password=None):
+def paise_rows(df):
+    """Exact rows for storage and golden files: integer paise, plus narration and reference."""
+    out = []
+    for r in df.itertuples():
+        if "balance_paise" in df:
+            dr, cr, bal = r.debit_paise, r.credit_paise, r.balance_paise
+        else:  # a ruled-table PDF or an unknown bank: rupee floats
+            dr, cr, bal = (x if pd.isna(x) else round(x * 100) for x in (r.debit, r.credit, r.balance))
+        out.append({"txn_date": r.txn_date, "description": r.description, "ref_no": None if pd.isna(r.ref_no) else r.ref_no,
+                    "debit_paise": int(dr), "credit_paise": int(cr), "balance_paise": None if pd.isna(bal) else int(bal)})
+    return out
+
+
+def parse_file(name, data, password=None, max_pages=None):
     low = name.lower()
     if low.endswith(".pdf"):
-        return parse_pdf(data, password)
+        return parse_pdf(data, password, max_pages)
     if low.endswith((".xlsx", ".xlsm", ".xls", ".csv")):
         return parse_excel(data, name)
     raise ValueError(f"Unsupported file type: {name}")
