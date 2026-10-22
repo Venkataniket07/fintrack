@@ -61,6 +61,45 @@ def mark_file_deleted(conn: sqlite3.Connection, file_hash: str) -> int:
 
 
 @dataclass(frozen=True)
+class UndoCounts:
+    rows_removed: int
+    rows_kept: int  # rows another import still carries
+    snapshots_removed: int
+    confirmed_links_removed: int
+    other_links_removed: int  # suggested and rejected
+
+
+# The rows only this import carries. A row another import also carries is not here, so it stays.
+_OWN = ("WITH own (id) AS (SELECT it.transaction_id FROM import_transaction it WHERE it.import_id = :i AND NOT EXISTS"
+        " (SELECT 1 FROM import_transaction o WHERE o.transaction_id = it.transaction_id AND o.import_id <> :i))")
+_ON_OWN = "(debit_txn_id IN (SELECT id FROM own) OR credit_txn_id IN (SELECT id FROM own))"
+
+
+def own_confirmed_links(conn: sqlite3.Connection, import_id: int) -> int:
+    """Confirmed transfer links that have a leg on a row only this import carries."""
+    return conn.execute(f"{_OWN} SELECT count(*) FROM transfer_link WHERE status = 'confirmed' AND {_ON_OWN}",
+                        {"i": import_id}).fetchone()[0]
+
+
+def undo_import(conn: sqlite3.Connection, import_id: int) -> UndoCounts:
+    """Remove what the import added and mark it undone. Run inside a transaction. The rows only this import
+    carries go, with every transfer link on them (the caller decides whether a confirmed one may); shared
+    rows stay. The statement snapshots go. The import record and its stored file stay."""
+    p = {"i": import_id}
+    own = [r[0] for r in conn.execute(f"{_OWN} SELECT id FROM own", p)]
+    total = conn.execute("SELECT count(*) FROM import_transaction WHERE import_id = ?", (import_id,)).fetchone()[0]
+    by_status = dict(conn.execute(f"{_OWN} SELECT status, count(*) FROM transfer_link WHERE {_ON_OWN} GROUP BY status", p))
+    ids = [(i, i) for i in own]
+    conn.executemany("DELETE FROM transfer_link WHERE debit_txn_id = ? OR credit_txn_id = ?", ids)
+    conn.executemany('DELETE FROM "transaction" WHERE id = ?', [(i,) for i in own])  # its import_transaction rows go too
+    conn.execute("DELETE FROM import_transaction WHERE import_id = ?", (import_id,))  # the shared ones
+    snaps = conn.execute("DELETE FROM account_snapshot WHERE import_id = ?", (import_id,)).rowcount
+    conn.execute('UPDATE "import" SET status = \'undone\', undone_at = ? WHERE id = ?', (utc_now(), import_id))
+    confirmed = by_status.get("confirmed", 0)
+    return UndoCounts(len(own), total - len(own), snaps, confirmed, sum(by_status.values()) - confirmed)
+
+
+@dataclass(frozen=True)
 class CoverageInput:
     import_id: int
     account_id: int

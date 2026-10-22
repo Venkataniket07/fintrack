@@ -139,6 +139,7 @@ class DepositChoice:
     proposal: NewAccount | None  # else a new one
     balance_paise: int  # the MOD balance printed in the header: a dated snapshot only
     balance_date: str
+    ambiguous: bool = False  # two or more deposits under the account: the balance covers all of them, so none gets it
 
 
 @dataclass(frozen=True)
@@ -429,6 +430,8 @@ def _deposit(conn: Connection, held_: Held, bank: str | None, choice: AccountCho
         found = [a for a in accounts.list_accounts(conn) if a.kind == "deposit" and a.parent_account_id == choice.account_id]
         if len(found) == 1:
             return DepositChoice(found[0].id, None, h.mod_balance_paise, h.mod_balance_date)
+        if len(found) > 1:
+            return DepositChoice(None, None, h.mod_balance_paise, h.mod_balance_date, ambiguous=True)
     return DepositChoice(None, propose("deposit", bank, None, choice.account_id, "MOD deposit"),
                          h.mod_balance_paise, h.mod_balance_date)
 

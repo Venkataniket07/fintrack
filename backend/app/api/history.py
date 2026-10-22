@@ -5,11 +5,14 @@ from fastapi.responses import FileResponse
 
 from app.api.deps import Conn
 from app.services import history as service
+from app.services import undo
 from app.services.history import AccountCoverage, FileDeleted, HistoryError, HistoryItem
+from app.services.undo import UndoResult
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
 
-_STATUS = {"import_not_found": 404, "file_not_stored": 410, "confirmation_required": 400}
+_STATUS = {"import_not_found": 404, "file_not_stored": 410, "confirmation_required": 400,
+           "already_undone": 409, "confirmed_links": 409}
 _MIME = {
     "pdf": "application/pdf",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -43,6 +46,17 @@ def download_file(import_id: int, conn: Conn) -> FileResponse:
         raise _http(e) from None
     return FileResponse(path, media_type=_MIME[record.file_type], filename=record.file_name,
                         content_disposition_type="attachment", headers={"X-Content-Type-Options": "nosniff"})
+
+
+@router.post("/{import_id}/undo", response_model=UndoResult)
+def undo_import(import_id: int, conn: Conn, unlink_transfers: Annotated[bool, Query()] = False) -> UndoResult:
+    """Undo an import: its rows (unless another import carries them) and snapshots are removed, the record
+    stays as undone and the stored file is kept. Refused while a removed row is in a confirmed transfer,
+    unless `unlink_transfers=true`, which removes those links too."""
+    try:
+        return undo.undo(conn, import_id, unlink_transfers)
+    except HistoryError as e:
+        raise _http(e) from None
 
 
 @router.delete("/{import_id}/file", response_model=FileDeleted)

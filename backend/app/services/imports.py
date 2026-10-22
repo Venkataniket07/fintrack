@@ -17,6 +17,8 @@ from app.services.preview import Held, PreviewError
 
 # Run after a commit, with the connection and the new import's id. The matcher (8.1) is the first entry.
 POST_IMPORT_HOOKS: list[Callable[[Connection, int], None]] = []
+# Run after an undo (services/undo.py), with the connection and the undone import's id. Also empty until 8.1.
+POST_UNDO_HOOKS: list[Callable[[Connection, int], None]] = []
 
 _DEPOSIT_PARENTS = ("savings", "current")  # what a MOD deposit can be swept from
 
@@ -117,11 +119,14 @@ def _new_import(h: Held, account_id: int, bank: str, source: str, confidence: in
 
 def _deposit(conn: Connection, account: Account, bank: str, header: Header, import_id: int) -> tuple[int | None, bool]:
     """The SBI MOD deposit under `account` and its dated balance. (id, created); (None, False) when the
-    statement prints no MOD balance or the account cannot have a deposit."""
+    statement prints no MOD balance, the account cannot have a deposit, or it has several (the printed
+    balance covers all of them, so it is recorded on none)."""
     if header.mod_balance_paise is None or header.mod_balance_date is None or account.kind not in _DEPOSIT_PARENTS:
         return None, False
     found = [a for a in accounts.list_accounts(conn) if a.kind == "deposit" and a.parent_account_id == account.id]
-    created = len(found) != 1
+    if len(found) > 1:
+        return None, False
+    created = not found
     if created:
         p = preview.propose("deposit", bank, None, account.id, "MOD deposit")
         deposit = accounts.create_account(conn, parties.get_self_party(conn).id, "deposit", p.name, bank, None, account.id)

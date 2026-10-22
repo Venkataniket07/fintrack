@@ -237,6 +237,15 @@ def test_a_missing_month_is_reported_as_a_gap(client: TestClient, db: sqlite3.Co
     assert c["jumps"] == []
 
 
+def test_a_quiet_stretch_with_equal_balances_is_not_a_gap(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = savings(db)
+    stmt(db, acc, "a", "2026-07-01", "2026-07-31", [tx("2026-07-05", 100, 900)])
+    stmt(db, acc, "b", "2026-09-01", "2026-09-30", [tx("2026-09-05", 100, 800)])  # opens at 900: nothing moved in August
+    [c] = client.get("/api/imports/coverage").json()
+    assert c["gaps"] == [] and c["jumps"] == []
+    assert [(r["period_from"], r["period_to"]) for r in c["ranges"]] == [("2026-07-01", "2026-09-30")]
+
+
 def test_a_balance_that_does_not_carry_over_is_reported(client: TestClient, db: sqlite3.Connection) -> None:
     acc = savings(db)
     first = stmt(db, acc, "a", "2026-07-01", "2026-07-31", [tx("2026-07-05", 100, 900)])

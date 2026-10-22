@@ -370,6 +370,17 @@ def test_an_existing_deposit_is_reused(db: sqlite3.Connection, fx: dict[str, byt
     assert db.execute("SELECT count(*) FROM account_snapshot WHERE account_id = ?", (dep,)).fetchone()[0] == 1
 
 
+def test_several_deposits_get_no_new_deposit_and_no_snapshot(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    # the printed MOD balance covers all of an account's deposits, so it belongs to none of them
+    savings = make_account(db, bank="SBI", number="XXXXXXX0001")
+    for n in (1, 2):
+        make_account(db, bank="SBI", number=None, kind="deposit", name=f"SBI MOD {n}", parent=savings)
+    r = go(db, run(db, fx, "sbi_statement.xlsx").token, account_id=savings)
+    assert (r.deposit_account_id, r.deposit_created) == (None, False) and count(db, "account") == 3
+    assert db.execute("SELECT count(*) FROM account_snapshot WHERE source = 'statement_header'").fetchone()[0] == 0
+    assert r.rows_new > 0  # the rows are imported as usual
+
+
 def test_the_deposit_can_be_skipped(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     savings = make_account(db, bank="SBI", number="XXXXXXX0001")
     r = go(db, run(db, fx, "sbi_statement.xlsx").token, account_id=savings, skip_deposit=True)

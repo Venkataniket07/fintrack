@@ -88,16 +88,35 @@ def test_overlapping_statements_are_not_compared() -> None:
     assert c.jumps == ()
 
 
-def test_a_gap_says_whether_the_balances_still_match() -> None:
+def test_a_gap_says_whether_something_is_missing() -> None:
     def gap(closing: int | None, opening: int | None) -> bool | None:
         c = build([span(1, "2026-07-01", "2026-07-31", 0, closing), span(2, "2026-09-01", "2026-09-30", opening, 0)])
         assert len(c.gaps) == 1 and c.jumps == ()  # a gap is reported once, not also as a jump
         return c.gaps[0].balances_match
 
-    assert gap(5_000, 5_000) is True  # nothing moved: the gap holds no transactions
     assert gap(5_000, 6_000) is False  # something is missing
     assert gap(None, 6_000) is None
     assert gap(5_000, None) is None
+
+
+def test_dates_between_statements_with_equal_balances_are_not_a_gap() -> None:
+    # nothing moved across the dates: the account had no transactions there, so no statement is missing
+    c = build([span(1, "2026-07-01", "2026-07-31", 0, 5_000), span(2, "2026-09-01", "2026-09-30", 5_000, 0)])
+    assert c.gaps == () and c.jumps == ()
+    assert ranges(c) == [("2026-07-01", "2026-09-30")]
+
+
+def test_periods_inferred_from_the_rows_do_not_show_a_false_gap() -> None:
+    # first and last row dates, with the balances worked out from them: the edge days held no rows
+    c = build([span(1, "2026-07-03", "2026-07-29", 100, 5_000), span(2, "2026-08-02", "2026-08-30", 5_000, 7_000)])
+    assert c.gaps == () and ranges(c) == [("2026-07-03", "2026-08-30")]
+
+
+def test_a_real_gap_after_a_matched_one_is_still_reported() -> None:
+    c = build([span(1, "2026-01-01", "2026-01-31", 0, 100), span(2, "2026-02-05", "2026-02-28", 100, 200),
+               span(3, "2026-04-01", "2026-04-30", 999, 0)])
+    assert ranges(c) == [("2026-01-01", "2026-02-28"), ("2026-04-01", "2026-04-30")]
+    assert [(g.period_from, g.period_to, g.balances_match) for g in c.gaps] == [("2026-03-01", "2026-03-31", False)]
 
 
 def test_the_balance_seam_is_taken_from_the_statement_that_ends_last() -> None:

@@ -339,6 +339,15 @@ def test_an_existing_deposit_under_that_account_is_reused(db: sqlite3.Connection
     assert d is not None and (d.account_id, d.proposal) == (dep, None)
 
 
+def test_several_deposits_under_that_account_are_not_guessed(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    savings = make_account(db, bank="SBI", number="XXXXXXX0001")
+    for n in (1, 2):
+        make_account(db, bank="SBI", number=None, kind="deposit", name=f"SBI MOD {n}", parent=savings)
+    d = run(db, fx, "sbi_statement.xlsx").deposit
+    assert d is not None and (d.account_id, d.proposal, d.ambiguous) == (None, None, True)
+    assert (d.balance_paise, d.balance_date) == (32_000_000, "2026-10-21")  # the printed balance is still shown
+
+
 def test_a_statement_without_a_mod_balance_has_no_deposit(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     assert run(db, fx, "hdfc_statement.xlsx").deposit is None
 
