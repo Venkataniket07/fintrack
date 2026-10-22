@@ -3,6 +3,7 @@
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from app.dedupe import dedupe_key
 from app.repo.db import require_paise, transaction, utc_now
@@ -69,10 +70,16 @@ class Transaction:
     party_id: int | None
     category_key: str | None
     category_source: str  # none | rule | manual
+    flags: tuple[str, ...] = ()  # from ROW_FLAGS
 
 
 _TXN = ("id, account_id, txn_date, direction, amount_paise, balance_paise, narration, ref_no, channel, party_id,"
-        " category_key, category_source")
+        " category_key, category_source, flags")
+
+
+def _txn(r: tuple[Any, ...]) -> Transaction:
+    """A `_TXN` row; the last column is the stored comma-separated flags."""
+    return Transaction(*r[:-1], flags=tuple(r[-1].split(",")) if r[-1] else ())
 
 
 def _keys(account_id: int, rows: Sequence[NewTxn]) -> list[str]:
@@ -188,7 +195,96 @@ def list_transactions(conn: sqlite3.Connection, account_id: int | None = None) -
     else:
         rows = conn.execute(f'SELECT {_TXN} FROM "transaction" WHERE account_id = ? ORDER BY txn_date, id',
                             (account_id,))
-    return [Transaction(*r) for r in rows]
+    return [_txn(r) for r in rows]
+
+
+@dataclass(frozen=True)
+class TxnFilter:
+    account_id: int | None = None
+    date_from: str | None = None  # ISO, inclusive
+    date_to: str | None = None
+    category_key: str | None = None
+    uncategorised: bool | None = None  # True: no category yet; False: has one
+    flagged: bool | None = None  # on the stored row flags
+
+
+def _where(f: TxnFilter) -> tuple[str, list[object]]:
+    """Fixed SQL fragments only; every value is a bound parameter."""
+    terms: list[str] = []
+    params: list[object] = []
+    if f.account_id is not None:
+        terms.append("account_id = ?")
+        params.append(f.account_id)
+    if f.date_from is not None:
+        terms.append("txn_date >= ?")
+        params.append(f.date_from)
+    if f.date_to is not None:
+        terms.append("txn_date <= ?")
+        params.append(f.date_to)
+    if f.category_key is not None:
+        terms.append("category_key = ?")
+        params.append(f.category_key)
+    if f.uncategorised is not None:
+        terms.append("category_source = 'none'" if f.uncategorised else "category_source <> 'none'")
+    if f.flagged is not None:
+        terms.append("flags IS NOT NULL" if f.flagged else "flags IS NULL")
+    return (" WHERE " + " AND ".join(terms)) if terms else "", params
+
+
+def query_transactions(conn: sqlite3.Connection, f: TxnFilter, limit: int, offset: int) -> tuple[list[Transaction], int]:
+    """One page of the rows matching `f`, newest first, and how many rows match in all."""
+    where, params = _where(f)
+    total = conn.execute(f'SELECT count(*) FROM "transaction"{where}', params).fetchone()[0]
+    rows = conn.execute(f'SELECT {_TXN} FROM "transaction"{where} ORDER BY txn_date DESC, id DESC LIMIT ? OFFSET ?',
+                        (*params, limit, offset))
+    return [_txn(r) for r in rows], total
+
+
+def get_transaction(conn: sqlite3.Connection, txn_id: int) -> Transaction | None:
+    r = conn.execute(f'SELECT {_TXN} FROM "transaction" WHERE id = ?', (txn_id,)).fetchone()
+    return None if r is None else _txn(r)
+
+
+def set_manual_category(conn: sqlite3.Connection, txn_id: int, category_key: str) -> bool:
+    """The user's choice for one row, replacing a rule result or an earlier choice. False when no such row."""
+    with transaction(conn):
+        return conn.execute('UPDATE "transaction" SET category_key = ?, category_source = \'manual\' WHERE id = ?',
+                            (category_key, txn_id)).rowcount == 1
+
+
+class StaleRows(Exception):
+    """Some rows to categorise were gone or had been categorised by hand meanwhile."""
+
+
+def set_manual_category_many(conn: sqlite3.Connection, txn_ids: Sequence[int], category_key: str) -> int:
+    """The user's choice for several rows, all or nothing. A row already categorised by hand is never
+    changed: if any of `txn_ids` is one (or gone), nothing is written and StaleRows is raised."""
+    ids = sorted(set(txn_ids))
+    changed = 0
+    with transaction(conn):
+        for i in range(0, len(ids), _CHUNK):
+            part = ids[i:i + _CHUNK]
+            marks = ", ".join("?" * len(part))
+            changed += conn.execute(
+                f'UPDATE "transaction" SET category_key = ?, category_source = \'manual\''
+                f" WHERE category_source <> 'manual' AND id IN ({marks})", (category_key, *part)).rowcount
+        if changed != len(ids):
+            raise StaleRows(f"{len(ids) - changed} of {len(ids)} rows could not be changed")
+    return changed
+
+
+def _like(text: str) -> str:
+    """`text` as a literal inside a LIKE pattern (ESCAPE '\\')."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def narration_contains(conn: sqlite3.Connection, text: str) -> list[Transaction]:
+    """Rows not categorised by hand whose narration contains `text`, any case, newest first. A coarse
+    filter: the caller checks each row's parsed narration."""
+    rows = conn.execute(
+        f'SELECT {_TXN} FROM "transaction" WHERE category_source <> \'manual\''
+        " AND upper(narration) LIKE ? ESCAPE '\\' ORDER BY txn_date DESC, id DESC", (f"%{_like(text.upper())}%",))
+    return [_txn(r) for r in rows]
 
 
 @dataclass(frozen=True)

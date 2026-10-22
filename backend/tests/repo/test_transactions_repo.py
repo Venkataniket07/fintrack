@@ -180,3 +180,65 @@ def test_list_transactions_is_per_account_in_date_order(db: sqlite3.Connection) 
     transactions.insert_import(db, imp(one), STATEMENT)
     assert transactions.list_transactions(db, two) == []
     assert [t.txn_date for t in transactions.list_transactions(db, one)] == ["2026-01-05", "2026-01-06", "2026-01-07"]
+
+
+# --- reading and categorising by hand (tasks 7.1, 7.2) ---
+
+def stored_ids(db: sqlite3.Connection, a: int) -> list[int]:
+    return [t.id for t in transactions.list_transactions(db, a)]
+
+
+def test_flags_are_read_back_as_a_tuple(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [
+        replace(row("2026-01-05"), flags=("balance-break", "header-text")),
+        row("2026-01-06", narration="UPI-TEST SHOP TWO"),
+    ])
+    got = transactions.list_transactions(db, a)
+    assert [t.flags for t in got] == [("balance-break", "header-text"), ()]
+
+
+def test_query_pages_newest_first_and_counts_the_filtered_set(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [row(f"2026-01-0{d}", narration=f"UPI-TEST ROW {d}") for d in range(1, 6)])
+    oldest_first = stored_ids(db, a)
+    page, total = transactions.query_transactions(db, transactions.TxnFilter(), 2, 1)
+    assert ([t.id for t in page], total) == (oldest_first[::-1][1:3], 5)
+    page, total = transactions.query_transactions(db, transactions.TxnFilter(date_from="2026-01-04"), 10, 0)
+    assert ([t.id for t in page], total) == (oldest_first[::-1][:2], 2)
+
+
+def test_set_manual_category_many_writes_all_or_nothing(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [row(f"2026-01-0{d}", narration=f"UPI-TEST ROW {d}") for d in range(1, 4)])
+    one, two, three = stored_ids(db, a)
+    db.execute("UPDATE \"transaction\" SET category_key = 'food', category_source = 'manual' WHERE id = ?", (three,))
+
+    with pytest.raises(transactions.StaleRows):
+        transactions.set_manual_category_many(db, [one, two, three], "shopping")  # three is the user's own choice
+    got = {t.id: (t.category_key, t.category_source) for t in transactions.list_transactions(db, a)}
+    assert got == {one: (None, "none"), two: (None, "none"), three: ("food", "manual")}
+
+    assert transactions.set_manual_category_many(db, [one, two], "shopping") == 2
+    got = {t.id: (t.category_key, t.category_source) for t in transactions.list_transactions(db, a)}
+    assert got == {one: ("shopping", "manual"), two: ("shopping", "manual"), three: ("food", "manual")}
+
+
+def test_set_manual_category_many_refuses_a_missing_row(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [row()])
+    (only,) = stored_ids(db, a)
+    with pytest.raises(transactions.StaleRows):
+        transactions.set_manual_category_many(db, [only, only + 100], "shopping")
+    assert transactions.list_transactions(db, a)[0].category_source == "none"
+
+
+def test_narration_contains_skips_manual_rows_and_treats_like_characters_literally(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [
+        row("2026-01-05", narration="UPI-A_B@YBL-X"), row("2026-01-06", narration="UPI-AXB@YBL-X"),
+        row("2026-01-07", narration="UPI-A_B@YBL-Y"),
+    ])
+    first, _, third = stored_ids(db, a)
+    transactions.set_manual_category(db, third, "food")
+    assert [t.id for t in transactions.narration_contains(db, "a_b@ybl")] == [first]
