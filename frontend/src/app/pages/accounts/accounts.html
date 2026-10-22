@@ -1,0 +1,110 @@
+<header class="head">
+  <h1>Accounts</h1>
+  <p class="lede">
+    Each balance is the last figure a statement or you recorded, with its date. FinTrack does not
+    work a balance out for you.
+  </p>
+</header>
+
+<p class="notice" aria-live="polite">{{ svc.notice() }}</p>
+
+@switch (svc.state()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading accounts…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p>Could not load accounts. Check that the local API is running, then try again.</p>
+      <button type="button" (click)="svc.load()">Retry</button>
+    </div>
+  }
+  @default {
+    @if (svc.accounts().length === 0) {
+      <div class="state">
+        <p>No accounts yet.</p>
+        <p>An account is added when you import its first statement.</p>
+        <a routerLink="/imports">Go to Import</a>
+      </div>
+    } @else {
+      @if (svc.pendingNames().length) {
+        <section class="suggestions" aria-labelledby="own-name">
+          <h2 id="own-name">Is this your name?</h2>
+          @for (a of svc.pendingNames(); track a.id) {
+            <div class="suggestion">
+              <p [id]="'suggestion-' + a.id">
+                The statement for <strong>{{ a.name }}</strong> is in the name
+                <strong>{{ a.holder_name }}</strong
+                >. If that is you, FinTrack can suggest transfers between your accounts from it.
+                Nothing is linked without your say-so.
+              </p>
+              <div class="actions">
+                <button
+                  type="button"
+                  class="primary"
+                  [disabled]="svc.busyId() === a.id"
+                  [attr.aria-describedby]="'suggestion-' + a.id"
+                  (click)="svc.confirmOwnName(a.id)"
+                >
+                  Yes, that’s me
+                </button>
+                <button
+                  type="button"
+                  [disabled]="svc.busyId() === a.id"
+                  [attr.aria-describedby]="'suggestion-' + a.id"
+                  (click)="svc.rejectOwnName(a.id)"
+                >
+                  No, not me
+                </button>
+              </div>
+              @if (svc.actionError()?.id === a.id) {
+                <p class="error" role="alert">{{ svc.actionError()?.message }}</p>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <table class="accounts">
+        <caption class="sr-only">
+          Accounts and their last recorded balance
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Account</th>
+            <th scope="col">Type</th>
+            <th scope="col" class="num">Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of svc.accounts(); track a.id) {
+            <tr>
+              <th scope="row">
+                <span class="name">{{ a.name }}</span>
+                @if (detail(a)) {
+                  <span class="sub">{{ detail(a) }}</span>
+                }
+              </th>
+              <td>{{ kind(a) }}</td>
+              <td class="num">
+                @if (a.snapshot; as s) {
+                  <span class="balance"
+                    ><app-money [paise]="abs(s.balance_paise)" />@if (s.balance_paise < 0) {
+                      Dr
+                    }</span
+                  >
+                  <span class="sub">as of {{ s.snapshot_date | isoDate }}, {{ source(s.source) }}</span>
+                } @else {
+                  <span class="sub">No balance recorded</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  }
+}

@@ -17,7 +17,7 @@ export const routes: Routes = [
   { path: 'dashboard', title: 'Dashboard', loadComponent: () => import('./pages/dashboard').then((m) => m.Dashboard) },
   { path: 'transactions', title: 'Transactions', loadComponent: () => import('./pages/transactions').then((m) => m.Transactions) },
   { path: 'people', title: 'People & payees', loadComponent: () => import('./pages/people').then((m) => m.People) },
-  { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/accounts').then((m) => m.Accounts) },
+  { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/accounts/accounts').then((m) => m.Accounts) },
   { path: 'transfers', title: 'Transfers', loadComponent: () => import('./pages/transfers').then((m) => m.Transfers) },
   { path: 'recurring', title: 'Recurring', loadComponent: () => import('./pages/recurring').then((m) => m.Recurring) },
   { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports').then((m) => m.Imports) },
