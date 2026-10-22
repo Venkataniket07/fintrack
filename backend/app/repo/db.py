@@ -21,6 +21,14 @@ def db_path(url: str) -> str:
     return url
 
 
+def clean_name(name: str) -> str:
+    """Trim a display name; blank is refused (the schema only rejects the empty string)."""
+    name = name.strip()
+    if not name:
+        raise ValueError("name must not be blank")
+    return name
+
+
 def connect(url: str | None = None) -> sqlite3.Connection:
     """Open the database, building it from schema.sql when it is new.
 
