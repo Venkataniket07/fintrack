@@ -1,0 +1,127 @@
+// Dark theme: warm graphite surfaces, one saffron accent, blue and coral for money in and out.
+// The hex values live only in this file; components use the variables.
+// Fonts are bundled from @fontsource (see angular.json): the app makes no network calls.
+@use '@angular/material' as mat;
+
+html {
+  height: 100%;
+  @include mat.theme(
+    (
+      color: (
+        theme-type: dark,
+        primary: mat.$yellow-palette,
+        tertiary: mat.$cyan-palette,
+      ),
+      typography: (
+        plain-family: ('IBM Plex Sans', system-ui, sans-serif),
+        brand-family: ('IBM Plex Sans', system-ui, sans-serif),
+        regular-weight: 400,
+        medium-weight: 500,
+        bold-weight: 600,
+      ),
+      density: 0,
+    )
+  );
+
+  // Surfaces, darkest to lightest.
+  --ft-sidebar: #0a0c0f;
+  --ft-ground: #0d0f12;
+  --ft-card: #15181d;
+  --ft-raised: #1b1f25;
+  --ft-selected: #1e2229;
+  --ft-border: #262b33;
+
+  // Text (contrast on the card surface: 14.8, 7.4, 5.5).
+  --ft-text: #eceae4;
+  --ft-text-2: #a3a7b0;
+  --ft-muted: #8a8f99;
+
+  // Meaning. Blue and coral are reserved for money in and out.
+  --ft-accent: #f2b84b;
+  --ft-on-accent: #1a1405;
+  --ft-income: #62c7e8;
+  --ft-expense: #ff8a6b;
+  --ft-healthy: #9bd18b;
+  --ft-transfer: #b79cf2;
+  --ft-neutral: var(--ft-text-2);
+
+  // Category ramp, kept apart from the income and expense colours.
+  --ft-cat-rent: #b79cf2;
+  --ft-cat-insurance: #9bd18b;
+  --ft-cat-groceries: #f2b84b;
+  --ft-cat-food: #f48fb1;
+  --ft-cat-shopping: #d8c49a;
+  --ft-cat-transport: #5db89e;
+  --ft-cat-other: #8a8f99;
+
+  --ft-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  // Material system colours follow the tokens above.
+  --mat-sys-background: var(--ft-ground);
+  --mat-sys-surface: var(--ft-ground);
+  --mat-sys-surface-dim: var(--ft-sidebar);
+  --mat-sys-surface-bright: var(--ft-raised);
+  --mat-sys-surface-container-lowest: var(--ft-sidebar);
+  --mat-sys-surface-container-low: var(--ft-ground);
+  --mat-sys-surface-container: var(--ft-card);
+  --mat-sys-surface-container-high: var(--ft-raised);
+  --mat-sys-surface-container-highest: var(--ft-selected);
+  --mat-sys-on-background: var(--ft-text);
+  --mat-sys-on-surface: var(--ft-text);
+  --mat-sys-on-surface-variant: var(--ft-text-2);
+  --mat-sys-outline: #6b717c; // 3.6:1 on the card, for form controls and buttons
+  --mat-sys-outline-variant: var(--ft-border);
+  --mat-sys-primary: var(--ft-accent);
+  --mat-sys-on-primary: var(--ft-on-accent);
+  --mat-sys-primary-container: #3a2c0a;
+  --mat-sys-on-primary-container: var(--ft-accent);
+  --mat-sys-secondary-container: var(--ft-selected);
+  --mat-sys-on-secondary-container: var(--ft-text);
+  --mat-sys-tertiary: var(--ft-income);
+  --mat-sys-on-tertiary: #04222b;
+  --mat-sys-error: var(--ft-expense);
+  --mat-sys-on-error: #2a0e06;
+}
+
+body {
+  color-scheme: dark;
+  background-color: var(--mat-sys-background);
+  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  margin: 0;
+  height: 100%;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+h1 {
+  font-size: 24px;
+  line-height: 32px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ft-accent);
+  outline-offset: 2px;
+}
+
+// Every amount: mono, tabular, never wrapped.
+.ft-mono {
+  font-family: var(--ft-font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

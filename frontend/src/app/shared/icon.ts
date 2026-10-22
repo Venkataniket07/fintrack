@@ -1,0 +1,47 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+
+// Inline stroke icons (24 px grid), so there is no icon font and no network request.
+const PATHS = {
+  dashboard: 'M4 4h7v9H4z M13 4h7v5h-7z M13 11h7v9h-7z M4 15h7v5H4z',
+  transactions: 'M4 6h16 M4 12h16 M4 18h10',
+  people:
+    'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20c0-3.3 2.9-6 6.5-6s6.5 2.7 6.5 6 M16 4.3a3.5 3.5 0 0 1 0 6.4 M18.5 14.4c1.9.8 3 2.7 3 5.6',
+  accounts: 'M3 10l9-6 9 6 M5 10v8 M9.5 10v8 M14.5 10v8 M19 10v8 M3 20h18',
+  transfers: 'M4 8h14l-3-3 M20 16H6l3 3',
+  recurring: 'M20 12a8 8 0 0 0-14-5.3L4 9 M4 4v5h5 M4 12a8 8 0 0 0 14 5.3L20 15 M20 20v-5h-5',
+  upload: 'M12 16V4 M7 9l5-5 5 5 M4 20h16',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+// Decorative: the label beside it carries the meaning.
+@Component({
+  selector: 'app-icon',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'aria-hidden': 'true' },
+  styles: `
+    :host {
+      display: inline-flex;
+      width: 20px;
+      height: 20px;
+    }
+    svg {
+      width: 100%;
+      height: 100%;
+    }
+  `,
+  template: `<svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path [attr.d]="path()" />
+  </svg>`,
+})
+export class Icon {
+  readonly name = input.required<IconName>();
+  protected readonly path = computed(() => PATHS[this.name()]);
+}

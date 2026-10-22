@@ -1,0 +1,34 @@
+import pytest
+
+from tests.fixtures import make
+from tests.fixtures import statements as s
+
+
+@pytest.fixture(scope="session")
+def fx():
+    """Synthetic statement files written once per run: name -> bytes."""
+    return make.files()
+
+
+def expected(rows):
+    """(iso date, debit, credit, balance) in rupees, the parts every layout must agree on."""
+    return [(r.d.isoformat(), r.dr / 100, r.cr / 100, r.bal / 100) for r in rows]
+
+
+def got(df):
+    return [(r.txn_date, r.debit, r.credit, r.balance) for r in df.itertuples()]
+
+
+@pytest.fixture
+def hdfc_rows():
+    return s.hdfc_rows()
+
+
+@pytest.fixture
+def indian_rows():
+    return s.indian_rows()
+
+
+@pytest.fixture
+def sbi_rows():
+    return s.sbi_rows()

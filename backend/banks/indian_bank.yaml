@@ -1,0 +1,16 @@
+# Indian Bank export (.xlsx). Key/value block, column header, data, a Total row. The balance is
+# text with a CR/DR suffix and three decimals ("171703.170 CR"). There is no reference column;
+# the UPI/IMPS reference is inside the description.
+name: Indian Bank
+detect: ['Indian Bank', 'IDIB0\w{6}']
+columns:
+  date: [Txn Date]
+  description: [Description]
+  ref: [Cheque No]
+  debit: [Debit Amount]
+  credit: [Credit Amount]
+  balance: [Balance]
+dates: ['%d/%m/%Y', '%Y-%m-%d']
+wrap: space
+pdf_wrap: none
+refs: ['/UPI/(\d{12})', '/IMPS/(\d{12})']

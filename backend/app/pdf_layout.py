@@ -1,0 +1,380 @@
+"""PDF statements read by column position, never by scanning a line for numbers.
+
+pdfplumber hands over every word with its x position. A transaction line starts with a date and ends
+with amount cells; between them sit the description and, on some banks, a reference and a value date.
+Column x positions are learned from the amount cells themselves (right-aligned, left-aligned or
+centred: whichever alignment gives the tightest columns), so a PDF with no header text still reads.
+The rightmost column is the balance, then credit, then debit. An amount that sits inside a narration
+is part of a text cell, so it can never become a column (F1).
+"""
+import math
+import re
+from dataclasses import dataclass
+from statistics import fmean, median
+
+from . import sheets
+from .money import MoneyError, to_paise
+from .parsers import CREDIT_HINT, DATE_PAT, detect_bank, parse_date
+
+LINE_TOL = 2.5        # words whose tops differ by less than this are on one line
+CLUSTER_GAP = 12.0    # amount cells closer than this share a column
+PRE_RATIO = 0.8       # a line this much closer to a row than the line pitch belongs to the row below it
+EDGE = 2.0           # slack when testing whether a wrapped line sits inside the description column
+AMOUNT = re.compile(r"-?\d[\d,]*\.\d+")
+FILLER = {"inr", "rs", "rs.", "₹", "cr", "dr", "cr.", "dr."}
+SUMMARY = re.compile(r"statement summary", re.I)
+OPENING = re.compile(r"opening bal\w*\D*?(\d[\d,]*\.\d{2})", re.I)
+ANCHORS = ("x1", "x0", "mid")
+
+
+@dataclass
+class Word:
+    text: str
+    x0: float
+    x1: float
+    top: float
+    size: float
+
+
+@dataclass
+class Line:
+    page: int
+    top: float
+    words: list[Word]
+
+    @property
+    def text(self) -> str:
+        return " ".join(w.text for w in self.words)
+
+
+@dataclass
+class Cell:
+    words: list[Word]
+    kind: str  # "date", "amount" or "text"
+    seg: int   # cells of one segment sit closer than a word space: a narration holding a date is one segment
+
+    @property
+    def x0(self) -> float:
+        return self.words[0].x0
+
+    @property
+    def x1(self) -> float:
+        return self.words[-1].x1
+
+    def anchor(self, name: str) -> float:
+        return {"x0": self.x0, "x1": self.x1, "mid": (self.x0 + self.x1) / 2}[name]
+
+    @property
+    def text(self) -> str:
+        return " ".join(w.text for w in self.words)
+
+
+@dataclass
+class Candidate:
+    """A line that starts with a date and ends with amount cells: one transaction."""
+    line: Line
+    iso: str
+    lead: list[Cell]     # between the date and the amounts: value date, description, reference
+    amounts: list[Cell]
+
+
+@dataclass
+class Row:
+    cand: Candidate
+    debit: int
+    credit: int
+    balance: int
+    chunks: list[str]
+    ref: str | None
+    amount: int = 0      # set when the side must come from the balance movement
+    lead_text: str = ""  # a first line printed above the date line
+
+
+# ---------------- lines and cells ----------------
+def lines_of(page: int, words: list[Word]) -> list[Line]:
+    out: list[Line] = []
+    for w in sorted(words, key=lambda w: (w.top, w.x0)):
+        if out and abs(w.top - out[-1].top) <= LINE_TOL:
+            out[-1].words.append(w)
+        else:
+            out.append(Line(page, w.top, [w]))
+    for ln in out:
+        ln.words.sort(key=lambda w: w.x0)
+    return out
+
+
+def _is_date(text: str) -> bool:
+    return re.fullmatch(DATE_PAT, text) is not None and parse_date(text) is not None
+
+
+def split_date(words: list[Word]) -> tuple[str, int] | None:
+    """ISO date and the number of words it used: `01/04/26` is one word, `01 Apr 2026` is three."""
+    for n in (1, 3):
+        text = " ".join(w.text for w in words[:n])
+        if len(words) >= n and _is_date(text):
+            iso = parse_date(text)
+            if iso:
+                return iso, n
+    return None
+
+
+def _cell_kind(words: list[Word]) -> str:
+    text = " ".join(w.text for w in words)
+    if _is_date(text):
+        return "date"
+    toks = [w.text for w in words]
+    numeric = [t for t in toks if AMOUNT.fullmatch(t) or t == "-"]
+    if numeric and all(t in numeric or t.lower() in FILLER for t in toks):
+        return "amount"
+    return "text"
+
+
+def _numeric(text: str) -> bool:
+    return AMOUNT.fullmatch(text) is not None or text == "-"
+
+
+def make_cells(words: list[Word]) -> list[Cell]:
+    """Words joined into segments at horizontal gaps wider than the font size, and a segment into
+    cells: a date stands alone, and so does each amount (a credit and the balance can sit closer
+    than a word space)."""
+    groups: list[tuple[int, list[Word]]] = []
+    seg = 0
+    for w in words:
+        prev = groups[-1][1][-1] if groups else None
+        if prev is not None and w.x0 - prev.x1 > max(prev.size, 6.0):
+            seg += 1
+        joins = (prev is not None and groups[-1][0] == seg
+                 and _is_date(w.text) == _is_date(prev.text) and not (_numeric(w.text) and _numeric(prev.text)))
+        if joins:
+            groups[-1][1].append(w)
+        else:
+            groups.append((seg, [w]))
+    return [Cell(g, _cell_kind(g), s) for s, g in groups]
+
+
+def candidate(line: Line) -> Candidate | None:
+    lead = split_date(line.words)
+    if lead is None:
+        return None
+    iso, n = lead
+    cells = make_cells(line.words[n:])
+    text_segs = {c.seg for c in cells if c.kind == "text"}  # an amount typed inside a narration is not a column
+    k = len(cells)
+    while k > 0 and cells[k - 1].kind == "amount" and cells[k - 1].seg not in text_segs:
+        k -= 1
+    if k == len(cells):
+        return None
+    return Candidate(line, iso, cells[:k], cells[k:])
+
+
+def _split_lead(cand: Candidate) -> tuple[list[Cell], list[Cell]]:
+    """The description (the first segment with text, so a date inside a narration stays in it) and the
+    reference cells after it; a value date is skipped."""
+    first = next((c.seg for c in cand.lead if c.kind == "text"), None)
+    if first is None:
+        return [], []
+    desc = [c for c in cand.lead if c.seg == first]
+    return desc, [c for c in cand.lead if c.seg > first and c.kind == "text"]
+
+
+# ---------------- columns ----------------
+def _clusters(values: list[float]) -> list[list[float]]:
+    out: list[list[float]] = []
+    for v in sorted(values):
+        if out and v - out[-1][-1] <= CLUSTER_GAP:
+            out[-1].append(v)
+        else:
+            out.append([v])
+    return out
+
+
+def amount_columns(cells: list[Cell]) -> tuple[str, list[float]]:
+    """Alignment and centres of the amount columns, left to right: the alignment with the fewest,
+    tightest clusters wins (right-aligned amounts share an x1, left-aligned an x0, centred a middle)."""
+    best: tuple[tuple[int, float], str, list[list[float]]] | None = None
+    for name in ANCHORS:
+        cl = _clusters([c.anchor(name) for c in cells])
+        key = (len(cl), sum(c[-1] - c[0] for c in cl))
+        if best is None or key < best[0]:
+            best = (key, name, cl)
+    assert best is not None
+    return best[1], [fmean(c) for c in best[2]]
+
+
+def _column(cell: Cell, anchor: str, centres: list[float]) -> int:
+    a = cell.anchor(anchor)
+    return min(range(len(centres)), key=lambda i: abs(centres[i] - a))
+
+
+def _paise(cell: Cell) -> int | None:
+    """None for a dash (an empty cell); MoneyError when the text is not an exact amount."""
+    return to_paise(" ".join(w.text for w in cell.words))
+
+
+# ---------------- reading ----------------
+def _opening(lines: list[Line]) -> int | None:
+    for i, ln in enumerate(lines):
+        if not re.search(r"opening bal", ln.text, re.I):
+            continue
+        m = OPENING.search(ln.text)
+        text = m.group(1) if m else None
+        if text is None and i + 1 < len(lines) and AMOUNT.fullmatch(lines[i + 1].words[0].text):
+            text = lines[i + 1].words[0].text  # a label row, then a row of figures
+        if text is not None:
+            try:
+                return to_paise(text)
+            except MoneyError:
+                return None
+    return None
+
+
+def _mask(text: str) -> str:
+    return re.sub(r"\d", "9", text.lower())
+
+
+def read_statement(pages: list[list[Word]]) -> sheets.Statement | None:
+    """Rows, bank and checks of a PDF statement, or None when no transaction lines are found."""
+    all_lines = [ln for n, words in enumerate(pages) for ln in lines_of(n, words)]
+    cands = {id(ln): c for ln in all_lines if (c := candidate(ln)) is not None}
+    if not cands:
+        return None
+    ordered = [cands[id(ln)] for ln in all_lines if id(ln) in cands]
+    anchor, centres = amount_columns([a for c in ordered for a in c.amounts])
+    if len(centres) < 2:
+        return None
+    by_position = len(centres) >= 3
+    bal_col, credit_col, debit_col = len(centres) - 1, len(centres) - 2, len(centres) - 3
+
+    issues: list[str] = []
+    rows: list[Row] = []
+    for c in ordered:
+        cols = [_column(a, anchor, centres) for a in c.amounts]
+        if cols[-1] != bal_col:
+            issues.append(f"page {c.line.page + 1}: no balance on the line of {c.iso}")
+            continue
+        try:
+            vals = {col: _paise(a) for col, a in zip(cols, c.amounts)}
+        except MoneyError as e:
+            issues.append(f"page {c.line.page + 1}: {e}")
+            continue
+        bal = vals[bal_col]
+        debit = vals.get(debit_col) if by_position else None
+        credit = vals.get(credit_col) if by_position else None
+        side = vals.get(bal_col - 1)
+        if bal is None or any(v is not None and v < 0 for v in (debit, credit, side)):
+            issues.append(f"page {c.line.page + 1}: unreadable amounts on the line of {c.iso}")
+            continue
+        if not (debit or credit or side):
+            issues.append(f"page {c.line.page + 1}: no amount on the line of {c.iso}")
+            continue
+        desc, refs = _split_lead(c)
+        rows.append(Row(c, debit or 0, credit or 0, bal, [" ".join(d.text for d in desc)] if desc else [],
+                        " ".join(r.text for r in refs) or None, 0 if by_position else side or 0))
+
+    # wrapped narration lines: only words inside the description column, never header or footer notes
+    left = min((d[0].x0 for r in rows if (d := _split_lead(r.cand)[0])), default=0.0) - 6
+    right = min((cell.x0 for r in rows for cell in _after_desc(r.cand)), default=math.inf)
+    for r in rows:  # a reference printed close to a long narration shares its segment: split it off by position
+        words = [w for d in _split_lead(r.cand)[0] for w in d.words]
+        late = [w.text for w in words if w.x0 >= right - EDGE]
+        if late:
+            r.chunks = [" ".join(w.text for w in words if w.x0 < right - EDGE)]
+            r.ref = " ".join(filter(None, [" ".join(late), r.ref]))
+    by_line = {id(r.cand.line): r for r in rows}
+    skip = {id(c.line) for c in ordered} - set(by_line)
+    zone = _repeated(all_lines, ordered, len(pages))
+
+    def in_column(ln: Line) -> bool:
+        return id(ln) not in zone and all(w.x0 >= left and w.x1 <= right + EDGE for w in ln.words)
+
+    # a line closer to a row than the usual line pitch is that row's own first line (SBI prints the
+    # transaction label above the date line); everything else below a row continues that row
+    gaps = [b.top - a.top for a, b in zip(all_lines, all_lines[1:])
+            if id(a) in by_line and id(b) not in cands and b.page == a.page and in_column(b)]
+    pitch = median(gaps) if gaps else math.inf
+    pre = {id(b): a for a, b in zip(all_lines, all_lines[1:])
+           if id(b) in by_line and id(a) not in cands and a.page == b.page and in_column(a)
+           and b.top - a.top < PRE_RATIO * pitch}
+    claimed = {id(a) for a in pre.values()}
+    for ln_id, a in pre.items():
+        by_line[ln_id].lead_text = a.text
+    current: Row | None = None
+    for ln in all_lines:
+        if SUMMARY.search(ln.text):
+            break
+        if id(ln) in by_line:
+            current = by_line[id(ln)]
+        elif id(ln) in skip:
+            current = None
+        elif current is not None and id(ln) not in claimed and in_column(ln):
+            current.chunks.append(ln.text)
+
+    # the bank comes from the text above the first transaction, never from a narration (F18)
+    header = " ".join(ln.text for ln in _before(all_lines, cands))
+    profile = sheets.detect_profile(header)
+    bank = profile.name if profile else detect_bank(header)
+    sep = "" if profile and profile.pdf_wrap == "none" else " "
+    refs = profile.refs if profile else []
+    opening = _opening(all_lines)
+    out: list[dict] = []
+    for n, r in enumerate(rows, 1):
+        desc = " ".join(f"{r.lead_text} {sep.join(r.chunks)}".split()) or "UNKNOWN"
+        out.append({"txn_date": r.cand.iso, "description": desc, "ref_no": sheets.pick_ref(r.ref, desc, refs),
+                    "debit_paise": r.debit, "credit_paise": r.credit, "balance_paise": r.balance,
+                    "sheet_row": n, "amount": r.amount})
+    if not by_position:
+        _sides_from_balance(out, opening, issues)
+    controls = {"opening": opening} if opening is not None else {}
+    checks, first_opening = sheets.reconcile(out, controls)
+    return sheets.Statement(bank or "", out, controls, checks, issues, opening if opening is not None else first_opening)
+
+
+def _before(lines: list[Line], cands: dict[int, Candidate]) -> list[Line]:
+    out: list[Line] = []
+    for ln in lines:
+        if id(ln) in cands:
+            break
+        out.append(ln)
+    return out
+
+
+def _after_desc(cand: Candidate) -> list[Cell]:
+    """Cells to the right of the description: reference, value date and the amounts."""
+    desc, _ = _split_lead(cand)
+    right = [c for c in cand.lead if desc and c.seg > desc[0].seg]
+    return right + cand.amounts
+
+
+def _repeated(lines: list[Line], cands: list[Candidate], n_pages: int) -> set[int]:
+    """Page furniture: lines above the first row of a page whose text (digits masked) is on at least
+    half the pages. Lines below a row can be a real continuation, and a payee repeats legitimately."""
+    if n_pages < 2:
+        return set()
+    first_row: dict[int, float] = {}
+    for c in cands:
+        first_row.setdefault(c.line.page, c.line.top)
+    # a line hugging the first row is that row's own label, not furniture
+    top = [ln for ln in lines if ln.top + 1.2 * ln.words[0].size < first_row.get(ln.page, math.inf)]
+    pages: dict[str, set[int]] = {}
+    for ln in top:
+        pages.setdefault(_mask(ln.text), set()).add(ln.page)
+    need = max(2, math.ceil(n_pages / 2))
+    return {id(ln) for ln in top if len(pages[_mask(ln.text)]) >= need}
+
+
+def _sides_from_balance(rows: list[dict], opening: int | None, issues: list[str]) -> None:
+    """One column holds the amounts of both sides: the balance movement says which side each is.
+    The first row needs the opening balance printed on the statement; without it the narration guesses."""
+    if not rows:
+        return
+    desc = rows[0]["txn_date"] > rows[-1]["txn_date"]
+    prev = opening
+    for r in (reversed(rows) if desc else rows):
+        amount = r.pop("amount")
+        if prev is None:
+            credit = bool(CREDIT_HINT.search(r["description"]))
+            issues.append(f"row {r['sheet_row']}: side guessed from the narration, no opening balance on the statement")
+        else:
+            credit = r["balance_paise"] > prev
+        r["credit_paise" if credit else "debit_paise"] = amount
+        prev = r["balance_paise"]

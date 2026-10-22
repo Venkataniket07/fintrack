@@ -1,0 +1,47 @@
+"""Row-level sanity checks on parsed statements (pure functions, no I/O)."""
+import re
+
+import pandas as pd
+
+LONG_NARRATION = 150
+HEADER_JUNK = re.compile(r"page\s?no|date\s+transaction|tran\s+date|txn amt|statement\s?of|account\s?(no|branch)|custid", re.I)
+
+
+def balance_breaks(df, tol=0.01):
+    """Indexes where previous balance + credit - debit != balance (file order, either direction).
+
+    Frames from the spreadsheet importer carry integer paise and are compared exactly; others use
+    the rupee floats with a tolerance.
+    """
+    if df.empty or df["balance"].isna().all():
+        return []
+    exact = "balance_paise" in df
+    dr, cr, bal = ("debit_paise", "credit_paise", "balance_paise") if exact else ("debit", "credit", "balance")
+    desc = df["txn_date"].iloc[0] > df["txn_date"].iloc[-1]
+    idx = list(df.index[::-1] if desc else df.index)
+    out, prev = [], None
+    for i in idx:
+        r = df.loc[i]
+        if prev is not None and pd.notna(r[bal]) and abs(prev + r[cr] - r[dr] - r[bal]) > (0 if exact else tol):
+            out.append(i)
+        if pd.notna(r[bal]):
+            prev = r[bal]
+    return out
+
+
+def row_flags(df):
+    """Per-row list of flag names for the review report."""
+    flags = {i: [] for i in df.index}
+    from_cells = "balance_paise" in df  # spreadsheet import: text is exactly what the bank wrote
+    for i in balance_breaks(df):
+        flags[i].append("balance-break")
+    for i, r in df.iterrows():
+        if r["debit"] > 0 and r["credit"] > 0:
+            flags[i].append("debit+credit")
+        if from_cells:
+            continue  # the leak heuristics below are for PDF text and misfire on real narrations
+        if len(r["description"]) > LONG_NARRATION:
+            flags[i].append("long-narration")
+        if HEADER_JUNK.search(r["description"]):
+            flags[i].append("header-text")
+    return flags

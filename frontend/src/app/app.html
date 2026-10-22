@@ -1,0 +1,33 @@
+<a class="skip" href="#main">Skip to main content</a>
+
+<aside class="sidebar">
+  <a class="brand" routerLink="/">
+    <span class="mark" aria-hidden="true">&#8377;</span>
+    <span>FinTrack</span>
+  </a>
+
+  <nav aria-label="Main">
+    @for (item of nav; track item.path) {
+      <a class="nav-item" [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <app-icon [name]="item.icon" />
+        <span>{{ item.label }}</span>
+      </a>
+    }
+  </nav>
+
+  <button
+    type="button"
+    class="api-status"
+    [class.down]="health.status() === 'down'"
+    aria-label="Check the local API again"
+    (click)="health.check()"
+  >
+    <span class="dot" aria-hidden="true"></span>
+    <span class="line">Local only</span>
+    <span class="line sub" aria-live="polite">API: {{ health.status() }}</span>
+  </button>
+</aside>
+
+<main id="main" tabindex="-1">
+  <router-outlet />
+</main>

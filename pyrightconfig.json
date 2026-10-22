@@ -1,0 +1,17 @@
+{
+  "include": ["backend/app", "backend/tests"],
+  "exclude": ["**/__pycache__", "backend/tests/fixtures/out"],
+  "venvPath": ".",
+  "venv": ".venv",
+  "pythonVersion": "3.12",
+  "extraPaths": ["backend"],
+  "typeCheckingMode": "standard",
+  "reportUnusedExpression": "error",
+  "reportUnusedImport": "error",
+  "reportUnusedVariable": "error",
+  "reportPossiblyUnbound": "error",
+  "reportOptionalMemberAccess": "error",
+  "reportOptionalSubscript": "error",
+  "reportOptionalOperand": "error",
+  "reportMissingImports": "error"
+}

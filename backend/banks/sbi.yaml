@@ -1,0 +1,17 @@
+# SBI export (.xlsx). Key/value block, column header, data, then "Statement Summary" (brought
+# forward, Dr/Cr counts, totals, closing). Everything in a cell is text. Each description is cut in
+# two halves joined by a newline and a one-space indent, mid-word ("INTERES" / "T CREDIT"), so the
+# lines are re-joined with no separator once that indent is dropped.
+# The reference column is empty; IMPS/UPI/NEFT references are inside the description.
+name: SBI
+detect: ['State Bank of India', 'SBIN0\w{6}']
+columns:
+  date: [Date]
+  description: [Details]
+  ref: [Ref No/Cheque No]
+  debit: [Debit]
+  credit: [Credit]
+  balance: [Balance]
+dates: ['%d/%m/%Y']
+wrap: indent
+refs: ['IMPS/(\d{12})', 'UPI/(?:CR|DR)/(\d{12})', 'NEFT\*\w+\*(\w+)\*']

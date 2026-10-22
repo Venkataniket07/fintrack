@@ -1,0 +1,133 @@
+:host {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -48px;
+  z-index: 10;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--ft-accent);
+  color: var(--ft-on-accent);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:focus {
+    top: 16px;
+  }
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 16px;
+  background: var(--ft-sidebar);
+  border-right: 1px solid var(--ft-border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  color: var(--ft-text);
+  font-size: 18px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--ft-accent);
+  color: var(--ft-on-accent);
+  font-size: 18px;
+}
+
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--ft-text-2);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 120ms;
+
+  &:hover {
+    background: var(--ft-raised);
+    color: var(--ft-text);
+  }
+
+  &.active {
+    background: var(--ft-selected);
+    color: var(--ft-text);
+
+    app-icon {
+      color: var(--ft-accent);
+    }
+  }
+}
+
+.api-status {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  background: var(--ft-card);
+  color: var(--ft-text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ft-healthy);
+  }
+
+  .sub {
+    grid-column: 2;
+    color: var(--ft-text-2);
+  }
+
+  &.down .dot {
+    background: var(--ft-expense);
+  }
+}
+
+main {
+  padding: 32px 40px;
+  min-width: 0;
+
+  &:focus {
+    outline: none;
+  }
+}

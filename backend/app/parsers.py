@@ -1,0 +1,246 @@
+import csv
+import io
+import re
+from datetime import datetime
+
+import pandas as pd
+
+from . import sheets
+
+COLS = ["txn_date", "description", "ref_no", "debit", "credit", "balance"]
+
+ALIASES = {
+    "date": ["transactiondate", "txndate", "trandate", "transdate", "postdate", "postingdate", "date"],
+    "desc": ["narration", "description", "particulars", "transactionremarks", "transactiondetails", "remarks", "details"],
+    "ref": ["chqrefno", "chqno", "refno", "referenceno", "chequeno", "chequenumber", "reference", "utr", "instrumentno"],
+    "debit": ["withdrawalamt", "withdrawalamount", "withdrawals", "withdrawal", "debitamount", "debit", "debits", "dramount", "dr"],
+    "credit": ["depositamt", "depositamount", "deposits", "deposit", "creditamount", "credit", "credits", "cramount", "cr"],
+    "balance": ["closingbalance", "balance", "runningbalance", "availablebalance", "bal"],
+    "amount": ["amount", "transactionamount", "withdrawaldeposit", "depositwithdrawal"],
+    "drcr": ["drcr", "crdr", "type", "transactiontype", "debitcredit"],
+}
+
+BANKS = [
+    (r"hdfc", "HDFC"), (r"state bank|\bsbi\b", "SBI"), (r"icici", "ICICI"), (r"\baxis\b", "Axis"),
+    (r"kotak", "Kotak"), (r"punjab national|\bpnb\b", "PNB"), (r"bank of baroda", "BoB"),
+    (r"canara", "Canara"), (r"idfc", "IDFC First"), (r"yes bank", "Yes Bank"),
+    (r"union bank", "Union Bank"), (r"indusind", "IndusInd"),
+]
+
+DATE_PAT = r"\d{1,2}[/\-. ](?:\d{1,2}|[A-Za-z]{3,9})[/\-. ]\d{2,4}"
+DATE_FMTS = [
+    "%d/%m/%Y", "%d/%m/%y", "%d-%m-%Y", "%d-%m-%y", "%d.%m.%Y", "%d-%b-%Y", "%d-%b-%y",
+    "%d %b %Y", "%d %b %y", "%d-%B-%Y", "%d %B %Y", "%Y-%m-%d", "%d/%b/%Y", "%d/%b/%y",
+]
+CREDIT_HINT = re.compile(r"\b(CR|CREDIT|SALARY|DEPOSIT|REFUND|INTEREST|INT\.?PD|REVERSAL|CASHBACK)\b", re.I)
+
+
+class PasswordRequired(Exception):
+    pass
+
+
+def _clean_header(s):
+    s = re.sub(r"\(.*?\)", "", str(s or "").lower())
+    return re.sub(r"[^a-z0-9]", "", s)
+
+
+def _text(v):
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return ""
+    return " ".join(str(v).split())
+
+
+def parse_date(v):
+    if v is None or (isinstance(v, float) and pd.isna(v)):
+        return None
+    if isinstance(v, (pd.Timestamp, datetime)):
+        return pd.Timestamp(v).strftime("%Y-%m-%d")
+    s = _text(v)
+    if not s:
+        return None
+    for cand in (s, s.split(" ")[0]):
+        for fmt in DATE_FMTS:
+            try:
+                return datetime.strptime(cand, fmt).strftime("%Y-%m-%d")
+            except ValueError:
+                pass
+    return None
+
+
+def parse_amount(v):
+    """Return (abs_value | None, side 'dr'|'cr'|None)."""
+    if v is None:
+        return None, None
+    if isinstance(v, (int, float)):
+        return (None, None) if pd.isna(v) else (abs(float(v)), "dr" if v < 0 else None)
+    s = _text(v).replace(",", "").replace("₹", "").replace("INR", "").replace("Rs.", "").strip()
+    m = re.fullmatch(r"\(?(-?)\s*(\d+(?:\.\d+)?)\)?\s*(dr|cr)?\.?", s, re.I)
+    if not m:
+        return None, None
+    side = m.group(3).lower() if m.group(3) else ("dr" if m.group(1) else None)
+    return float(m.group(2)), side
+
+
+def _ref(v):
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return _text(v) or None
+
+
+def map_columns(row):
+    cols, used = {}, set()
+    cleaned = [_clean_header(c) for c in row]
+    for key, names in ALIASES.items():
+        for name in names:
+            for j, c in enumerate(cleaned):
+                if c == name and j not in used:
+                    cols[key] = j
+                    used.add(j)
+                    break
+            if key in cols:
+                break
+    return cols
+
+
+def find_header(rows):
+    for i, row in enumerate(rows[:80]):
+        cols = map_columns(row)
+        if "date" in cols and "desc" in cols and ("debit" in cols or "credit" in cols or "amount" in cols):
+            return i, cols
+    return None, None
+
+
+def table_to_records(rows, continuation=False):
+    hi, cols = find_header(rows)
+    if hi is None or cols is None:
+        return []
+
+    def cell(row, k):
+        j = cols.get(k)
+        return row[j] if j is not None and j < len(row) else None
+
+    recs = []
+    for row in rows[hi + 1:]:
+        row = list(row)
+        d = parse_date(cell(row, "date"))
+        if d is None:
+            if continuation and recs and not _text(cell(row, "date")) and len(map_columns(row)) < 3:
+                extra = _text(cell(row, "desc"))
+                if extra and parse_amount(cell(row, "debit"))[0] is None and parse_amount(cell(row, "credit"))[0] is None:
+                    recs[-1]["description"] += " " + extra
+            continue
+        debit = credit = 0.0
+        amt = side = None
+        if "debit" in cols or "credit" in cols:
+            debit = parse_amount(cell(row, "debit"))[0] or 0.0
+            credit = parse_amount(cell(row, "credit"))[0] or 0.0
+        if "amount" in cols and debit == 0 and credit == 0:
+            amt, side = parse_amount(cell(row, "amount"))
+            dc = _text(cell(row, "drcr")).lower()
+            if dc.startswith(("dr", "debit", "withdraw")) or dc == "d":
+                side = "dr"
+            elif dc.startswith(("cr", "credit", "deposit")) or dc == "c":
+                side = "cr"
+        b, bs = parse_amount(cell(row, "balance"))
+        recs.append({
+            "txn_date": d,
+            "description": _text(cell(row, "desc")),
+            "ref_no": _ref(cell(row, "ref")),
+            "debit": debit,
+            "credit": credit,
+            "amt": amt,
+            "side": side,
+            "balance": (-b if bs == "dr" else b) if b is not None else None,
+        })
+    return recs
+
+
+def finalize(recs):
+    if not recs:
+        return pd.DataFrame(columns=COLS)
+    desc_order = recs[0]["txn_date"] > recs[-1]["txn_date"]
+    order = range(len(recs) - 1, -1, -1) if desc_order else range(len(recs))
+    prev = None
+    for i in order:
+        r = recs[i]
+        if r.get("amt") and r["debit"] == 0 and r["credit"] == 0:
+            side = r.get("side")
+            if side is None and prev is not None and r["balance"] is not None:
+                side = "cr" if r["balance"] > prev else "dr"
+            elif side is None:
+                side = "cr" if CREDIT_HINT.search(r["description"]) else "dr"
+            r["credit" if side == "cr" else "debit"] = r["amt"]
+        if r["balance"] is not None:
+            prev = r["balance"]
+    df = pd.DataFrame(recs)[COLS]
+    df["ref_no"] = df["ref_no"].astype(object).where(df["ref_no"].notna(), None)
+    df = df[(df["debit"] > 0) | (df["credit"] > 0)].reset_index(drop=True)
+    df["description"] = df["description"].replace("", "UNKNOWN")
+    return df
+
+
+def detect_bank(text):
+    best = None
+    for pat, name in BANKS:
+        m = re.search(pat, text, re.I)
+        if m and (best is None or m.start() < best[0]):
+            best = (m.start(), name)
+    return best[1] if best else None
+
+
+def _sheet_rows(df):
+    return [[None if (isinstance(x, float) and pd.isna(x)) else x for x in r] for r in df.values.tolist()]
+
+
+def parse_excel(data, name):
+    """Bank profile first (exact money, footer checks); generic column detection for other banks."""
+    st = sheets.read_statement(data)
+    if st is not None:
+        return st.frame(), st.bank
+    if name.lower().endswith(".csv"):
+        text = data.decode("utf-8-sig", errors="replace")
+        grids = [list(csv.reader(io.StringIO(text)))]
+    else:
+        raw = pd.read_excel(io.BytesIO(data), sheet_name=None, header=None, dtype=object)
+        grids = [_sheet_rows(df) for df in raw.values()]
+    recs, head_text = [], ""
+    for rows in grids:
+        head_text += " ".join(_text(c) for r in rows[:12] for c in r)
+        recs += table_to_records(rows)
+    return finalize(recs), detect_bank(head_text)
+
+
+def parse_pdf(data, password=None):
+    """Rows by column position (pdf_layout); the ruled-table reader only when no such rows exist."""
+    import pdfplumber
+    from pdfminer.pdfdocument import PDFPasswordIncorrect
+    from pdfplumber.utils.exceptions import PdfminerException
+
+    from . import pdf_layout
+
+    try:
+        pdf = pdfplumber.open(io.BytesIO(data), password=password)
+    except PdfminerException as e:
+        # pdfplumber 0.11 wraps the cause; a missing and a wrong password both raise PDFPasswordIncorrect
+        if e.args and isinstance(e.args[0], PDFPasswordIncorrect):
+            raise PasswordRequired("PDF is password protected or password is wrong") from e
+        raise
+    with pdf:
+        pages = [[pdf_layout.Word(w["text"], w["x0"], w["x1"], w["top"], w["size"])
+                  for w in p.extract_words(x_tolerance=1.5, y_tolerance=2, extra_attrs=["size"])]
+                 for p in pdf.pages]
+        st = pdf_layout.read_statement(pages)
+        if st is not None:
+            return st.frame(), st.bank or None
+        rows = [row for p in pdf.pages for t in p.extract_tables() for row in t]
+    bank = detect_bank(" ".join(w.text for w in pages[0])[:800]) if pages else None
+    return (finalize(table_to_records(rows, continuation=True)) if rows else pd.DataFrame(columns=COLS)), bank
+
+
+def parse_file(name, data, password=None):
+    low = name.lower()
+    if low.endswith(".pdf"):
+        return parse_pdf(data, password)
+    if low.endswith((".xlsx", ".xlsm", ".xls", ".csv")):
+        return parse_excel(data, name)
+    raise ValueError(f"Unsupported file type: {name}")

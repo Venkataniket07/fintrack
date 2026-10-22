@@ -1,0 +1,11 @@
+fastapi          # API
+uvicorn[standard]  # serves the API on 127.0.0.1
+python-multipart # statement upload (phase 4)
+pandas           # parsers and checks (existing)
+openpyxl         # xlsx read (existing); also writes the xlsx test fixtures
+xlrd             # legacy .xls read (existing)
+pdfplumber       # PDF text and tables (existing)
+pyyaml           # categories.yaml (phase 2)
+pytest           # tests
+httpx            # FastAPI TestClient
+reportlab        # generates the synthetic PDF fixtures (dev only)

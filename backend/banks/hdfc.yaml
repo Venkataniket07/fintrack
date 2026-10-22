@@ -1,0 +1,14 @@
+# HDFC netbanking export (.xls). Header block, column header, a row of asterisks, data, a row of
+# asterisks, then STATEMENT SUMMARY (opening, debits, credits, closing, Dr/Cr counts).
+name: HDFC
+detect: ['HDFC BANK', 'HDFC0\d{6}']
+columns:
+  date: [Date]
+  description: [Narration]
+  ref: [Chq./Ref.No.]
+  debit: [Withdrawal Amt.]
+  credit: [Deposit Amt.]
+  balance: [Closing Balance]
+dates: ['%d/%m/%y']
+wrap: space
+pdf_wrap: none

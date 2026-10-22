@@ -1,0 +1,15 @@
+*.db
+*.db-wal
+*.db-shm
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+frontend/dist/
+frontend/.angular/
+# real statements and anything derived from them stay local
+test-data/
+review/
+uploads/
