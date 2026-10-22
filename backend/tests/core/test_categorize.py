@@ -1,26 +1,136 @@
-from app.categorize import categorize, extract_merchant
+"""The rule engine (task 2.3) against the shipped categories.yaml. Narrations are the synthetic fixture
+rows (tests/fixtures/README.md) plus invented F5 cases."""
+
+import pytest
+
+from app.categorize import Categories, categorize, load_categories, parse_categories
+from app.narration import parse
 
 
-def test_whole_word_match():
-    assert categorize("LIVING EXPENSES", "", 100, 0) == "Uncategorized"  # 'vi' must not match inside words
-    assert categorize("PIPED GAS BILL", "", 100, 0) == "Bills & Utilities"
-    assert categorize("UPI-SWIGGY-ORDER", "Swiggy", 100, 0) == "Food & Dining"
+@pytest.fixture(scope="module")
+def cats() -> Categories:
+    return load_categories()
 
 
-def test_user_rule_wins_and_is_whole_word():
-    assert categorize("UPI-SWIGGY-ORDER", "Swiggy", 100, 0, [("swiggy", "Treats")]) == "Treats"
-    assert categorize("UPI-SWIGGYX", "", 100, 0, [("swiggy", "Treats")]) == "Uncategorized"
+def key(cats: Categories, text: str, direction: str) -> str | None:
+    k, source = categorize(parse(text), direction, cats)
+    assert source == ("none" if k is None else "rule")
+    return k
 
 
-def test_income_rules():
-    assert categorize("NEFT CR-ACME-SALARY JUN", "", 0, 5000) == "Salary"
-    assert categorize("INT.PD:01-04-2026", "", 0, 10) == "Interest"
-    assert categorize("UPI-FRIEND-GIFT", "", 0, 500) == "Other Income"
+FIXTURE_ROWS = [
+    # HDFC
+    ("UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026989-ORDER", "debit", "food_dining"),
+    ("NEFT CR-ACME0000001-ACME CORP LTD-TEST USER ONE-SALARY JUN", "credit", None),  # salary is only in the remark
+    ("UPI-RAVI KUMAR-RAVIK@OKAXIS-UTIB0000001-428157026990-RENT", "debit", None),
+    ("ATW-000123-TEST BRANCH ATM CASH WITHDRAWAL", "debit", "cash_withdrawal"),
+    ("ACH D- BAJAJ FINANCE LTD-EMI 001", "debit", "loan_emi"),
+    ("UPI-ZOMATO-ZOMATO@HDFCBANK-HDFC0000001-428157026991-ORDER", "debit", "food_dining"),
+    ("IMPS-428200000001-TEST USER ONE-INDB-XXXXXXX1234-SELF TRANSFER", "debit", None),  # transfers: phase 7
+    ("UPI-AMAZON PAY-AMAZONPAY@APL-UTIB0000001-428157026992-ORDER", "debit", "shopping"),
+    ("INT.PD:01-04-2026 TO 30-06-2026", "credit", "interest"),
+    ("UPI-BIGBASKET-BIGBASKET@ICICI-ICIC0000001-428157026993-GROCERY", "debit", "groceries"),
+    ("UPI-AMAZON PAY-AMAZONPAY@APL-UTIB0000001-428157026994-REFUND", "credit", "refund"),  # from a merchant
+    ("UPI-NETFLIX-NETFLIX@AXISBANK-UTIB0000001-428157026996-SUBSCRIPTION", "debit", "entertainment"),
+    ("UPI-AUTOPAY-ICCL-ICCLMF@YBL-YESB0YBLUPI-428157027000-COLLECT REQUEST FR", "debit", "investments"),
+    # Indian Bank
+    ("UBIN0000001/TEST SENDER ONE/XXXXX11111/sender1@axl/UPI/426100000001/Rent share", "credit", None),
+    ("HDFC0000001/ZOMATO/XXXXX22222/zomato@hdfcbank/UPI/426100000002/UPI", "debit", "food_dining"),
+    ("CASH DEP/TESTBRANCH/Deposit by SELF", "credit", "cash_deposit"),
+    ("Txn Amt. 1,00,000.00 Charges. .59 /NEFT/ABCD/TESTN0000001 9876543210/Test Person//Fund Transfer", "debit", None),
+    ("NACH0000000000000001 CANFIN HOMES LTD DEP TFR", "debit", "loan_emi"),
+    ("UTIB0000001/CRED Club/XXXXX33333/cred.club@axisb/UPI/426100000003/Payment", "debit", "credit_card_payment"),
+    ("INTEREST CREDIT", "credit", "interest"),
+    ("ICIC0000001/Swiggy Instamart/XXXXX44444/swiggy@icici/UPI/426100000004/Groceries", "debit", "groceries"),
+    ("SBIN0000001/TEST PERSON TWO/XXXXX55555/person2@oksbi/UPI/426100000006/Dinner", "debit", None),
+    ("ATM WDL TEST BRANCH 000321", "debit", "cash_withdrawal"),
+    ("KKBK0000001/HDFC Ergo General Insurance Co/XXXXX /hdfcergo.bdpg@hdfcbank/UPI/426100000007/Premium", "debit",
+     "insurance"),
+    # SBI
+    ("DEP TFR   IMPS/412300000001/TESTONE-XX001-TBNK", "credit", None),
+    ("DEBIT   ACHDr NACH00000000000001 TESTLENDER", "debit", None),
+    ("DEP TFR   UPI/CR/412400000002/TESTPERSON/TBNK/test@upi", "credit", None),
+    ("CSH DEP (CDM)   CDM0000001TESTBR", "credit", "cash_deposit"),
+    ("WDL TFR   UPI/DR/412400000003/TESTSHOP/TBNK/shop@upi", "debit", None),
+    ("DEP TFR   NEFT*TEST0000001*TESTN00000000001*TEST PERSON TWO", "credit", None),
+    ("SWEEP TFR DR   00000001 TO 00001 TESTBR", "debit", "auto_sweep"),
+    ("DEBIT   ATMCard AMC  123456*7890", "debit", "bank_charges"),
+    ("INTEREST CREDIT", "credit", "interest"),
+]
 
 
-def test_extract_merchant():
-    assert extract_merchant("UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026989-ORDER") == "Swiggy"
-    assert extract_merchant("ACH D- BAJAJ FINANCE LTD-EMI 001") == "Bajaj Finance Ltd"
-    assert extract_merchant("IMPS-428200000001-TEST USER ONE-INDB-XXXXXXX1234-SELF TRANSFER") == "Test User One"
-    assert extract_merchant("ATM WDL TEST BRANCH 000321") == "ATM Cash"
-    assert extract_merchant("ATW-000123-TEST BRANCH ATM CASH WITHDRAWAL") == "Atw Test Branch"  # pinned as-is; category rules still catch it
+@pytest.mark.parametrize("text, direction, expected", FIXTURE_ROWS)
+def test_fixture_rows(cats: Categories, text: str, direction: str, expected: str | None) -> None:
+    assert key(cats, text, direction) == expected
+
+
+# F5: each miscategorization the old categoriser made, as a passing test.
+@pytest.mark.parametrize("text, direction, expected", [
+    # notes are free text: "RENT" or "EMI" in a note makes nothing rent or a loan
+    ("UPI-TEST LANDLORD-LANDLORD1@OKAXIS-UTIB0000001-428157027010-RENT", "debit", None),
+    ("UBIN0000001/TEST SENDER ONE/XXXXX11111/sender1@axl/UPI/426100000010/Rent share", "credit", None),
+    ("DEP TFR   IMPS/412300000010/TESTONE-XX001-TBNK/EMI 00001 TESTBR", "credit", None),
+    ("IMPS-428200000010-TEST PERSON TWO-UBIN-XXXXXXX2222-EMI JULY", "debit", None),
+    ("UPI-TEST PERSON TWO-PERSON2@OKSBI-SBIN0000001-428157027011-SWIGGY DINNER", "debit", None),
+    # cash deposits are cash moving in, not income
+    ("CASH DEP/TESTBRANCH/Deposit by SELF", "credit", "cash_deposit"),
+    ("CSH DEP (CDM)   CDM0000001TESTBR", "credit", "cash_deposit"),
+    # an amount inside the narration is text: "Charges" there is not a bank charge (F1, I4)
+    ("Txn Amt. 3,35,350.00 Charges. 5.90 /NEFT/ABCD/TESTN0000002 9876543210/Test Person//Fund Transfer", "debit",
+     None),
+    # a column header that leaked into a row is not a transaction of any kind
+    ("Date Transaction Details Debits Credits Balance", "debit", None),
+    ("Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance", "credit", None),
+])
+def test_f5_cases(cats: Categories, text: str, direction: str, expected: str | None) -> None:
+    assert key(cats, text, direction) == expected
+
+
+def test_whole_words_only(cats: Categories) -> None:
+    assert key(cats, "UPI-SWIGGYX-SWIGGYX@YBL-YESB0YBLUPI-428157027020-ORDER", "debit") is None
+    assert key(cats, "UPI-OLAF STORES-OLAF@YBL-YESB0YBLUPI-428157027021-ORDER", "debit") is None  # not 'ola'
+    assert key(cats, "UPI-OLA-OLACABS@YBL-YESB0YBLUPI-428157027022-RIDE", "debit") == "transport"
+
+
+def test_vpa_handle_counts_as_counterparty(cats: Categories) -> None:
+    assert key(cats, "UPI-TEST STORE-ZOMATO.ORDER@HDFCBANK-HDFC0000001-428157027023-UPI", "debit") == "food_dining"
+
+
+def test_kind_decides_the_side() -> None:
+    cats = parse_categories("""
+refund_category: refund
+categories:
+  - {key: salary, label: Salary, kind: income, keywords: [salary]}
+  - {key: food, label: Food, kind: expense, keywords: [swiggy]}
+  - {key: sip, label: SIP, kind: investment, keywords: [testfund]}
+  - {key: refund, label: Refund, kind: income, keywords: [refund]}
+""")
+    def k(text: str, direction: str) -> str | None:
+        return categorize(parse(text), direction, cats)[0]
+    assert k("SALARY CREDIT", "credit") == "salary"
+    assert k("SALARY CREDIT", "debit") is None  # income is never a debit
+    assert k("UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026989-ORDER", "debit") == "food"
+    assert k("UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026989-ORDER", "credit") == "refund"
+    assert k("UPI-TESTFUND-TESTFUND@YBL-YESB0YBLUPI-428157026989-SIP", "debit") == "sip"
+    assert k("UPI-TESTFUND-TESTFUND@YBL-YESB0YBLUPI-428157026989-REDEEM", "credit") == "sip"  # both sides
+
+
+def test_first_match_wins_and_no_refund_category() -> None:
+    cats = parse_categories("""
+categories:
+  - {key: groceries, label: Groceries, kind: expense, keywords: [instamart]}
+  - {key: food, label: Food, kind: expense, keywords: [swiggy]}
+""")
+    n = parse("ICIC0000001/Swiggy Instamart/XXXXX44444/swiggy@icici/UPI/426100000004/Groceries")
+    assert categorize(n, "debit", cats) == ("groceries", "rule")
+    assert categorize(n, "credit", cats) == (None, "none")  # without refund_category a credit stays open
+
+
+def test_every_shipped_category_can_match(cats: Categories) -> None:
+    """Guards against a category whose keywords can never be seen: each one matches a narration built
+    from its first keyword or channel."""
+    for c in cats.items:
+        direction = "credit" if c.kind == "income" else "debit"
+        if c.channels:
+            continue  # channel categories are covered by the fixture rows
+        assert key(cats, f"{c.keywords[0].upper()} TEST", direction) == c.key, c.key

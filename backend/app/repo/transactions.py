@@ -141,6 +141,39 @@ def _insert_import_row(conn: sqlite3.Connection, imp: NewImport, now: str) -> in
     return cur.lastrowid
 
 
-def list_transactions(conn: sqlite3.Connection, account_id: int) -> list[Transaction]:
-    rows = conn.execute(f'SELECT {_TXN} FROM "transaction" WHERE account_id = ? ORDER BY txn_date, id', (account_id,))
+def list_transactions(conn: sqlite3.Connection, account_id: int | None = None) -> list[Transaction]:
+    """One account's rows, or every row when `account_id` is None."""
+    if account_id is None:
+        rows = conn.execute(f'SELECT {_TXN} FROM "transaction" ORDER BY account_id, txn_date, id')
+    else:
+        rows = conn.execute(f'SELECT {_TXN} FROM "transaction" WHERE account_id = ? ORDER BY txn_date, id',
+                            (account_id,))
     return [Transaction(*r) for r in rows]
+
+
+@dataclass(frozen=True)
+class CategoryUpdate:
+    txn_id: int
+    channel: str | None
+    category_key: str | None
+    category_source: str  # none | rule; manual edits have their own path
+
+
+def set_categories(conn: sqlite3.Connection, updates: Sequence[CategoryUpdate]) -> None:
+    """Apply rule results, all or nothing. A row categorised by hand keeps its category; its channel,
+    which is read from the narration and not a choice, is still updated."""
+    if any(u.category_source == "manual" for u in updates):
+        raise ValueError("set_categories writes rule results only, never a manual category")
+    conn.execute("BEGIN")
+    try:
+        conn.executemany(
+            'UPDATE "transaction" SET channel = ?,'
+            " category_key = CASE WHEN category_source = 'manual' THEN category_key ELSE ? END,"
+            " category_source = CASE WHEN category_source = 'manual' THEN category_source ELSE ? END"
+            " WHERE id = ?",
+            [(u.channel, u.category_key, u.category_source, u.txn_id) for u in updates],
+        )
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise

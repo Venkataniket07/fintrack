@@ -10,6 +10,8 @@ SCHEMA = Path(__file__).resolve().parents[2] / "schema.sql"
 SCHEMA_VERSION = 1  # the PRAGMA user_version that schema.sql sets
 _SQLITE = "sqlite:///"
 
+Connection = sqlite3.Connection  # for type hints above the repo layer, which never imports sqlite3
+
 
 def db_path(url: str) -> str:
     """`sqlite:///<path>` or a bare file path -> the path sqlite3 opens."""

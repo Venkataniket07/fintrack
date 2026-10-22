@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from .. import checks, money, parsers
-from ..categorize import categorize, extract_merchant
+from .. import checks, money, narration, parsers
+from ..categorize import categorize, load_categories
 
 ROOT = Path(__file__).resolve().parents[3]
 CSS = """body{font:13px system-ui,sans-serif;margin:24px;color:#1b1b1b}table{border-collapse:collapse;width:100%}
@@ -97,15 +97,17 @@ def render(name, df, bank, pages):
                                       else "<p class=ok>No problems found.</p>"))
 
     out.append("<h2>Parsed rows</h2><table><tr><th>#</th><th>Date</th><th>Narration</th><th>Debit</th><th>Credit</th>"
-               "<th>Balance</th><th>Merchant</th><th>Category</th><th>Flags</th></tr>")
+               "<th>Balance</th><th>Channel</th><th>Counterparty</th><th>Category</th><th>Flags</th></tr>")
+    cats = load_categories()
     for i, r in df.iterrows():
         fl = flags.get(i, [])
-        merchant = extract_merchant(r.description)
-        cat = categorize(r.description, merchant, r.debit, r.credit)
+        n = narration.parse(str(r.description))
+        cat, _ = categorize(n, "credit" if r.credit > 0 and r.debit == 0 else "debit", cats)
         out.append(f"<tr class={'bad' if fl else ''}><td>{i + 1}</td><td>{r.txn_date}</td><td>{esc(r.description)}</td>"
                    f"<td class=n>{r.debit:,.2f}</td><td class=n>{r.credit:,.2f}</td>"
                    f"<td class=n>{'' if pd.isna(r.balance) else f'{r.balance:,.2f}'}</td>"
-                   f"<td>{esc(merchant)}</td><td>{esc(cat)}</td><td>{''.join(f'<span class=flag>{f}</span>' for f in fl)}</td></tr>")
+                   f"<td>{esc(n.channel or '')}</td><td>{esc(n.name or '')}</td><td>{esc(cat or '')}</td>"
+                   f"<td>{''.join(f'<span class=flag>{f}</span>' for f in fl)}</td></tr>")
     out.append("</table>")
 
     if pages:

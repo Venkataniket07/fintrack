@@ -1,0 +1,130 @@
+# FinTrack categories. Read by app/categorize.py; POST /api/categories/reload applies an edit to every
+# row that was not categorised by hand.
+#
+# Each entry: key (lower_case, stored on transactions), label, kind, and keywords and/or channels.
+#   kind      income (credits only), expense (debits only), transfer or investment (either side)
+#   keywords  whole words. On a UPI/IMPS/NEFT/RTGS row they match the counterparty's name and VPA
+#             handle only, never the free-text note; on other rows, the whole narration.
+#   channels  every row on these channels: UPI IMPS NEFT RTGS NACH CDM CASH ATM POS
+#   exclude_from_spend: true   never counted as spend in reports (shown as excluded instead)
+# Categories are tried top to bottom and the first match wins, so put the specific ones first.
+# A keyword may appear in one category only. A row no rule matches is left uncategorised.
+
+# A credit from a counterparty that matches an expense category (a merchant) is a refund.
+refund_category: refund
+
+categories:
+  # --- own money moving: transfers and cash ---
+  - key: cash_withdrawal
+    label: Cash withdrawal
+    kind: transfer
+    channels: [ATM]
+    exclude_from_spend: true  # own money into the cash pocket (user, 2026-10-22)
+  - key: cash_deposit
+    label: Cash deposit
+    kind: transfer
+    channels: [CDM, CASH]
+    exclude_from_spend: true
+  - key: auto_sweep
+    label: Auto sweep to deposit
+    kind: transfer
+    keywords: [sweep tfr]  # SBI MOD: savings into the user's own deposit, never spend
+    exclude_from_spend: true
+  - key: credit_card_payment
+    label: Credit card payment
+    kind: transfer
+    keywords: [cred, credit card, creditcard, cc payment, billdesk cc]
+    exclude_from_spend: true  # the card's own purchases are the spend (user, 2026-10-22)
+
+  # --- bank lines ---
+  - key: tax_tds
+    label: Tax deducted (TDS)
+    kind: expense
+    keywords: [tds]  # tax already paid, not spending
+    exclude_from_spend: true
+  - key: bank_charges
+    label: Bank charges
+    kind: expense
+    keywords: [charges, charge, chg, chgs, chrg, sms alert, amc, penalty, service fee, gst, min bal,
+               debit card fee, annual fee]
+
+  # --- income ---
+  - key: interest
+    label: Interest
+    kind: income
+    keywords: [interest, int pd, int cr]
+  - key: salary
+    label: Salary
+    kind: income
+    keywords: [salary, sal cr, sal credit, payroll]  # bank wording only; a NEFT remark is a note: tag by hand
+  - key: dividend
+    label: Dividend
+    kind: income
+    keywords: [dividend, div]
+  - key: refund
+    label: Refund
+    kind: income
+    keywords: [refund, reversal, cashback, rev]
+
+  # --- investments and commitments ---
+  - key: investments
+    label: Investments
+    kind: investment
+    keywords: [zerodha, groww, upstox, mutual fund, sip, kuvera, iccl, indian clearing, nsdl, ppf, nps,
+               bse star, coindcx, coinswitch]
+  - key: loan_emi
+    label: Loan / EMI
+    kind: expense
+    keywords: [emi, loan, home loan, housing finance, bajaj finance, canfin homes, can fin homes]
+  - key: insurance
+    label: Insurance
+    kind: expense
+    keywords: [lic, insurance, hdfc life, sbi life, icici pru, star health, policybazaar, acko, hdfc ergo]
+  - key: rent
+    label: Rent
+    kind: expense
+    keywords: [nobroker, nestaway]  # a UPI note saying "rent" is not evidence; tag those by hand
+
+  # --- spending ---
+  - key: groceries  # before food_dining: "Swiggy Instamart" is groceries
+    label: Groceries
+    kind: expense
+    keywords: [bigbasket, blinkit, zepto, dmart, grofers, instamart, reliance fresh, more retail, jiomart,
+               grocery, supermarket, kirana]
+  - key: food_dining
+    label: Food & Dining
+    kind: expense
+    keywords: [swiggy, zomato, restaurant, cafe, dominos, mcdonald, mcdonalds, kfc, starbucks, pizza,
+               biryani, dunzo]
+  - key: transport
+    label: Transport
+    kind: expense
+    keywords: [uber, ola, rapido, irctc, redbus, metro, fastag, petrol, hpcl, bpcl, iocl, indian oil, shell,
+               fuel]
+  - key: travel
+    label: Travel
+    kind: expense
+    keywords: [makemytrip, goibibo, cleartrip, indigo, air india, vistara, yatra, oyo, airlines]
+  - key: bills_utilities
+    label: Bills & Utilities
+    kind: expense
+    keywords: [electricity, bescom, tneb, msedcl, tsspdcl, tgspdcl, airtel, jio, vodafone, bsnl, broadband,
+               recharge, fibernet, tata play, dth, gas bill, piped gas, mahanagar gas, indane, water bill, bbps,
+               postpaid]
+  - key: entertainment
+    label: Entertainment
+    kind: expense
+    keywords: [netflix, spotify, hotstar, prime video, bookmyshow, youtube, sonyliv, zee5, google play]
+  - key: health
+    label: Health
+    kind: expense
+    keywords: [pharmacy, apollo, medplus, 1mg, pharmeasy, hospital, clinic, diagnostic, diagnostics, netmeds,
+               medical]
+  - key: education
+    label: Education
+    kind: expense
+    keywords: [school, college, university, udemy, coursera, byju, tuition, unacademy]
+  - key: shopping
+    label: Shopping
+    kind: expense
+    keywords: [amazon, flipkart, myntra, ajio, meesho, nykaa, croma, reliance digital, decathlon]

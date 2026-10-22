@@ -1,0 +1,43 @@
+from contextlib import closing
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from app.categorize import CategoryFileError, active_categories
+from app.repo.db import connect
+from app.services.categories import reload_categories
+
+router = APIRouter(prefix="/api/categories", tags=["categories"])
+
+
+class CategoryOut(BaseModel):
+    key: str
+    label: str
+    kind: str  # income | expense | transfer | investment
+    keywords: list[str]
+    channels: list[str]
+    exclude_from_spend: bool
+
+
+class ReloadOut(BaseModel):
+    categories: int
+    rows: int  # rows looked at
+    changed: int  # rows whose channel or category changed
+    manual: int  # rows categorised by hand, kept as they were
+
+
+@router.get("", response_model=list[CategoryOut])
+def list_categories() -> list[CategoryOut]:
+    return [CategoryOut(key=c.key, label=c.label, kind=c.kind, keywords=list(c.keywords), channels=list(c.channels),
+                        exclude_from_spend=c.exclude_from_spend) for c in active_categories().items]
+
+
+@router.post("/reload", response_model=ReloadOut)
+def reload() -> ReloadOut:
+    """Re-read categories.yaml and re-categorise every row not categorised by hand."""
+    with closing(connect()) as conn:
+        try:
+            cats, res = reload_categories(conn)
+        except CategoryFileError as e:
+            raise HTTPException(status_code=400, detail=f"{e}. The previous categories are still in use.") from e
+    return ReloadOut(categories=len(cats.items), rows=res.rows, changed=res.changed, manual=res.manual)
