@@ -72,3 +72,36 @@ def test_pdf_matches_spreadsheet_golden(stem):
     assert sum(a["ref_no"] == b["ref_no"] for a, b in pairs) == same_ref
     if overlap == len(g["rows"]):  # the PDF covers the whole statement: same rows, same order
         assert [_key(r) for r in golden_rows(df)] == [_key(r) for r in g["rows"]]
+
+
+# Which header fields are found in each real file (see docs/format-notes.md): only which, never the
+# values. A spreadsheet and the PDF of the same bank must agree on every field both give.
+HEADER_FIELDS = {
+    "HDFC Bank.xls": {"holder_name", "period_from", "period_to"},
+    "HDFC.pdf": {"holder_name", "account_no_masked", "period_from", "period_to"},
+    "Indian Bank.xlsx": {"holder_name"},
+    "Indian Bank.pdf": {"holder_name", "account_no_masked"},
+    "SBI Bank.xlsx": {"holder_name", "account_no_masked", "period_from", "period_to", "mod_balance_paise",
+                      "mod_balance_date"},
+    "SBI.pdf": {"holder_name", "account_no_masked", "period_from", "period_to", "mod_balance_paise",
+                "mod_balance_date"},
+}
+
+
+def _header(name):
+    if not (DATA / name).exists():
+        pytest.skip(f"{name} missing")
+    return parsers.parse_file(name, (DATA / name).read_bytes())[0].attrs["header"]
+
+
+@pytest.mark.parametrize("name", HEADER_FIELDS)
+def test_header_fields_found(name):
+    h = _header(name)
+    assert {k for k, v in vars(h).items() if v is not None} == HEADER_FIELDS[name]
+
+
+@pytest.mark.parametrize("sheet,pdf", [("HDFC Bank.xls", "HDFC.pdf"), ("Indian Bank.xlsx", "Indian Bank.pdf"),
+                                       ("SBI Bank.xlsx", "SBI.pdf")])
+def test_header_agrees_between_spreadsheet_and_pdf(sheet, pdf):
+    a, b = vars(_header(sheet)), vars(_header(pdf))
+    assert all(a[k] == b[k] for k in a if a[k] is not None and b[k] is not None)

@@ -16,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from .header import Header, HeaderSpec, parse_spec, read_header
 from .money import MoneyError, to_paise
 
 BANKS_DIR = Path(__file__).resolve().parents[1] / "banks"
@@ -49,6 +50,7 @@ class Profile:
     wrap: str = "space"
     refs: list = field(default_factory=list)
     pdf_wrap: str = "space"  # joining a PDF narration wrapped over lines: space, or none (cut mid-word)
+    header: HeaderSpec = field(default_factory=HeaderSpec)  # where to find holder, account number, period
 
 
 @dataclass
@@ -59,6 +61,7 @@ class Statement:
     checks: list         # {"name", "ok", "expected", "got"}
     issues: list         # rows that could not be read, as text
     opening: int | None  # derived from the first chronological row
+    header: Header = field(default_factory=Header)  # holder, masked account number, period (app/header.py)
 
     @property
     def ok(self):
@@ -76,7 +79,8 @@ class Statement:
         df["balance_paise"] = df.balance_paise.astype("Int64")
         df["ref_no"] = df["ref_no"].astype(object).where(df["ref_no"].notna(), None)  # None, not NaN
         df = df[COLS + ["debit_paise", "credit_paise", "balance_paise"]]
-        df.attrs.update(checks=self.checks, issues=self.issues, controls=self.controls, opening_paise=self.opening)
+        df.attrs.update(checks=self.checks, issues=self.issues, controls=self.controls, opening_paise=self.opening,
+                        header=self.header)
         return df
 
 
@@ -93,7 +97,8 @@ def load_profiles():
         missing = [k for k in REQUIRED if k not in raw.get("columns", {})]
         if missing:
             raise ValueError(f"{p.name}: columns missing {missing}")
-        out.append(Profile(raw["name"], raw["detect"], raw["columns"], raw["dates"], raw.get("wrap", "space"), raw.get("refs", []), raw.get("pdf_wrap", "space")))
+        out.append(Profile(raw["name"], raw["detect"], raw["columns"], raw["dates"], raw.get("wrap", "space"), raw.get("refs", []), raw.get("pdf_wrap", "space"),
+                           parse_spec(raw.get("header"), p.name)))
     return out
 
 
@@ -320,4 +325,5 @@ def read_statement(data):
     rows, issues, end = _read_rows(grid, hi, cols, p)
     controls = _controls(grid, end, cols)
     checks, opening = reconcile(rows, controls)
-    return Statement(p.name, rows, controls, checks, issues, opening)
+    block = [[str(c) for c in row if c is not None] for row in grid[:hi]]  # everything above the column header
+    return Statement(p.name, rows, controls, checks, issues, opening, read_header(block, p.header))

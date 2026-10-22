@@ -252,8 +252,9 @@ def sbi_statement_xlsx(rows):
     wb = Workbook()
     ws = _sheet(wb)
     ws.title = "sheet"
-    ws["A2"] = "Mr. Test User One"
+    ws["A2"] = "Mr. Test User One\ntest.user.one@example.invalid"
     ws["B2"] = "State Bank of India  \nTest Branch"
+    ws["B9"] = "Account Number  :  10000000001"
     ws["A4"] = "Date of Statement  :  21-10-2026"
     ws["B4"] = "Branch Code  :  00001"
     ws["A5"] = f"Clear Balance  :  {fmt_in(rows[-1].bal)}CR"
@@ -304,7 +305,7 @@ def hdfc_pdf(rows, password=None, per_page=9):
         y = 810
         for line in (f"Page No.: {pn}", "HDFC BANK LIMITED", "Account Branch : TEST BRANCH 01", "Address : 1 TEST ROAD",
                      "City : TESTCITY 500001", "MR TEST USER ONE", "Cust ID : 100000001   Account No : 50100000000001",
-                     "RTGS/NEFT IFSC: HDFC0000001 MICR:500240001", "From : 01/07/26 To : 30/09/26 Statement of account"):
+                     "RTGS/NEFT IFSC: HDFC0000001 MICR:500240001", "From : 01/07/2026 To : 30/09/2026 Statement of account"):
             c.drawString(30, y, line)
             y -= 10
         top = y - 2
@@ -363,8 +364,10 @@ def sbi_pdf(rows, per_page=6):
         c.setFont("Helvetica", 8)
         y = 810
         if pn == 1:
-            for line in ("Account Statement", "State Bank of India", "Account Name : Mr. Test User One",
-                         "IFSC Code : SBIN0000001", "Clear Balance : 17,838.05CR", "Statement From : 01-07-2026 to 30-09-2026"):
+            for line in ("Account Statement", "State Bank of India", "Mr. Test User One",
+                         "Date of Statement : 21-10-2026", "Clear Balance : 17,838.05CR", "+MOD Bal : 3,20,000.00CR",
+                         "Account Number : 10000000001", "IFSC Code : SBIN0000001",
+                         "Statement From : 01-07-2026 to 30-09-2026"):
                 c.drawString(60, y, line)
                 y -= 12
         else:
@@ -404,13 +407,26 @@ def indian_pdf(rows, password=None, per_page=8):
         c.setFont("Courier", 7)
         y = 810
         if pn == 1:
-            for line in ("ACCOUNT STATEMENT", f"Last {len(rows)} Transactions", "ACCOUNT DETAILS      ACCOUNT SUMMARY",
-                         "Account Holder Name Test User One", f"Opening Balance INR {fmt(INDIAN_OPENING)}", "Account Type Savings",
-                         f"Total Credits + INR {fmt(tot_cr)}", "Account Number 1000000001", f"Total Debits - INR {fmt(tot_dr)}",
-                         "Branch Name TESTBRANCH", f"Ending Balance INR {fmt(rows[-1].bal)}", "IFSC IDIB000T001",
-                         "Account Currency INR", "ACCOUNT ACTIVITY"):
-                c.drawString(30, y, line)
+            # Two blocks as the bank prints them: labels at the left with right-aligned values (a long
+            # name wraps onto the next slot), the summary figures in a column on the right.
+            c.drawString(30, y, "ACCOUNT STATEMENT")
+            c.drawString(30, y - 10, f"Last {len(rows)} Transactions")
+            c.drawString(30, y - 20, "ACCOUNT DETAILS")
+            c.drawString(300, y - 20, "ACCOUNT SUMMARY")
+            y -= 30
+            details = [("Account Holder Name", "Test User"), ("", "One"), ("Account Type", "Savings"), ("", ""),
+                       ("Account Number", "1000000001"), ("", ""), ("Branch Name", "TESTBRANCH"), ("", ""),
+                       ("IFSC", "IDIB000T001"), ("", ""), ("Account Currency", "INR")]
+            summary = {1: f"Opening Balance INR {fmt(INDIAN_OPENING)}", 3: f"Total Credits + INR {fmt(tot_cr)}",
+                       5: f"Total Debits - INR {fmt(tot_dr)}", 7: f"Ending Balance INR {fmt(rows[-1].bal)}"}
+            for k, (label, value) in enumerate(details):
+                c.drawString(30, y, label)
+                c.drawRightString(250, y, value)
+                if k in summary:
+                    c.drawString(300, y + 3, summary[k])  # a little off the left lines, like the real layout
                 y -= 10
+            c.drawString(30, y, "ACCOUNT ACTIVITY")
+            y -= 10
         else:
             c.drawString(30, y, f"Page {pn}")
             y -= 12

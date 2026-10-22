@@ -14,3 +14,9 @@ dates: ['%d/%m/%Y', '%Y-%m-%d']
 wrap: space
 pdf_wrap: none
 refs: ['/UPI/(\d{12})', '/IMPS/(\d{12})']
+# Label and value are in two cells (spreadsheet) or two pieces of a line (PDF). The spreadsheet masks the
+# whole account number with X's; the PDF prints it. Neither prints the statement period: "Statement Date"
+# is when the file was made.
+header:
+  holder: ['^(?:A/C|Account)\s+Holder\s+Name\s*:?\s+(.+)$']
+  account_no: ['\bAccount\s*Number\s*:?\s*([0-9Xx*]{4,})(?=\s|$)']

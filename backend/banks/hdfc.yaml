@@ -12,3 +12,10 @@ columns:
 dates: ['%d/%m/%y']
 wrap: space
 pdf_wrap: none
+# The holder is the line that starts with a title, above the address. The spreadsheet masks the whole
+# account number with x's, so only the PDF gives a number. The period is "From : dd/mm/yyyy To : ...".
+header:
+  dates: ['%d/%m/%Y', '%d/%m/%y']
+  holder: ['^(?:MR|MRS|MS|MISS|M/S|DR|SHRI|SMT)\.?\s+(.+)$']
+  account_no: ['\bAccount\s*No\.?\s*:?\s*([0-9Xx*]{4,})(?=\s|$)']
+  period: ['\bFrom\s*:?\s*(\d{2}/\d{2}/\d{2,4})\s*To\s*:?\s*(\d{2}/\d{2}/\d{2,4})']

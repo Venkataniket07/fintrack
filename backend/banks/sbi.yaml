@@ -15,3 +15,12 @@ columns:
 dates: ['%d/%m/%Y']
 wrap: indent
 refs: ['IMPS/(\d{12})', 'UPI/(?:CR|DR)/(\d{12})', 'NEFT\*\w+\*(\w+)\*']
+# "Label : value" in one cell. The MOD balance is as of "Date of Statement" (the download date), not the
+# period (S4); the PDF prints the label as "+MOD Bal".
+header:
+  dates: ['%d-%m-%Y']
+  holder: ['^(?:MR|MRS|MS|MISS|DR|SHRI|SMT)\.?\s+(.+)$']
+  account_no: ['\bAccount\s*Number\s*:?\s*([0-9Xx*]{4,})(?=\s|$)']
+  period: ['\bStatement\s+From\s*:?\s*(\d{2}-\d{2}-\d{4})\s*to\s*(\d{2}-\d{2}-\d{4})']
+  mod_balance: ['\bMOD\s+Bal(?:ance)?\s*:?\s*([\d,]+\.\d{2})\s*CR\b']
+  mod_date: ['\bDate\s+of\s+Statement\s*:?\s*(\d{2}-\d{2}-\d{4})']

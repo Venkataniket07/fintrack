@@ -10,9 +10,11 @@ is part of a text cell, so it can never become a column (F1).
 import math
 import re
 from dataclasses import dataclass
+from typing import NamedTuple
 from statistics import fmean, median
 
 from . import sheets
+from .header import Header, read_header
 from .money import MoneyError, to_paise
 from .parsers import CREDIT_HINT, DATE_PAT, detect_bank, parse_date
 
@@ -20,6 +22,10 @@ LINE_TOL = 2.5        # words whose tops differ by less than this are on one lin
 CLUSTER_GAP = 12.0    # amount cells closer than this share a column
 PRE_RATIO = 0.8       # a line this much closer to a row than the line pitch belongs to the row below it
 EDGE = 2.0           # slack when testing whether a wrapped line sits inside the description column
+PIECE_GAP = 15.0     # words further apart than this are separate pieces (a label and its value, or two columns)
+WRAP_REACH = 16.0    # a wrapped header value continues within this many points below its first line
+WRAP_X = 3.0         # ... lined up with the value within this many points
+WRAP_TEXT = re.compile(r"[A-Za-z][A-Za-z .'-]*")  # and is plain words, like the rest of a name
 AMOUNT = re.compile(r"-?\d[\d,]*\.\d+")
 FILLER = {"inr", "rs", "rs.", "₹", "cr", "dr", "cr.", "dr."}
 SUMMARY = re.compile(r"statement summary", re.I)
@@ -326,7 +332,48 @@ def read_statement(pages: list[list[Word]]) -> sheets.Statement | None:
         _sides_from_balance(out, opening, issues)
     controls = {"opening": opening} if opening is not None else {}
     checks, first_opening = sheets.reconcile(out, controls)
-    return sheets.Statement(bank or "", out, controls, checks, issues, opening if opening is not None else first_opening)
+    header = read_header(_header_rows(_before(all_lines, cands)), profile.header) if profile else Header()
+    return sheets.Statement(bank or "", out, controls, checks, issues,
+                            opening if opening is not None else first_opening, header)
+
+
+class Piece(NamedTuple):
+    text: str
+    x0: float
+    x1: float
+
+
+def _pieces(line: Line) -> list[Piece]:
+    """The line's words grouped into runs. A wide gap starts a new piece, like a new spreadsheet cell."""
+    out: list[list[Word]] = [[line.words[0]]]
+    for prev, w in zip(line.words, line.words[1:]):
+        if w.x0 - prev.x1 > PIECE_GAP:
+            out.append([])
+        out[-1].append(w)
+    return [Piece(" ".join(w.text for w in p), p[0].x0, p[-1].x1) for p in out]
+
+
+def _header_rows(lines: list[Line]) -> list[list[str]]:
+    """Header lines as rows of pieces. A value that wraps (a long holder name) continues on a later line
+    as one lone piece lined up with the value, left or right edge (values may be right-aligned); it is
+    joined to that value, wherever the other column's text falls between."""
+    rows = [_pieces(ln) for ln in lines]
+    joined: set[int] = set()
+    for i, row in enumerate(rows):
+        if len(row) < 2:
+            continue
+        for j in range(i + 1, len(lines)):
+            if lines[j].top - lines[i].top > WRAP_REACH:
+                break
+            if len(rows[j]) != 1 or j in joined:
+                continue
+            nxt = rows[j][0]
+            aligned = abs(nxt.x0 - row[1].x0) <= WRAP_X or abs(nxt.x1 - row[1].x1) <= WRAP_X
+            if aligned and WRAP_TEXT.fullmatch(nxt.text):
+                row[1] = Piece(f"{row[1].text} {nxt.text}", row[1].x0, max(row[1].x1, nxt.x1))
+                joined.add(j)
+                break
+    return [[piece.text for piece in row] for i, row in enumerate(rows) if i not in joined]
 
 
 def _before(lines: list[Line], cands: dict[int, Candidate]) -> list[Line]:
