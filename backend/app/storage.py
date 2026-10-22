@@ -1,0 +1,77 @@
+"""Original statement files on disk, one per sha256, under config.UPLOADS_DIR. No SQL here.
+
+The name is the content hash, so the same bytes are stored once. A file is written to a temporary
+name and renamed into place, so a reader never sees a partial file. Encrypted PDFs are stored as
+uploaded; the password is never kept."""
+
+import os
+import re
+import secrets
+from dataclasses import dataclass
+from pathlib import Path
+
+from app import config
+from app.dedupe import file_hash
+
+_HASH = re.compile(r"[0-9a-f]{64}")
+
+
+class FileMissing(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Stored:
+    file_hash: str
+    created: bool  # False when a copy was already there, so a failed commit must not remove it
+
+
+def _path(name: str) -> Path:
+    # Only a sha256 hex name maps to a path, so nothing can point outside the directory.
+    if not _HASH.fullmatch(name):
+        raise ValueError("not a sha256 hex name")
+    return config.UPLOADS_DIR / name
+
+
+def exists(name: str) -> bool:
+    return _path(name).is_file()
+
+
+def put(data: bytes) -> Stored:
+    digest = file_hash(data)
+    path = _path(digest)
+    if path.is_file():
+        return Stored(digest, created=False)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{digest}.{secrets.token_hex(4)}.part")
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return Stored(digest, created=True)
+
+
+def path_of(name: str) -> Path:
+    path = _path(name)
+    if not path.is_file():
+        raise FileMissing(name)
+    return path
+
+
+def read(name: str) -> bytes:
+    return path_of(name).read_bytes()
+
+
+def delete(name: str) -> bool:
+    """True when a file was removed; a file already gone is not an error."""
+    path = _path(name)
+    try:
+        path.unlink()
+    except FileNotFoundError:
+        return False
+    return True
