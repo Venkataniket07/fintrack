@@ -1,0 +1,106 @@
+"""Which dates an account's statements cover, and where they do not (task 5.6). Pure; invented data."""
+
+import random
+
+from app.coverage import Coverage, Span, build
+
+
+def span(n: int, start: str, end: str, opening: int | None = None, closing: int | None = None) -> Span:
+    return Span(n, start, end, opening, closing)
+
+
+def ranges(c: Coverage) -> list[tuple[str, str]]:
+    return [(r.period_from, r.period_to) for r in c.ranges]
+
+
+def test_nothing_imported_covers_nothing() -> None:
+    assert build([]) == Coverage((), (), ())
+
+
+def test_one_statement_is_one_range() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31")])
+    assert ranges(c) == [("2026-07-01", "2026-07-31")] and c.gaps == () and c.jumps == ()
+
+
+def test_statements_that_meet_make_one_range() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31"), span(2, "2026-08-01", "2026-08-31")])
+    assert ranges(c) == [("2026-07-01", "2026-08-31")] and c.gaps == ()
+
+
+def test_a_missing_month_is_a_gap() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31"), span(2, "2026-09-01", "2026-09-30")])
+    assert ranges(c) == [("2026-07-01", "2026-07-31"), ("2026-09-01", "2026-09-30")]
+    assert [(g.period_from, g.period_to, g.days) for g in c.gaps] == [("2026-08-01", "2026-08-31", 31)]
+
+
+def test_a_one_day_gap_counts_one_day() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-30"), span(2, "2026-08-01", "2026-08-31")])
+    assert [(g.period_from, g.period_to, g.days) for g in c.gaps] == [("2026-07-31", "2026-07-31", 1)]
+
+
+def test_the_order_given_does_not_matter() -> None:
+    spans = [span(i, f"2026-{m:02d}-01", f"2026-{m:02d}-28") for i, m in enumerate([1, 2, 4, 5, 8], 1)]
+    expected = build(spans)
+    for seed in range(5):
+        shuffled = spans[:]
+        random.Random(seed).shuffle(shuffled)
+        assert build(shuffled) == expected
+
+
+def test_overlapping_statements_make_one_range_and_no_gap() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31"), span(2, "2026-07-15", "2026-08-15")])
+    assert ranges(c) == [("2026-07-01", "2026-08-15")] and c.gaps == ()
+
+
+def test_a_pdf_and_a_spreadsheet_of_one_period_are_one_range() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31", 100, 200), span(2, "2026-07-01", "2026-07-31", 100, 200)])
+    assert ranges(c) == [("2026-07-01", "2026-07-31")] and c.gaps == () and c.jumps == ()
+
+
+def test_a_statement_inside_another_changes_nothing() -> None:
+    c = build([span(1, "2026-01-01", "2026-12-31", 0, 900), span(2, "2026-03-01", "2026-03-31", 10, 20),
+               span(3, "2027-01-01", "2027-01-31", 900, 950)])
+    assert ranges(c) == [("2026-01-01", "2027-01-31")] and c.gaps == () and c.jumps == ()
+
+
+# --- balances at the seams ---
+
+def test_a_closing_balance_that_is_not_the_next_opening_is_a_jump() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31", 100, 5_000), span(2, "2026-08-01", "2026-08-31", 7_000, 9_000)])
+    assert len(c.jumps) == 1
+    j = c.jumps[0]
+    assert (j.previous_import_id, j.next_import_id, j.previous_to, j.next_from) == (1, 2, "2026-07-31", "2026-08-01")
+    assert (j.closing_paise, j.opening_paise) == (5_000, 7_000)
+
+
+def test_matching_balances_are_not_a_jump() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31", 100, 5_000), span(2, "2026-08-01", "2026-08-31", 5_000, 9_000)])
+    assert c.jumps == ()
+
+
+def test_an_unknown_balance_is_not_a_jump() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31", 100, None), span(2, "2026-08-01", "2026-08-31", 5_000, 9_000)])
+    assert c.jumps == ()
+
+
+def test_overlapping_statements_are_not_compared() -> None:
+    c = build([span(1, "2026-07-01", "2026-07-31", 100, 5_000), span(2, "2026-07-20", "2026-08-31", 7_000, 9_000)])
+    assert c.jumps == ()
+
+
+def test_a_gap_says_whether_the_balances_still_match() -> None:
+    def gap(closing: int | None, opening: int | None) -> bool | None:
+        c = build([span(1, "2026-07-01", "2026-07-31", 0, closing), span(2, "2026-09-01", "2026-09-30", opening, 0)])
+        assert len(c.gaps) == 1 and c.jumps == ()  # a gap is reported once, not also as a jump
+        return c.gaps[0].balances_match
+
+    assert gap(5_000, 5_000) is True  # nothing moved: the gap holds no transactions
+    assert gap(5_000, 6_000) is False  # something is missing
+    assert gap(None, 6_000) is None
+    assert gap(5_000, None) is None
+
+
+def test_the_balance_seam_is_taken_from_the_statement_that_ends_last() -> None:
+    c = build([span(1, "2026-01-01", "2026-06-30", 0, 4_000), span(2, "2026-03-01", "2026-03-31", 1, 2),
+               span(3, "2026-07-01", "2026-07-31", 4_000, 6_000)])
+    assert c.jumps == () and ranges(c) == [("2026-01-01", "2026-07-31")]

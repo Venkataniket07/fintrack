@@ -1,0 +1,101 @@
+"""The import history, and the figures statement coverage is built from. Writing an import is in
+app.repo.transactions."""
+
+import sqlite3
+from dataclasses import dataclass
+from typing import Any
+
+from app.repo.db import utc_now
+
+_IMPORT = ("i.id, i.account_id, a.name, i.bank, i.file_name, i.file_type, i.file_hash, i.file_size, i.file_deleted_at,"
+           " i.period_from, i.period_to, i.rows_new, i.rows_duplicate, i.balance_check, i.balance_breaks,"
+           " i.breaks_accepted, i.status, i.created_at, i.undone_at")
+
+
+@dataclass(frozen=True)
+class ImportRecord:
+    id: int
+    account_id: int
+    account_name: str
+    bank: str
+    file_name: str
+    file_type: str
+    file_hash: str
+    file_size: int | None  # None: made before original files were kept, so there is none
+    file_deleted_at: str | None  # when the user deleted the stored file
+    period_from: str | None
+    period_to: str | None
+    rows_new: int
+    rows_duplicate: int
+    balance_check: str  # pass | fail | not_run
+    balance_breaks: int
+    breaks_accepted: bool
+    status: str  # active | undone
+    created_at: str
+    undone_at: str | None
+
+
+def _record(r: tuple[Any, ...]) -> ImportRecord:
+    return ImportRecord(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14],
+                        bool(r[15]), r[16], r[17], r[18])
+
+
+def list_imports(conn: sqlite3.Connection) -> list[ImportRecord]:
+    """Every import, undone ones too, newest first."""
+    return [_record(r) for r in conn.execute(
+        f'SELECT {_IMPORT} FROM "import" i JOIN account a ON a.id = i.account_id ORDER BY i.created_at DESC, i.id DESC')]
+
+
+def get_import(conn: sqlite3.Connection, import_id: int) -> ImportRecord | None:
+    row = conn.execute(f'SELECT {_IMPORT} FROM "import" i JOIN account a ON a.id = i.account_id WHERE i.id = ?',
+                       (import_id,)).fetchone()
+    return None if row is None else _record(row)
+
+
+def mark_file_deleted(conn: sqlite3.Connection, file_hash: str) -> int:
+    """Record that the stored file is gone for every import of it that had one. Rows are untouched.
+    Returns how many imports were marked; one already marked keeps its first time."""
+    cur = conn.execute('UPDATE "import" SET file_deleted_at = ? WHERE file_hash = ? AND file_size IS NOT NULL'
+                       " AND file_deleted_at IS NULL", (utc_now(), file_hash))
+    return cur.rowcount
+
+
+@dataclass(frozen=True)
+class CoverageInput:
+    import_id: int
+    account_id: int
+    period_from: str
+    period_to: str
+    opening_paise: int | None  # the bank's printed opening balance, else worked out from the first row
+    closing_paise: int | None  # the bank's printed closing balance, else the last row's balance
+
+
+# The first and the last row of each import, by date then id. A row shared with another import belongs to both.
+_ENDS = (
+    "WITH ordered AS ("
+    " SELECT it.import_id AS import_id, t.direction AS direction, t.amount_paise AS amount_paise,"
+    "  t.balance_paise AS balance_paise,"
+    "  ROW_NUMBER() OVER (PARTITION BY it.import_id ORDER BY t.txn_date, t.id) AS first_n,"
+    "  ROW_NUMBER() OVER (PARTITION BY it.import_id ORDER BY t.txn_date DESC, t.id DESC) AS last_n"
+    ' FROM import_transaction it JOIN "transaction" t ON t.id = it.transaction_id'
+    ' JOIN "import" i ON i.id = it.import_id WHERE i.status = \'active\' AND i.period_from IS NOT NULL)'
+    " SELECT import_id, first_n, last_n, direction, amount_paise, balance_paise FROM ordered WHERE first_n = 1 OR last_n = 1"
+)
+
+
+def coverage_inputs(conn: sqlite3.Connection) -> list[CoverageInput]:
+    """Active imports that have a period, with the balances at both ends of each."""
+    opening: dict[int, int | None] = {}
+    closing: dict[int, int | None] = {}
+    for import_id, first_n, last_n, direction, amount, balance in conn.execute(_ENDS):
+        if first_n == 1:  # the balance before the first row: after it, undo that row
+            opening[import_id] = None if balance is None else balance + (amount if direction == "debit" else -amount)
+        if last_n == 1:
+            closing[import_id] = balance
+    out: list[CoverageInput] = []
+    for r in conn.execute('SELECT id, account_id, period_from, period_to, footer_opening_paise, footer_closing_paise'
+                          ' FROM "import" WHERE status = \'active\' AND period_from IS NOT NULL ORDER BY id'):
+        i = r[0]
+        out.append(CoverageInput(i, r[1], r[2], r[3], r[4] if r[4] is not None else opening.get(i),
+                                 r[5] if r[5] is not None else closing.get(i)))
+    return out
