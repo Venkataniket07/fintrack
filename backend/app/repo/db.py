@@ -1,6 +1,7 @@
 """The one place a database connection is opened."""
 
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app import config
@@ -19,6 +20,18 @@ def db_path(url: str) -> str:
     if not url:
         raise ValueError("empty database path")  # sqlite3 would open a throwaway temp DB
     return url
+
+
+def utc_now() -> str:
+    """Timestamp for created_at columns: ISO 8601, UTC. The schema has no default."""
+    return datetime.now(UTC).isoformat()
+
+
+def require_paise(value: object, what: str) -> int:
+    """`value` as an int; a float, string or bool is a bug, not an amount (bool is an int subclass)."""
+    if type(value) is not int:
+        raise TypeError(f"{what} must be integer paise")
+    return value
 
 
 def clean_name(name: str) -> str:

@@ -2,9 +2,8 @@
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import UTC, datetime
 
-from app.repo.db import clean_name
+from app.repo.db import clean_name, require_paise, utc_now
 
 _ACCOUNT = "id, owner_party_id, kind, bank, name, account_no_masked, parent_account_id"
 _SNAPSHOT = "id, account_id, import_id, snapshot_date, balance_paise, source, created_at"
@@ -65,12 +64,11 @@ def add_snapshot(conn: sqlite3.Connection, account_id: int, snapshot_date: str, 
                  import_id: int | None = None) -> bool:
     """Record an observed balance. One per account, date and source: a re-import adds nothing and
     returns False."""
-    if type(balance_paise) is not int:  # bool and float must not slip in as paise
-        raise TypeError("balance must be integer paise")
+    require_paise(balance_paise, "balance")
     cur = conn.execute(
         "INSERT INTO account_snapshot (account_id, import_id, snapshot_date, balance_paise, source, created_at)"
         " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
-        (account_id, import_id, snapshot_date, balance_paise, source, datetime.now(UTC).isoformat()),
+        (account_id, import_id, snapshot_date, balance_paise, source, utc_now()),
     )
     return cur.rowcount == 1
 
