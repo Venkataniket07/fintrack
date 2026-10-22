@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Account } from './models/account';
+import { Observable, tap } from 'rxjs';
+import { Account, AccountValues } from './models/account';
 
 export type LoadState = 'loading' | 'error' | 'ready';
 
@@ -36,6 +37,31 @@ export class AccountsService {
     });
   }
 
+  // The caller shows a failure (see apiReason); the list and the notice change only on success.
+  create(values: AccountValues): Observable<Account> {
+    return this.http.post<Account>('/api/accounts', values).pipe(
+      tap((created) => {
+        this.accounts.update((list) => [...list, created]);
+        this.notice.set(`Added ${created.name}.`);
+      }),
+    );
+  }
+
+  // Kind and bank are fixed once an account exists, so only these three are sent.
+  update(id: number, values: AccountValues): Observable<Account> {
+    const body = {
+      name: values.name,
+      account_no_masked: values.account_no_masked,
+      parent_account_id: values.parent_account_id,
+    };
+    return this.http.patch<Account>(`/api/accounts/${id}`, body).pipe(
+      tap((saved) => {
+        this.accounts.update((list) => list.map((a) => (a.id === id ? saved : a)));
+        this.notice.set(`Saved ${saved.name}.`);
+      }),
+    );
+  }
+
   // Only these two calls save or decline the name; listing and editing never do.
   confirmOwnName(id: number) {
     this.decide(id, 'confirm', (a) => `Saved “${a.holder_name}” as your own name.`);
@@ -58,13 +84,14 @@ export class AccountsService {
       },
       error: (e: HttpErrorResponse) => {
         this.busyId.set(null);
-        this.actionError.set({ id, message: reason(e) });
+        this.actionError.set({ id, message: apiReason(e) });
       },
     });
   }
 }
 
-function reason(e: HttpErrorResponse): string {
+// The server's plain reason for a refusal, or a general one.
+export function apiReason(e: HttpErrorResponse): string {
   const detail = (e.error as { detail?: unknown } | null)?.detail;
   return typeof detail === 'string' ? detail : 'Could not save that. Try again.';
 }

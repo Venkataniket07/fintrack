@@ -1,0 +1,98 @@
+<form (submit)="submit($event)" novalidate>
+  @if (account(); as a) {
+    <dl class="fixed">
+      <div>
+        <dt>Type</dt>
+        <dd>{{ kindLabel(a.kind) }}</dd>
+      </div>
+      @if (a.bank) {
+        <div>
+          <dt>Bank</dt>
+          <dd>{{ a.bank }}</dd>
+        </div>
+      }
+    </dl>
+    <p class="hint">The type and the bank cannot be changed after an account is created.</p>
+  } @else {
+    <div class="field">
+      <label [for]="id + '-kind'">Type</label>
+      <select [id]="id + '-kind'" [value]="kind()" (change)="pickKind($event)">
+        @for (k of kindOptions(); track k.value) {
+          <option [value]="k.value" [selected]="k.value === kind()">{{ k.label }}</option>
+        }
+      </select>
+    </div>
+    @if (hasBank()) {
+      <div class="field">
+        <label [for]="id + '-bank'">Bank</label>
+        <input
+          [id]="id + '-bank'"
+          type="text"
+          autocomplete="off"
+          [attr.list]="bankHints().length ? id + '-banks' : null"
+          [value]="bank()"
+          (input)="typed('bank', $event)"
+        />
+        @if (bankHints().length) {
+          <datalist [id]="id + '-banks'">
+            @for (b of bankHints(); track b) {
+              <option [value]="b"></option>
+            }
+          </datalist>
+        }
+      </div>
+    }
+  }
+
+  <div class="field">
+    <label [for]="id + '-name'">Name</label>
+    <input
+      #nameInput
+      [id]="id + '-name'"
+      type="text"
+      autocomplete="off"
+      [value]="name()"
+      [attr.aria-invalid]="tried() && nameError() ? 'true' : null"
+      [attr.aria-describedby]="tried() && nameError() ? id + '-problem' : null"
+      (input)="typed('name', $event)"
+    />
+  </div>
+
+  <div class="field">
+    <label [for]="id + '-number'">Account number (last digits)</label>
+    <input
+      #numberInput
+      [id]="id + '-number'"
+      type="text"
+      autocomplete="off"
+      [value]="number()"
+      [attr.aria-invalid]="tried() && numberError() ? 'true' : null"
+      [attr.aria-describedby]="id + '-number-hint' + (tried() && numberError() ? ' ' + id + '-problem' : '')"
+      (input)="typed('number', $event)"
+    />
+    <span [id]="id + '-number-hint'" class="hint">
+      Optional. Only the last 4 digits, for example XXXX1234.
+    </span>
+  </div>
+
+  @if (hasParent()) {
+    <div class="field">
+      <label [for]="id + '-parent'">Sweeps from</label>
+      <select [id]="id + '-parent'" [value]="parent()" (change)="typed('parent', $event)">
+        <option value="" [selected]="parent() === ''">Not linked</option>
+        @for (p of parentOptions(); track p.id) {
+          <option [value]="p.id" [selected]="parent() === '' + p.id">{{ p.name }}</option>
+        }
+      </select>
+    </div>
+  }
+
+  <p [id]="id + '-problem'" class="error" role="alert">{{ tried() && problem() ? problem() : error() }}</p>
+
+  <div class="actions">
+    <button type="submit" class="primary" [disabled]="busy()">
+      {{ editing() ? 'Save changes' : 'Create account' }}
+    </button>
+    <button type="button" (click)="cancelled.emit()">Cancel</button>
+  </div>
+</form>

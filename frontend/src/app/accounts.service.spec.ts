@@ -1,7 +1,7 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { AccountsService } from './accounts.service';
+import { AccountsService, apiReason } from './accounts.service';
 import { account } from './testing/account-fixture';
 
 describe('AccountsService', () => {
@@ -44,6 +44,59 @@ describe('AccountsService', () => {
       account({ id: 4 }),
     ]);
     expect(service.pendingNames().map((a) => a.id)).toEqual([1]);
+  });
+
+  describe('create and edit', () => {
+    const values = {
+      kind: 'savings',
+      name: 'Test Savings Two',
+      bank: 'HDFC',
+      account_no_masked: null,
+      parent_account_id: null,
+    } as const;
+
+    beforeEach(() => {
+      service.load();
+      http.expectOne('/api/accounts').flush([account()]);
+    });
+
+    it('posts the values, adds the saved account to the list and announces it', () => {
+      let saved: number | undefined;
+      service.create(values).subscribe((a) => (saved = a.id));
+      const req = http.expectOne('/api/accounts');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(values);
+      req.flush(account({ id: 2, name: 'Test Savings Two' }), { status: 201, statusText: 'Created' });
+      expect(saved).toBe(2);
+      expect(service.accounts().map((a) => a.id)).toEqual([1, 2]);
+      expect(service.notice()).toBe('Added Test Savings Two.');
+    });
+
+    it('patches only name, number and parent, and replaces that account', () => {
+      service.update(1, { ...values, name: 'Test Renamed', account_no_masked: 'XXXX0002' }).subscribe();
+      const req = http.expectOne('/api/accounts/1');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({ name: 'Test Renamed', account_no_masked: 'XXXX0002', parent_account_id: null });
+      req.flush(account({ id: 1, name: 'Test Renamed', account_no_masked: 'XXXX0002' }));
+      expect(service.accounts().map((a) => a.name)).toEqual(['Test Renamed']);
+      expect(service.notice()).toBe('Saved Test Renamed.');
+    });
+
+    it('leaves the list and the notice alone when the save fails', () => {
+      let failure = '';
+      service.create(values).subscribe({ error: (e: unknown) => (failure = apiReason(e as HttpErrorResponse)) });
+      http.expectOne('/api/accounts').flush({ detail: 'parent account not found' }, { status: 400, statusText: 'Bad Request' });
+      expect(failure).toBe('parent account not found');
+      expect(service.accounts().length).toBe(1);
+      expect(service.notice()).toBe('');
+    });
+
+    it('gives a plain reason when the server sent none', () => {
+      let failure = '';
+      service.update(1, values).subscribe({ error: (e: unknown) => (failure = apiReason(e as HttpErrorResponse)) });
+      http.expectOne('/api/accounts/1').flush('boom', { status: 500, statusText: 'Server Error' });
+      expect(failure).toBe('Could not save that. Try again.');
+    });
   });
 
   describe('own-name decision', () => {

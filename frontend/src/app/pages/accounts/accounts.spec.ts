@@ -138,6 +138,138 @@ describe('Accounts page', () => {
     });
   });
 
+  describe('add and edit', () => {
+    const control = (label: string) => {
+      const id = [...root().querySelectorAll('label')].find((l) => l.textContent?.trim() === label)?.htmlFor;
+      return root().querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
+    };
+
+    function type(label: string, value: string) {
+      const el = control(label);
+      el.value = value;
+      el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input'));
+      fixture.detectChanges();
+    }
+
+    function send() {
+      root().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      fixture.detectChanges();
+    }
+
+    it('shows no form until asked, and Add account opens one', () => {
+      show([account()]);
+      expect(root().querySelector('form')).toBeNull();
+      button('Add account')!.click();
+      fixture.detectChanges();
+      expect(root().querySelector('form')).not.toBeNull();
+      expect(text()).toContain('Add an account');
+    });
+
+    it('offers Add account when there are no accounts yet', () => {
+      show([]);
+      expect(button('Add account')).toBeDefined();
+    });
+
+    it('offers nothing to add while the list is loading or failed', () => {
+      expect(button('Add account')).toBeUndefined();
+      http.expectOne('/api/accounts').flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(button('Add account')).toBeUndefined();
+    });
+
+    it('creates the account, closes the form, lists it and announces it', () => {
+      show([account()]);
+      button('Add account')!.click();
+      fixture.detectChanges();
+      type('Name', 'Test Savings Two');
+      type('Bank', 'HDFC');
+      send();
+      const req = http.expectOne('/api/accounts');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({
+        kind: 'savings',
+        name: 'Test Savings Two',
+        bank: 'HDFC',
+        account_no_masked: null,
+        parent_account_id: null,
+      });
+      req.flush(account({ id: 2, name: 'Test Savings Two' }), { status: 201, statusText: 'Created' });
+      fixture.detectChanges();
+      expect(root().querySelector('form')).toBeNull();
+      expect(root().querySelectorAll('tbody tr').length).toBe(2);
+      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Added Test Savings Two.');
+    });
+
+    it('keeps the form open with the server reason when the create is refused', () => {
+      show([account()]);
+      button('Add account')!.click();
+      fixture.detectChanges();
+      type('Name', 'Test Deposit');
+      send();
+      http.expectOne('/api/accounts').flush({ detail: 'parent account not found' }, { status: 400, statusText: 'Bad Request' });
+      fixture.detectChanges();
+      expect(root().querySelector('form')).not.toBeNull();
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('parent account not found');
+      expect(button('Create account')!.disabled).toBe(false);
+    });
+
+    it('sends nothing for a blank name', () => {
+      show([account()]);
+      button('Add account')!.click();
+      fixture.detectChanges();
+      send();
+      http.expectNone('/api/accounts');
+    });
+
+    it('Cancel closes the form without sending', () => {
+      show([account()]);
+      button('Add account')!.click();
+      fixture.detectChanges();
+      button('Cancel')!.click();
+      fixture.detectChanges();
+      expect(root().querySelector('form')).toBeNull();
+    });
+
+    it('Edit opens the form on that account, with its name and a fixed type', () => {
+      show([account({ id: 1, name: 'Test Savings' }), account({ id: 2, name: 'Test Savings Two' })]);
+      root().querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings Two"]')!.click();
+      fixture.detectChanges();
+      expect(text()).toContain('Edit Test Savings Two');
+      expect(control('Name').value).toBe('Test Savings Two');
+      expect([...root().querySelectorAll('label')].some((l) => l.textContent?.trim() === 'Type')).toBe(false);
+    });
+
+    it('saves an edit with a PATCH and shows the new name', () => {
+      show([account({ id: 1, name: 'Test Savings' })]);
+      root().querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings"]')!.click();
+      fixture.detectChanges();
+      type('Name', 'Test Renamed');
+      send();
+      const req = http.expectOne('/api/accounts/1');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual({
+        name: 'Test Renamed',
+        account_no_masked: 'XXXX0001',
+        parent_account_id: null,
+      });
+      req.flush(account({ id: 1, name: 'Test Renamed' }));
+      fixture.detectChanges();
+      expect(root().querySelector('form')).toBeNull();
+      expect(text()).toContain('Test Renamed');
+      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Saved Test Renamed.');
+    });
+
+    it('opening Edit on another account replaces the open form', () => {
+      show([account({ id: 1, name: 'Test Savings' }), account({ id: 2, name: 'Test Savings Two' })]);
+      root().querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings"]')!.click();
+      fixture.detectChanges();
+      root().querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings Two"]')!.click();
+      fixture.detectChanges();
+      expect(root().querySelectorAll('form').length).toBe(1);
+      expect(control('Name').value).toBe('Test Savings Two');
+    });
+  });
+
   describe('own-name suggestion', () => {
     it('asks, with the reason, and sends nothing by itself', () => {
       show([suggested()]);

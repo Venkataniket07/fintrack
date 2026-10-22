@@ -1,17 +1,14 @@
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
-import { AccountsService } from '../../accounts.service';
-import { Account, AccountKind, SnapshotSource } from '../../models/account';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { AccountsService, apiReason } from '../../accounts.service';
+import { Account, AccountValues, SnapshotSource } from '../../models/account';
 import { IsoDatePipe } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
+import { AccountForm, KIND_LABEL } from './account-form';
 
-const KIND: Record<AccountKind, string> = {
-  savings: 'Savings',
-  current: 'Current',
-  deposit: 'Deposit',
-  cash: 'Cash',
-  credit_card: 'Credit card',
-};
+// Suggested in the bank field; the banks with a statement profile.
+const REFERENCE_BANKS = ['HDFC', 'Indian Bank', 'SBI'];
 
 const SOURCE: Record<SnapshotSource, string> = {
   statement_header: 'from statement header',
@@ -21,7 +18,7 @@ const SOURCE: Record<SnapshotSource, string> = {
 
 @Component({
   selector: 'app-accounts',
-  imports: [EmptyState, Money, IsoDatePipe],
+  imports: [AccountForm, EmptyState, Money, IsoDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './accounts.scss',
   templateUrl: './accounts.html',
@@ -30,12 +27,50 @@ export class Accounts implements OnInit {
   protected readonly svc = inject(AccountsService);
   private readonly names = computed(() => new Map(this.svc.accounts().map((a) => [a.id, a.name])));
 
+  // The form: closed, a new account, or the account being edited.
+  protected readonly form = signal<'new' | Account | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly formError = signal('');
+  protected readonly banks = REFERENCE_BANKS;
+
   ngOnInit() {
     this.svc.load();
   }
 
+  protected open(target: 'new' | Account) {
+    this.form.set(target);
+    this.formError.set('');
+  }
+
+  protected close() {
+    this.form.set(null);
+  }
+
+  protected edited(): Account | null {
+    const f = this.form();
+    return f === 'new' ? null : f;
+  }
+
+  protected save(values: AccountValues) {
+    const target = this.edited();
+    if (this.saving()) return;
+    this.saving.set(true);
+    this.formError.set('');
+    const call = target ? this.svc.update(target.id, values) : this.svc.create(values);
+    call.subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.form.set(null);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.formError.set(apiReason(e));
+      },
+    });
+  }
+
   protected kind(a: Account): string {
-    return KIND[a.kind];
+    return KIND_LABEL[a.kind];
   }
 
   protected source(s: SnapshotSource): string {

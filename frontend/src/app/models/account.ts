@@ -11,6 +11,15 @@ export interface Snapshot {
   source: SnapshotSource;
 }
 
+// What the account form collects; the body of POST /api/accounts. PATCH takes the last three only.
+export interface AccountValues {
+  kind: AccountKind;
+  name: string;
+  bank: string | null;
+  account_no_masked: string | null;
+  parent_account_id: number | null;
+}
+
 export interface Account {
   id: number;
   kind: AccountKind;

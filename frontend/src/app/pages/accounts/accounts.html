@@ -1,5 +1,10 @@
 <header class="head">
-  <h1>Accounts</h1>
+  <div class="title">
+    <h1>Accounts</h1>
+    @if (svc.state() === 'ready' && form() === null) {
+      <button type="button" class="primary" (click)="open('new')">Add account</button>
+    }
+  </div>
   <p class="lede">
     Each balance is the last figure a statement or you recorded, with its date. FinTrack does not
     work a balance out for you.
@@ -23,6 +28,23 @@
     </div>
   }
   @default {
+    @if (form() !== null) {
+      <section class="form-card" aria-labelledby="form-title">
+        <h2 id="form-title">
+          {{ edited() ? 'Edit ' + edited()?.name : 'Add an account' }}
+        </h2>
+        <app-account-form
+          [account]="edited()"
+          [parents]="svc.accounts()"
+          [bankHints]="banks"
+          [busy]="saving()"
+          [error]="formError()"
+          (submitted)="save($event)"
+          (cancelled)="close()"
+        />
+      </section>
+    }
+
     @if (svc.accounts().length === 0) {
       <app-empty-state
         icon="accounts"
@@ -89,6 +111,9 @@
                 @if (detail(a)) {
                   <span class="sub">{{ detail(a) }}</span>
                 }
+                <button type="button" class="link" [attr.aria-label]="'Edit ' + a.name" (click)="open(a)">
+                  Edit
+                </button>
               </th>
               <td>{{ kind(a) }}</td>
               <td class="num">

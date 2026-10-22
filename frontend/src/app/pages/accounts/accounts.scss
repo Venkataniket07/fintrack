@@ -7,6 +7,27 @@
   margin-bottom: 20px;
 }
 
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.form-card {
+  margin-bottom: 24px;
+  padding: 16px 24px 24px;
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  background: var(--ft-card);
+
+  h2 {
+    margin: 0 0 16px;
+    font-size: 16px;
+  }
+}
+
 .lede {
   margin: 8px 0 0;
   color: var(--ft-text-2);
@@ -71,6 +92,13 @@ button {
   &:disabled {
     opacity: 0.6;
     cursor: default;
+  }
+
+  &.link {
+    min-height: 24px;
+    margin-top: 4px;
+    padding: 0 8px;
+    font-size: 12px;
   }
 
   &.primary {
