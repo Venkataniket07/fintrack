@@ -1,0 +1,257 @@
+<header class="head">
+  <h1>Transactions</h1>
+  <p class="lede">
+    Every imported row, newest first, as the bank printed it. Debit and credit are separate columns,
+    and the balance is the bank’s own running balance.
+  </p>
+</header>
+
+<section class="filters" aria-label="Filters">
+  <div class="field">
+    <label for="tx-account">Account</label>
+    <select id="tx-account" (change)="pickAccount($event)">
+      <option value="" [selected]="filter().account_id === null">All accounts</option>
+      @for (a of accounts.accounts(); track a.id) {
+        <option [value]="a.id" [selected]="filter().account_id === a.id">{{ a.name }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="tx-from">From</label>
+    <input id="tx-from" type="date" [value]="filter().date_from" (change)="pickFrom($event)" />
+  </div>
+  <div class="field">
+    <label for="tx-to">To</label>
+    <input id="tx-to" type="date" [value]="filter().date_to" (change)="pickTo($event)" />
+  </div>
+  <div class="field">
+    <label for="tx-category">Category</label>
+    <select id="tx-category" (change)="pickCategory($event)">
+      <option value="" [selected]="filter().category === ''">All categories</option>
+      <option [value]="uncategorised" [selected]="filter().category === uncategorised">
+        Uncategorised
+      </option>
+      @for (c of cats.categories(); track c.key) {
+        <option [value]="c.key" [selected]="filter().category === c.key">{{ c.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="field check">
+    <input
+      id="tx-flagged"
+      type="checkbox"
+      [checked]="filter().flagged"
+      (change)="pickFlagged($event)"
+    />
+    <label for="tx-flagged">Flagged rows only</label>
+  </div>
+  @if (active()) {
+    <button type="button" (click)="clear()">Clear filters</button>
+  }
+</section>
+
+<p class="notice" aria-live="polite">{{ notice() }}</p>
+
+@if (offer(); as o) {
+  <section class="panel" aria-label="Similar rows">
+    <h2>
+      Also apply {{ cats.label(o.categoryKey) }} to {{ o.similar.count }} similar
+      {{ plural(o.similar.count) }}?
+    </h2>
+    <p>
+      These rows have {{ o.similar.basis === 'vpa' ? 'the same VPA' : 'the same name' }}
+      {{ o.similar.match }}, in any account. Rows you set by hand are not listed and never change.
+      Nothing is sent until you apply.
+    </p>
+    <div class="list-head">
+      <button type="button" class="small" (click)="toggleAll()">
+        {{ allPicked() ? 'Select none' : 'Select all' }}
+      </button>
+    </div>
+    <ul class="similar">
+      @for (i of o.similar.items; track i.id) {
+        <li>
+          <label>
+            <input type="checkbox" [checked]="picked().has(i.id)" (change)="toggle(i.id)" />
+            <span class="when">
+              <span class="name">{{ i.txn_date | isoDate }}</span>
+              <span class="sub">{{ accountName(i.account_id) }}</span>
+            </span>
+            <span class="what">
+              <span class="narr-plain">{{ i.narration }}</span>
+              <span class="sub">
+                Now:
+                @if (i.category_key; as key) {
+                  {{ cats.label(key) }} ({{ i.category_source === 'rule' ? 'by rule' : 'by you' }})
+                } @else {
+                  Uncategorised
+                }
+              </span>
+            </span>
+            <span class="amt">
+              <app-money [paise]="i.amount_paise" [tone]="i.direction === 'debit' ? 'expense' : 'income'" />
+              {{ i.direction === 'debit' ? 'Dr' : 'Cr' }}
+            </span>
+          </label>
+        </li>
+      }
+    </ul>
+    @if (offerProblem()) {
+      <p class="error" role="alert">{{ offerProblem() }}</p>
+    }
+    <div class="actions">
+      <button
+        type="button"
+        class="apply primary"
+        [disabled]="applying() || picked().size === 0"
+        (click)="apply()"
+      >
+        Apply to {{ picked().size }} {{ plural(picked().size) }}
+      </button>
+      <button #dismiss type="button" (click)="dismissOffer()">No, only this row</button>
+    </div>
+  </section>
+}
+
+@switch (svc.state()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the transactions…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p>
+        {{
+          svc.problem() ||
+            'Could not load the transactions. Check that the local API is running, then try again.'
+        }}
+      </p>
+      <button type="button" (click)="reload()">Retry</button>
+    </div>
+  }
+  @default {
+    @if (svc.total() === 0) {
+      @if (active()) {
+        <app-empty-state
+          icon="transactions"
+          heading="No rows match these filters"
+          message="Change or clear the filters above to see more rows."
+        />
+      } @else {
+        <app-empty-state
+          icon="upload"
+          heading="No transactions yet"
+          message="Import a statement and its rows appear here."
+          actionLabel="Import a statement"
+          actionLink="/imports"
+        />
+      }
+    } @else {
+      <table class="rows">
+        <caption class="sr-only">
+          Transactions, newest first
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Narration</th>
+            <th scope="col">Category</th>
+            <th scope="col" class="num">Debit</th>
+            <th scope="col" class="num">Credit</th>
+            <th scope="col" class="num">Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of svc.items(); track t.id) {
+            <tr [attr.data-flagged]="t.flags.length ? '' : null">
+              <td class="date">
+                <span class="name">{{ t.txn_date | isoDate }}</span>
+                <span class="sub">{{ accountName(t.account_id) }}</span>
+              </td>
+              <td class="narration">
+                <div class="narr-line">
+                  <span class="narr">{{ t.narration }}</span>
+                  <button
+                    type="button"
+                    class="copy"
+                    [attr.aria-label]="copyLabel(t)"
+                    (click)="copy(t)"
+                  >
+                    Copy
+                  </button>
+                </div>
+                @for (f of t.flags; track f) {
+                  <span class="flag"><app-icon name="flag" /> {{ flagText(f) }}</span>
+                }
+              </td>
+              <td class="category">
+                @if (t.category_key; as key) {
+                  <app-badge>{{ cats.label(key) }}</app-badge>
+                } @else {
+                  <span class="sub">Uncategorised</span>
+                }
+                @if (t.category_source === 'manual') {
+                  <span class="sub lock"><app-icon name="lock" /> Set by you</span>
+                }
+                <button
+                  type="button"
+                  class="change"
+                  [attr.data-change]="t.id"
+                  [attr.aria-label]="changeLabel(t)"
+                  [attr.aria-expanded]="editing() === t.id"
+                  (click)="toggleEdit(t)"
+                >
+                  Change
+                </button>
+                @if (editing() === t.id) {
+                  <select
+                    #editor
+                    class="editor"
+                    [attr.aria-label]="'Category for the ' + (t.txn_date | isoDate) + ' row'"
+                    [disabled]="saving()"
+                    (change)="choose(t, $event)"
+                    (keydown.escape)="cancelEdit(t)"
+                  >
+                    <option value="" selected>Choose a category</option>
+                    @for (c of cats.categories(); track c.key) {
+                      <option [value]="c.key">{{ c.label }}</option>
+                    }
+                  </select>
+                  @if (problem()) {
+                    <p class="error" role="alert">{{ problem() }}</p>
+                  }
+                }
+              </td>
+              <td class="num">
+                @if (t.direction === 'debit') {
+                  <app-money [paise]="t.amount_paise" tone="expense" />
+                }
+              </td>
+              <td class="num">
+                @if (t.direction === 'credit') {
+                  <app-money [paise]="t.amount_paise" tone="income" />
+                }
+              </td>
+              <td class="num"><app-money [paise]="t.balance_paise" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+
+      <nav class="pager" aria-label="Pages">
+        <p aria-live="polite">Showing {{ first() }}–{{ last() }} of {{ svc.total() }}</p>
+        <label for="tx-size">Rows per page</label>
+        <select id="tx-size" (change)="pickSize($event)">
+          @for (n of pageSizes; track n) {
+            <option [value]="n" [selected]="svc.pageSize() === n">{{ n }}</option>
+          }
+        </select>
+        <button type="button" [disabled]="svc.offset() === 0" (click)="page(-1)">Previous</button>
+        <button type="button" [disabled]="!hasNext()" (click)="page(1)">Next</button>
+      </nav>
+    }
+  }
+}

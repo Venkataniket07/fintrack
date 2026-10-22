@@ -1,0 +1,45 @@
+// Mirrors the /api/transactions responses one-to-one. Money is integer paise, dates are ISO text.
+
+export type Direction = 'debit' | 'credit';
+// What the bank's own columns do not explain about a row; each is shown in words.
+export type RowFlag = 'balance-break' | 'long-narration' | 'header-text';
+// none: no category yet. rule: chosen by categories.yaml. manual: chosen by the user, never replaced.
+export type CategorySource = 'none' | 'rule' | 'manual';
+
+export interface Transaction {
+  id: number;
+  account_id: number;
+  txn_date: string;
+  direction: Direction;
+  amount_paise: number; // positive; `direction` says which side
+  balance_paise: number | null; // the bank's running balance, as printed
+  narration: string;
+  ref_no: string | null;
+  channel: string | null;
+  flags: RowFlag[];
+  category_key: string | null;
+  category_source: CategorySource;
+}
+
+export interface TransactionPage {
+  items: Transaction[];
+  total: number; // rows matching the filters, not only this page
+  limit: number;
+  offset: number;
+}
+
+// Rows that look like one the user categorised: the same VPA, else the same cleaned name.
+export interface SimilarRows {
+  basis: 'vpa' | 'name' | null;
+  match: string | null;
+  count: number;
+  items: Transaction[];
+}
+
+export interface TransactionFilter {
+  account_id: number | null;
+  date_from: string; // ISO, or '' for no limit
+  date_to: string;
+  category: string; // '' for all, UNCATEGORISED, or a category key
+  flagged: boolean;
+}

@@ -1,0 +1,146 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { TransactionFilter } from './models/transaction';
+import { page, similarRows, txn } from './testing/transaction-fixture';
+import { NO_FILTER, TransactionsService, UNCATEGORISED, filterParams } from './transactions.service';
+
+describe('TransactionsService', () => {
+  let http: HttpTestingController;
+  let service: TransactionsService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+    service = TestBed.inject(TransactionsService);
+  });
+
+  afterEach(() => http.verify());
+
+  const query = (f: Partial<TransactionFilter>, offset = 0) =>
+    filterParams({ ...NO_FILTER, ...f }, offset).toString();
+
+  describe('the query string', () => {
+    it('sends only the page when nothing is filtered', () => {
+      expect(query({})).toBe('limit=50&offset=0');
+    });
+
+    it('sends each filter that is set', () => {
+      expect(
+        query({ account_id: 3, date_from: '2026-01-01', date_to: '2026-01-31', category: 'food', flagged: true }, 100),
+      ).toBe('limit=50&offset=100&account_id=3&date_from=2026-01-01&date_to=2026-01-31&category=food&flagged=true');
+    });
+
+    it('asks for uncategorised rows with its own parameter, not as a category', () => {
+      expect(query({ category: UNCATEGORISED })).toBe('limit=50&offset=0&uncategorised=true');
+    });
+
+    it('sends the page size it is given', () => {
+      expect(filterParams(NO_FILTER, 75, 25).toString()).toBe('limit=25&offset=75');
+    });
+
+    it('does not send a flagged filter that is off', () => {
+      expect(query({ flagged: false })).not.toContain('flagged');
+    });
+  });
+
+  describe('load', () => {
+    it('fills the list and the total from the relative API url', () => {
+      service.load(NO_FILTER);
+      expect(service.state()).toBe('loading');
+      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn()], { total: 120 }));
+      expect(service.state()).toBe('ready');
+      expect(service.items().map((t) => t.id)).toEqual([1]);
+      expect(service.total()).toBe(120);
+      expect(service.offset()).toBe(0);
+    });
+
+    it('pages 50 rows at a time until told otherwise, then by the chosen size', () => {
+      expect(service.pageSize()).toBe(50);
+      service.pageSize.set(100);
+      service.load(NO_FILTER);
+      http.expectOne('/api/transactions?limit=100&offset=0').flush(page([txn()], { limit: 100 }));
+    });
+
+    it('asks for the page at the offset', () => {
+      service.load(NO_FILTER, 50);
+      http.expectOne('/api/transactions?limit=50&offset=50').flush(page([txn()], { total: 60, offset: 50 }));
+      expect(service.offset()).toBe(50);
+    });
+
+    it('reports a failed load without the API reason, and recovers on retry', () => {
+      service.load(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=0').flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.state()).toBe('error');
+      expect(service.problem()).toBe('');
+      service.load(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn()]));
+      expect(service.state()).toBe('ready');
+    });
+
+    it('keeps the API reason for a backwards date range', () => {
+      service.load({ ...NO_FILTER, date_from: '2026-02-01', date_to: '2026-01-01' });
+      http
+        .expectOne((r) => r.url === '/api/transactions')
+        .flush(
+          { detail: { code: 'bad_range', message: 'The start date is after the end date.' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      expect(service.state()).toBe('error');
+      expect(service.problem()).toBe('The start date is after the end date.');
+    });
+
+    it('keeps what is on screen during a quiet reload, and when a quiet reload fails', () => {
+      service.load(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn()]));
+      service.load(NO_FILTER, 0, true);
+      expect(service.state()).toBe('ready');
+      http.expectOne('/api/transactions?limit=50&offset=0').flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.state()).toBe('ready');
+      expect(service.items().length).toBe(1);
+    });
+
+    it('ignores an older answer that arrives after a newer request was made', () => {
+      service.load(NO_FILTER);
+      const old = http.expectOne('/api/transactions?limit=50&offset=0');
+      service.load({ ...NO_FILTER, category: 'food' });
+      expect(old.cancelled).toBe(true);
+      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn({ id: 2 })]));
+      expect(service.items().map((t) => t.id)).toEqual([2]);
+    });
+  });
+
+  it('puts a saved row in place without reloading', () => {
+    service.load(NO_FILTER);
+    http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn({ id: 1 }), txn({ id: 2 })]));
+    service.replace(txn({ id: 2, category_key: 'food', category_source: 'manual' }));
+    expect(service.items().map((t) => t.category_source)).toEqual(['none', 'manual']);
+  });
+
+  it('patches a category and gets the row back', () => {
+    let got = txn();
+    service.setCategory(7, 'food').subscribe((t) => (got = t));
+    const req = http.expectOne('/api/transactions/7');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ category_key: 'food' });
+    req.flush(txn({ id: 7, category_key: 'food', category_source: 'manual' }));
+    expect(got.category_source).toBe('manual');
+  });
+
+  it('asks for the similar rows of one row', () => {
+    service.similar(7).subscribe();
+    const req = http.expectOne('/api/transactions/7/similar');
+    expect(req.request.method).toBe('GET');
+    req.flush(similarRows([txn({ id: 8 })]));
+  });
+
+  it('applies a category to exactly the confirmed ids', () => {
+    let changed = 0;
+    service.applySimilar(7, 'food', [8, 9]).subscribe((r) => (changed = r.changed));
+    const req = http.expectOne('/api/transactions/7/similar/apply');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ category_key: 'food', transaction_ids: [8, 9] });
+    req.flush({ changed: 2 });
+    expect(changed).toBe(2);
+  });
+});
