@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import categories
+from app.api import accounts, categories
 from app.categorize import active_categories
 from app.repo.db import connect
 
@@ -16,6 +16,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(title="FinTrack", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+app.include_router(accounts.router)
 app.include_router(categories.router)
 
 

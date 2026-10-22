@@ -42,7 +42,13 @@ CREATE TABLE IF NOT EXISTS account (
     account_no_masked  TEXT,
     -- e.g. an SBI auto-sweep (MOD) deposit points at the savings account it sweeps from
     parent_account_id  INTEGER REFERENCES account (id) ON DELETE RESTRICT,
-    CHECK (parent_account_id IS NULL OR parent_account_id <> id)
+    -- The holder name the account's first import printed, offered as the user's own-name alias.
+    -- 'suggested' until the user decides; only 'confirmed' writes a name alias on the self party, and
+    -- 'rejected' is kept so the name is not offered again. Both are NULL until an import offers one.
+    holder_name        TEXT CHECK (holder_name IS NULL OR length(trim(holder_name)) > 0),
+    holder_name_status TEXT CHECK (holder_name_status IN ('suggested', 'confirmed', 'rejected')),
+    CHECK (parent_account_id IS NULL OR parent_account_id <> id),
+    CHECK ((holder_name IS NULL) = (holder_name_status IS NULL))
 );
 
 -- One confirmed import of one statement file (parse and preview write nothing). Undo removes its

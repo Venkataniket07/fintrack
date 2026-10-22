@@ -55,12 +55,111 @@ def test_mod_deposit_points_at_its_savings_account(db: sqlite3.Connection) -> No
         make(db, "deposit", "Test Orphan MOD", parent_account_id=9999)
 
 
+def test_update_replaces_name_number_and_parent(db: sqlite3.Connection) -> None:
+    sav = make(db, bank="sbi")
+    mod = make(db, "deposit", "Test SBI MOD", bank="sbi")
+    updated = accounts.update_account(db, mod.id, " Test SBI MOD Two ", "XXXX0002", sav.id)
+    assert updated is not None
+    assert (updated.name, updated.account_no_masked, updated.parent_account_id) == ("Test SBI MOD Two", "XXXX0002", sav.id)
+    assert (updated.kind, updated.bank) == ("deposit", "sbi")  # what the account is stays fixed
+    assert accounts.get_account(db, mod.id) == updated
+    cleared = accounts.update_account(db, mod.id, "Test SBI MOD Two", None, None)
+    assert cleared is not None and (cleared.account_no_masked, cleared.parent_account_id) == (None, None)
+    assert accounts.update_account(db, 9999, "Test Nobody", None, None) is None
+    with pytest.raises(ValueError, match="name"):
+        accounts.update_account(db, mod.id, "  ", None, None)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        accounts.update_account(db, mod.id, "Test SBI MOD Two", None, mod.id)
+
+
 def test_unknown_kind_and_owner_are_refused(db: sqlite3.Connection) -> None:
     with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
         make(db, "fd")
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         accounts.create_account(db, 9999, "savings", "Test Savings")
     assert count(db, "account") == 0
+
+
+# --- holder name (the own-name alias the user may confirm) ---
+
+def holder(db: sqlite3.Connection, account_id: int) -> tuple[str | None, str | None]:
+    a = accounts.get_account(db, account_id)
+    assert a is not None
+    return a.holder_name, a.holder_name_status
+
+
+def own_alias(db: sqlite3.Connection, name: str) -> parties.Party | None:
+    return parties.find_party_by_alias(db, "name", name)
+
+
+def test_new_account_has_no_holder_name(db: sqlite3.Connection) -> None:
+    assert holder(db, make(db).id) == (None, None)
+
+
+def test_suggest_sets_only_the_first_name(db: sqlite3.Connection) -> None:
+    a = make(db)
+    assert accounts.suggest_holder_name(db, a.id, "  Test   User One ") is True
+    assert holder(db, a.id) == ("Test User One", "suggested")  # whitespace tidied, case kept for display
+    assert accounts.suggest_holder_name(db, a.id, "Test User Two") is False  # only the first import offers a name
+    assert holder(db, a.id) == ("Test User One", "suggested")
+    assert accounts.suggest_holder_name(db, 9999, "Test User One") is False
+    with pytest.raises(ValueError, match="name"):
+        accounts.suggest_holder_name(db, make(db, name="Test Savings Two").id, "  ")
+    assert own_alias(db, "Test User One") is None  # a suggestion is not an alias
+
+
+def test_confirm_saves_a_name_alias_on_the_self_party(db: sqlite3.Connection) -> None:
+    a = make(db)
+    accounts.suggest_holder_name(db, a.id, "Test User One")
+    confirmed = accounts.confirm_holder_name(db, a.id)
+    assert confirmed is not None and confirmed.holder_name_status == "confirmed"
+    assert own_alias(db, "TEST USER ONE") == parties.get_self_party(db)  # normalised
+    alias = parties.list_aliases(db, parties.get_self_party(db).id)[0]
+    assert (alias.kind, alias.value, alias.source) == ("name", "test user one", "manual")  # the user decided
+
+
+def test_confirm_twice_or_without_a_suggestion_is_refused(db: sqlite3.Connection) -> None:
+    a = make(db)
+    with pytest.raises(accounts.NoSuggestion):
+        accounts.confirm_holder_name(db, a.id)
+    accounts.suggest_holder_name(db, a.id, "Test User One")
+    accounts.confirm_holder_name(db, a.id)
+    with pytest.raises(accounts.NoSuggestion):
+        accounts.confirm_holder_name(db, a.id)
+    with pytest.raises(accounts.NoSuggestion):
+        accounts.reject_holder_name(db, a.id)  # a confirmed name is not rejected here
+    assert accounts.confirm_holder_name(db, 9999) is None
+    assert accounts.reject_holder_name(db, 9999) is None
+
+
+def test_reject_is_remembered_and_saves_no_alias(db: sqlite3.Connection) -> None:
+    a = make(db)
+    accounts.suggest_holder_name(db, a.id, "Test User One")
+    rejected = accounts.reject_holder_name(db, a.id)
+    assert rejected is not None and rejected.holder_name_status == "rejected"
+    assert own_alias(db, "Test User One") is None
+    assert accounts.suggest_holder_name(db, a.id, "Test User One") is False  # not offered again
+    with pytest.raises(accounts.NoSuggestion):
+        accounts.confirm_holder_name(db, a.id)
+
+
+def test_confirm_that_hits_an_alias_conflict_changes_nothing(db: sqlite3.Connection) -> None:
+    other = parties.create_party(db, "person", "Test Person Two")
+    parties.add_alias(db, other.id, "name", "test user one", "auto")
+    a = make(db)
+    accounts.suggest_holder_name(db, a.id, "Test User One")
+    with pytest.raises(parties.AliasConflict):
+        accounts.confirm_holder_name(db, a.id)
+    assert holder(db, a.id) == ("Test User One", "suggested")  # still open: the user can reject it
+    assert own_alias(db, "Test User One") == other
+
+
+def test_second_account_with_the_same_name_confirms_to_the_same_alias(db: sqlite3.Connection) -> None:
+    a, b = make(db), make(db, name="Test Savings Two")
+    for acc in (a, b):
+        accounts.suggest_holder_name(db, acc.id, "Test User One")
+        accounts.confirm_holder_name(db, acc.id)
+    assert len(parties.list_aliases(db, parties.get_self_party(db).id)) == 1
 
 
 # --- snapshots ---

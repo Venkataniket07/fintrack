@@ -1,10 +1,8 @@
-from contextlib import closing
-
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.api.deps import Conn
 from app.categorize import CategoryFileError, active_categories
-from app.repo.db import connect
 from app.services.categories import reload_categories
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
@@ -33,11 +31,10 @@ def list_categories() -> list[CategoryOut]:
 
 
 @router.post("/reload", response_model=ReloadOut)
-def reload() -> ReloadOut:
+def reload(conn: Conn) -> ReloadOut:
     """Re-read categories.yaml and re-categorise every row not categorised by hand."""
-    with closing(connect()) as conn:
-        try:
-            cats, res = reload_categories(conn)
-        except CategoryFileError as e:
-            raise HTTPException(status_code=400, detail=f"{e}. The previous categories are still in use.") from e
+    try:
+        cats, res = reload_categories(conn)
+    except CategoryFileError as e:
+        raise HTTPException(status_code=400, detail=f"{e}. The previous categories are still in use.") from e
     return ReloadOut(categories=len(cats.items), rows=res.rows, changed=res.changed, manual=res.manual)

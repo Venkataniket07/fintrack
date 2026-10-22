@@ -149,6 +149,29 @@ def test_mod_deposit_points_at_its_savings_account(db: sqlite3.Connection) -> No
         add_account(db, "deposit", parent=9999)
 
 
+@pytest.mark.parametrize("status", ["suggested", "confirmed", "rejected"])
+def test_holder_name_status_accepted(db: sqlite3.Connection, status: str) -> None:
+    a = add_account(db)
+    db.execute("UPDATE account SET holder_name = 'Test User One', holder_name_status = ? WHERE id = ?", (status, a))
+
+
+@pytest.mark.parametrize("status", ["pending", "", "CONFIRMED"])
+def test_holder_name_status_rejected(db: sqlite3.Connection, status: str) -> None:
+    a = add_account(db)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        db.execute("UPDATE account SET holder_name = 'Test User One', holder_name_status = ? WHERE id = ?", (status, a))
+
+
+def test_holder_name_and_status_go_together(db: sqlite3.Connection) -> None:
+    a = add_account(db)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):  # a name with no decision state
+        db.execute("UPDATE account SET holder_name = 'Test User One' WHERE id = ?", (a,))
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):  # a state with no name
+        db.execute("UPDATE account SET holder_name_status = 'suggested' WHERE id = ?", (a,))
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):  # a blank name
+        db.execute("UPDATE account SET holder_name = '  ', holder_name_status = 'suggested' WHERE id = ?", (a,))
+
+
 # --- account_snapshot ---
 
 def add_snapshot(conn: sqlite3.Connection, account: int, balance: object, date: str = "2026-03-31",
