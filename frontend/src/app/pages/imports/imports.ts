@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { ImportsService, importFailure } from '../../imports.service';
 import { EmptyState } from '../../shared/empty-state';
@@ -12,7 +13,7 @@ const MAX_FILES = 20;
 // at a time; nothing is saved until Import is pressed on a file.
 @Component({
   selector: 'app-imports',
-  imports: [EmptyState, ImportCard],
+  imports: [EmptyState, ImportCard, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './imports.scss',
   templateUrl: './imports.html',

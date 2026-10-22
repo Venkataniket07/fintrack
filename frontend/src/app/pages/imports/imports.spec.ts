@@ -62,6 +62,10 @@ describe('Imports page', () => {
     });
   });
 
+  it('links to the import history', () => {
+    expect(root().querySelector('a[href="/imports/history"]')?.textContent).toContain('Import history');
+  });
+
   describe('choosing files', () => {
     it('reads them one at a time, the next after the first is done', () => {
       choose('one.xlsx', 'two.xlsx', 'three.xlsx');

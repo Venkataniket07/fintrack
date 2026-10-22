@@ -7,6 +7,30 @@
   margin-bottom: 20px;
 }
 
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.history-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 8px;
+  color: var(--ft-text);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--ft-raised);
+  }
+}
+
 .lede {
   margin: 8px 0 0;
   color: var(--ft-text-2);

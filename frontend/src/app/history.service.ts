@@ -1,0 +1,50 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, forkJoin } from 'rxjs';
+import { LoadState } from './accounts.service';
+import { AccountCoverage, FileDeleted, HistoryItem, UndoResult } from './models/history';
+
+@Injectable({ providedIn: 'root' })
+export class HistoryService {
+  private readonly http = inject(HttpClient);
+
+  readonly items = signal<HistoryItem[]>([]);
+  readonly coverage = signal<AccountCoverage[]>([]);
+  readonly state = signal<LoadState>('loading');
+
+  // Both lists, newest import first. `quiet` keeps what is on screen while the new lists load.
+  load(quiet = false) {
+    if (!quiet) this.state.set('loading');
+    forkJoin({
+      items: this.http.get<HistoryItem[]>('/api/imports'),
+      coverage: this.http.get<AccountCoverage[]>('/api/imports/coverage'),
+    }).subscribe({
+      next: ({ items, coverage }) => {
+        this.items.set(items);
+        this.coverage.set(coverage);
+        this.state.set('ready');
+      },
+      error: () => {
+        if (!quiet) this.state.set('error');
+      },
+    });
+  }
+
+  // A plain link: the browser sends the session cookie and saves the file under its own name.
+  fileUrl(id: number): string {
+    return `/api/imports/${id}/file`;
+  }
+
+  // The stored file goes, for this import and every import of the same file. Rows stay.
+  deleteFile(id: number): Observable<FileDeleted> {
+    return this.http.delete<FileDeleted>(`/api/imports/${id}/file`, {
+      params: new HttpParams().set('confirm', 'true'),
+    });
+  }
+
+  // Refused with code `confirmed_links` while confirmed transfers use rows of this import, unless `unlink`.
+  undo(id: number, unlink: boolean): Observable<UndoResult> {
+    const params = unlink ? new HttpParams().set('unlink_transfers', 'true') : undefined;
+    return this.http.post<UndoResult>(`/api/imports/${id}/undo`, null, { params });
+  }
+}
