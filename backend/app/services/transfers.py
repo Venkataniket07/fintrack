@@ -1,0 +1,310 @@
+"""Transfers between the user's own accounts (tasks 8.1, 8.2): the matcher, and the user's decisions on what it
+suggests. The matcher only suggests. Confirming, rejecting and linking by hand are the user's actions, and each
+can be undone: unlink returns a matcher link to its suggestion, restore returns a rejected one."""
+
+import logging
+from dataclasses import dataclass
+
+from app.narration import parse
+from app.repo import accounts, parties
+from app.repo import transactions as txn_repo
+from app.repo import transfers as repo
+from app.repo.accounts import Account
+from app.repo.db import Connection, transaction
+from app.repo.transactions import Transaction
+from app.repo.transfers import Link, LinkConflict, NewLink
+from app.services import imports
+from app.transfer_match import Identity, Leg, Reason, find_pairs, is_sweep, reasons_for, sweep_reason
+
+log = logging.getLogger(__name__)
+
+SWEEP_SCORE = 90  # a `SWEEP TFR DR` row and the account's only deposit: the narration says it outright
+
+
+class TransferError(Exception):
+    """The message is shown to the user; `code` lets the UI react."""
+    code = "transfer_not_found"
+
+
+class TransferNotFound(TransferError):
+    code = "transfer_not_found"
+
+
+class TransactionNotFound(TransferError):
+    code = "transaction_not_found"
+
+
+class AccountNotFound(TransferError):
+    code = "account_not_found"
+
+
+class NotSuggested(TransferError):
+    code = "not_suggested"
+
+
+class NotConfirmed(TransferError):
+    code = "not_confirmed"
+
+
+class NotRejected(TransferError):
+    code = "not_rejected"
+
+
+class AlreadyLinked(TransferError):
+    code = "already_linked"
+
+
+class InvalidLink(TransferError):
+    code = "invalid_link"
+
+
+class SameAccount(TransferError):
+    code = "same_account"
+
+
+class WrongDirection(TransferError):
+    code = "wrong_direction"
+
+
+class AmountMismatch(TransferError):
+    code = "amount_mismatch"
+
+
+@dataclass(frozen=True)
+class MatchResult:
+    suggested: int  # two-sided pairs added
+    sweeps: int  # one-sided SBI sweep links added
+
+
+@dataclass(frozen=True)
+class Side:
+    account_id: int
+    account_name: str
+    txn: Transaction | None  # None: this leg is an account with no statement row
+
+
+@dataclass(frozen=True)
+class LinkView:
+    link: Link
+    debit: Side
+    credit: Side
+    reasons: tuple[Reason, ...]
+
+
+@dataclass(frozen=True)
+class LinkPage:
+    items: list[LinkView]
+    total: int  # links with the status asked for
+    counts: dict[str, int]  # links by status: suggested, confirmed, rejected
+    limit: int
+    offset: int
+
+
+# --- the matcher ---
+
+def identity(conn: Connection) -> Identity:
+    """The user's confirmed names and VPAs. A holder name a statement printed but the user has not
+    confirmed is not evidence."""
+    aliases = parties.list_aliases(conn, parties.get_self_party(conn).id)
+    return Identity(frozenset(a.value for a in aliases if a.kind == "name"),
+                    frozenset(a.value for a in aliases if a.kind == "vpa"))
+
+
+def _leg(t: Transaction, account_no: str | None) -> Leg:
+    channel = t.channel or parse(t.narration).channel  # the stored one is set at import; a bare row has none
+    return Leg(t.id, t.account_id, t.direction, t.txn_date, t.amount_paise, t.narration, channel, account_no)
+
+
+def run_matcher(conn: Connection) -> MatchResult:
+    """Suggest links for rows that are in no live link. Safe to run again: a row already linked, and a pair or
+    sweep the user rejected, are left out, so a re-run adds nothing it added before. Never confirms."""
+    legs = [_leg(f.txn, f.account_no) for f in repo.free_rows(conn)]
+    sweeps = [leg for leg in legs if is_sweep(leg)]
+    swept = {leg.id for leg in sweeps}
+    debits = {leg.id: leg for leg in legs if leg.direction == "debit" and leg.id not in swept}
+    credits = {leg.id: leg for leg in legs if leg.direction == "credit"}
+    new: list[NewLink] = []
+    for m in find_pairs(debits.values(), credits.values(), identity(conn), repo.rejected_pairs(conn)):
+        d, c = debits[m.debit_id], credits[m.credit_id]
+        new.append(NewLink(d.amount_paise, d.account_id, d.id, c.account_id, c.id, "suggested", "matcher", m.score))
+    pairs = len(new)
+    deposits = repo.deposits_by_parent(conn)
+    rejected = repo.rejected_one_sided(conn)
+    for leg in sweeps:
+        found = deposits.get(leg.account_id, [])
+        if len(found) == 1 and (leg.id, found[0]) not in rejected:  # with several deposits, which one is not known
+            new.append(NewLink(leg.amount_paise, leg.account_id, leg.id, found[0], None, "suggested", "matcher",
+                               SWEEP_SCORE))
+    if new:
+        repo.insert_links(conn, new)
+    return MatchResult(pairs, len(new) - pairs)
+
+
+def after_import(conn: Connection, import_id: int) -> None:
+    """Post-import hook. A failure is logged and does not hide the import that triggered it."""
+    _quietly(conn, "import")
+
+
+def after_undo(conn: Connection, import_id: int) -> None:
+    """Post-undo hook. The undo has already removed every link on the rows it removed (repo undo_import);
+    the rows those links held are free again, so they are matched afresh."""
+    _quietly(conn, "undo")
+
+
+def _quietly(conn: Connection, after: str) -> None:
+    try:
+        run_matcher(conn)
+    except Exception:
+        log.exception("transfer matcher failed after an %s", after)
+
+
+for _hooks, _hook in ((imports.POST_IMPORT_HOOKS, after_import), (imports.POST_UNDO_HOOKS, after_undo)):
+    if _hook not in _hooks:
+        _hooks.append(_hook)
+
+
+# --- reading links ---
+
+def _side(conn: Connection, names: dict[int, Account], account_id: int, txn_id: int | None) -> Side:
+    txn = None if txn_id is None else txn_repo.get_transaction(conn, txn_id)
+    return Side(account_id, names[account_id].name, txn)
+
+
+def _view(conn: Connection, link: Link, accts: dict[int, Account], ident: Identity) -> LinkView:
+    debit = _side(conn, accts, link.debit_account_id, link.debit_txn_id)
+    credit = _side(conn, accts, link.credit_account_id, link.credit_txn_id)
+    reasons: list[Reason] = []
+    if link.source == "manual":
+        reasons.append(Reason("manual", "Linked by you."))
+    if debit.txn is not None and credit.txn is not None:
+        reasons.extend(reasons_for(_leg(debit.txn, accts[link.debit_account_id].account_no_masked),
+                                   _leg(credit.txn, accts[link.credit_account_id].account_no_masked), ident))
+    elif debit.txn is not None and is_sweep(_leg(debit.txn, None)):
+        reasons.append(sweep_reason())
+    else:
+        reasons.append(Reason("one_sided", "One side is an account with no statement rows."))
+    return LinkView(link, debit, credit, tuple(reasons))
+
+
+def _views(conn: Connection, links: list[Link]) -> list[LinkView]:
+    accts = {a.id: a for a in accounts.list_accounts(conn)}
+    ident = identity(conn)
+    return [_view(conn, link, accts, ident) for link in links]
+
+
+def list_links(conn: Connection, status: str, limit: int, offset: int) -> LinkPage:
+    links, total = repo.list_links(conn, status, limit, offset)
+    return LinkPage(_views(conn, links), total, repo.link_counts(conn), limit, offset)
+
+
+def get_link(conn: Connection, link_id: int) -> LinkView:
+    link = repo.get_link(conn, link_id)
+    if link is None:
+        raise TransferNotFound("That transfer link no longer exists.")
+    return _views(conn, [link])[0]
+
+
+def live_links(conn: Connection, txn_ids: list[int]) -> dict[int, tuple[int, str]]:
+    """For rows in a suggested or confirmed link: (link id, status). Lets a transaction list mark its rows."""
+    return repo.live_links(conn, txn_ids)
+
+
+# --- the user's decisions ---
+
+def _require(conn: Connection, link_id: int) -> Link:
+    link = repo.get_link(conn, link_id)
+    if link is None:
+        raise TransferNotFound("That transfer link no longer exists.")
+    return link
+
+
+def confirm(conn: Connection, link_id: int) -> LinkView:
+    link = _require(conn, link_id)
+    if link.status != "suggested" or not repo.set_status(conn, link_id, "suggested", "confirmed"):
+        raise NotSuggested("Only a suggested transfer can be confirmed.")
+    return get_link(conn, link_id)
+
+
+def reject(conn: Connection, link_id: int) -> LinkView:
+    link = _require(conn, link_id)
+    if link.status != "suggested" or not repo.set_status(conn, link_id, "suggested", "rejected"):
+        raise NotSuggested("Only a suggested transfer can be rejected.")
+    return get_link(conn, link_id)
+
+
+def unlink(conn: Connection, link_id: int) -> LinkView | None:
+    """Undo a confirmation. A link the matcher suggested goes back to being a suggestion; one the user made by
+    hand is removed (None). The rows are free of any confirmed transfer either way."""
+    link = _require(conn, link_id)
+    if link.status != "confirmed":
+        raise NotConfirmed("Only a confirmed transfer can be unlinked.")
+    if link.source == "manual":
+        if not repo.delete_link(conn, link_id):
+            raise NotConfirmed("Only a confirmed transfer can be unlinked.")
+        return None
+    if not repo.set_status(conn, link_id, "confirmed", "suggested"):
+        raise NotConfirmed("Only a confirmed transfer can be unlinked.")
+    return get_link(conn, link_id)
+
+
+def restore(conn: Connection, link_id: int) -> LinkView:
+    """Undo a rejection: the link is a suggestion again, unless one of its rows has been linked since."""
+    link = _require(conn, link_id)
+    if link.status != "rejected":
+        raise NotRejected("Only a rejected transfer can be restored.")
+    try:
+        done = repo.set_status(conn, link_id, "rejected", "suggested")
+    except LinkConflict:
+        raise AlreadyLinked("A row of this transfer has been linked to something else since. "
+                            "Unlink that first.") from None
+    if not done:
+        raise NotRejected("Only a rejected transfer can be restored.")
+    return get_link(conn, link_id)
+
+
+def _txn(conn: Connection, txn_id: int) -> Transaction:
+    t = txn_repo.get_transaction(conn, txn_id)
+    if t is None:
+        raise TransactionNotFound("That transaction no longer exists.")
+    return t
+
+
+def link_manually(conn: Connection, txn_id: int, other_txn_id: int | None = None,
+                  account_id: int | None = None) -> LinkView:
+    """The user links a row to the opposite row of another account, or to an own account that has no
+    statement (a deposit, cash). It is confirmed at once: it is the user's own decision. The matcher's
+    3-day window does not apply. A row that is already in a suggested or confirmed link is refused."""
+    if (other_txn_id is None) == (account_id is None):
+        raise InvalidLink("Choose either the other transaction or an account.")
+    t = _txn(conn, txn_id)
+    other: Transaction | None = None
+    if other_txn_id is not None:
+        other = _txn(conn, other_txn_id)
+        if other.direction == t.direction:
+            raise WrongDirection("One row must be a debit and the other a credit.")
+        if other.amount_paise != t.amount_paise:
+            raise AmountMismatch("The two rows must have the same amount.")
+        other_account = other.account_id
+    else:
+        assert account_id is not None
+        if accounts.get_account(conn, account_id) is None:
+            raise AccountNotFound("That account does not exist.")
+        other_account = account_id
+    if other_account == t.account_id:
+        raise SameAccount("A transfer needs two different accounts.")
+    held = repo.live_links(conn, [txn_id] if other is None else [txn_id, other.id])
+    if held:
+        status = next(iter(held.values()))[1]
+        raise AlreadyLinked("That row already has a suggested transfer. Confirm or reject it first." if status == "suggested"
+                            else "That row is already in a confirmed transfer. Unlink it first.")
+    d_txn, c_txn = (t, other) if t.direction == "debit" else (other, t)
+    d_account = t.account_id if t.direction == "debit" else other_account
+    c_account = other_account if t.direction == "debit" else t.account_id
+    try:
+        with transaction(conn):
+            (link_id,) = repo.insert_links(conn, [NewLink(
+                t.amount_paise, d_account, None if d_txn is None else d_txn.id, c_account,
+                None if c_txn is None else c_txn.id, "confirmed", "manual", None)])
+    except LinkConflict:
+        raise AlreadyLinked("That row was linked to something else a moment ago.") from None
+    return get_link(conn, link_id)

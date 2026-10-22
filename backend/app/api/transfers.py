@@ -1,0 +1,165 @@
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, ConfigDict
+
+from app.api.deps import Conn
+from app.api.transactions import TransactionOut, row_out
+from app.repo.db import Connection
+from app.services import transfers as service
+from app.services.transfers import LinkView, Side, TransferError
+
+router = APIRouter(prefix="/api/transfers", tags=["transfers"])
+
+_STATUS = {"transfer_not_found": 404, "transaction_not_found": 404, "account_not_found": 404, "not_suggested": 409,
+           "not_confirmed": 409, "not_rejected": 409, "already_linked": 409, "invalid_link": 400, "same_account": 400,
+           "wrong_direction": 400, "amount_mismatch": 400}
+MAX_PAGE = 500
+
+
+class ReasonOut(BaseModel):
+    code: str  # amount | date | own_name | own_vpa | own_account | channel | rivals | sweep | manual | one_sided
+    text: str  # plain words; names no party, number or amount
+    points: int  # what it added to (or took from) the score
+
+
+class SideOut(BaseModel):
+    account_id: int
+    account_name: str
+    transaction: TransactionOut | None  # null: an account with no statement row for this leg
+
+
+class LinkOut(BaseModel):
+    id: int
+    status: str  # suggested | confirmed | rejected
+    source: str  # matcher | manual
+    score: int | None  # 0..100; null for a link made by hand
+    amount_paise: int
+    debit: SideOut
+    credit: SideOut
+    reasons: list[ReasonOut]
+    created_at: str
+    decided_at: str | None
+
+
+class LinkPageOut(BaseModel):
+    items: list[LinkOut]
+    total: int  # links with the status asked for
+    counts: dict[str, int]  # suggested, confirmed, rejected
+    limit: int
+    offset: int
+
+
+class MatchOut(BaseModel):
+    suggested: int  # two-sided pairs added
+    sweeps: int  # SBI sweeps added
+
+
+class UnlinkOut(BaseModel):
+    link: LinkOut | None  # the suggestion it went back to; null when a link made by hand was removed
+
+
+class ManualIn(BaseModel):
+    """Link `transaction_id` to the opposite row `other_transaction_id`, or to `account_id` (an own account with
+    no statement). Exactly one of the two."""
+    model_config = ConfigDict(extra="forbid")
+    transaction_id: int
+    other_transaction_id: int | None = None
+    account_id: int | None = None
+
+
+Marks = dict[int, tuple[int, str]]  # row id -> (link id, status) for rows in a suggested or confirmed link
+
+
+def _marks(conn: Connection, views: list[LinkView]) -> Marks:
+    ids = [t.id for v in views for t in (v.debit.txn, v.credit.txn) if t is not None]
+    return service.live_links(conn, ids)
+
+
+def _side(s: Side, marks: Marks) -> SideOut:
+    t = s.txn
+    return SideOut(account_id=s.account_id, account_name=s.account_name,
+                   transaction=None if t is None else row_out(t, marks.get(t.id)))
+
+
+def _out(v: LinkView, marks: Marks) -> LinkOut:
+    k = v.link
+    return LinkOut(
+        id=k.id, status=k.status, source=k.source, score=k.score, amount_paise=k.amount_paise,
+        debit=_side(v.debit, marks), credit=_side(v.credit, marks),
+        reasons=[ReasonOut(code=r.code, text=r.text, points=r.points) for r in v.reasons],
+        created_at=k.created_at, decided_at=k.decided_at)
+
+
+def _one(conn: Connection, v: LinkView) -> LinkOut:
+    return _out(v, _marks(conn, [v]))
+
+
+def _http(e: TransferError) -> HTTPException:
+    return HTTPException(status_code=_STATUS[e.code], detail={"code": e.code, "message": str(e)})
+
+
+@router.get("", response_model=LinkPageOut)
+def list_links(
+    conn: Conn,
+    status: Literal["suggested", "confirmed", "rejected"] = "suggested",
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> LinkPageOut:
+    """Links with one status, newest first, each with the reasons that explain it. `counts` covers all statuses."""
+    page = service.list_links(conn, status, limit, offset)
+    marks = _marks(conn, page.items)
+    return LinkPageOut(items=[_out(v, marks) for v in page.items], total=page.total, counts=page.counts,
+                       limit=page.limit, offset=page.offset)
+
+
+@router.post("/match", response_model=MatchOut)
+def match(conn: Conn) -> MatchOut:
+    """Look for new suggestions among rows that are in no link. Nothing is confirmed."""
+    r = service.run_matcher(conn)
+    return MatchOut(suggested=r.suggested, sweeps=r.sweeps)
+
+
+@router.post("", response_model=LinkOut, status_code=201)
+def link_manually(body: ManualIn, conn: Conn) -> LinkOut:
+    """A link the user makes by hand. It is confirmed at once."""
+    try:
+        return _one(conn, service.link_manually(conn, body.transaction_id, body.other_transaction_id, body.account_id))
+    except TransferError as e:
+        raise _http(e) from None
+
+
+@router.post("/{link_id}/confirm", response_model=LinkOut)
+def confirm(link_id: int, conn: Conn) -> LinkOut:
+    try:
+        return _one(conn, service.confirm(conn, link_id))
+    except TransferError as e:
+        raise _http(e) from None
+
+
+@router.post("/{link_id}/reject", response_model=LinkOut)
+def reject(link_id: int, conn: Conn) -> LinkOut:
+    """Remembered: the matcher does not suggest this pair again."""
+    try:
+        return _one(conn, service.reject(conn, link_id))
+    except TransferError as e:
+        raise _http(e) from None
+
+
+@router.post("/{link_id}/unlink", response_model=UnlinkOut)
+def unlink(link_id: int, conn: Conn) -> UnlinkOut:
+    """Undo a confirmation: a matcher link becomes a suggestion again; one made by hand is removed."""
+    try:
+        v = service.unlink(conn, link_id)
+    except TransferError as e:
+        raise _http(e) from None
+    return UnlinkOut(link=None if v is None else _one(conn, v))
+
+
+@router.post("/{link_id}/restore", response_model=LinkOut)
+def restore(link_id: int, conn: Conn) -> LinkOut:
+    """Undo a rejection: the link is a suggestion again."""
+    try:
+        return _one(conn, service.restore(conn, link_id))
+    except TransferError as e:
+        raise _http(e) from None

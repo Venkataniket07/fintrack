@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from app.categorize import active_categories
 from app.narration import parse
 from app.repo import transactions as repo
+from app.repo import transfers
 from app.repo.db import Connection
 from app.repo.transactions import StaleRows, Transaction, TxnFilter
 
@@ -61,6 +62,11 @@ def _get(conn: Connection, txn_id: int) -> Transaction:
     if t is None:
         raise TransactionNotFound("That transaction no longer exists.")
     return t
+
+
+def transfer_marks(conn: Connection, txn_ids: Sequence[int]) -> dict[int, tuple[int, str]]:
+    """For rows in a suggested or confirmed transfer: (link id, status)."""
+    return transfers.live_links(conn, txn_ids)
 
 
 def _require_category(key: str) -> None:

@@ -1,0 +1,163 @@
+"""Transfer links between the user's own accounts: reading the rows a matcher may pair, and writing and
+deciding links. Nothing here confirms a link by itself; the caller says which status to set."""
+
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from app.repo.db import transaction, utc_now
+from app.repo.transactions import _TXN, Transaction, _txn
+
+_LINK = ("l.id, l.amount_paise, l.debit_account_id, l.debit_txn_id, l.credit_account_id, l.credit_txn_id,"
+         " l.status, l.source, l.score, l.created_at, l.decided_at")
+_T = ", ".join(f"t.{c.strip()}" for c in _TXN.split(","))
+_LIVE = "status IN ('suggested', 'confirmed')"
+_CHUNK = 500  # ids per query, well under SQLite's variable limit
+STATUSES = ("suggested", "confirmed", "rejected")
+
+
+class LinkConflict(Exception):
+    """A row is already in a live link, or the legs do not fit (amount, direction or account)."""
+
+
+@dataclass(frozen=True)
+class Link:
+    id: int
+    amount_paise: int
+    debit_account_id: int
+    debit_txn_id: int | None  # None: the debit side is an account with no statement row
+    credit_account_id: int
+    credit_txn_id: int | None
+    status: str  # suggested | confirmed | rejected
+    source: str  # matcher | manual
+    score: int | None  # 0..100 for the matcher's suggestions
+    created_at: str
+    decided_at: str | None
+
+
+@dataclass(frozen=True)
+class NewLink:
+    amount_paise: int
+    debit_account_id: int
+    debit_txn_id: int | None
+    credit_account_id: int
+    credit_txn_id: int | None
+    status: str  # suggested for the matcher; confirmed for a link the user made by hand
+    source: str  # matcher | manual
+    score: int | None
+
+
+@dataclass(frozen=True)
+class FreeRow:
+    """A statement row that is in no live link, with its account's masked number."""
+    txn: Transaction
+    account_no: str | None
+
+
+def free_rows(conn: sqlite3.Connection) -> list[FreeRow]:
+    """Every row that is in no suggested or confirmed link: what a matcher may pair."""
+    rows = conn.execute(
+        f'SELECT {_T}, a.account_no_masked FROM "transaction" t JOIN account a ON a.id = t.account_id'
+        f" WHERE NOT EXISTS (SELECT 1 FROM transfer_link l WHERE l.{_LIVE} AND (l.debit_txn_id = t.id OR l.credit_txn_id = t.id))"
+        " ORDER BY t.id")
+    return [FreeRow(_txn(r[:-1]), r[-1]) for r in rows]
+
+
+def rejected_pairs(conn: sqlite3.Connection) -> set[tuple[int, int]]:
+    """(debit id, credit id) of every two-sided link the user rejected."""
+    return {(d, c) for d, c in conn.execute(
+        "SELECT debit_txn_id, credit_txn_id FROM transfer_link"
+        " WHERE status = 'rejected' AND debit_txn_id IS NOT NULL AND credit_txn_id IS NOT NULL")}
+
+
+def rejected_one_sided(conn: sqlite3.Connection) -> set[tuple[int, int]]:
+    """(row id, account id) of every one-sided link the user rejected; the row is the debit side."""
+    return {(t, a) for t, a in conn.execute(
+        "SELECT debit_txn_id, credit_account_id FROM transfer_link"
+        " WHERE status = 'rejected' AND debit_txn_id IS NOT NULL AND credit_txn_id IS NULL")}
+
+
+def deposits_by_parent(conn: sqlite3.Connection) -> dict[int, list[int]]:
+    """Deposit account ids by the account they sweep from."""
+    out: dict[int, list[int]] = {}
+    for parent, dep in conn.execute(
+            "SELECT parent_account_id, id FROM account WHERE kind = 'deposit' AND parent_account_id IS NOT NULL ORDER BY id"):
+        out.setdefault(parent, []).append(dep)
+    return out
+
+
+def insert_links(conn: sqlite3.Connection, links: Sequence[NewLink]) -> list[int]:
+    """Write the links, all or nothing, and return their ids in order. A decided link gets its time now.
+    LinkConflict when a row is already in a live link or the legs do not fit."""
+    now = utc_now()
+    ids: list[int] = []
+    try:
+        with transaction(conn):
+            for n in links:
+                cur = conn.execute(
+                    "INSERT INTO transfer_link (amount_paise, debit_account_id, debit_txn_id, credit_account_id,"
+                    " credit_txn_id, status, source, score, created_at, decided_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (n.amount_paise, n.debit_account_id, n.debit_txn_id, n.credit_account_id, n.credit_txn_id,
+                     n.status, n.source, n.score, now, None if n.status == "suggested" else now))
+                assert cur.lastrowid is not None
+                ids.append(cur.lastrowid)
+    except sqlite3.IntegrityError as e:
+        raise LinkConflict("a row is already linked, or the legs do not fit") from e
+    return ids
+
+
+def get_link(conn: sqlite3.Connection, link_id: int) -> Link | None:
+    r = conn.execute(f"SELECT {_LINK} FROM transfer_link l WHERE l.id = ?", (link_id,)).fetchone()
+    return None if r is None else Link(*r)
+
+
+def set_status(conn: sqlite3.Connection, link_id: int, expected: str, new: str) -> bool:
+    """Move a link from `expected` to `new`; False when it is gone or no longer `expected`. A link
+    that goes back to suggested loses its decision time. LinkConflict when `new` is live and a
+    row has been linked elsewhere meanwhile."""
+    try:
+        with transaction(conn):
+            return conn.execute(
+                "UPDATE transfer_link SET status = ?, decided_at = ? WHERE id = ? AND status = ?",
+                (new, None if new == "suggested" else utc_now(), link_id, expected)).rowcount == 1
+    except sqlite3.IntegrityError as e:
+        raise LinkConflict("a row of this link is now in another link") from e
+
+
+def delete_link(conn: sqlite3.Connection, link_id: int) -> bool:
+    with transaction(conn):
+        return conn.execute("DELETE FROM transfer_link WHERE id = ?", (link_id,)).rowcount == 1
+
+
+def list_links(conn: sqlite3.Connection, status: str, limit: int, offset: int) -> tuple[list[Link], int]:
+    """One page of the links with `status`, the newest transaction date first, and how many there are."""
+    total = conn.execute("SELECT count(*) FROM transfer_link WHERE status = ?", (status,)).fetchone()[0]
+    rows = conn.execute(
+        f'SELECT {_LINK} FROM transfer_link l LEFT JOIN "transaction" d ON d.id = l.debit_txn_id'
+        ' LEFT JOIN "transaction" c ON c.id = l.credit_txn_id WHERE l.status = ?'
+        " ORDER BY COALESCE(d.txn_date, c.txn_date) DESC, l.id DESC LIMIT ? OFFSET ?", (status, limit, offset))
+    return [Link(*r) for r in rows], total
+
+
+def link_counts(conn: sqlite3.Connection) -> dict[str, int]:
+    counts: dict[str, int] = dict.fromkeys(STATUSES, 0)
+    for status, n in conn.execute("SELECT status, count(*) FROM transfer_link GROUP BY status"):
+        counts[status] = n
+    return counts
+
+
+def live_links(conn: sqlite3.Connection, txn_ids: Sequence[int]) -> dict[int, tuple[int, str]]:
+    """For each of these rows that is in a suggested or confirmed link: (link id, status)."""
+    out: dict[int, tuple[int, str]] = {}
+    ids = sorted(set(txn_ids))
+    for i in range(0, len(ids), _CHUNK):
+        part = ids[i:i + _CHUNK]
+        marks = ", ".join("?" * len(part))
+        for link_id, status, d, c in conn.execute(
+                f"SELECT id, status, debit_txn_id, credit_txn_id FROM transfer_link WHERE {_LIVE}"
+                f" AND (debit_txn_id IN ({marks}) OR credit_txn_id IN ({marks}))", (*part, *part)):
+            for t in (d, c):
+                if t in part:
+                    out[t] = (link_id, status)
+    return out

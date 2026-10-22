@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import Conn
+from app.repo.db import Connection
 from app.repo.transactions import Transaction, TxnFilter
 from app.services import transactions as service
 from app.services.transactions import TransactionError
@@ -29,6 +30,8 @@ class TransactionOut(BaseModel):
     flags: list[str]  # balance-break | long-narration | header-text
     category_key: str | None
     category_source: str  # none | rule | manual
+    transfer_link_id: int | None = None  # the suggested or confirmed transfer this row is in
+    transfer_status: str | None = None  # suggested | confirmed; a rejected link does not hold the row
 
 
 class PageOut(BaseModel):
@@ -60,11 +63,19 @@ class AppliedOut(BaseModel):
     changed: int
 
 
-def _out(t: Transaction) -> TransactionOut:
+def row_out(t: Transaction, transfer: tuple[int, str] | None = None) -> TransactionOut:
+    """`transfer` is (link id, status) when the row is in a suggested or confirmed transfer."""
     return TransactionOut(
         id=t.id, account_id=t.account_id, txn_date=t.txn_date, direction=t.direction, amount_paise=t.amount_paise,
         balance_paise=t.balance_paise, narration=t.narration, ref_no=t.ref_no, channel=t.channel,
-        flags=list(t.flags), category_key=t.category_key, category_source=t.category_source)
+        flags=list(t.flags), category_key=t.category_key, category_source=t.category_source,
+        transfer_link_id=None if transfer is None else transfer[0],
+        transfer_status=None if transfer is None else transfer[1])
+
+
+def _outs(conn: Connection, rows: list[Transaction]) -> list[TransactionOut]:
+    marks = service.transfer_marks(conn, [t.id for t in rows])
+    return [row_out(t, marks.get(t.id)) for t in rows]
 
 
 def _http(e: TransactionError) -> HTTPException:
@@ -91,14 +102,14 @@ def list_transactions(
         page = service.list_page(conn, f, limit, offset)
     except TransactionError as e:
         raise _http(e) from None
-    return PageOut(items=[_out(t) for t in page.items], total=page.total, limit=page.limit, offset=page.offset)
+    return PageOut(items=_outs(conn, page.items), total=page.total, limit=page.limit, offset=page.offset)
 
 
 @router.patch("/{txn_id}", response_model=TransactionOut)
 def set_category(txn_id: int, body: CategoryIn, conn: Conn) -> TransactionOut:
     """Categorise one row by hand. A rules reload never replaces it."""
     try:
-        return _out(service.set_category(conn, txn_id, body.category_key))
+        return _outs(conn, [service.set_category(conn, txn_id, body.category_key)])[0]
     except TransactionError as e:
         raise _http(e) from None
 
@@ -110,7 +121,7 @@ def get_similar(txn_id: int, conn: Conn) -> SimilarOut:
         s = service.similar(conn, txn_id)
     except TransactionError as e:
         raise _http(e) from None
-    return SimilarOut(basis=s.basis, match=s.match, count=s.count, items=[_out(t) for t in s.items])
+    return SimilarOut(basis=s.basis, match=s.match, count=s.count, items=_outs(conn, s.items))
 
 
 @router.post("/{txn_id}/similar/apply", response_model=AppliedOut)
