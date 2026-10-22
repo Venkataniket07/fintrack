@@ -24,11 +24,13 @@
   }
   @default {
     @if (svc.accounts().length === 0) {
-      <div class="state">
-        <p>No accounts yet.</p>
-        <p>An account is added when you import its first statement.</p>
-        <a routerLink="/imports">Go to Import</a>
-      </div>
+      <app-empty-state
+        icon="accounts"
+        heading="No accounts yet"
+        message="An account is added when you import its first statement."
+        actionLabel="Go to Import"
+        actionLink="/imports"
+      />
     } @else {
       @if (svc.pendingNames().length) {
         <section class="suggestions" aria-labelledby="own-name">

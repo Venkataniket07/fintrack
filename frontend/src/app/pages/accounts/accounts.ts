@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { Account, AccountKind, SnapshotSource } from '../../models/account';
 import { IsoDatePipe } from '../../shared/date';
+import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
 
 const KIND: Record<AccountKind, string> = {
@@ -21,7 +21,7 @@ const SOURCE: Record<SnapshotSource, string> = {
 
 @Component({
   selector: 'app-accounts',
-  imports: [RouterLink, Money, IsoDatePipe],
+  imports: [EmptyState, Money, IsoDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './accounts.scss',
   templateUrl: './accounts.html',
