@@ -157,3 +157,41 @@ main {
     outline: none;
   }
 }
+
+// Phone width: the menu sits above the page as a wrapping row, so the page keeps the full width.
+@media (max-width: 760px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ft-border);
+  }
+
+  nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    order: 1;
+    width: 100%;
+  }
+
+  .logout {
+    margin: 0 0 0 auto;
+  }
+
+  .api-status {
+    padding: 6px 10px;
+  }
+
+  main {
+    padding: 20px 16px;
+  }
+}

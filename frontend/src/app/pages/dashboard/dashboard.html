@@ -1,0 +1,261 @@
+<header class="head">
+  <h1>Dashboard</h1>
+  <p class="lede">
+    Income, money put into investments, and spending for a period, with what the totals leave out.
+  </p>
+</header>
+
+<form class="period" (submit)="$event.preventDefault()">
+  <fieldset>
+    <legend>Period</legend>
+    <div class="controls">
+      <button type="button" [attr.aria-pressed]="isThisMonth()" (click)="pick(thisMonthPeriod)">
+        This month
+      </button>
+      <button type="button" [attr.aria-pressed]="isLastMonth()" (click)="pick(lastMonthPeriod)">
+        Last month
+      </button>
+      <label>
+        From
+        <input
+          #fromInput
+          type="date"
+          [value]="from()"
+          [attr.aria-invalid]="problem() ? 'true' : null"
+          [attr.aria-describedby]="problem() ? 'period-problem' : null"
+          (change)="setFrom(fromInput.value)"
+        />
+      </label>
+      <label>
+        To
+        <input
+          #toInput
+          type="date"
+          [value]="to()"
+          [attr.aria-invalid]="problem() ? 'true' : null"
+          [attr.aria-describedby]="problem() ? 'period-problem' : null"
+          (change)="setTo(toInput.value)"
+        />
+      </label>
+      @if (problem()) {
+        <span id="period-problem" class="field-problem" role="alert">{{ problem() }}</span>
+      }
+    </div>
+  </fieldset>
+</form>
+
+@switch (svc.state()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the totals…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p>Could not load the totals. Check that the local API is running, then try again.</p>
+      <button type="button" (click)="retry()">Retry</button>
+    </div>
+  }
+  @default {
+    @if (svc.refusal()) {
+      <p class="problem" role="alert">{{ svc.refusal() }}</p>
+    }
+    @if (svc.summary(); as s) {
+      @if (!s.has_imports) {
+        <app-empty-state
+          icon="upload"
+          heading="Import your first statement"
+          message="The totals are built from the statements you import. Nothing is sent anywhere."
+          actionLabel="Import a statement"
+          actionLink="/imports"
+        />
+      } @else {
+        <p class="sentence" aria-live="polite">{{ sentence() }}</p>
+
+        <section class="totals" aria-labelledby="totals-title">
+          <h2 id="totals-title">Totals</h2>
+          @if (nothingToShow()) {
+            <p class="quiet">
+              No income, investment or expense between {{ s.date_from | isoDate }} and
+              {{ s.date_to | isoDate }}.
+            </p>
+          } @else {
+            <app-totals-chart
+              [income]="s.income.total_paise"
+              [invested]="s.investment.invested.total_paise"
+              [expense]="s.expense.total_paise"
+            />
+          }
+          <table>
+            <caption class="sr-only">
+              Totals for the period
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Total</th>
+                <th scope="col" class="num">Rows</th>
+                <th scope="col" class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><span class="swatch income" aria-hidden="true"></span>Income</th>
+                <td class="num">{{ s.income.count }}</td>
+                <td class="num"><app-money [paise]="s.income.total_paise" /></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span class="swatch investment" aria-hidden="true"></span>Investment put in
+                </th>
+                <td class="num">{{ s.investment.invested.count }}</td>
+                <td class="num"><app-money [paise]="s.investment.invested.total_paise" /></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span class="swatch none" aria-hidden="true"></span>Investment taken out
+                  <span class="sub">Not income</span>
+                </th>
+                <td class="num">{{ s.investment.redeemed.count }}</td>
+                <td class="num"><app-money [paise]="s.investment.redeemed.total_paise" /></td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="swatch expense" aria-hidden="true"></span>Expense</th>
+                <td class="num">{{ s.expense.count }}</td>
+                <td class="num"><app-money [paise]="s.expense.total_paise" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section class="explain" aria-labelledby="left-out-title">
+          <h2 id="left-out-title">Left out of the totals</h2>
+          @if (s.excluded.count === 0) {
+            <p class="quiet">Nothing was left out.</p>
+          } @else {
+            <p class="quiet">
+              {{ s.excluded.count }} {{ plural(s.excluded.count, 'row is', 'rows are') }} not
+              counted as income or expense, so moving your own money around does not change the
+              totals.
+            </p>
+            <table>
+              <caption class="sr-only">
+                Rows left out of the totals
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Left out</th>
+                  <th scope="col" class="num">Rows</th>
+                  <th scope="col" class="num">Money out</th>
+                  <th scope="col" class="num">Money in</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of s.excluded.lines; track l.reason + (l.key ?? '')) {
+                  <tr>
+                    <th scope="row">
+                      {{ l.label }}
+                      <span class="sub">
+                        {{
+                          l.reason === 'confirmed_transfer'
+                            ? 'Between your own accounts, confirmed by you'
+                            : 'A category marked as not spending'
+                        }}
+                      </span>
+                    </th>
+                    <td class="num">{{ l.count }}</td>
+                    <td class="num"><app-money [paise]="l.debit_paise" /></td>
+                    <td class="num"><app-money [paise]="l.credit_paise" /></td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Total left out</th>
+                  <td class="num">{{ s.excluded.count }}</td>
+                  <td class="num"><app-money [paise]="s.excluded.debit_paise" /></td>
+                  <td class="num"><app-money [paise]="s.excluded.credit_paise" /></td>
+                </tr>
+              </tfoot>
+            </table>
+          }
+
+          @if (s.pending.count > 0) {
+            <p class="problem">
+              {{ s.pending.count }} suggested
+              {{ plural(s.pending.count, 'transfer', 'transfers') }} not yet applied
+              (<app-money [paise]="s.pending.amount_paise" />). They are still counted above until
+              you confirm them.
+              <a routerLink="/transfers" [queryParams]="{ status: 'suggested' }"
+                >Review the suggestions</a
+              >
+            </p>
+          } @else {
+            <p class="quiet">No suggested transfers are waiting.</p>
+          }
+        </section>
+
+        @if (notes().length) {
+          <section class="explain" aria-labelledby="coverage-title">
+            <h2 id="coverage-title">Statement coverage</h2>
+            <ul>
+              @for (n of notes(); track $index) {
+                <li [class.gap]="!n.trailing">
+                  <strong>{{ n.account }}.</strong> {{ n.text }}
+                  @if (n.trailing) {
+                    <span class="sub">Normal while the period is still running.</span>
+                  } @else {
+                    <span class="sub"
+                      >Totals for these dates may be low until the statement is imported.</span
+                    >
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        <section class="categories" aria-labelledby="categories-title">
+          <h2 id="categories-title">By category</h2>
+          @for (sec of sections(); track sec.id) {
+            <div class="group">
+              <h3>
+                {{ sec.title }}
+                <app-money [paise]="sec.group.total_paise" />
+                <span class="sub">{{ sec.note }}</span>
+              </h3>
+              @if (sec.group.lines.length === 0) {
+                <p class="quiet">Nothing in this period.</p>
+              } @else {
+                <table>
+                  <caption class="sr-only">
+                    {{ sec.title }} by category
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Category</th>
+                      <th scope="col" class="num">Rows</th>
+                      <th scope="col" class="num">Amount</th>
+                      <th scope="col" class="num">Share</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (l of sec.group.lines; track l.key ?? '') {
+                      <tr>
+                        <th scope="row">{{ l.label }}</th>
+                        <td class="num">{{ l.count }}</td>
+                        <td class="num"><app-money [paise]="l.amount_paise" /></td>
+                        <td class="num">{{ share(l.amount_paise, sec.group.total_paise) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
+            </div>
+          }
+        </section>
+      }
+    }
+  }
+}

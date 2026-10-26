@@ -117,6 +117,14 @@ h1 {
   white-space: nowrap;
 }
 
+// A wide table scrolls inside its own box on a phone, not the whole page. Only there: a scroll box would
+// stop the sticky header from sticking to the page on a wide screen.
+@media (max-width: 760px) {
+  .table-scroll {
+    overflow-x: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

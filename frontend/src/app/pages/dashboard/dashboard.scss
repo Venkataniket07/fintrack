@@ -1,0 +1,275 @@
+:host {
+  display: block;
+  max-width: 1100px;
+}
+
+.head {
+  margin-bottom: 20px;
+}
+
+.lede,
+.quiet,
+.sub {
+  color: var(--ft-text-2);
+}
+
+.lede {
+  margin: 8px 0 0;
+  max-width: 64ch;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.period {
+  margin-bottom: 24px;
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0;
+    margin-bottom: 8px;
+    color: var(--ft-text-2);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  input {
+    min-height: 36px;
+    padding: 0 8px;
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: 8px;
+    background: var(--ft-card);
+    color: var(--ft-text);
+    font: inherit;
+    color-scheme: dark;
+
+    &[aria-invalid='true'] {
+      border-color: var(--ft-expense);
+    }
+  }
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--mat-sys-outline);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ft-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--ft-raised);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--ft-accent);
+    background: var(--ft-selected);
+  }
+}
+
+.field-problem {
+  color: var(--ft-expense);
+  font-weight: 500;
+}
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px;
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  background: var(--ft-card);
+
+  p {
+    margin: 0;
+  }
+}
+
+.skeleton {
+  align-self: stretch;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--ft-raised);
+}
+
+.sentence {
+  margin: 0 0 24px;
+  max-width: 80ch;
+  font-size: 16px;
+}
+
+section {
+  margin-bottom: 32px;
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 16px;
+  }
+
+  p {
+    margin: 0 0 12px;
+    max-width: 72ch;
+  }
+}
+
+.totals {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 16px 32px;
+  align-items: start;
+
+  h2,
+  > p {
+    grid-column: 1 / -1;
+  }
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.problem {
+  padding: 8px 12px;
+  border-left: 3px solid var(--ft-accent);
+  background: var(--ft-raised);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  background: var(--ft-card);
+}
+
+th,
+td {
+  padding: 8px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--ft-border);
+}
+
+thead th {
+  background: var(--ft-raised);
+  color: var(--ft-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+tbody th,
+tfoot th {
+  font-weight: 500;
+}
+
+tbody tr:last-child > *,
+tfoot tr:last-child > * {
+  border-bottom: none;
+}
+
+tfoot > tr > * {
+  border-top: 1px solid var(--ft-border);
+  font-weight: 600;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 2px;
+
+  &.income {
+    background: var(--ft-income);
+  }
+
+  &.investment {
+    background: var(--ft-transfer);
+  }
+
+  &.expense {
+    background: var(--ft-expense);
+  }
+
+  &.none {
+    border: 1px solid var(--ft-text-2);
+  }
+}
+
+.explain ul {
+  margin: 0;
+  padding-left: 20px;
+
+  li.gap {
+    padding-left: 8px;
+    border-left: 3px solid var(--ft-accent);
+    margin-left: -11px;
+  }
+}
+
+.group {
+  margin-bottom: 24px;
+
+  h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 16px;
+    margin: 0 0 8px;
+    font-size: 15px;
+
+    .sub {
+      display: inline;
+    }
+  }
+}
+
+a {
+  color: var(--ft-accent);
+}

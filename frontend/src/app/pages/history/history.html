@@ -12,206 +12,188 @@
 <p class="notice" aria-live="polite">{{ notice() }}</p>
 
 @if (dialog(); as d) {
-  <section class="panel" role="dialog" aria-modal="false" aria-labelledby="panel-title">
-    @if (d.kind === 'delete') {
-      <h2 id="panel-title">Delete the stored file?</h2>
-      <p>The statement file is deleted; its rows stay.</p>
-      <p class="quiet">
-        File: {{ d.item.file_name }}. If other imports used the same file, they lose it too. This
-        cannot be undone.
-      </p>
-      @if (problem()) {
-        <p class="error" role="alert">{{ problem() }}</p>
-      }
-      <div class="actions">
-        <button type="button" class="danger" [disabled]="busy()" (click)="confirmDelete()">
-          Delete the file
-        </button>
-        <button #cancel type="button" (click)="close()">Cancel</button>
-      </div>
-    } @else if (d.unlink) {
-      <h2 id="panel-title">Unlink confirmed transfers?</h2>
-      <p>{{ problem() }}</p>
-      <p>Unlink them and undo?</p>
-      <div class="actions">
-        <button type="button" class="danger" [disabled]="busy()" (click)="confirmUndo()">
-          Unlink and undo
-        </button>
-        <button #cancel type="button" (click)="close()">Cancel</button>
-      </div>
-    } @else {
-      <h2 id="panel-title">Undo this import?</h2>
-      <p>
-        Undoing removes the rows only this import added (up to {{ d.item.rows_new }}) and its
-        balance snapshots. The import stays in the history, marked undone, and the stored file is
-        kept.
-      </p>
-      @if (problem()) {
-        <p class="error" role="alert">{{ problem() }}</p>
-      }
-      <div class="actions">
-        <button type="button" class="danger" [disabled]="busy()" (click)="confirmUndo()">
-          Undo import
-        </button>
-        <button #cancel type="button" (click)="close()">Cancel</button>
-      </div>
-    }
-  </section>
+<section class="panel" role="dialog" aria-modal="false" aria-labelledby="panel-title">
+  @if (d.kind === 'delete') {
+  <h2 id="panel-title">Delete the stored file?</h2>
+  <p>The statement file is deleted; its rows stay.</p>
+  <p class="quiet">
+    File: {{ d.item.file_name }}. If other imports used the same file, they lose it too. This
+    cannot be undone.
+  </p>
+  @if (problem()) {
+  <p class="error" role="alert">{{ problem() }}</p>
+  }
+  <div class="actions">
+    <button type="button" class="danger" [disabled]="busy()" (click)="confirmDelete()">
+      Delete the file
+    </button>
+    <button #cancel type="button" (click)="close()">Cancel</button>
+  </div>
+  } @else if (d.unlink) {
+  <h2 id="panel-title">Unlink confirmed transfers?</h2>
+  <p>{{ problem() }}</p>
+  <p>Unlink them and undo?</p>
+  <div class="actions">
+    <button type="button" class="danger" [disabled]="busy()" (click)="confirmUndo()">
+      Unlink and undo
+    </button>
+    <button #cancel type="button" (click)="close()">Cancel</button>
+  </div>
+  } @else {
+  <h2 id="panel-title">Undo this import?</h2>
+  <p>
+    Undoing removes the rows only this import added (up to {{ d.item.rows_new }}) and its
+    balance snapshots. The import stays in the history, marked undone, and the stored file is
+    kept.
+  </p>
+  @if (problem()) {
+  <p class="error" role="alert">{{ problem() }}</p>
+  }
+  <div class="actions">
+    <button type="button" class="danger" [disabled]="busy()" (click)="confirmUndo()">
+      Undo import
+    </button>
+    <button #cancel type="button" (click)="close()">Cancel</button>
+  </div>
+  }
+</section>
 }
 
 @switch (svc.state()) {
-  @case ('loading') {
-    <div class="state" role="status">
-      <p>Loading the import history…</p>
-      <div class="skeleton" aria-hidden="true"></div>
-      <div class="skeleton" aria-hidden="true"></div>
-    </div>
-  }
-  @case ('error') {
-    <div class="state" role="alert">
-      <p>Could not load the import history. Check that the local API is running, then try again.</p>
-      <button type="button" (click)="svc.load()">Retry</button>
-    </div>
-  }
-  @default {
-    @if (svc.items().length === 0) {
-      <app-empty-state
-        icon="upload"
-        heading="No imports yet"
-        message="Statements you import are listed here, with what each one covers."
-        actionLabel="Import a statement"
-        actionLink="/imports"
-      />
-    } @else {
-      <table class="imports">
-        <caption class="sr-only">
-          Imported statements, newest first
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Statement</th>
-            <th scope="col">Period</th>
-            <th scope="col" class="num">Rows</th>
-            <th scope="col">Balance check</th>
-            <th scope="col">Imported</th>
-            <th scope="col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (i of svc.items(); track i.id) {
-            <tr [class.undone]="i.status === 'undone'">
-              <th scope="row">
-                <span class="name">{{ i.file_name }}</span>
-                <span class="sub">{{ i.account_name }} · {{ i.bank }} · {{ i.file_type }}</span>
-                @if (i.status === 'undone' && i.undone_at) {
-                  <app-badge>Undone {{ day(i.undone_at) | isoDate }}</app-badge>
-                }
-              </th>
-              <td>
-                @if (i.period_from && i.period_to) {
-                  {{ i.period_from | isoDate }} to {{ i.period_to | isoDate }}
-                } @else {
-                  <span class="sub">No period recorded</span>
-                }
-              </td>
-              <td class="num">
-                <span class="name">{{ i.rows_new }} new</span>
-                <span class="sub"
-                  >{{ i.rows_duplicate }} {{ plural(i.rows_duplicate, 'duplicate', 'duplicates') }}</span
-                >
-              </td>
-              <td>
-                <span class="name">{{ check(i) }}</span>
-                @if (i.breaks_accepted) {
-                  <app-badge tone="expense">Imported with breaks ({{ i.balance_breaks }})</app-badge>
-                }
-              </td>
-              <td>{{ day(i.created_at) | isoDate }}</td>
-              <td>
-                <div class="row-actions">
-                  @if (i.file_stored) {
-                    <a
-                      class="button"
-                      [href]="svc.fileUrl(i.id)"
-                      [attr.aria-label]="'Download ' + i.file_name"
-                      download
-                      >Download</a
-                    >
-                    <button
-                      type="button"
-                      [attr.aria-label]="'Delete the stored file of ' + i.file_name"
-                      (click)="open('delete', i)"
-                    >
-                      Delete file
-                    </button>
-                  } @else if (i.file_deleted_at) {
-                    <span class="sub">File deleted {{ day(i.file_deleted_at) | isoDate }}</span>
-                  } @else {
-                    <span class="sub">No stored file</span>
-                  }
-                  @if (i.status === 'active') {
-                    <button
-                      type="button"
-                      [attr.aria-label]="'Undo the import of ' + i.file_name"
-                      (click)="open('undo', i)"
-                    >
-                      Undo
-                    </button>
-                  }
-                </div>
-              </td>
-            </tr>
+@case ('loading') {
+<div class="state" role="status">
+  <p>Loading the import history…</p>
+  <div class="skeleton" aria-hidden="true"></div>
+  <div class="skeleton" aria-hidden="true"></div>
+</div>
+}
+@case ('error') {
+<div class="state" role="alert">
+  <p>Could not load the import history. Check that the local API is running, then try again.</p>
+  <button type="button" (click)="svc.load()">Retry</button>
+</div>
+}
+@default {
+@if (svc.items().length === 0) {
+<app-empty-state icon="upload" heading="No imports yet"
+  message="Statements you import are listed here, with what each one covers." actionLabel="Import a statement"
+  actionLink="/imports" />
+} @else {
+<div class="table-scroll" role="region" aria-label="Imports" tabindex="0">
+  <table class="imports">
+    <caption class="sr-only">
+      Imported statements, newest first
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col">Statement</th>
+        <th scope="col">Period</th>
+        <th scope="col" class="num">Rows</th>
+        <th scope="col">Balance check</th>
+        <th scope="col">Imported</th>
+        <th scope="col">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (i of svc.items(); track i.id) {
+      <tr [class.undone]="i.status === 'undone'">
+        <th scope="row">
+          <span class="name">{{ i.file_name }}</span>
+          <span class="sub">{{ i.account_name }} · {{ i.bank }} · {{ i.file_type }}</span>
+          @if (i.status === 'undone' && i.undone_at) {
+          <app-badge>Undone {{ day(i.undone_at) | isoDate }}</app-badge>
           }
-        </tbody>
-      </table>
-
-      @if (svc.coverage().length) {
-        <section class="coverage" aria-labelledby="coverage-title">
-          <h2 id="coverage-title">Statement coverage</h2>
-          <p class="lede">
-            The dates each account’s statements cover. A gap is a stretch no statement covers.
-          </p>
-          @for (c of svc.coverage(); track c.account_id) {
-            <div class="account">
-              <h3>
-                {{ c.account_name }}
-                <span class="sub"
-                  >{{ c.imports }} {{ plural(c.imports, 'statement', 'statements') }}</span
-                >
-              </h3>
-              <ul>
-                @for (r of c.ranges; track r.period_from) {
-                  <li>Covered: {{ r.period_from | isoDate }} to {{ r.period_to | isoDate }}</li>
-                }
-              </ul>
-              @if (c.gaps.length === 0) {
-                <p class="quiet">No gaps between statements.</p>
-              }
-              @for (g of c.gaps; track g.period_from) {
-                <p class="problem">
-                  No statement for {{ g.period_from | isoDate }} to {{ g.period_to | isoDate }}
-                  ({{ g.days }} {{ plural(g.days, 'day', 'days') }}).
-                  @if (g.closing_paise !== null) {
-                    Closing balance <app-money [paise]="g.closing_paise" /> before it.
-                  }
-                  @if (g.opening_paise !== null) {
-                    Opening balance <app-money [paise]="g.opening_paise" /> after it.
-                  }
-                  {{ gapNote(g) }}
-                </p>
-              }
-              @for (j of c.jumps; track j.next_import_id) {
-                <p class="problem">
-                  The statement ending {{ j.previous_to | isoDate }} closes at
-                  <app-money [paise]="j.closing_paise" /> and the one starting
-                  {{ j.next_from | isoDate }} opens at <app-money [paise]="j.opening_paise" />: the
-                  closing balance does not match the opening balance.
-                </p>
-              }
-            </div>
+        </th>
+        <td>
+          @if (i.period_from && i.period_to) {
+          {{ i.period_from | isoDate }} to {{ i.period_to | isoDate }}
+          } @else {
+          <span class="sub">No period recorded</span>
           }
-        </section>
+        </td>
+        <td class="num">
+          <span class="name">{{ i.rows_new }} new</span>
+          <span class="sub">{{ i.rows_duplicate }} {{ plural(i.rows_duplicate, 'duplicate', 'duplicates') }}</span>
+        </td>
+        <td>
+          <span class="name">{{ check(i) }}</span>
+          @if (i.breaks_accepted) {
+          <app-badge tone="expense">Imported with breaks ({{ i.balance_breaks }})</app-badge>
+          }
+        </td>
+        <td>{{ day(i.created_at) | isoDate }}</td>
+        <td>
+          <div class="row-actions">
+            @if (i.file_stored) {
+            <a class="button" [href]="svc.fileUrl(i.id)" [attr.aria-label]="'Download ' + i.file_name"
+              download>Download</a>
+            <button type="button" [attr.aria-label]="'Delete the stored file of ' + i.file_name"
+              (click)="open('delete', i)">
+              Delete file
+            </button>
+            } @else if (i.file_deleted_at) {
+            <span class="sub">File deleted {{ day(i.file_deleted_at) | isoDate }}</span>
+            } @else {
+            <span class="sub">No stored file</span>
+            }
+            @if (i.status === 'active') {
+            <button type="button" [attr.aria-label]="'Undo the import of ' + i.file_name" (click)="open('undo', i)">
+              Undo
+            </button>
+            }
+          </div>
+        </td>
+      </tr>
       }
+    </tbody>
+  </table>
+</div>
+
+@if (svc.coverage().length) {
+<section class="coverage" aria-labelledby="coverage-title">
+  <h2 id="coverage-title">Statement coverage</h2>
+  <p class="lede">
+    The dates each account’s statements cover. A gap is a stretch no statement covers.
+  </p>
+  @for (c of svc.coverage(); track c.account_id) {
+  <div class="account">
+    <h3>
+      {{ c.account_name }}
+      <span class="sub">{{ c.imports }} {{ plural(c.imports, 'statement', 'statements') }}</span>
+    </h3>
+    <ul>
+      @for (r of c.ranges; track r.period_from) {
+      <li>Covered: {{ r.period_from | isoDate }} to {{ r.period_to | isoDate }}</li>
+      }
+    </ul>
+    @if (c.gaps.length === 0) {
+    <p class="quiet">No gaps between statements.</p>
     }
+    @for (g of c.gaps; track g.period_from) {
+    <p class="problem">
+      No statement for {{ g.period_from | isoDate }} to {{ g.period_to | isoDate }}
+      ({{ g.days }} {{ plural(g.days, 'day', 'days') }}).
+      @if (g.closing_paise !== null) {
+      Closing balance <app-money [paise]="g.closing_paise" /> before it.
+      }
+      @if (g.opening_paise !== null) {
+      Opening balance <app-money [paise]="g.opening_paise" /> after it.
+      }
+      {{ gapNote(g) }}
+    </p>
+    }
+    @for (j of c.jumps; track j.next_import_id) {
+    <p class="problem">
+      The statement ending {{ j.previous_to | isoDate }} closes at
+      <app-money [paise]="j.closing_paise" /> and the one starting
+      {{ j.next_from | isoDate }} opens at <app-money [paise]="j.opening_paise" />: the
+      closing balance does not match the opening balance.
+    </p>
+    }
+  </div>
   }
+</section>
+}
+}
+}
 }
