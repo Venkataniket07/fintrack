@@ -6,6 +6,9 @@ export type RowFlag = 'balance-break' | 'long-narration' | 'header-text';
 // none: no category yet. rule: chosen by categories.yaml. manual: chosen by the user, never replaced.
 export type CategorySource = 'none' | 'rule' | 'manual';
 
+// The suggested or confirmed transfer a row is in. A rejected one does not hold the row.
+export type TransferMark = 'suggested' | 'confirmed';
+
 export interface Transaction {
   id: number;
   account_id: number;
@@ -19,6 +22,8 @@ export interface Transaction {
   flags: RowFlag[];
   category_key: string | null;
   category_source: CategorySource;
+  transfer_link_id: number | null;
+  transfer_status: TransferMark | null;
 }
 
 export interface TransactionPage {

@@ -16,6 +16,8 @@ export function txn(over: Partial<Transaction> = {}): Transaction {
     flags: [],
     category_key: null,
     category_source: 'none',
+    transfer_link_id: null,
+    transfer_status: null,
     ...over,
   };
 }

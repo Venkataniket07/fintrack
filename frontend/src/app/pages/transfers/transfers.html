@@ -1,0 +1,203 @@
+<header class="head">
+  <div class="title">
+    <h1>Transfers</h1>
+    <button type="button" class="primary" [disabled]="finding()" (click)="find()">
+      {{ finding() ? 'Looking…' : 'Find transfers' }}
+    </button>
+  </div>
+  <p class="lede">
+    Money you move between your own accounts is not income or spending. Pairs are only suggested,
+    with the evidence, and nothing counts as a transfer until you confirm it. A debit and a credit
+    of the same amount, up to 3 days apart in two accounts, are suggested only when they show your
+    confirmed name or UPI ID, or the other account’s number. Confirm your name on the
+    <a routerLink="/accounts">Accounts</a> page.
+  </p>
+</header>
+
+<p class="notice" aria-live="polite">
+  {{ notice() }}
+  @if (undo(); as u) {
+    <button type="button" class="small" (click)="undoLast()">{{ u.label }}</button>
+  }
+</p>
+@if (problem(); as p) {
+  @if (p.id === null) {
+    <p class="error" role="alert">{{ p.message }}</p>
+  }
+}
+
+@if (svc.state() === 'ready' && svc.counts().confirmed + svc.counts().suggested > 0) {
+  <p class="totals">
+    <strong>{{ svc.counts().confirmed }}</strong>
+    confirmed {{ plural(svc.counts().confirmed, 'transfer is', 'transfers are') }} left out of
+    income and spending totals.
+    <strong>{{ svc.counts().suggested }}</strong>
+    suggested {{ plural(svc.counts().suggested, 'transfer is', 'transfers are') }} not applied yet.
+  </p>
+}
+
+<nav class="tabs" aria-label="Show transfers that are">
+  @for (t of tabs; track t.status) {
+    <button type="button" [attr.aria-pressed]="shown() === t.status" (click)="show(t.status)">
+      {{ tabLabel(t) }}
+    </button>
+  }
+</nav>
+
+<ng-template #leg let-side let-kind="kind">
+  <section class="leg" [attr.aria-label]="kind + ' leg'">
+    <h3>{{ kind }}</h3>
+    <p class="account">{{ side.account_name }}</p>
+    @if (side.transaction; as t) {
+      <p class="when">{{ t.txn_date | isoDate }}</p>
+      <p class="narr">{{ t.narration }}</p>
+    } @else {
+      <p class="sub">No statement rows for this account.</p>
+      @if (deposit(side); as d) {
+        <p class="sub">
+          Balance as of {{ d.snapshot?.snapshot_date | isoDate }}, {{ snapshotSource(d) }}:
+          <app-money [paise]="d.snapshot?.balance_paise ?? null" />
+        </p>
+      }
+    }
+  </section>
+</ng-template>
+
+@switch (svc.state()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the transfers…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p>Could not load the transfers. Check that the local API is running, then try again.</p>
+      <button type="button" (click)="reload()">Retry</button>
+    </div>
+  }
+  @default {
+    <h2 class="list-heading" tabindex="-1" data-list-heading>
+      {{ shown() === 'suggested' ? 'Suggested transfers' : shown() === 'confirmed' ? 'Confirmed transfers' : 'Rejected suggestions' }}
+    </h2>
+    @if (svc.total() === 0) {
+      @switch (shown()) {
+        @case ('suggested') {
+          <app-empty-state
+            icon="transfers"
+            heading="No suggested transfers"
+            message="Import statements from two of your accounts and confirm your name on the Accounts page, then find transfers."
+            actionLabel="Find transfers"
+            (action)="find()"
+          />
+        }
+        @case ('confirmed') {
+          <app-empty-state
+            icon="transfers"
+            heading="No confirmed transfers"
+            message="Confirm a suggestion and it is listed here."
+            actionLabel="Show suggestions"
+            (action)="show('suggested')"
+          />
+        }
+        @default {
+          <app-empty-state
+            icon="transfers"
+            heading="Nothing rejected"
+            message="Suggestions you reject are listed here, and can be restored."
+          />
+        }
+      }
+    } @else {
+      <ul class="links">
+        @for (l of svc.items(); track l.id) {
+          <li class="link">
+            <div class="top">
+              <app-money class="amount" [paise]="l.amount_paise" />
+              @if (l.source === 'manual') {
+                <app-badge>Linked by you</app-badge>
+              } @else if (l.score !== null) {
+                <app-badge tone="transfer">Match strength {{ l.score }} of 100</app-badge>
+              }
+              @if (summary(l); as s) {
+                <span class="sub">{{ s }}</span>
+              }
+            </div>
+            <div class="pair">
+              <ng-container
+                *ngTemplateOutlet="leg; context: { $implicit: l.debit, kind: 'Money out (debit)' }"
+              />
+              <span class="arrow" aria-hidden="true">→</span>
+              <ng-container
+                *ngTemplateOutlet="leg; context: { $implicit: l.credit, kind: 'Money in (credit)' }"
+              />
+            </div>
+            <div class="evidence">
+              <h3>Why</h3>
+              <ul>
+                @for (r of l.reasons; track r.code) {
+                  <li>{{ r.text }}</li>
+                }
+              </ul>
+            </div>
+            <div class="actions">
+              @switch (l.status) {
+                @case ('suggested') {
+                  <button
+                    type="button"
+                    class="primary"
+                    [disabled]="busyId() !== null"
+                    [attr.aria-label]="label('Confirm', l)"
+                    (click)="confirm(l)"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    [disabled]="busyId() !== null"
+                    [attr.aria-label]="label('Reject', l)"
+                    (click)="reject(l)"
+                  >
+                    Reject
+                  </button>
+                }
+                @case ('confirmed') {
+                  <button
+                    type="button"
+                    [disabled]="busyId() !== null"
+                    [attr.aria-label]="label('Unlink', l)"
+                    (click)="unlink(l)"
+                  >
+                    Unlink
+                  </button>
+                }
+                @default {
+                  <button
+                    type="button"
+                    [disabled]="busyId() !== null"
+                    [attr.aria-label]="label('Restore', l)"
+                    (click)="restore(l)"
+                  >
+                    Restore
+                  </button>
+                }
+              }
+            </div>
+            @if (problem(); as p) {
+              @if (p.id === l.id) {
+                <p class="error" role="alert">{{ p.message }}</p>
+              }
+            }
+          </li>
+        }
+      </ul>
+
+      <nav class="pager" aria-label="Pages">
+        <p aria-live="polite">Showing {{ first() }}–{{ last() }} of {{ svc.total() }}</p>
+        <button type="button" [disabled]="svc.offset() === 0" (click)="page(-1)">Previous</button>
+        <button type="button" [disabled]="!hasNext()" (click)="page(1)">Next</button>
+      </nav>
+    }
+  }
+}
