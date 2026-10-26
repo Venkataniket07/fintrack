@@ -255,8 +255,8 @@ def test_filters_by_transfer_status(client: TestClient, db: sqlite3.Connection) 
 
 def test_the_transfer_filter_keeps_the_total_and_combines_with_other_filters(client: TestClient,
                                                                             db: sqlite3.Connection) -> None:
-    d1, c1, _ = linked(db, "confirmed", 100, "2026-01-02")
-    d2, c2, _ = linked(db, "confirmed", 200, "2026-02-02")
+    d1, _, _ = linked(db, "confirmed", 100, "2026-01-02")
+    _, c2, _ = linked(db, "confirmed", 200, "2026-02-02")
     put(db, add_account(db, name="Test Other"), "2026-02-03", narration="UPI-TEST FREE")  # in no transfer
     r = client.get("/api/transactions", params={"transfer": "confirmed", "date_from": "2026-02-01", "limit": 1})
     assert ids(r) == [c2] and r.json()["total"] == 2  # both legs of the February link, one on this page
