@@ -1,0 +1,104 @@
+from datetime import date
+
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
+
+from app.api.deps import Conn
+from app.services import reports
+from app.services.reports import Group, ReportError
+
+router = APIRouter(prefix="/api/reports", tags=["reports"])
+
+
+class LineOut(BaseModel):
+    key: str | None  # category key; null for the uncategorised line
+    label: str
+    count: int
+    amount_paise: int
+
+
+class GroupOut(BaseModel):
+    total_paise: int
+    count: int
+    lines: list[LineOut]  # largest first, uncategorised last
+
+
+class InvestmentOut(BaseModel):
+    invested: GroupOut  # money put in (debits)
+    redeemed: GroupOut  # money taken out (credits); never income
+
+
+class ExcludedLineOut(BaseModel):
+    reason: str  # confirmed_transfer | category
+    key: str | None
+    label: str
+    count: int
+    debit_paise: int
+    credit_paise: int
+
+
+class ExcludedOut(BaseModel):
+    count: int
+    debit_paise: int  # debits and credits are not netted
+    credit_paise: int
+    lines: list[ExcludedLineOut]
+
+
+class PendingOut(BaseModel):
+    count: int  # suggested transfers with a row in the period, not yet applied
+    amount_paise: int
+
+
+class MissingOut(BaseModel):
+    date_from: str
+    date_to: str
+
+
+class AccountCoverageOut(BaseModel):
+    account_id: int
+    account_name: str
+    last_covered: str | None
+    missing: list[MissingOut]  # dates of the period no statement covers
+
+
+class SummaryOut(BaseModel):
+    date_from: str
+    date_to: str
+    has_imports: bool  # false: nothing is imported yet
+    income: GroupOut
+    expense: GroupOut
+    investment: InvestmentOut
+    excluded: ExcludedOut
+    pending: PendingOut
+    coverage: list[AccountCoverageOut]
+
+
+def _group(g: Group) -> GroupOut:
+    return GroupOut(total_paise=g.total_paise, count=g.count,
+                    lines=[LineOut(key=ln.key, label=ln.label, count=ln.count, amount_paise=ln.amount_paise)
+                           for ln in g.lines])
+
+
+@router.get("/summary", response_model=SummaryOut)
+def summary(conn: Conn, date_from: date | None = None, date_to: date | None = None) -> SummaryOut:
+    """Totals for a period (this month so far when no dates are given; at most one year): income, investment and
+    expense by category, what they leave out, suggested transfers still pending, and uncovered dates."""
+    try:
+        s = reports.summary(conn, date_from, date_to)
+    except ReportError as e:
+        raise HTTPException(status_code=400, detail={"code": e.code, "message": str(e)}) from None
+    return SummaryOut(
+        date_from=s.date_from, date_to=s.date_to, has_imports=s.has_imports,
+        income=_group(s.income), expense=_group(s.expense),
+        investment=InvestmentOut(invested=_group(s.investment.invested), redeemed=_group(s.investment.redeemed)),
+        excluded=ExcludedOut(
+            count=s.excluded.count, debit_paise=s.excluded.debit_paise, credit_paise=s.excluded.credit_paise,
+            lines=[ExcludedLineOut(reason=ln.reason, key=ln.key, label=ln.label, count=ln.count,
+                                   debit_paise=ln.debit_paise, credit_paise=ln.credit_paise)
+                   for ln in s.excluded.lines]),
+        pending=PendingOut(count=s.pending.count, amount_paise=s.pending.amount_paise),
+        coverage=[AccountCoverageOut(account_id=a.account_id, account_name=a.account_name,
+                                     last_covered=a.last_covered,
+                                     missing=[MissingOut(date_from=r.period_from, date_to=r.period_to)
+                                              for r in a.missing])
+                  for a in s.coverage])

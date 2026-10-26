@@ -17,10 +17,12 @@ Status: v2 is being built phase by phase (phase 0 = skeleton).
 Needs Python 3.12+ and Node 20.19+ (24 works). On Windows without `make`, use `.\tasks.ps1 <target>`; the targets are the same. `tasks.ps1` finds a Node 20+ on your PATH (for example the nvm one) and uses it for its own run only, then restores PATH, so a system Node 16 for other projects is never changed. Running `ng` or `npm` by hand inside `frontend/` still uses whichever Node your shell has.
 ```
 make setup          # .\tasks.ps1 setup   (venv, backend deps, npm install)
+make run            # .\tasks.ps1 run   Daily use: builds the UI and serves it with the API on http://127.0.0.1:8000 (one port, no dev servers)
 make dev-api        # API on http://127.0.0.1:8000  (GET /api/health)
 make dev-ui         # Angular dev server on http://localhost:4300 (port set in frontend/angular.json), proxies /api to the API
 make test           # backend and frontend tests
 ```
+**Daily use:** `.\tasks.ps1 run`, then open http://127.0.0.1:8000. It rebuilds the UI each time (about a minute) and stops with Ctrl+C. It refuses to start if port 8000 is already in use; `dev-api` and `dev-ui` are for development only. `FINTRACK_PORT` changes the port.
 
 ## Checking the parser against a real statement
 ```

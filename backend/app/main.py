@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import config, storage
-from app.api import accounts, auth, categories, history, imports, transactions, transfers
+from app.api import accounts, auth, categories, history, imports, reports, transactions, transfers, ui
 from app.api.deps import require_session
 from app.categorize import active_categories
 from app.repo.db import connect
@@ -32,6 +32,7 @@ app.include_router(imports.router, dependencies=_guarded)
 app.include_router(history.router, dependencies=_guarded)
 app.include_router(transactions.router, dependencies=_guarded)
 app.include_router(transfers.router, dependencies=_guarded)
+app.include_router(reports.router, dependencies=_guarded)
 
 
 @app.exception_handler(RequestValidationError)
@@ -44,3 +45,6 @@ async def validation_error(_: Request, e: RequestValidationError) -> JSONRespons
 @app.get("/api/health")
 def health():
     return {"status": "ok"}
+
+
+app.include_router(ui.router)  # last: its catch-all must not shadow a route above

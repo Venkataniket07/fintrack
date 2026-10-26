@@ -2,7 +2,7 @@
 
 import random
 
-from app.coverage import Coverage, Span, build
+from app.coverage import Coverage, Range, Span, build, uncovered
 
 
 def span(n: int, start: str, end: str, opening: int | None = None, closing: int | None = None) -> Span:
@@ -123,3 +123,39 @@ def test_the_balance_seam_is_taken_from_the_statement_that_ends_last() -> None:
     c = build([span(1, "2026-01-01", "2026-06-30", 0, 4_000), span(2, "2026-03-01", "2026-03-31", 1, 2),
                span(3, "2026-07-01", "2026-07-31", 4_000, 6_000)])
     assert c.jumps == () and ranges(c) == [("2026-01-01", "2026-07-31")]
+
+
+# --- uncovered: the dates of a period that no range covers (task 9.1) ---
+
+def rng(start: str, end: str) -> Range:
+    return Range(start, end)
+
+
+def test_a_period_inside_a_range_has_nothing_uncovered() -> None:
+    assert uncovered((rng("2026-07-01", "2026-09-30"),), "2026-08-01", "2026-08-31") == ()
+
+
+def test_no_ranges_leave_the_whole_period_uncovered() -> None:
+    assert uncovered((), "2026-10-01", "2026-10-26") == (rng("2026-10-01", "2026-10-26"),)
+
+
+def test_dates_after_the_last_range_are_uncovered() -> None:
+    assert uncovered((rng("2026-09-01", "2026-10-20"),), "2026-10-01", "2026-10-26") == (rng("2026-10-21", "2026-10-26"),)
+
+
+def test_dates_before_the_first_range_are_uncovered() -> None:
+    assert uncovered((rng("2026-10-10", "2026-10-31"),), "2026-10-01", "2026-10-31") == (rng("2026-10-01", "2026-10-09"),)
+
+
+def test_a_hole_between_two_ranges_is_uncovered() -> None:
+    got = uncovered((rng("2026-07-01", "2026-07-31"), rng("2026-09-01", "2026-09-30")), "2026-07-15", "2026-09-15")
+    assert got == (rng("2026-08-01", "2026-08-31"),)
+
+
+def test_a_range_outside_the_period_changes_nothing() -> None:
+    assert uncovered((rng("2025-01-01", "2025-12-31"),), "2026-10-01", "2026-10-26") == (rng("2026-10-01", "2026-10-26"),)
+
+
+def test_a_one_day_period_is_covered_or_not() -> None:
+    assert uncovered((rng("2026-10-05", "2026-10-05"),), "2026-10-05", "2026-10-05") == ()
+    assert uncovered((rng("2026-10-05", "2026-10-05"),), "2026-10-06", "2026-10-06") == (rng("2026-10-06", "2026-10-06"),)

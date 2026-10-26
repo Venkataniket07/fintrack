@@ -12,6 +12,9 @@ DB_URL = os.environ.get("FINTRACK_DB_URL", f"sqlite:///{DEFAULT_DB.as_posix()}")
 # Host header check: a site whose name resolves to 127.0.0.1 (DNS rebinding) is refused.
 ALLOWED_HOSTS = ("127.0.0.1", "localhost")
 
+# The built Angular app (`tasks.ps1 run`), served by the API on the same port. Read at call time.
+UI_DIR = Path(os.environ.get("FINTRACK_UI_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist" / "frontend" / "browser"))
+
 # Login limits (plan/limits-and-risks.md). The cookie is HttpOnly, SameSite=Strict, Path=/api.
 SESSION_COOKIE = "fintrack_session"
 SESSION_IDLE_SECONDS = 30 * 60

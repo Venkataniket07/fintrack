@@ -86,3 +86,23 @@ def build(spans: list[Span]) -> Coverage:
             tail = s
     ranges.append(Range(start, tail.period_to))
     return Coverage(tuple(ranges), tuple(gaps), tuple(jumps))
+
+
+def uncovered(ranges: tuple[Range, ...], start: str, end: str) -> tuple[Range, ...]:
+    """The dates from `start` to `end` (both included) that no range covers, oldest first. `ranges` are
+    those of `build`: ordered and apart, so one pass is enough."""
+    out: list[Range] = []
+    cursor = _day(start)
+    last = _day(end)
+    for r in ranges:
+        if cursor > last:
+            break
+        r_from, r_to = _day(r.period_from), _day(r.period_to)
+        if r_to < cursor:
+            continue
+        if r_from > cursor:
+            out.append(Range(cursor.isoformat(), min(r_from - timedelta(days=1), last).isoformat()))
+        cursor = max(cursor, r_to + timedelta(days=1))
+    if cursor <= last:
+        out.append(Range(cursor.isoformat(), last.isoformat()))
+    return tuple(out)
