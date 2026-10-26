@@ -36,6 +36,14 @@
       }
     </select>
   </div>
+  <div class="field">
+    <label for="tx-transfer">Transfers</label>
+    <select id="tx-transfer" (change)="pickTransfer($event)">
+      @for (o of transferOptions; track o.value) {
+        <option [value]="o.value" [selected]="filter().transfer === o.value">{{ o.label }}</option>
+      }
+    </select>
+  </div>
   <div class="field check">
     <input
       id="tx-flagged"
@@ -51,6 +59,159 @@
 </section>
 
 <p class="notice" aria-live="polite">{{ notice() }}</p>
+@if (undoLink() !== null) {
+  <div class="actions undo">
+    <button type="button" class="small" (click)="undoLast()">Undo</button>
+  </div>
+}
+@if (undoProblem()) {
+  <p class="error" role="alert">{{ undoProblem() }}</p>
+}
+
+@if (linking(); as row) {
+  <section class="panel" aria-label="Link to my account">
+    <h2>Link the {{ row.txn_date | isoDate }} row to one of your accounts</h2>
+    <fieldset class="mode">
+      <legend>Link it to</legend>
+      <label>
+        <input
+          type="radio"
+          name="link-mode"
+          value="account"
+          [checked]="linkMode() === 'account'"
+          [disabled]="linkBusy()"
+          (change)="setMode('account')"
+        />
+        An account of mine
+      </label>
+      <label>
+        <input
+          type="radio"
+          name="link-mode"
+          value="row"
+          [checked]="linkMode() === 'row'"
+          [disabled]="linkBusy()"
+          (change)="setMode('row')"
+        />
+        The matching row in another account
+      </label>
+    </fieldset>
+    @if (linkMode() === 'account') {
+      <p>
+        Use this for an account of yours that has no statement here, such as a deposit or cash. It marks
+        this {{ row.direction }} as money moved {{ row.direction === 'debit' ? 'to' : 'from' }} that
+        account, and leaves it out of spending and income totals. If the other account has the matching
+        row, link the two rows instead. Nothing is linked until you choose Link.
+      </p>
+      <div class="field">
+        <label for="link-account">Your account</label>
+        <select #linkPicker id="link-account" [disabled]="linkBusy()" (change)="pickLinkAccount($event)">
+          <option value="" [selected]="linkChoice() === ''">Choose an account</option>
+          @for (a of linkTargets(); track a.id) {
+            <option [value]="a.id" [selected]="linkChoice() === '' + a.id">{{ a.name }}</option>
+          }
+        </select>
+      </div>
+      @if (adding()) {
+        <app-account-form
+          [parents]="accounts.accounts()"
+          [busy]="creating()"
+          [error]="createProblem()"
+          (submitted)="createAccount($event)"
+          (cancelled)="adding.set(false)"
+        />
+      } @else {
+        <div>
+          <button type="button" class="small" (click)="adding.set(true)">Add an account</button>
+        </div>
+      }
+    } @else {
+      <p>
+        Pick the row in your other account that is the other half of this one. Only rows with the same
+        amount on the other side, in no transfer, are listed, nearest date first. Both rows are left out
+        of spending and income totals. Nothing is linked until you choose Link.
+      </p>
+      @switch (candState()) {
+        @case ('loading') {
+          <p role="status">Looking for the rows that fit…</p>
+        }
+        @case ('error') {
+          <p class="error" role="alert">
+            Could not load the rows that fit. Check that the local API is running, then try again.
+          </p>
+          <div><button type="button" class="small" (click)="loadCandidates()">Retry</button></div>
+        }
+        @default {
+          @if (candidates().items.length === 0) {
+            <p>
+              No row in another account has the same amount on the other side and is free of a transfer.
+              If the other account has no statement here, link to the account instead.
+            </p>
+          } @else {
+            @if (candidates().count > candidates().items.length) {
+              <p class="sub">
+                Showing the {{ candidates().items.length }} nearest in date of {{ candidates().count }}.
+              </p>
+            }
+            <ul class="similar candidates" aria-label="Rows that fit">
+              @for (c of candidates().items; track c.id) {
+                <li>
+                  <label>
+                    <input
+                      type="radio"
+                      name="link-row"
+                      [value]="c.id"
+                      [checked]="pickedRow() === c.id"
+                      [disabled]="linkBusy()"
+                      (change)="pickedRow.set(c.id)"
+                    />
+                    <span class="when">
+                      <span class="name">{{ c.txn_date | isoDate }}</span>
+                      <span class="sub">{{ accountName(c.account_id) }}</span>
+                    </span>
+                    <span class="what">
+                      <span class="narr-plain">{{ c.narration }}</span>
+                    </span>
+                    <span class="amt">
+                      <app-money [paise]="c.amount_paise" [tone]="c.direction === 'debit' ? 'expense' : 'income'" />
+                      {{ c.direction === 'debit' ? 'Dr' : 'Cr' }}
+                    </span>
+                  </label>
+                </li>
+              }
+            </ul>
+          }
+        }
+      }
+    }
+    @if (linkProblem()) {
+      <p class="error" role="alert">{{ linkProblem() }}</p>
+    }
+    <div class="actions">
+      <button
+        type="button"
+        class="primary"
+        [disabled]="linkBusy() || !canLink()"
+        (click)="link()"
+      >
+        Link
+      </button>
+      <button type="button" (click)="closeLink()">Cancel</button>
+    </div>
+  </section>
+}
+
+@if (confirmedCount() || suggestedCount()) {
+  <p class="transfer-note">
+    @if (confirmedCount()) {
+      <span>{{ transferNote('confirmed') }}</span>
+    }
+    @if (suggestedCount()) {
+      <span>{{ transferNote('suggested') }}</span>
+    }
+    <a routerLink="/transfers" [queryParams]="{ status: noteStatus() }">Review transfers</a>
+  </p>
+}
 
 @if (offer(); as o) {
   <section class="panel" aria-label="Similar rows">
@@ -185,6 +346,25 @@
                 </div>
                 @for (f of t.flags; track f) {
                   <span class="flag"><app-icon name="flag" /> {{ flagText(f) }}</span>
+                }
+                @if (t.transfer_status; as mark) {
+                  <span class="transfer-mark">
+                    <app-icon name="transfers" />
+                    <a routerLink="/transfers" [queryParams]="{ status: mark }" [attr.data-mark]="t.id">{{
+                      markText(mark)
+                    }}</a>
+                  </span>
+                } @else {
+                  <button
+                    type="button"
+                    class="link-row"
+                    [attr.data-link]="t.id"
+                    [attr.aria-label]="linkLabel(t)"
+                    [attr.aria-expanded]="linking()?.id === t.id"
+                    (click)="openLink(t)"
+                  >
+                    Link to my account
+                  </button>
                 }
               </td>
               <td class="category">

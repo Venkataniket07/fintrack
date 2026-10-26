@@ -39,6 +39,12 @@ describe('TransactionsService', () => {
       expect(filterParams(NO_FILTER, 75, 25).toString()).toBe('limit=25&offset=75');
     });
 
+    it('sends the transfer filter when it is set, and nothing when it is not', () => {
+      expect(query({ transfer: 'confirmed' })).toBe('limit=50&offset=0&transfer=confirmed');
+      expect(query({ transfer: 'none' })).toBe('limit=50&offset=0&transfer=none');
+      expect(query({ transfer: '' })).toBe('limit=50&offset=0');
+    });
+
     it('does not send a flagged filter that is off', () => {
       expect(query({ flagged: false })).not.toContain('flagged');
     });
@@ -117,6 +123,18 @@ describe('TransactionsService', () => {
     expect(service.items().map((t) => t.category_source)).toEqual(['none', 'manual']);
   });
 
+  it('marks a row as in a transfer, and clears the mark, without reloading', () => {
+    service.load(NO_FILTER);
+    http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn({ id: 1 }), txn({ id: 2 })]));
+    service.setTransfer(2, 9, 'confirmed');
+    expect(service.items().map((t) => [t.transfer_link_id, t.transfer_status])).toEqual([
+      [null, null],
+      [9, 'confirmed'],
+    ]);
+    service.setTransfer(2, null, null);
+    expect(service.items().map((t) => t.transfer_status)).toEqual([null, null]);
+  });
+
   it('patches a category and gets the row back', () => {
     let got = txn();
     service.setCategory(7, 'food').subscribe((t) => (got = t));
@@ -125,6 +143,16 @@ describe('TransactionsService', () => {
     expect(req.request.body).toEqual({ category_key: 'food' });
     req.flush(txn({ id: 7, category_key: 'food', category_source: 'manual' }));
     expect(got.category_source).toBe('manual');
+  });
+
+  it('asks for the rows a link by hand could pair a row with', () => {
+    let got: { count: number; items: { id: number }[] } = { count: 0, items: [] };
+    service.linkCandidates(7).subscribe((c) => (got = c));
+    const req = http.expectOne('/api/transactions/7/link-candidates');
+    expect(req.request.method).toBe('GET');
+    req.flush({ count: 2, items: [txn({ id: 8 }), txn({ id: 9 })] });
+    expect(got.count).toBe(2);
+    expect(got.items.map((t) => t.id)).toEqual([8, 9]);
   });
 
   it('asks for the similar rows of one row', () => {

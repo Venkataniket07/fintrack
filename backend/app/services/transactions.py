@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 
 from app.categorize import active_categories
 from app.narration import parse
@@ -11,6 +12,7 @@ from app.repo.db import Connection
 from app.repo.transactions import StaleRows, Transaction, TxnFilter
 
 _STALE = "The similar rows changed since you looked. Check the list again."
+MAX_CANDIDATES = 50
 
 
 class TransactionError(Exception):
@@ -107,6 +109,21 @@ def similar(conn: Connection, txn_id: int) -> Similar:
         rows = [r for r in repo.narration_contains(conn, name.split()[0]) if parse(r.narration).name == name]
         return Similar("name", name, [r for r in rows if r.id != t.id])
     return Similar(None, None, [])
+
+
+@dataclass(frozen=True)
+class Candidates:
+    items: list[Transaction]  # nearest in date first, at most MAX_CANDIDATES
+    count: int  # how many rows could pair, in all
+
+
+def link_candidates(conn: Connection, txn_id: int) -> Candidates:
+    """The rows the user could link `txn_id` to by hand, nearest date first. Only a suggestion of what fits:
+    nothing is linked until the user picks one."""
+    t = _get(conn, txn_id)
+    day = date.fromisoformat(t.txn_date)
+    rows = sorted(repo.link_candidates(conn, t), key=lambda r: (abs((date.fromisoformat(r.txn_date) - day).days), r.id))
+    return Candidates(rows[:MAX_CANDIDATES], len(rows))
 
 
 def apply_similar(conn: Connection, txn_id: int, category_key: str, confirmed_ids: Sequence[int]) -> int:

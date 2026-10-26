@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -53,6 +53,11 @@ class SimilarOut(BaseModel):
     items: list[TransactionOut]
 
 
+class CandidatesOut(BaseModel):
+    count: int  # rows that could pair, in all; `items` holds the nearest in date
+    items: list[TransactionOut]
+
+
 class ApplyIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     category_key: str
@@ -91,13 +96,15 @@ def list_transactions(
     category: str | None = None,
     uncategorised: bool | None = None,
     flagged: bool | None = None,
+    transfer: Literal["none", "suggested", "confirmed", "any"] | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PageOut:
     """Rows newest first. `uncategorised` and `flagged` filter both ways: true for those rows only, false for
-    the rest, left out for all."""
+    the rest, left out for all. `transfer` keeps the rows in no transfer (none), in a suggested or a confirmed
+    one, or in either (any); a rejected link holds no row."""
     f = TxnFilter(account_id, None if date_from is None else date_from.isoformat(),
-                  None if date_to is None else date_to.isoformat(), category, uncategorised, flagged)
+                  None if date_to is None else date_to.isoformat(), category, uncategorised, flagged, transfer)
     try:
         page = service.list_page(conn, f, limit, offset)
     except TransactionError as e:
@@ -122,6 +129,17 @@ def get_similar(txn_id: int, conn: Conn) -> SimilarOut:
     except TransactionError as e:
         raise _http(e) from None
     return SimilarOut(basis=s.basis, match=s.match, count=s.count, items=_outs(conn, s.items))
+
+
+@router.get("/{txn_id}/link-candidates", response_model=CandidatesOut)
+def get_link_candidates(txn_id: int, conn: Conn) -> CandidatesOut:
+    """Rows a link by hand could pair this row with: the opposite direction, the same amount, another account,
+    in no live transfer. Nearest date first. Reading this links nothing."""
+    try:
+        c = service.link_candidates(conn, txn_id)
+    except TransactionError as e:
+        raise _http(e) from None
+    return CandidatesOut(count=c.count, items=_outs(conn, c.items))
 
 
 @router.post("/{txn_id}/similar/apply", response_model=AppliedOut)

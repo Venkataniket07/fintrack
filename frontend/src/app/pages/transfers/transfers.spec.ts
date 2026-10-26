@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { Account } from '../../models/account';
 import { TransferLink, TransferPage, TransferStatus } from '../../models/transfer';
 import { account } from '../../testing/account-fixture';
@@ -294,5 +295,38 @@ describe('Transfers page', () => {
       expect(text()).toContain('Showing 51–51 of 120');
       expect(button('Next')!.disabled).toBe(false);
     });
+  });
+});
+
+describe('Transfers page opened from a link', () => {
+  let http: HttpTestingController;
+
+  async function open(query: string) {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'transfers', component: Transfers }]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/transfers' + query, Transfers);
+    return harness;
+  }
+
+  afterEach(() => http.verify());
+
+  it('opens on the tab the link names', async () => {
+    const harness = await open('?status=confirmed');
+    http.expectOne('/api/accounts').flush([]);
+    http.expectOne(url('confirmed')).flush(transferPage([link({ status: 'confirmed' })]));
+    harness.detectChanges();
+    const selected = harness.routeNativeElement!.querySelector('nav.tabs [aria-pressed="true"]');
+    expect(selected?.textContent).toContain('Confirmed');
+  });
+
+  it('opens on Suggested when the link names no tab or an unknown one', async () => {
+    const harness = await open('?status=bogus');
+    http.expectOne('/api/accounts').flush([]);
+    http.expectOne(url('suggested')).flush(transferPage([]));
+    harness.detectChanges();
+    expect(harness.routeNativeElement!.querySelector('nav.tabs [aria-pressed="true"]')?.textContent).toContain('Suggested');
   });
 });

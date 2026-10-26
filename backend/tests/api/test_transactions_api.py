@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import categorize
-from tests.repo.conftest import add_account, add_txn
+from tests.repo.conftest import add_account, add_link, add_txn
 
 CATS = """
 refund_category: refund
@@ -227,3 +227,85 @@ def test_a_manual_edit_survives_a_category_reload(client: TestClient, db: sqlite
     assert db.execute('SELECT category_key, category_source FROM "transaction" WHERE id = ?',
                       (t,)).fetchone() == ("refund", "manual")
     assert client.get("/api/transactions").json()["items"][0]["category_source"] == "manual"
+
+
+# --- transfer filter and link candidates (task 8.3) ---
+
+def linked(db: sqlite3.Connection, status: str, amount: int = 5000, date: str = "2026-01-05") -> tuple[int, int, int]:
+    """(debit row, credit row, link) in two new accounts."""
+    a, b = add_account(db, name="Test Savings"), add_account(db, "current", "Test Current")
+    d = put(db, a, date, "debit", amount, narration="UPI-TEST OUT")
+    c = put(db, b, date, "credit", amount, narration="UPI-TEST IN")
+    return d, c, add_link(db, a, b, amount, d, c, status)
+
+
+def test_filters_by_transfer_status(client: TestClient, db: sqlite3.Connection) -> None:
+    free = put(db, add_account(db, name="Test Other"), "2026-01-01", narration="UPI-TEST FREE")
+    sd, sc, _ = linked(db, "suggested", 100, "2026-01-02")
+    cd, cc, _ = linked(db, "confirmed", 200, "2026-01-03")
+    rd, rc, _ = linked(db, "rejected", 300, "2026-01-04")  # a rejected link holds nothing
+    get = lambda **p: ids(client.get("/api/transactions", params=p))  # noqa: E731
+    assert get(transfer="confirmed") == [cc, cd]
+    assert get(transfer="suggested") == [sc, sd]
+    assert get(transfer="any") == [cc, cd, sc, sd]
+    assert get(transfer="none") == [rc, rd, free]
+    assert get() == [rc, rd, cc, cd, sc, sd, free]  # no filter: every row
+
+
+def test_the_transfer_filter_keeps_the_total_and_combines_with_other_filters(client: TestClient,
+                                                                            db: sqlite3.Connection) -> None:
+    d1, c1, _ = linked(db, "confirmed", 100, "2026-01-02")
+    d2, c2, _ = linked(db, "confirmed", 200, "2026-02-02")
+    put(db, add_account(db, name="Test Other"), "2026-02-03", narration="UPI-TEST FREE")  # in no transfer
+    r = client.get("/api/transactions", params={"transfer": "confirmed", "date_from": "2026-02-01", "limit": 1})
+    assert ids(r) == [c2] and r.json()["total"] == 2  # both legs of the February link, one on this page
+    assert ids(client.get("/api/transactions", params={"transfer": "confirmed", "limit": 1, "offset": 3})) == [d1]
+
+
+def test_an_unknown_transfer_filter_is_refused(client: TestClient) -> None:
+    assert client.get("/api/transactions", params={"transfer": "maybe"}).status_code == 422
+
+
+def cands(client: TestClient, txn: int) -> Any:
+    r = client.get(f"/api/transactions/{txn}/link-candidates")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_link_candidates_are_the_opposite_free_rows_of_the_same_amount_in_other_accounts(
+        client: TestClient, db: sqlite3.Connection) -> None:
+    a, b, c = add_account(db, name="Test A"), add_account(db, "current", "Test B"), add_account(db, name="Test C")
+    row = put(db, a, "2026-01-10", "debit", 5000, narration="UPI-TEST OUT")
+    near = put(db, b, "2026-01-11", "credit", 5000, narration="UPI-TEST IN ONE")
+    far = put(db, c, "2026-03-01", "credit", 5000, narration="UPI-TEST IN TWO")
+    put(db, b, "2026-01-10", "credit", 5001, narration="UPI-TEST OTHER AMOUNT")
+    put(db, b, "2026-01-10", "debit", 5000, narration="UPI-TEST SAME SIDE")
+    put(db, a, "2026-01-10", "credit", 5000, narration="UPI-TEST SAME ACCOUNT")
+    taken = put(db, b, "2026-01-10", "credit", 5000, narration="UPI-TEST TAKEN")
+    other = put(db, a, "2026-01-10", "debit", 5000, narration="UPI-TEST OTHER OUT")
+    add_link(db, a, b, 5000, other, taken, "suggested")  # a live link holds its rows
+    out = cands(client, row)
+    assert [t["id"] for t in out["items"]] == [near, far]  # nearest date first
+    assert out["count"] == 2
+    assert out["items"][0]["transfer_status"] is None
+
+
+def test_link_candidates_ignore_the_three_day_window_and_a_rejected_link(client: TestClient,
+                                                                       db: sqlite3.Connection) -> None:
+    d, c, _ = linked(db, "rejected", 7000, "2026-01-05")
+    assert [t["id"] for t in cands(client, d)["items"]] == [c]
+
+
+def test_link_candidates_are_capped_but_count_them_all(client: TestClient, db: sqlite3.Connection) -> None:
+    a, b = add_account(db, name="Test A"), add_account(db, "current", "Test B")
+    row = put(db, a, "2026-01-10", "debit", 5000)
+    for n in range(60):
+        put(db, b, "2026-01-10", "credit", 5000, narration=f"UPI-TEST IN {n}")
+    out = cands(client, row)
+    assert out["count"] == 60 and len(out["items"]) == 50
+
+
+def test_link_candidates_of_an_unknown_row_are_404(client: TestClient) -> None:
+    r = client.get("/api/transactions/999/link-candidates")
+    assert r.status_code == 404
+    assert error(r)["code"] == "transaction_not_found"

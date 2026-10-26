@@ -6,8 +6,10 @@ import { vi } from 'vitest';
 import { Account } from '../../models/account';
 import { Category } from '../../models/category';
 import { Transaction } from '../../models/transaction';
+import { TransferLink } from '../../models/transfer';
 import { account } from '../../testing/account-fixture';
 import { category, page, similarRows, txn } from '../../testing/transaction-fixture';
+import { link } from '../../testing/transfer-fixture';
 import { Transactions } from './transactions';
 
 const FIRST = '/api/transactions?limit=50&offset=0';
@@ -235,6 +237,33 @@ describe('Transactions page', () => {
       box.checked = true;
       box.dispatchEvent(new Event('change'));
       http.expectOne('/api/transactions?limit=50&offset=0&flagged=true').flush(page([txn()]));
+    });
+
+    it('offers the transfer filter in words', () => {
+      const options = [...field('Transfers').querySelectorAll('option')].map((o) => o.textContent?.trim());
+      expect(options).toEqual(['All rows', 'Not in a transfer', 'Suggested, not yet applied', 'Confirmed']);
+    });
+
+    it('asks for rows in a confirmed, a suggested or no transfer, and for all again', () => {
+      choose('Transfers', 'confirmed');
+      http.expectOne('/api/transactions?limit=50&offset=0&transfer=confirmed').flush(page([txn()]));
+      choose('Transfers', 'none');
+      http.expectOne('/api/transactions?limit=50&offset=0&transfer=none').flush(page([txn()]));
+      choose('Transfers', 'suggested');
+      http.expectOne('/api/transactions?limit=50&offset=0&transfer=suggested').flush(page([txn()]));
+      choose('Transfers', '');
+      http.expectOne(FIRST).flush(page([txn()]));
+    });
+
+    it('counts the transfer filter as a filter: it can be cleared, and an empty result says no rows match', () => {
+      choose('Transfers', 'confirmed');
+      http.expectOne('/api/transactions?limit=50&offset=0&transfer=confirmed').flush(page([]));
+      fixture.detectChanges();
+      expect(text()).toContain('No rows match these filters');
+      button('Clear filters')!.click();
+      http.expectOne(FIRST).flush(page([txn()]));
+      fixture.detectChanges();
+      expect(field('Transfers').value).toBe('');
     });
 
     it('shows a clear button only while a filter is on, and clears them all', () => {
@@ -562,6 +591,417 @@ describe('Transactions page', () => {
         http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 2 });
         http.expectOne(FIRST).flush(page([txn({ id: 1 })]));
       });
+    });
+  });
+
+  describe('transfer marks', () => {
+    const mark = (row: HTMLElement) => row.querySelector('.transfer-mark');
+    const noteText = () => root().querySelector('.transfer-note')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    it('says in words that a row is in a confirmed transfer, and links to the Transfers page', () => {
+      show([txn({ id: 1, transfer_link_id: 5, transfer_status: 'confirmed' })]);
+      expect(mark(rows()[0])?.textContent).toContain('Transfer: confirmed');
+      expect(mark(rows()[0])?.textContent).toContain('left out of totals');
+      expect(mark(rows()[0])?.querySelector('a')?.getAttribute('href')).toBe('/transfers?status=confirmed');
+    });
+
+    it('says a suggested transfer is not yet applied', () => {
+      show([txn({ id: 1, transfer_link_id: 5, transfer_status: 'suggested' })]);
+      expect(mark(rows()[0])?.textContent).toContain('Transfer: suggested');
+      expect(mark(rows()[0])?.textContent).toContain('not yet applied');
+      expect(mark(rows()[0])?.querySelector('a')?.getAttribute('href')).toBe('/transfers?status=suggested');
+    });
+
+    it('marks nothing on a row that is in no transfer', () => {
+      show([txn({ id: 1 })]);
+      expect(mark(rows()[0])).toBeNull();
+      expect(root().querySelector('.transfer-note')).toBeNull();
+    });
+
+    it('says how many rows on the page are left out and how many are pending', () => {
+      show([
+        txn({ id: 1, transfer_link_id: 5, transfer_status: 'confirmed' }),
+        txn({ id: 2, transfer_link_id: 5, transfer_status: 'confirmed' }),
+        txn({ id: 3, transfer_link_id: 6, transfer_status: 'suggested' }),
+        txn({ id: 4 }),
+      ]);
+      expect(noteText()).toContain('2 rows on this page are in confirmed transfers, left out of spending and income totals');
+      expect(noteText()).toContain('1 row on this page is in a suggested transfer, not yet applied');
+      // the pending ones first: they are what needs a decision
+      expect(root().querySelector('.transfer-note a')?.getAttribute('href')).toBe('/transfers?status=suggested');
+    });
+
+    it('says nothing about suggestions when there are none', () => {
+      show([txn({ id: 1, transfer_link_id: 5, transfer_status: 'confirmed' })]);
+      expect(noteText()).toContain('1 row on this page is in a confirmed transfer, left out of spending and income totals');
+      expect(noteText()).not.toContain('suggested');
+      expect(root().querySelector('.transfer-note a')?.getAttribute('href')).toBe('/transfers?status=confirmed');
+    });
+  });
+
+  describe('Link to my account', () => {
+    const deposit = account({ id: 3, kind: 'deposit', bank: 'SBI', name: 'Test Deposit' });
+    const mark = (row: HTMLElement) => row.querySelector('.transfer-mark');
+    const panel = () => root().querySelector('section[aria-label="Link to my account"]') as HTMLElement | null;
+    const picker = () => field('Your account');
+    const notice = () => root().querySelector('.notice')?.textContent?.trim() ?? '';
+    const openPanel = () => {
+      button('Link to my account')!.click();
+      fixture.detectChanges();
+    };
+    const pick = (value: string) => {
+      picker().value = value;
+      picker().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    const confirmed = (over: Partial<TransferLink> = {}) =>
+      link({ id: 7, status: 'confirmed', source: 'manual', score: null, reasons: [], ...over });
+
+    beforeEach(() => show([txn({ id: 1, account_id: 1 })], { accounts: [account(), deposit] }));
+
+    it('offers the button on a row with no transfer, and only there', () => {
+      expect(button('Link to my account')).toBeDefined();
+      expect(button('Link to my account')!.getAttribute('aria-label')).toBe('Link the 05 Mar 2026 row to my account');
+    });
+
+    it('is not offered on a row already in a suggested or confirmed transfer', () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(Transactions);
+      fixture.detectChanges();
+      show(
+        [
+          txn({ id: 1, transfer_link_id: 5, transfer_status: 'suggested' }),
+          txn({ id: 2, transfer_link_id: 6, transfer_status: 'confirmed' }),
+        ],
+        { accounts: [account(), deposit] },
+      );
+      expect(button('Link to my account')).toBeUndefined();
+    });
+
+    it('opens a panel that lists the other accounts and sends nothing yet', () => {
+      openPanel();
+      expect(panel()).not.toBeNull();
+      const options = [...picker().querySelectorAll('option')].map((o) => o.textContent?.trim());
+      expect(options).toEqual(['Choose an account', 'Test Deposit']); // not the row’s own account
+      expect(panel()?.textContent).toContain('Nothing is linked until you choose Link');
+      http.expectNone('/api/transfers');
+    });
+
+    it('cannot link until an account is chosen', () => {
+      openPanel();
+      expect(button('Link')!.disabled).toBe(true);
+      button('Link')!.click();
+      http.expectNone('/api/transfers');
+    });
+
+    it('links the row to the chosen account, marks it confirmed, and says so', () => {
+      openPanel();
+      pick('3');
+      button('Link')!.click();
+      const req = http.expectOne('/api/transfers');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ transaction_id: 1, account_id: 3 });
+      req.flush(confirmed(), { status: 201, statusText: 'Created' });
+      fixture.detectChanges();
+      expect(panel()).toBeNull();
+      expect(mark(rows()[0])?.textContent).toContain('Transfer: confirmed');
+      expect(button('Link to my account')).toBeUndefined();
+      expect(notice()).toContain('Linked the 05 Mar 2026 row to Test Deposit.');
+      expect(notice()).toContain('left out of spending and income totals');
+    });
+
+    it('undoes the link, which removes it, and clears the mark', () => {
+      openPanel();
+      pick('3');
+      button('Link')!.click();
+      http.expectOne('/api/transfers').flush(confirmed());
+      fixture.detectChanges();
+      button('Undo')!.click();
+      const req = http.expectOne('/api/transfers/7/unlink');
+      expect(req.request.method).toBe('POST');
+      req.flush({ link: null });
+      fixture.detectChanges();
+      expect(mark(rows()[0])).toBeNull();
+      expect(button('Link to my account')).toBeDefined();
+      expect(button('Undo')).toBeUndefined();
+      expect(notice()).toContain('Link removed.');
+    });
+
+    it('says so, and reloads, when the undo is refused', () => {
+      openPanel();
+      pick('3');
+      button('Link')!.click();
+      http.expectOne('/api/transfers').flush(confirmed());
+      fixture.detectChanges();
+      button('Undo')!.click();
+      http
+        .expectOne('/api/transfers/7/unlink')
+        .flush(
+          { detail: { code: 'transfer_not_found', message: 'That transfer no longer exists.' } },
+          { status: 404, statusText: 'Not Found' },
+        );
+      http.expectOne(FIRST).flush(page([txn({ id: 1 })]));
+      fixture.detectChanges();
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('That transfer no longer exists.');
+    });
+
+    it('keeps the panel and shows the API’s reason when the row is already linked, then reloads the rows', () => {
+      openPanel();
+      pick('3');
+      button('Link')!.click();
+      http
+        .expectOne('/api/transfers')
+        .flush(
+          {
+            detail: {
+              code: 'already_linked',
+              message: 'That row already has a suggested transfer. Confirm or reject it first.',
+            },
+          },
+          { status: 409, statusText: 'Conflict' },
+        );
+      http.expectOne(FIRST).flush(page([txn({ id: 1, transfer_link_id: 5, transfer_status: 'suggested' })]));
+      fixture.detectChanges();
+      expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain('already has a suggested transfer');
+      expect(mark(rows()[0])?.textContent).toContain('Transfer: suggested');
+    });
+
+    it('shows a plain reason for any other failure and keeps the choice', () => {
+      openPanel();
+      pick('3');
+      button('Link')!.click();
+      http.expectOne('/api/transfers').flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain('did not work');
+      expect(picker().value).toBe('3');
+      expect(button('Link')!.disabled).toBe(false);
+    });
+
+    it('does not send twice while a request is out', () => {
+      openPanel();
+      pick('3');
+      const send = button('Link')!;
+      send.click();
+      fixture.detectChanges();
+      expect(send.disabled).toBe(true);
+      send.click();
+      http.expectOne('/api/transfers').flush(confirmed());
+    });
+
+    it('closes on Cancel without sending anything', () => {
+      openPanel();
+      pick('3');
+      button('Cancel')!.click();
+      fixture.detectChanges();
+      expect(panel()).toBeNull();
+      http.expectNone('/api/transfers');
+    });
+
+    it('creates a new account with the account form and selects it, but does not link', () => {
+      openPanel();
+      button('Add an account')!.click();
+      fixture.detectChanges();
+      const typeSelect = field('Type');
+      typeSelect.value = 'cash';
+      typeSelect.dispatchEvent(new Event('change'));
+      const name = field('Name');
+      name.value = 'Test Cash';
+      name.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      root().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      const req = http.expectOne('/api/accounts');
+      expect(req.request.body).toEqual({
+        kind: 'cash',
+        name: 'Test Cash',
+        bank: null,
+        account_no_masked: null,
+        parent_account_id: null,
+      });
+      req.flush(account({ id: 4, kind: 'cash', bank: null, name: 'Test Cash' }));
+      fixture.detectChanges();
+      expect(root().querySelector('form')).toBeNull();
+      expect(picker().value).toBe('4');
+      expect(panel()).not.toBeNull();
+      http.expectNone('/api/transfers'); // choosing it is not linking to it
+    });
+
+    it('shows the reason when the account cannot be created, and keeps the form open', () => {
+      openPanel();
+      button('Add an account')!.click();
+      fixture.detectChanges();
+      const name = field('Name');
+      name.value = 'Test Cash';
+      name.dispatchEvent(new Event('input'));
+      root().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      http.expectOne('/api/accounts').flush({ detail: 'That name is already used.' }, { status: 409, statusText: 'Conflict' });
+      fixture.detectChanges();
+      expect(root().querySelector('form [role="alert"]')?.textContent).toContain('That name is already used.');
+    });
+  });
+
+  describe('Link to a row', () => {
+    const current = account({ id: 2, name: 'Test Current', kind: 'current' });
+    const mate = (over: Partial<Transaction> = {}) =>
+      txn({ id: 20, account_id: 2, direction: 'credit', amount_paise: 12_345, txn_date: '2026-03-06', narration: 'IMPS-TEST CREDIT ROW', ...over });
+    const manual = () => link({ id: 7, status: 'confirmed', source: 'manual', score: null, reasons: [] });
+    const panel = () => root().querySelector('section[aria-label="Link to my account"]') as HTMLElement | null;
+    const mode = (value: 'account' | 'row') => root().querySelector<HTMLInputElement>(`input[name="link-mode"][value="${value}"]`)!;
+    const radios = () => [...root().querySelectorAll<HTMLInputElement>('input[name="link-row"]')];
+    const notice = () => root().querySelector('.notice')?.textContent?.trim() ?? '';
+    const CANDIDATES = '/api/transactions/1/link-candidates';
+
+    // Opens the panel and switches to the row choice; the candidates are answered by the caller.
+    function openRows() {
+      button('Link to my account')!.click();
+      fixture.detectChanges();
+      mode('row').click();
+      fixture.detectChanges();
+    }
+
+    function answer(items: Transaction[], count = items.length) {
+      http.expectOne(CANDIDATES).flush({ count, items });
+      fixture.detectChanges();
+    }
+
+    function pickRow(id: number) {
+      radios().find((x) => x.value === String(id))!.click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => show([txn({ id: 1 })], { accounts: [account(), current] }));
+
+    it('offers an account or a row, with the account chosen first, and asks for nothing yet', () => {
+      button('Link to my account')!.click();
+      fixture.detectChanges();
+      expect(mode('account').checked).toBe(true);
+      expect(mode('row').checked).toBe(false);
+      http.expectNone(CANDIDATES);
+    });
+
+    it('asks for the rows that fit when the row choice is made, and links nothing', () => {
+      openRows();
+      answer([mate()]);
+      expect(mode('row').checked).toBe(true);
+      expect(root().querySelector('#link-account')).toBeNull();
+      http.expectNone('/api/transfers');
+    });
+
+    it('lists each candidate with its date, account, narration and amount, none chosen', () => {
+      openRows();
+      answer([mate(), mate({ id: 21, txn_date: '2026-04-20', narration: 'IMPS-TEST CREDIT TWO' })]);
+      const items = [...panel()!.querySelectorAll('ul.candidates li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+      expect(items.length).toBe(2);
+      expect(items[0]).toContain('06 Mar 2026');
+      expect(items[0]).toContain('Test Current');
+      expect(items[0]).toContain('IMPS-TEST CREDIT ROW');
+      expect(items[0]).toContain('₹123.45');
+      expect(items[0]).toContain('Cr');
+      expect(radios().some((r) => r.checked)).toBe(false);
+      expect(button('Link')!.disabled).toBe(true);
+    });
+
+    it('says when only the nearest are shown out of how many fit', () => {
+      openRows();
+      answer([mate()], 60);
+      expect(panel()?.textContent).toContain('Showing the 1 nearest in date of 60');
+    });
+
+    it('says what to do when no row fits', () => {
+      openRows();
+      answer([]);
+      expect(panel()?.textContent).toContain('No row in another account has the same amount on the other side');
+      expect(radios().length).toBe(0);
+      expect(button('Link')!.disabled).toBe(true);
+    });
+
+    it('shows a plain error with a retry when the candidates cannot be loaded', () => {
+      openRows();
+      http.expectOne(CANDIDATES).flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain('Could not load');
+      [...panel()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
+      answer([mate()]);
+      expect(radios().length).toBe(1);
+    });
+
+    it('links the two rows, marks the row, and says which rows', () => {
+      openRows();
+      answer([mate()]);
+      pickRow(20);
+      button('Link')!.click();
+      const req = http.expectOne('/api/transfers');
+      expect(req.request.body).toEqual({ transaction_id: 1, other_transaction_id: 20 });
+      req.flush(manual(), { status: 201, statusText: 'Created' });
+      fixture.detectChanges();
+      expect(panel()).toBeNull();
+      expect(rows()[0].querySelector('.transfer-mark')?.textContent).toContain('Transfer: confirmed');
+      expect(notice()).toContain('Linked the 05 Mar 2026 row to the 06 Mar 2026 row in Test Current.');
+      expect(notice()).toContain('left out of spending and income totals');
+    });
+
+    it('marks both rows when both are on the page, and one undo clears both', () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(Transactions);
+      fixture.detectChanges();
+      show([txn({ id: 1 }), mate()], { accounts: [account(), current] });
+      button('Link to my account')!.click();
+      fixture.detectChanges();
+      mode('row').click();
+      fixture.detectChanges();
+      answer([mate()]);
+      pickRow(20);
+      button('Link')!.click();
+      http.expectOne('/api/transfers').flush(manual());
+      fixture.detectChanges();
+      expect(rows().every((r) => r.querySelector('.transfer-mark') !== null)).toBe(true);
+      button('Undo')!.click();
+      http.expectOne('/api/transfers/7/unlink').flush({ link: null });
+      fixture.detectChanges();
+      expect(rows().every((r) => r.querySelector('.transfer-mark') === null)).toBe(true);
+    });
+
+    it('keeps the panel, shows the reason and asks again when a row was linked meanwhile', () => {
+      openRows();
+      answer([mate()]);
+      pickRow(20);
+      button('Link')!.click();
+      http
+        .expectOne('/api/transfers')
+        .flush(
+          { detail: { code: 'already_linked', message: 'That row is already in a confirmed transfer. Unlink it first.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+      http.expectOne(FIRST).flush(page([txn({ id: 1 })]));
+      answer([]);
+      expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain('already in a confirmed transfer');
+      expect(radios().length).toBe(0); // the row it was about is gone from the list
+    });
+
+    it('shows the API’s reason when the rows do not fit, and keeps the choice', () => {
+      openRows();
+      answer([mate()]);
+      pickRow(20);
+      button('Link')!.click();
+      http
+        .expectOne('/api/transfers')
+        .flush(
+          { detail: { code: 'amount_mismatch', message: 'The two rows must have the same amount.' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      fixture.detectChanges();
+      expect(panel()?.querySelector('[role="alert"]')?.textContent).toContain('same amount');
+      expect(radios().length).toBe(1);
+      expect(radios()[0].checked).toBe(true);
+    });
+
+    it('goes back to the accounts without sending anything', () => {
+      openRows();
+      answer([mate()]);
+      mode('account').click();
+      fixture.detectChanges();
+      expect(root().querySelector('#link-account')).not.toBeNull();
+      expect(radios().length).toBe(0);
+      http.expectNone('/api/transfers');
     });
   });
 });

@@ -11,7 +11,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { importFailure } from '../../imports.service';
@@ -52,6 +52,7 @@ export class Transfers implements OnInit {
   protected readonly accounts = inject(AccountsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly tabs = TABS;
   protected readonly shown = signal<TransferStatus>('suggested');
@@ -65,7 +66,11 @@ export class Transfers implements OnInit {
   protected readonly hasNext = computed(() => this.svc.offset() + TRANSFER_PAGE_SIZE < this.svc.total());
   private readonly byId = computed(() => new Map(this.accounts.accounts().map((a) => [a.id, a])));
 
+  // A link from another page can name the tab (?status=confirmed); anything else opens on Suggested.
   ngOnInit() {
+    const asked = this.route.snapshot.queryParamMap.get('status');
+    const tab = TABS.find((t) => t.status === asked);
+    if (tab) this.shown.set(tab.status);
     this.accounts.load();
     this.svc.load(this.shown());
   }

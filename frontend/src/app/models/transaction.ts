@@ -41,10 +41,21 @@ export interface SimilarRows {
   items: Transaction[];
 }
 
+// Which rows the transfer filter keeps: '' all, none (in no transfer), suggested, or confirmed.
+export type TransferFilter = '' | 'none' | 'suggested' | 'confirmed';
+
+// The rows a link by hand could pair a row with: the opposite side, the same amount, another account, in no
+// transfer. `items` holds the nearest in date; `count` is how many fit in all.
+export interface LinkCandidates {
+  count: number;
+  items: Transaction[];
+}
+
 export interface TransactionFilter {
   account_id: number | null;
   date_from: string; // ISO, or '' for no limit
   date_to: string;
   category: string; // '' for all, UNCATEGORISED, or a category key
   flagged: boolean;
+  transfer: TransferFilter;
 }

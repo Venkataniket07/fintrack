@@ -206,6 +206,13 @@ class TxnFilter:
     category_key: str | None = None
     uncategorised: bool | None = None  # True: no category yet; False: has one
     flagged: bool | None = None  # on the stored row flags
+    transfer: str | None = None  # none | suggested | confirmed | any: the row's live transfer link
+
+
+TRANSFER_FILTERS = ("none", "suggested", "confirmed", "any")
+# A live link holds a row; a rejected one does not.
+_IN_LINK = ('EXISTS (SELECT 1 FROM transfer_link l WHERE l.status {status}'
+            ' AND (l.debit_txn_id = "transaction".id OR l.credit_txn_id = "transaction".id))')
 
 
 def _where(f: TxnFilter) -> tuple[str, list[object]]:
@@ -228,6 +235,17 @@ def _where(f: TxnFilter) -> tuple[str, list[object]]:
         terms.append("category_source = 'none'" if f.uncategorised else "category_source <> 'none'")
     if f.flagged is not None:
         terms.append("flags IS NOT NULL" if f.flagged else "flags IS NULL")
+    if f.transfer is not None:
+        if f.transfer not in TRANSFER_FILTERS:
+            raise ValueError(f"transfer must be one of {TRANSFER_FILTERS}")
+        live = _IN_LINK.format(status="IN ('suggested', 'confirmed')")
+        if f.transfer == "any":
+            terms.append(live)
+        elif f.transfer == "none":
+            terms.append("NOT " + live)
+        else:
+            terms.append(_IN_LINK.format(status="= ?"))
+            params.append(f.transfer)
     return (" WHERE " + " AND ".join(terms)) if terms else "", params
 
 
@@ -238,6 +256,16 @@ def query_transactions(conn: sqlite3.Connection, f: TxnFilter, limit: int, offse
     rows = conn.execute(f'SELECT {_TXN} FROM "transaction"{where} ORDER BY txn_date DESC, id DESC LIMIT ? OFFSET ?',
                         (*params, limit, offset))
     return [_txn(r) for r in rows], total
+
+
+def link_candidates(conn: sqlite3.Connection, t: Transaction) -> list[Transaction]:
+    """Rows a link by hand could pair `t` with: the opposite direction, the same amount, another account, and
+    in no suggested or confirmed link."""
+    rows = conn.execute(
+        f'SELECT {_TXN} FROM "transaction" WHERE direction <> ? AND amount_paise = ? AND account_id <> ?'
+        " AND NOT " + _IN_LINK.format(status="IN ('suggested', 'confirmed')") + " ORDER BY txn_date, id",
+        (t.direction, t.amount_paise, t.account_id))
+    return [_txn(r) for r in rows]
 
 
 def get_transaction(conn: sqlite3.Connection, txn_id: int) -> Transaction | None:
