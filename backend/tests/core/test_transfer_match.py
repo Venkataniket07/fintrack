@@ -1,5 +1,11 @@
 """Transfer matching (task 8.1): scoring, the evidence rule, one-to-one pairing and the SBI sweep. Invented data."""
 
+from datetime import date, timedelta
+
+import pytest
+
+from app import transfer_match as tm
+from app.narration import Narration
 from app.transfer_match import (
     Identity, Leg, candidate, find_pairs, is_sweep, reasons_for, sweep_reason,
 )
@@ -219,3 +225,88 @@ def test_other_text_around_sweep_does_not_count() -> None:
 def test_a_sweep_reason_has_text_and_no_amount() -> None:
     r = sweep_reason()
     assert r.code == "sweep" and r.text and not any(ch.isdigit() for ch in r.text)
+
+
+# --- scale: only rows inside the 3-day window are compared, and a narration is read once ---
+
+def test_only_rows_in_the_date_window_are_compared(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = 0
+    real = tm.candidate
+
+    def counting(d: Leg, c: Leg, ident: Identity) -> tm.Match | None:
+        nonlocal calls
+        calls += 1
+        return real(d, c, ident)
+
+    monkeypatch.setattr(tm, "candidate", counting)
+    n = 1500
+    days = [date(2026, 1, 1) + timedelta(days=i % 365) for i in range(n)]
+    debits = [leg(i, 1, "debit", days[i].isoformat(), 100_000, OWN_NAME_NARR) for i in range(n)]
+    credits = [leg(n + i, 2, "credit", days[i].isoformat(), 100_000) for i in range(n)]
+    pairs = find_pairs(debits, credits, ME, set())
+    assert len(pairs) > 0
+    assert calls < 60 * n  # each debit meets the ~30 credits in its window; every pair would be 2,250,000
+
+
+def test_the_window_edges_are_still_found_when_rows_are_many() -> None:
+    d = [debit(1, narration=OWN_NAME_NARR, date="2026-03-10")]
+    c = [credit(100 + i, date=f"2026-02-{(i % 28) + 1:02d}") for i in range(200)]
+    c += [credit(2, date="2026-03-13"), credit(3, date="2026-03-14")]
+    (m,) = find_pairs(d, c, ME, set())
+    assert m.credit_id == 2  # day 3 is in, day 4 is out
+
+
+def test_a_row_with_an_impossible_date_is_skipped_not_fatal() -> None:
+    d = [debit(1, narration=OWN_NAME_NARR, date="2026-13-45"), debit(3, narration=OWN_NAME_NARR)]
+    c = [credit(2, date="2026-03-10")]
+    (m,) = find_pairs(d, c, ME, set())
+    assert (m.debit_id, m.credit_id) == (3, 2)
+    assert find_pairs(d[:1], [credit(2, date="2026-02-30")], ME, set()) == []
+
+
+def test_a_narration_is_parsed_once_however_many_pairs_it_is_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    real = tm.parse
+
+    def counting(narration: str) -> Narration:
+        seen.append(narration)
+        return real(narration)
+
+    tm.parse_cached.cache_clear()
+    monkeypatch.setattr(tm, "parse", counting)
+    d = [debit(1, narration=OWN_NAME_NARR)]
+    c = [credit(10 + i, narration=STRANGER_NARR) for i in range(50)]
+    find_pairs(d, c, ME, set())
+    assert sorted(seen) == sorted({OWN_NAME_NARR, STRANGER_NARR})
+    tm.parse_cached.cache_clear()
+
+
+def test_rows_with_nothing_that_could_be_evidence_are_never_compared(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without a name, a VPA of the user's or an account number on either row, a pair cannot qualify."""
+    calls = 0
+    real = tm.candidate
+
+    def counting(d: Leg, c: Leg, ident: Identity) -> tm.Match | None:
+        nonlocal calls
+        calls += 1
+        return real(d, c, ident)
+
+    monkeypatch.setattr(tm, "candidate", counting)
+    plain = "UPI-SOME SHOP-SOMESHOP@YBL-NA"
+    debits = [leg(i, 1, "debit", "2026-03-10", 100_000, plain) for i in range(300)]
+    credits = [leg(1000 + i, 2, "credit", "2026-03-10", 100_000, plain) for i in range(300)]
+    assert find_pairs(debits, credits, ME, set()) == []
+    assert calls == 0
+
+
+def test_a_row_that_names_the_user_is_compared_with_every_row_in_its_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The evidence may be on either side: a plain debit pairs with a credit that names the user."""
+    plain = "UPI-SOME SHOP-SOMESHOP@YBL-NA"
+    debits = [leg(i, 1, "debit", "2026-03-10", 100_000, plain) for i in range(20)]
+    credits = [leg(1000, 2, "credit", "2026-03-11", 100_000, OWN_NAME_NARR)]
+    (m,) = find_pairs(debits, credits, ME, set())
+    assert m.credit_id == 1000 and m.debit_id == 0 and any(r.code == "rivals" for r in m.reasons)
+    debits = [leg(1000, 1, "debit", "2026-03-10", 100_000, OWN_NAME_NARR)]
+    credits = [leg(i, 2, "credit", "2026-03-11", 100_000, plain) for i in range(20)]
+    (m,) = find_pairs(debits, credits, ME, set())
+    assert m.debit_id == 1000 and m.credit_id == 0

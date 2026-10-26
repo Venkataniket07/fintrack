@@ -7,12 +7,14 @@ unrelated round-sum payments often line up. The matcher only suggests; the user 
 """
 
 import re
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 
-from app.narration import parse
+from app.narration import Narration, parse
 
 MAX_DAYS = 3
 NOT_ACCOUNT_TO_ACCOUNT = frozenset({"ATM", "CDM", "CASH", "POS"})  # cash and card rows never pair bank to bank
@@ -66,6 +68,20 @@ def _last4(masked: str | None) -> str | None:
     return digits[-4:] if len(digits) >= 4 else None
 
 
+@lru_cache(maxsize=262_144)
+def parse_cached(narration: str) -> Narration:
+    """A row is in many candidate pairs and a narration repeats across rows, so each is read once."""
+    return parse(narration)
+
+
+def _ordinal(iso: str) -> int | None:
+    """The day number of an ISO date; None for text that is not a real date (the schema only checks its shape)."""
+    try:
+        return date.fromisoformat(iso).toordinal()
+    except ValueError:
+        return None
+
+
 def _norm(name: str) -> str:
     return " ".join(name.lower().split())
 
@@ -84,11 +100,9 @@ def sweep_reason() -> Reason:
     return Reason("sweep", "SBI auto sweep: this debit moves money to your own term deposit.", 0)
 
 
-def _own(leg: Leg, other_account_no: str | None, ident: Identity) -> Reason | None:
-    """Evidence on one row that the other side is the user: the first of own VPA, own name, and the
-    other account's number."""
+def _named(leg: Leg, n: Narration, ident: Identity) -> Reason | None:
+    """The row's narration names the user: an own VPA, else an own name."""
     side = leg.direction.capitalize()
-    n = parse(leg.narration)
     if n.vpa is not None and n.vpa in ident.vpas:
         return Reason("own_vpa", f"{side} narration names your own UPI ID.", _EVIDENCE)
     if n.name is not None and _norm(n.name) in ident.names:
@@ -98,6 +112,22 @@ def _own(leg: Leg, other_account_no: str | None, ident: Identity) -> Reason | No
         a = alias.split()
         if len(a) >= _MIN_WORDS_IN_TEXT and any(words[i:i + len(a)] == a for i in range(len(words) - len(a) + 1)):
             return Reason("own_name", f"{side} narration names one of your own names.", _EVIDENCE)
+    return None
+
+
+def _could_be_evidence(leg: Leg, ident: Identity) -> bool:
+    """Whether the row can be evidence on its own: it names the user, or it gives an account number to compare."""
+    n = parse_cached(leg.narration)
+    return n.account_no is not None or _named(leg, n, ident) is not None
+
+
+def _own(leg: Leg, other_account_no: str | None, ident: Identity) -> Reason | None:
+    """Evidence on one row that the other side is the user: the first of own VPA, own name, and the
+    other account's number."""
+    n = parse_cached(leg.narration)
+    if (named := _named(leg, n, ident)) is not None:
+        return named
+    side = leg.direction.capitalize()
     mine, theirs = _last4(n.account_no), _last4(other_account_no)
     if mine is not None and mine == theirs:
         return Reason("own_account", f"{side} narration gives the other account's number.", _EVIDENCE)
@@ -139,19 +169,53 @@ def candidate(d: Leg, c: Leg, ident: Identity) -> Match | None:
     return Match(d.id, c.id, _score(reasons), gap, reasons)
 
 
+class _Index:
+    """Legs with a real date, by amount and then date, to fetch the ones within MAX_DAYS of another leg."""
+
+    def __init__(self, legs: Iterable[Leg]) -> None:
+        by_amount: dict[int, list[tuple[int, int, Leg]]] = defaultdict(list)
+        for leg in legs:
+            if (day := _ordinal(leg.txn_date)) is not None:
+                by_amount[leg.amount_paise].append((day, leg.id, leg))
+        self.legs: list[Leg] = []
+        self._days: dict[int, list[int]] = {}
+        self._legs: dict[int, list[Leg]] = {}
+        for amount, group in by_amount.items():
+            group.sort(key=lambda g: (g[0], g[1]))
+            self._days[amount] = [g[0] for g in group]
+            self._legs[amount] = [g[2] for g in group]
+            self.legs.extend(self._legs[amount])
+
+    def window(self, leg: Leg) -> list[Leg]:
+        """The legs of the same amount within MAX_DAYS of `leg`'s date; none when its date is not real."""
+        days = self._days.get(leg.amount_paise)
+        day = _ordinal(leg.txn_date)
+        if not days or day is None:
+            return []
+        return self._legs[leg.amount_paise][bisect_left(days, day - MAX_DAYS):bisect_right(days, day + MAX_DAYS)]
+
+
 def find_pairs(debits: Iterable[Leg], credits: Iterable[Leg], ident: Identity,
                rejected: set[tuple[int, int]]) -> list[Match]:
     """One-to-one suggestions, best first. `rejected` holds (debit id, credit id) pairs the user turned down.
     A row that fits several partners gets the best one (closest date, then lowest ids) and every pair that
     shares a row with another candidate loses points and says so, so the user sees the doubt."""
-    by_amount: dict[int, list[Leg]] = defaultdict(list)
-    for c in credits:
-        by_amount[c.amount_paise].append(c)
+    # Rows by amount, in date order, so a row meets only the opposite rows inside its 3-day window. A pair is
+    # compared only when one of its rows could be evidence, which keeps a large history cheap.
+    d_index, c_index = _Index(debits), _Index(credits)
+    pairs: dict[tuple[int, int], tuple[Leg, Leg]] = {}
+    for d in d_index.legs:
+        if _could_be_evidence(d, ident):
+            for c in c_index.window(d):
+                pairs[(d.id, c.id)] = (d, c)
+    for c in c_index.legs:
+        if _could_be_evidence(c, ident):
+            for d in d_index.window(c):
+                pairs[(d.id, c.id)] = (d, c)
     found: list[Match] = []
-    for d in debits:
-        for c in by_amount.get(d.amount_paise, ()):
-            if (d.id, c.id) not in rejected and (m := candidate(d, c, ident)) is not None:
-                found.append(m)
+    for key, (d, c) in pairs.items():
+        if key not in rejected and (m := candidate(d, c, ident)) is not None:
+            found.append(m)
     per_debit = Counter(m.debit_id for m in found)
     per_credit = Counter(m.credit_id for m in found)
     ranked: list[Match] = []
