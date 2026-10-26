@@ -127,6 +127,63 @@ def find_person_by_name(conn: sqlite3.Connection, name: str) -> Person | None:
     return None if r is None else Person(*r)
 
 
+# --- listing, merging ---
+
+@dataclass(frozen=True)
+class PartyStat:
+    id: int
+    kind: str
+    name: str
+    count: int  # rows given to this party
+    debit_paise: int
+    credit_paise: int
+    aliases: int
+
+
+def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int | None = None) -> list[PartyStat]:
+    """Parties by name (any case) with their row counts and raw debit and credit totals, optionally of one kind
+    or just one party. Rows are counted whoever set the party, auto or manual."""
+    rows = conn.execute(
+        "SELECT p.id, p.kind, p.name,"
+        ' (SELECT COUNT(*) FROM "transaction" t WHERE t.party_id = p.id),'
+        ' (SELECT COALESCE(SUM(amount_paise), 0) FROM "transaction" t WHERE t.party_id = p.id AND t.direction = \'debit\'),'
+        ' (SELECT COALESCE(SUM(amount_paise), 0) FROM "transaction" t WHERE t.party_id = p.id AND t.direction = \'credit\'),'
+        " (SELECT COUNT(*) FROM party_alias a WHERE a.party_id = p.id)"
+        " FROM party p WHERE (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?) ORDER BY lower(p.name), p.id",
+        (kind, kind, party_id, party_id))
+    return [PartyStat(*r) for r in rows]
+
+
+def find_person_by_name_except(conn: sqlite3.Connection, name: str, party_id: int) -> Person | None:
+    """Another person (not `party_id`) whose name equals `name` ignoring case."""
+    r = conn.execute(
+        'SELECT p.id, p.name, (SELECT COUNT(*) FROM "transaction" t WHERE t.party_id = p.id) FROM party p'
+        " WHERE p.kind = 'person' AND p.id <> ? AND lower(p.name) = lower(?) ORDER BY p.id", (party_id, name)).fetchone()
+    return None if r is None else Person(*r)
+
+
+def series_clash(conn: sqlite3.Connection, source_id: int, target_id: int) -> bool:
+    """True when moving the source's recurring series to the target would duplicate one the target has."""
+    return conn.execute(
+        "SELECT 1 FROM recurring_series s JOIN recurring_series t ON t.party_id = ? AND t.account_id = s.account_id"
+        " AND t.direction = s.direction AND t.cadence = s.cadence AND t.expected_amount_paise = s.expected_amount_paise"
+        " WHERE s.party_id = ? LIMIT 1", (target_id, source_id)).fetchone() is not None
+
+
+def move_party(conn: sqlite3.Connection, source_id: int, target_id: int) -> int:
+    """Point everything of the source at the target: aliases (kept as they are), rows (their party_source stays,
+    so a manual choice stays manual) and recurring series. Returns the rows moved. The caller deletes the source."""
+    conn.execute("UPDATE party_alias SET party_id = ? WHERE party_id = ?", (target_id, source_id))
+    moved = conn.execute('UPDATE "transaction" SET party_id = ? WHERE party_id = ?', (target_id, source_id)).rowcount
+    conn.execute("UPDATE recurring_series SET party_id = ? WHERE party_id = ?", (target_id, source_id))
+    return moved
+
+
+def delete_party(conn: sqlite3.Connection, party_id: int) -> None:
+    """Removes a party that nothing points at any more (its aliases would go with it)."""
+    conn.execute("DELETE FROM party WHERE id = ?", (party_id,))
+
+
 def parties_by_id(conn: sqlite3.Connection, party_ids: Sequence[int]) -> dict[int, Party]:
     """The parties among `party_ids` that exist."""
     ids = sorted(set(party_ids))

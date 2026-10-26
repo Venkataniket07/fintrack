@@ -31,7 +31,16 @@ def test_shipped_spend_exclusions() -> None:
     """User decisions (2026-10-22): own money moving is never spend."""
     cats = load_categories()
     excluded = {c.key for c in cats.items if c.exclude_from_spend}
-    assert excluded == {"cash_withdrawal", "cash_deposit", "auto_sweep", "credit_card_payment", "tax_tds"}
+    assert excluded == {"cash_withdrawal", "cash_deposit", "auto_sweep", "credit_card_payment", "self_transfer",
+                        "tax_tds"}
+
+
+def test_self_transfer_is_a_hand_chosen_transfer_category() -> None:
+    """User (2026-10-26): a category for rows that move own money between own accounts. No rule sets it."""
+    cats = {c.key: c for c in load_categories().items}
+    c = cats["self_transfer"]
+    assert (c.label, c.kind, c.keywords, c.channels) == ("Self transfer", "transfer", (), ())
+    assert c.exclude_from_spend
 
 
 def test_keywords_are_normalised_and_defaults_apply() -> None:

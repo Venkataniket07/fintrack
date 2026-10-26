@@ -12,7 +12,7 @@ from app.repo import transactions as repo
 from app.repo import transfers
 from app.repo.db import Connection, transaction
 from app.repo.transactions import StaleRows, Transaction, TxnFilter
-from app.services import people
+from app.services import counterparties, people
 
 _STALE = "The similar rows changed since you looked. Check the list again."
 MAX_CANDIDATES = 50
@@ -151,19 +151,27 @@ def description(t: Transaction, person_name: str | None) -> str:
 def similar(conn: Connection, txn_id: int, unset: str = "category") -> Similar:
     """Rows with the same counterparty, in any account, whose `unset` (category or party) was not set by hand.
     A VPA names a counterparty better than a name does, so a row with a VPA is matched by VPA alone; only a
-    row without one is matched by its cleaned name."""
+    row without one is matched by its cleaned name. Rows that resolve to the same party (counterparties.py)
+    are listed too: the same person written as another format, or merged by the user."""
     t = _get(conn, txn_id)
     n = parse(t.narration)
     if n.vpa is not None:
         vpa = n.vpa
+        basis, match = "vpa", vpa
         rows = [r for r in repo.narration_contains(conn, vpa, unset) if parse(r.narration).vpa == vpa]
-        return Similar("vpa", vpa, [r for r in rows if r.id != t.id])
-    if n.name is not None:
+    elif n.name is not None:
         name = n.name
+        basis, match = "name", name
         # every word of a cleaned name is a run of the narration, so the first one narrows the scan
         rows = [r for r in repo.narration_contains(conn, name.split()[0], unset) if parse(r.narration).name == name]
-        return Similar("name", name, [r for r in rows if r.id != t.id])
-    return Similar(None, None, [])
+    else:
+        return Similar(None, None, [])
+    party = counterparties.find(conn, n)
+    if party is not None:
+        seen = {r.id for r in rows}
+        rows = sorted(rows + [r for r in counterparties.rows_of(conn, party, unset) if r.id not in seen],
+                      key=lambda r: (r.txn_date, r.id), reverse=True)
+    return Similar(basis, match, [r for r in rows if r.id != t.id])
 
 
 @dataclass(frozen=True)

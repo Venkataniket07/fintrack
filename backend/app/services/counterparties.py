@@ -1,0 +1,123 @@
+"""Counterparty resolution (task 10.1): the party a row's money went to or came from, found by alias.
+
+A row's narration gives up to three identities, in trust order: the UPI VPA, the other party's masked account
+number, the cleaned name (app/narration.py). The party is the one that owns the first of them; a row that none
+of them finds starts a new party, which then owns all three. So one counterparty written as UPI, IMPS and NEFT
+rows is one party. The party changes no total; it only says who the row was with.
+
+Two cautions keep the resolver from joining people it cannot tell apart:
+- A VPA settles it. A row with a VPA never joins a party that already has a different VPA through its name or
+  account number: one name behind two handles stays two parties, and the user merges them (10.2).
+- The user's own party is found but never grown. Its aliases are the matcher's evidence of what is the user's own
+  money (8.1), so only the user adds to them.
+
+A row's party is only ever filled where nobody set one (`party_source` NULL): a manual choice, even "nobody",
+is never replaced, and a row is resolved once.
+"""
+
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+from app.narration import Narration, parse
+from app.repo import parties
+from app.repo import transactions as repo
+from app.repo.db import Connection, transaction
+from app.repo.parties import Party
+from app.repo.transactions import Transaction
+from app.services import imports
+
+log = logging.getLogger(__name__)
+
+NEW_PARTY_KIND = "merchant"  # a statement cannot tell a person from a shop; the user says which (10.2, 10.3)
+
+
+@dataclass(frozen=True)
+class Resolved:
+    rows: int  # rows given a party
+    created: int  # parties made for them
+
+
+def _keys(n: Narration) -> list[tuple[str, str]]:
+    """The alias (kind, value) pairs a narration carries, strongest first."""
+    found = (("vpa", n.vpa), ("account_no", n.account_no), ("name", n.name))
+    return [(kind, value) for kind, value in found if value]
+
+
+def find(conn: Connection, n: Narration) -> Party | None:
+    """The party that owns the narration's strongest known alias; None when no alias is known. Writes nothing."""
+    vpa = parties.normalise_alias("vpa", n.vpa) if n.vpa else None
+    for kind, value in _keys(n):
+        party = parties.find_party_by_alias(conn, kind, value)
+        if party is None:
+            continue
+        if vpa and kind != "vpa" and any(
+                a.kind == "vpa" and a.value != vpa for a in parties.list_aliases(conn, party.id)):
+            continue  # same name or account number, but already known by another handle
+        return party
+    return None
+
+
+def _attach(conn: Connection, party: Party, keys: Sequence[tuple[str, str]]) -> None:
+    """Add the aliases the party does not have. One that belongs to another party stays there."""
+    if party.kind == "self":
+        return
+    for kind, value in keys:
+        try:
+            parties.add_alias(conn, party.id, kind, value, "auto")
+        except parties.AliasConflict:
+            pass
+
+
+def resolve_rows(conn: Connection, rows: Sequence[Transaction]) -> Resolved:
+    """Give each row without a party the party its narration names, making parties as needed. All or nothing.
+    A row that names no counterparty (an ATM withdrawal, interest) is left as it was."""
+    given = created = 0
+    with transaction(conn):
+        for t in rows:
+            n = parse(t.narration)
+            keys = _keys(n)
+            if not keys:
+                continue
+            party = find(conn, n)
+            if party is None:
+                party = parties.create_party(conn, NEW_PARTY_KIND, n.name or keys[0][1])
+                created += 1
+            _attach(conn, party, keys)
+            given += repo.set_auto_party(conn, t.id, party.id)
+    return Resolved(given, created)
+
+
+def resolve_import(conn: Connection, import_id: int) -> Resolved:
+    return resolve_rows(conn, repo.rows_without_party(conn, import_id))
+
+
+def backfill(conn: Connection) -> Resolved:
+    """The one-off pass for rows imported before this existed. Rows go in id order, as an import's did, so it
+    makes the same parties as importing them afresh; a second run changes nothing."""
+    return resolve_rows(conn, repo.rows_without_party(conn))
+
+
+def rows_of(conn: Connection, party: Party, unset: str) -> list[Transaction]:
+    """Rows, in any account, whose narration resolves to `party` and whose `unset` (category or party) was not
+    set by hand, newest first. The row's own party_id is not read: it may be a person the user chose."""
+    found: dict[int, Transaction] = {}
+    for a in parties.list_aliases(conn, party.id):
+        # an alias is a run of the narration, or for a name its words in order, so the first word narrows the scan
+        needle = a.value.split()[0] if a.kind == "name" else a.value
+        for r in repo.narration_contains(conn, needle, unset):
+            if r.id not in found and (p := find(conn, parse(r.narration))) is not None and p.id == party.id:
+                found[r.id] = r
+    return sorted(found.values(), key=lambda r: (r.txn_date, r.id), reverse=True)
+
+
+def after_import(conn: Connection, import_id: int) -> None:
+    """Post-import hook. A failure is logged and does not hide the import that triggered it."""
+    try:
+        resolve_import(conn, import_id)
+    except Exception:
+        log.exception("counterparty resolver failed after an import")
+
+
+if after_import not in imports.POST_IMPORT_HOOKS:
+    imports.POST_IMPORT_HOOKS.append(after_import)

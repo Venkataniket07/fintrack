@@ -7,7 +7,19 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import config, storage
-from app.api import accounts, auth, categories, history, imports, people, reports, transactions, transfers, ui
+from app.api import (
+    accounts,
+    auth,
+    categories,
+    history,
+    imports,
+    parties,
+    people,
+    reports,
+    transactions,
+    transfers,
+    ui,
+)
 from app.api.deps import require_session
 from app.categorize import active_categories
 from app.repo.db import connect
@@ -34,6 +46,7 @@ app.include_router(transactions.router, dependencies=_guarded)
 app.include_router(transfers.router, dependencies=_guarded)
 app.include_router(reports.router, dependencies=_guarded)
 app.include_router(people.router, dependencies=_guarded)
+app.include_router(parties.router, dependencies=_guarded)
 
 
 @app.exception_handler(RequestValidationError)

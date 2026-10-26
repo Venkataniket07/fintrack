@@ -1,0 +1,100 @@
+<header class="head">
+  <h1>People &amp; payees</h1>
+  <p class="lede">
+    Each person or payee here is one counterparty, whatever way a bank wrote it. If one counterparty
+    appears twice, merge the duplicate into the right one. The amounts are all the rows given to the
+    party; nothing is left out here.
+  </p>
+</header>
+
+<p class="notice" aria-live="polite">{{ svc.notice() }}</p>
+
+@switch (svc.state()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading people…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p>Could not load people. Check that the local API is running, then try again.</p>
+      <button type="button" (click)="svc.load()">Retry</button>
+    </div>
+  }
+  @default {
+    @if (total() === 0) {
+      <app-empty-state
+        icon="people"
+        heading="No people or payees yet"
+        message="They appear when you import statements."
+        actionLabel="Go to Import"
+        actionLink="/imports"
+      />
+    } @else {
+      <div class="filters">
+        <div class="field">
+          <label for="people-search">Search by name</label>
+          <input id="people-search" type="search" autocomplete="off" [value]="query()" (input)="search($event)" />
+        </div>
+        @if (kinds().length > 1) {
+          <div class="field">
+            <label for="people-kind">Show</label>
+            <select id="people-kind" [value]="kind()" (change)="setKind($event)">
+              <option value="all" [selected]="kind() === 'all'">Everyone</option>
+              @for (k of kinds(); track k) {
+                <option [value]="k" [selected]="kind() === k">{{ plural(k) }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+      <p class="sub" aria-live="polite">Showing {{ shown().length }} of {{ visible().length }}</p>
+
+      @if (visible().length === 0) {
+        <p class="none">Nobody matches. Clear the search or choose Everyone.</p>
+      } @else {
+        <div class="wrap">
+          <table>
+            <caption class="sr-only">
+              People and payees with the rows and raw totals given to each
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Type</th>
+                <th scope="col" class="num">Rows</th>
+                <th scope="col" class="num">Debits</th>
+                <th scope="col" class="num">Credits</th>
+                <th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of shown(); track p.id) {
+                <tr>
+                  <th scope="row" class="name">{{ p.name }}</th>
+                  <td>{{ label(p.kind) }}</td>
+                  <td class="num">{{ p.count }}</td>
+                  <td class="num"><app-money [paise]="p.debit_paise" /></td>
+                  <td class="num"><app-money [paise]="p.credit_paise" /></td>
+                  <td class="row-actions">
+                    <button type="button" [attr.data-open]="p.id" [attr.aria-label]="'Rename ' + p.name" (click)="rename(p)">
+                      Rename
+                    </button>
+                    <button type="button" [attr.aria-label]="'Merge ' + p.name + ' into another'" (click)="merge(p)">
+                      Merge…
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (visible().length > shown().length) {
+          <button type="button" class="more" (click)="more()">Show more</button>
+        }
+      }
+    }
+  }
+}

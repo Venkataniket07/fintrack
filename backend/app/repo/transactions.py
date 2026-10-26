@@ -343,6 +343,23 @@ def set_manual_party_many(conn: sqlite3.Connection, txn_ids: Sequence[int], part
     return changed
 
 
+def rows_without_party(conn: sqlite3.Connection, import_id: int | None = None) -> list[Transaction]:
+    """Rows nobody has set a party on (neither the resolver nor the user), oldest id first; only the rows
+    `import_id` carries when given. Ordered by id so a one-off pass and a fresh import see rows alike."""
+    join = " JOIN import_transaction it ON it.transaction_id = t.id AND it.import_id = ?" if import_id is not None else ""
+    cols = ", ".join(f"t.{c.strip()}" for c in _TXN.split(","))
+    rows = conn.execute(f'SELECT {cols} FROM "transaction" t{join} WHERE t.party_source IS NULL ORDER BY t.id',
+                        () if import_id is None else (import_id,))
+    return [_txn(r) for r in rows]
+
+
+def set_auto_party(conn: sqlite3.Connection, txn_id: int, party_id: int) -> bool:
+    """The resolver's party for one row. Only a row nobody has set: a manual choice (even "nobody") and an
+    earlier automatic one stay. False when the row was not changed."""
+    return conn.execute('UPDATE "transaction" SET party_id = ?, party_source = \'auto\''
+                        " WHERE id = ? AND party_source IS NULL", (party_id, txn_id)).rowcount == 1
+
+
 def _like(text: str) -> str:
     """`text` as a literal inside a LIKE pattern (ESCAPE '\\')."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")

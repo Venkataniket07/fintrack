@@ -1,0 +1,92 @@
+:host {
+  display: block;
+  max-width: 960px;
+}
+
+.head {
+  margin-bottom: 20px;
+}
+
+.lede {
+  margin: 8px 0 0;
+  color: var(--ft-text-2);
+  max-width: 64ch;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: 8px;
+
+  .field {
+    min-width: 200px;
+  }
+}
+
+.none {
+  color: var(--ft-text-2);
+}
+
+.wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  background: var(--ft-card);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 8px 16px;
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--ft-border);
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  background: var(--ft-raised);
+  color: var(--ft-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.row-actions {
+  white-space: nowrap;
+  text-align: right;
+
+  button {
+    min-height: 32px;
+    margin-left: 8px;
+  }
+}
+
+.more {
+  margin-top: 16px;
+}

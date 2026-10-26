@@ -242,3 +242,29 @@ def test_narration_contains_skips_manual_rows_and_treats_like_characters_literal
     first, _, third = stored_ids(db, a)
     transactions.set_manual_category(db, third, "food")
     assert [t.id for t in transactions.narration_contains(db, "a_b@ybl")] == [first]
+
+
+def test_an_automatic_party_fills_only_rows_nobody_has_set(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [row("2026-01-05"), row("2026-01-06"), row("2026-01-07")])
+    unset, chosen, nobody = stored_ids(db, a)
+    person = parties.create_party(db, "person", "Test Person One").id
+    shop = parties.create_party(db, "merchant", "Test Shop One").id
+    transactions.set_manual_party(db, chosen, person)
+    transactions.set_manual_party(db, nobody, None)  # "nobody" is still the user's choice
+    assert [t.id for t in transactions.rows_without_party(db)] == [unset]
+    assert [transactions.set_auto_party(db, t, shop) for t in (unset, chosen, nobody)] == [True, False, False]
+    assert {t.id: (t.party_id, t.party_source) for t in transactions.list_transactions(db, a)} == {
+        unset: (shop, "auto"), chosen: (person, "manual"), nobody: (None, "manual")}
+    assert transactions.rows_without_party(db) == []
+    assert transactions.set_auto_party(db, unset, person) is False  # already resolved: not decided again
+
+
+def test_rows_without_a_party_can_be_limited_to_one_import(db: sqlite3.Connection) -> None:
+    a = account(db)
+    first = transactions.insert_import(db, imp(a, seed="a"), [row("2026-01-05")])
+    second = transactions.insert_import(db, imp(a, seed="b"), [row("2026-01-06", amount=20000, balance=70000)])
+    one, two = stored_ids(db, a)
+    assert [t.id for t in transactions.rows_without_party(db, second.import_id)] == [two]
+    assert [t.id for t in transactions.rows_without_party(db, first.import_id)] == [one]
+    assert [t.id for t in transactions.rows_without_party(db)] == [one, two]
