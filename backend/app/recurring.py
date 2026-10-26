@@ -1,0 +1,149 @@
+"""Recurring-series detection (task 11.1): which rows are one payment or receipt that repeats.
+
+Pure functions, no database. Rows of one account, party and direction with exactly the same amount form a
+candidate, the same key the schema keeps a series under. It is a series when its months line up on a cadence:
+weekly by 6 to 8 days between rows, the others by whole calendar periods (1, 3, 6 or 12 months) so rent that
+moves around inside its month still counts as monthly. A period may be missed now and then, not often. A
+debit that falls on the same day of every month (the month's last day when it is shorter) has a `due_day`;
+rent and insurance, whose day varies, have none, and neither does a credit or a weekly series. The detector
+only suggests; the user confirms.
+"""
+
+from calendar import monthrange
+from collections import defaultdict
+from dataclasses import dataclass
+from datetime import date, timedelta
+
+MIN_ROWS = 3
+MIN_ROWS_YEARLY = 2  # a yearly premium is seen once a year
+MIN_ROWS_WEEKLY = 4
+MAX_PER_PERIOD = 2  # two same-amount payments to one payee in a period are accepted as one series
+MIN_COVERAGE = 0.75  # share of the periods between the first and last row that hold a row
+WEEK_GAP = range(6, 9)  # days between weekly rows
+GRACE_DAYS = 5  # a payment this long after its due date is late, not missed
+_STEPS = ((12, "yearly"), (6, "half_yearly"), (3, "quarterly"), (1, "monthly"))  # months; longest first
+_MONTHS = {name: step for step, name in _STEPS}
+
+
+@dataclass(frozen=True)
+class Row:
+    id: int
+    account_id: int
+    party_id: int
+    direction: str  # debit | credit
+    txn_date: str  # ISO
+    amount_paise: int
+
+
+@dataclass(frozen=True)
+class Series:
+    account_id: int
+    party_id: int
+    direction: str
+    cadence: str  # weekly | monthly | quarterly | half_yearly | yearly
+    due_day: int | None  # 1..31 for a fixed-day debit (29..31 mean the month's last day when shorter), else None
+    expected_amount_paise: int
+    txn_ids: tuple[int, ...]  # the occurrences, in date order
+    first_date: str
+    last_date: str
+
+    @property
+    def key(self) -> tuple[int, int, str, str, int]:
+        """What the schema keeps one series under."""
+        return self.account_id, self.party_id, self.direction, self.cadence, self.expected_amount_paise
+
+
+@dataclass(frozen=True)
+class Timing:
+    next_due: str  # ISO: the first expected date that is not yet missed
+    missed: int  # expected dates since the last payment that have passed, grace included
+
+
+def _real(r: Row) -> date | None:
+    """The row's date; None for text that is not a real date (the schema only checks its shape)."""
+    try:
+        return date.fromisoformat(r.txn_date)
+    except ValueError:
+        return None
+
+
+def _month_index(d: date) -> int:
+    return d.year * 12 + d.month - 1
+
+
+def _weekly(days: list[date]) -> bool:
+    gaps = [(b - a).days for a, b in zip(days, days[1:])]
+    return len(days) >= MIN_ROWS_WEEKLY and all(g in WEEK_GAP for g in gaps)
+
+
+def _cadence(days: list[date]) -> str | None:
+    """The longest cadence the rows keep to, or None."""
+    if _weekly(days):
+        return "weekly"
+    per_period: dict[int, int] = defaultdict(int)
+    for d in days:
+        per_period[_month_index(d)] += 1
+    if max(per_period.values()) > MAX_PER_PERIOD:
+        return None
+    periods = sorted(per_period)
+    for step, name in _STEPS:
+        needed = MIN_ROWS_YEARLY if step == 12 else MIN_ROWS
+        if len(periods) < needed or any((b - a) % step for a, b in zip(periods, periods[1:])):
+            continue
+        slots = (periods[-1] - periods[0]) // step + 1
+        if len(periods) / slots >= MIN_COVERAGE:
+            return name
+    return None
+
+
+def _due_day(days: list[date]) -> int | None:
+    """The day of month every row fell on, the month's last day counting for a longer day; None when it varies."""
+    day = max(d.day for d in days)
+    fits = all(d.day == min(day, monthrange(d.year, d.month)[1]) for d in days)
+    return day if fits else None
+
+
+def _expected(last: date, cadence: str, due_day: int | None, n: int) -> tuple[date, date]:
+    """The n-th expected date after `last`, and the latest it may fall on: that date, or the end of its month
+    when the day varies. Counted from `last`, so a clamped month does not pull later ones down."""
+    if cadence == "weekly":
+        due = last + timedelta(days=7 * n)
+        return due, due
+    year, month = divmod(_month_index(last) + _MONTHS[cadence] * n, 12)
+    end = monthrange(year, month + 1)[1]
+    due = date(year, month + 1, min(due_day or last.day, end))
+    return due, due if due_day else date(year, month + 1, end)
+
+
+def timing(last_date: str, cadence: str, due_day: int | None, today: date) -> Timing | None:
+    """When the series is next due, given its last payment, and how many payments since then were missed.
+    None when `last_date` is not a real date."""
+    try:
+        last = date.fromisoformat(last_date)
+    except ValueError:
+        return None
+    missed = 0
+    while True:
+        due, latest = _expected(last, cadence, due_day, missed + 1)
+        if today <= latest + timedelta(days=GRACE_DAYS):
+            return Timing(due.isoformat(), missed)
+        missed += 1
+
+
+def detect(rows: list[Row]) -> list[Series]:
+    """The series the rows form, in a fixed order. A row belongs to at most one: its amount picks the group."""
+    groups: dict[tuple[int, int, str, int], list[tuple[date, Row]]] = defaultdict(list)
+    for r in rows:
+        if (d := _real(r)) is not None:
+            groups[(r.account_id, r.party_id, r.direction, r.amount_paise)].append((d, r))
+    found: list[Series] = []
+    for (account, party, direction, amount), dated in groups.items():
+        dated.sort(key=lambda p: (p[0], p[1].id))
+        days = [d for d, _ in dated]
+        if (cadence := _cadence(days)) is None:
+            continue
+        due = _due_day(days) if direction == "debit" and cadence != "weekly" else None
+        found.append(Series(account, party, direction, cadence, due, amount, tuple(r.id for _, r in dated),
+                            dated[0][1].txn_date, dated[-1][1].txn_date))
+    found.sort(key=lambda s: s.key)
+    return found
