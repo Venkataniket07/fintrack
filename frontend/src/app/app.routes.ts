@@ -27,7 +27,7 @@ export const routes: Routes = [
       { path: 'people', title: 'People & payees', loadComponent: () => import('./pages/people/people').then((m) => m.People) },
       { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/accounts/accounts').then((m) => m.Accounts) },
       { path: 'transfers', title: 'Transfers', loadComponent: () => import('./pages/transfers/transfers').then((m) => m.Transfers) },
-      { path: 'recurring', title: 'Recurring', loadComponent: () => import('./pages/recurring').then((m) => m.Recurring) },
+      { path: 'recurring', title: 'Recurring', loadComponent: () => import('./pages/recurring/recurring').then((m) => m.Recurring) },
       { path: 'imports/history', title: 'Import history', loadComponent: () => import('./pages/history/history').then((m) => m.ImportHistory) },
       { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports/imports').then((m) => m.Imports) },
     ],

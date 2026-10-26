@@ -4,9 +4,10 @@ Pure functions, no database. Rows of one account, party and direction with exact
 candidate, the same key the schema keeps a series under. It is a series when its months line up on a cadence:
 weekly by 6 to 8 days between rows, the others by whole calendar periods (1, 3, 6 or 12 months) so rent that
 moves around inside its month still counts as monthly. A period may be missed now and then, not often. A
-debit that falls on the same day of every month (the month's last day when it is shorter) has a `due_day`;
-rent and insurance, whose day varies, have none, and neither does a credit or a weekly series. The detector
-only suggests; the user confirms.
+payment, debit or credit, that falls on the same day of the month (the month's last day when it is shorter)
+has a `due_day`. A weekend or bank holiday moves a payment to a later working day, so a row up to 3 days
+after the due day still fits, if most rows are on the day itself. Rent and insurance, whose day varies, have
+none, and neither does a weekly series. The detector only suggests; the user confirms.
 """
 
 from calendar import monthrange
@@ -21,6 +22,7 @@ MAX_PER_PERIOD = 2  # two same-amount payments to one payee in a period are acce
 MIN_COVERAGE = 0.75  # share of the periods between the first and last row that hold a row
 WEEK_GAP = range(6, 9)  # days between weekly rows
 GRACE_DAYS = 5  # a payment this long after its due date is late, not missed
+SHIFT_DAYS = 3  # a weekend or bank holiday moves a payment up to this many days later, never earlier
 _STEPS = ((12, "yearly"), (6, "half_yearly"), (3, "quarterly"), (1, "monthly"))  # months; longest first
 _MONTHS = {name: step for step, name in _STEPS}
 
@@ -96,11 +98,42 @@ def _cadence(days: list[date]) -> str | None:
     return None
 
 
+def _due_date(year: int, month: int, day: int) -> date:
+    """The due day in a month: the month's last day when it is shorter."""
+    return date(year, month, min(day, monthrange(year, month)[1]))
+
+
+def _late_by(d: date, day: int) -> int | None:
+    """How many days after the due day `d` fell, or None if it does not fit that day. A payment lands on the
+    due day or up to SHIFT_DAYS after it, on a working day; a due day at the month's end may land in the next
+    month, so the month before is tried too."""
+    year, month = divmod(_month_index(d) - 1, 12)
+    for y, m in ((d.year, d.month), (year, month + 1)):
+        late = (d - _due_date(y, m, day)).days
+        if 0 <= late <= SHIFT_DAYS and (late == 0 or d.weekday() < 5):
+            return late
+    return None
+
+
 def _due_day(days: list[date]) -> int | None:
-    """The day of month every row fell on, the month's last day counting for a longer day; None when it varies."""
-    day = max(d.day for d in days)
-    fits = all(d.day == min(day, monthrange(d.year, d.month)[1]) for d in days)
-    return day if fits else None
+    """The day of month the rows are due on: every row falls on it or a few days after, and most fall on it. The
+    day most rows are on wins, the later one on a tie. None when the day varies."""
+    best: tuple[int, int] | None = None  # (rows on the day itself, day)
+    for day in range(1, 32):
+        late = [_late_by(d, day) for d in days]
+        if None in late:
+            continue
+        exact = late.count(0)
+        if exact * 2 > len(days) and (best is None or exact >= best[0]):
+            best = exact, day
+    return best[1] if best else None
+
+
+def _period(last: date, due_day: int | None) -> int:
+    """The month index `last` was paid for: a month-end payment that moved into the next month's first days
+    belongs to the month before."""
+    index = _month_index(last)
+    return index - 1 if due_day is not None and due_day >= 29 and last.day <= SHIFT_DAYS else index
 
 
 def _expected(last: date, cadence: str, due_day: int | None, n: int) -> tuple[date, date]:
@@ -109,7 +142,7 @@ def _expected(last: date, cadence: str, due_day: int | None, n: int) -> tuple[da
     if cadence == "weekly":
         due = last + timedelta(days=7 * n)
         return due, due
-    year, month = divmod(_month_index(last) + _MONTHS[cadence] * n, 12)
+    year, month = divmod(_period(last, due_day) + _MONTHS[cadence] * n, 12)
     end = monthrange(year, month + 1)[1]
     due = date(year, month + 1, min(due_day or last.day, end))
     return due, due if due_day else date(year, month + 1, end)
@@ -142,7 +175,7 @@ def detect(rows: list[Row]) -> list[Series]:
         days = [d for d, _ in dated]
         if (cadence := _cadence(days)) is None:
             continue
-        due = _due_day(days) if direction == "debit" and cadence != "weekly" else None
+        due = _due_day(days) if cadence != "weekly" else None
         found.append(Series(account, party, direction, cadence, due, amount, tuple(r.id for _, r in dated),
                             dated[0][1].txn_date, dated[-1][1].txn_date))
     found.sort(key=lambda s: s.key)

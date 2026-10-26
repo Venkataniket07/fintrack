@@ -249,7 +249,7 @@ def test_similar_rows_include_the_counterpart_in_other_formats(db: sqlite3.Conne
 
 
 def test_similar_rows_without_parties_are_found_by_narration_as_before(db: sqlite3.Connection) -> None:
-    a, b, c = rows(db, UPI, UPI_AGAIN, IMPS)
+    a, b, _ = rows(db, UPI, UPI_AGAIN, IMPS)
     assert {t.id for t in txn_service.similar(db, a).items} == {b}  # nothing resolved yet: VPA only
 
 

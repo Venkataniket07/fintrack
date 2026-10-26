@@ -176,8 +176,9 @@ CREATE INDEX IF NOT EXISTS transfer_link_credit_txn ON transfer_link (credit_txn
 
 -- A recurring payment or receipt with one counterparty on one account. Never auto-confirmed;
 -- dismissed series are kept so they are not suggested again.
--- due_day: day of month for fixed-day debits (loan EMI, SIP, subscription); 29-31 fall on the
--- month's last day in shorter months. NULL when the day varies within the period (rent, insurance).
+-- due_day: day of month for fixed-day payments (loan EMI, SIP, subscription, salary); 29-31 fall on the
+-- month's last day in shorter months, and a weekend or holiday may move a payment up to 3 days later.
+-- NULL when the day varies within the period (rent, insurance).
 CREATE TABLE IF NOT EXISTS recurring_series (
     id                     INTEGER PRIMARY KEY,
     account_id             INTEGER NOT NULL REFERENCES account (id) ON DELETE RESTRICT,

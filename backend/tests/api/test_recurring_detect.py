@@ -103,11 +103,11 @@ def test_a_suggested_transfer_does_not_hide_a_row(db: sqlite3.Connection) -> Non
     assert service.run_detector(db).added == 1
 
 
-def test_a_credit_series_is_suggested_with_no_due_day(db: sqlite3.Connection) -> None:
+def test_a_credit_series_is_suggested_with_its_due_day(db: sqlite3.Connection) -> None:
     acct, payer = add_account(db), add_party(db, "Test Payer")
     emi(db, acct, payer, ("2026-01-01", "2026-02-01", "2026-03-01"), 5_000_000, "credit")
     service.run_detector(db)
-    assert series(db) == [("suggested", "monthly", None, 5_000_000, "credit")]
+    assert series(db) == [("suggested", "monthly", 1, 5_000_000, "credit")]
 
 
 # --- the user's decisions stand ---

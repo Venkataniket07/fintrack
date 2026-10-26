@@ -47,11 +47,48 @@ def test_the_thirtieth_in_february_still_fits_due_day_30() -> None:
     assert s.due_day == 30
 
 
-def test_a_sip_that_moved_one_day_has_no_due_day() -> None:
-    rows = monthly(5, H1_2026)
-    rows[3] = row(4, "2026-04-06")
-    s = only(rows)
-    assert (s.cadence, s.due_day) == ("monthly", None)
+def moved(rows: list[Row], index: int, day: str) -> list[Row]:
+    rows[index] = row(rows[index].id, day, rows[index].amount_paise, direction=rows[index].direction)
+    return rows
+
+
+# --- a bank holiday or weekend moves a payment to a later working day ---
+
+def test_a_payment_moved_by_a_weekend_keeps_the_due_day() -> None:
+    s = only(moved(monthly(5, H1_2026), 3, "2026-04-06"))  # 5 April 2026 is a Sunday
+    assert (s.cadence, s.due_day) == ("monthly", 5)
+
+
+def test_a_payment_moved_up_to_three_days_by_a_holiday_keeps_the_due_day() -> None:
+    assert only(moved(monthly(5, H1_2026), 2, "2026-03-06")).due_day == 5  # a Friday, 1 day after
+    assert only(moved(monthly(5, H1_2026), 4, "2026-05-08")).due_day == 5  # a Friday, 3 days after: the most
+
+
+def test_a_payment_that_lands_on_a_weekend_is_not_a_working_day_move() -> None:
+    assert only(moved(monthly(5, H1_2026), 1, "2026-02-07")).due_day is None  # a Saturday
+
+
+def test_a_payment_a_day_early_has_no_due_day() -> None:
+    assert only(moved(monthly(5, H1_2026), 3, "2026-04-04")).due_day is None  # a bank does not pay early
+
+
+def test_a_payment_moved_more_than_three_days_has_no_due_day() -> None:
+    assert only(moved(monthly(5, H1_2026), 3, "2026-04-09")).due_day is None
+
+
+def test_most_rows_must_be_on_the_due_day_itself() -> None:
+    rows = [row(1, "2026-01-06"), row(2, "2026-02-06"), row(3, "2026-03-05"), row(4, "2026-04-07")]
+    assert only(rows).due_day is None  # 1 of 4 on the 5th, and nothing else fits
+
+
+def test_the_due_day_is_the_one_most_rows_are_on() -> None:
+    assert only(monthly(6, H1_2026)).due_day == 6  # not 3, which would also fit every row
+
+
+def test_a_month_end_payment_moved_into_the_next_month_keeps_its_due_day() -> None:
+    days = ["2025-10-31", "2025-11-30", "2025-12-31", "2026-02-02", "2026-02-28", "2026-03-31"]
+    s = only([row(i + 1, d) for i, d in enumerate(days)])  # 31 Jan 2026 is a Saturday: paid on Monday 2 February
+    assert (s.cadence, s.due_day) == ("monthly", 31)
 
 
 # --- once per period, the day varies: rent, insurance ---
@@ -150,9 +187,15 @@ def test_two_amounts_to_one_party_are_two_series() -> None:
     assert sorted(s.expected_amount_paise for s in found) == [99_900, 1_500_000]
 
 
-def test_a_credit_has_no_due_day_even_on_a_fixed_day() -> None:
+def test_a_salary_on_the_first_has_a_due_day() -> None:
     s = only(monthly(1, H1_2026[:4], direction="credit"))
-    assert (s.direction, s.cadence, s.due_day) == ("credit", "monthly", None)
+    assert (s.direction, s.cadence, s.due_day) == ("credit", "monthly", 1)
+
+
+def test_a_salary_moved_by_a_weekend_keeps_its_due_day() -> None:
+    months = [(2026, m) for m in range(6, 11)]
+    s = only(moved(monthly(1, months, direction="credit"), 2, "2026-08-03"))  # 1 August 2026 is a Saturday
+    assert (s.direction, s.due_day) == ("credit", 1)
 
 
 def test_the_result_does_not_depend_on_the_order_of_the_rows() -> None:

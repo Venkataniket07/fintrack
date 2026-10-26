@@ -48,6 +48,20 @@ def test_a_clamped_row_does_not_pull_the_next_due_day_down() -> None:
     assert timing("2026-02-28", "monthly", 31, d("2026-03-01")) == Timing("2026-03-31", 0)
 
 
+def test_a_payment_three_days_late_is_not_missed() -> None:
+    assert timing("2026-03-05", "monthly", 5, d("2026-04-08")) == Timing("2026-04-05", 0)  # moved by a holiday
+
+
+def test_a_month_end_payment_that_landed_in_the_next_month_counts_for_the_month_before() -> None:
+    # 31 January paid on Monday 2 February: the next one is due 28 February, not 31 March
+    assert timing("2026-02-02", "monthly", 31, d("2026-02-10")) == Timing("2026-02-28", 0)
+    assert timing("2026-02-02", "monthly", 31, d("2026-03-10")) == Timing("2026-03-31", 1)
+
+
+def test_a_payment_on_the_first_of_a_month_with_an_early_due_day_is_that_months() -> None:
+    assert timing("2026-03-01", "monthly", 1, d("2026-03-10")) == Timing("2026-04-01", 0)
+
+
 def test_quarterly_and_half_yearly_steps() -> None:
     assert timing("2026-01-10", "quarterly", 10, d("2026-04-01")) == Timing("2026-04-10", 0)
     assert timing("2026-01-10", "quarterly", 10, d("2026-05-01")) == Timing("2026-07-10", 1)

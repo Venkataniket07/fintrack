@@ -1,0 +1,197 @@
+<header class="head">
+  <h1>Recurring payments</h1>
+  <p class="lede">
+    EMIs, SIPs, rent, insurance and subscriptions are suggested when the same amount goes to or comes
+    from the same payee on a regular schedule. Nothing counts as recurring until you confirm it, and
+    no total on any page changes because of it.
+  </p>
+  <details class="fold how">
+    <summary>How suggestions work</summary>
+    <p>
+      A payment is suggested after it has been made at least three times, at the same amount, to the
+      same payee from the same account. A different amount is a separate series, so a rent rise shows
+      as a new suggestion after three payments, and the old series shows the new amount as a change.
+      A weekend or bank holiday can move a payment a few days later, so a fixed day allows for that.
+      A payment is marked missed when it is more than 5 days late. Where the day of the month varies,
+      the next due date is only a guess, and a payment is late once the month is over.
+    </p>
+  </details>
+</header>
+
+<p class="notice" aria-live="polite">{{ notice() }}</p>
+
+@switch (svc.state()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the recurring payments…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p>Could not load the recurring payments. Check that the local API is running, then try again.</p>
+      <button type="button" (click)="svc.load()">Retry</button>
+    </div>
+  }
+  @default {
+    @if (svc.items().length === 0) {
+      <app-empty-state
+        icon="recurring"
+        heading="No recurring payments yet"
+        message="They are suggested when a payment is made at the same amount at least three times. Import more statements to find them."
+        actionLabel="Go to Import"
+        actionLink="/imports"
+      />
+    } @else {
+      <p class="totals">
+        <strong>{{ counts().confirmed }}</strong>
+        confirmed. <strong>{{ counts().suggested }}</strong>
+        suggested and waiting for you.
+      </p>
+
+      <nav class="tabs" aria-label="Show payments that are">
+        @for (t of tabs; track t.status) {
+          <button type="button" [attr.aria-pressed]="shown() === t.status" (click)="show(t.status)">
+            {{ tabLabel(t) }}
+          </button>
+        }
+      </nav>
+
+      <h2 class="list-heading" tabindex="-1" data-list-heading>
+        {{ shown() === 'suggested' ? 'Suggested payments' : shown() === 'confirmed' ? 'Confirmed payments' : 'Dismissed suggestions' }}
+      </h2>
+
+      @if (visible().length === 0) {
+        @switch (shown()) {
+          @case ('suggested') {
+            <app-empty-state
+              icon="recurring"
+              heading="No suggestions waiting"
+              message="New ones appear after you import statements."
+            />
+          }
+          @case ('confirmed') {
+            <app-empty-state
+              icon="recurring"
+              heading="Nothing confirmed yet"
+              message="Confirm a suggestion and it is listed here with its next due date."
+              actionLabel="Show suggestions"
+              (action)="show('suggested')"
+            />
+          }
+          @default {
+            <app-empty-state
+              icon="recurring"
+              heading="Nothing dismissed"
+              message="Suggestions you dismiss are listed here, and are not suggested again."
+            />
+          }
+        }
+      } @else {
+        <ul class="series-list">
+          @for (s of visible(); track s.id) {
+            <li class="series">
+              <div class="top">
+                <h3>{{ s.party_name }}</h3>
+                <app-badge [tone]="s.direction === 'debit' ? 'expense' : 'income'">
+                  {{ s.direction === 'debit' ? 'Money out (debit)' : 'Money in (credit)' }}
+                </app-badge>
+                @if (s.missed > 0) {
+                  <app-badge tone="expense">{{ missedText(s) }}</app-badge>
+                }
+                @if (s.drift_paise !== null) {
+                  <app-badge tone="accent">{{ driftText(s) }}</app-badge>
+                }
+              </div>
+
+              <dl class="facts">
+                <div>
+                  <dt>Expected amount</dt>
+                  <dd><app-money class="amount" [paise]="s.expected_amount_paise" /></dd>
+                </div>
+                <div>
+                  <dt>Repeats</dt>
+                  <dd>
+                    {{ cadence(s) }}
+                    @if (dueRule(s); as rule) {
+                      <span class="sub">{{ rule }}</span>
+                    }
+                  </dd>
+                </div>
+                <div>
+                  <dt>Account</dt>
+                  <dd>{{ s.account_name }}</dd>
+                </div>
+                @if (s.status !== 'dismissed') {
+                  <div>
+                    <dt>Next due</dt>
+                    <dd>
+                      @if (s.next_due) {
+                        {{ s.next_due | isoDate }}
+                        @if (estimated(s)) {
+                          <span class="sub">A guess: the day varies</span>
+                        }
+                      } @else {
+                        —
+                      }
+                    </dd>
+                  </div>
+                }
+                <div>
+                  <dt>Seen</dt>
+                  <dd>
+                    @if (s.first_date && s.last_date) {
+                      {{ s.occurrences }} {{ s.occurrences === 1 ? 'payment' : 'payments' }},
+                      {{ s.first_date | isoDate }} to {{ s.last_date | isoDate }}
+                    } @else {
+                      No payments left. An import was undone.
+                    }
+                  </dd>
+                </div>
+              </dl>
+
+              @if (s.drift_paise !== null && s.drift_date) {
+                <p class="drift">
+                  On {{ s.drift_date | isoDate }} this payee was paid
+                  <app-money [paise]="s.expected_amount_paise + s.drift_paise" /> instead of
+                  <app-money [paise]="s.expected_amount_paise" />. If that is the new amount, it becomes
+                  its own suggestion after three payments.
+                </p>
+              }
+
+              <div class="actions">
+                @if (s.status !== 'confirmed') {
+                  <button
+                    type="button"
+                    class="primary"
+                    [disabled]="busyId() !== null"
+                    [attr.aria-label]="label('Confirm', s)"
+                    (click)="confirm(s)"
+                  >
+                    Confirm
+                  </button>
+                }
+                @if (s.status !== 'dismissed') {
+                  <button
+                    type="button"
+                    [disabled]="busyId() !== null"
+                    [attr.aria-label]="label('Dismiss', s)"
+                    (click)="dismiss(s)"
+                  >
+                    Dismiss
+                  </button>
+                }
+              </div>
+              @if (problem(); as p) {
+                @if (p.id === s.id) {
+                  <p class="error" role="alert">{{ p.message }}</p>
+                }
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+}
