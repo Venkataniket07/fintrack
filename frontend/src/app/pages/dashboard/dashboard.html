@@ -130,55 +130,63 @@
         </section>
 
         <section class="explain" aria-labelledby="left-out-title">
-          <h2 id="left-out-title">Left out of the totals</h2>
           @if (s.excluded.count === 0) {
+            <h2 id="left-out-title">Left out of the totals</h2>
             <p class="quiet">Nothing was left out.</p>
           } @else {
-            <p class="quiet">
-              {{ s.excluded.count }} {{ plural(s.excluded.count, 'row is', 'rows are') }} not
-              counted as income or expense, so moving your own money around does not change the
-              totals.
-            </p>
-            <table>
-              <caption class="sr-only">
-                Rows left out of the totals
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Left out</th>
-                  <th scope="col" class="num">Rows</th>
-                  <th scope="col" class="num">Money out</th>
-                  <th scope="col" class="num">Money in</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (l of s.excluded.lines; track l.reason + (l.key ?? '')) {
+            <details class="fold">
+              <summary>
+                <h2 id="left-out-title">Left out of the totals</h2>
+                <span class="sum">{{ leftOutSummary() }}</span>
+              </summary>
+              <p class="quiet">
+                {{ s.excluded.count }} {{ plural(s.excluded.count, 'row is', 'rows are') }} not
+                counted as income or expense, so moving your own money around does not change the
+                totals.
+              </p>
+              <table>
+                <caption class="sr-only">
+                  Rows left out of the totals
+                </caption>
+                <thead>
                   <tr>
-                    <th scope="row">
-                      {{ l.label }}
-                      <span class="sub">
-                        {{
-                          l.reason === 'confirmed_transfer'
-                            ? 'Between your own accounts, confirmed by you'
-                            : 'A category marked as not spending'
-                        }}
-                      </span>
-                    </th>
-                    <td class="num">{{ l.count }}</td>
-                    <td class="num"><app-money [paise]="l.debit_paise" /></td>
-                    <td class="num"><app-money [paise]="l.credit_paise" /></td>
+                    <th scope="col">Left out</th>
+                    <th scope="col" class="num">Rows</th>
+                    <th scope="col" class="num">Money out</th>
+                    <th scope="col" class="num">Money in</th>
                   </tr>
-                }
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row">Total left out</th>
-                  <td class="num">{{ s.excluded.count }}</td>
-                  <td class="num"><app-money [paise]="s.excluded.debit_paise" /></td>
-                  <td class="num"><app-money [paise]="s.excluded.credit_paise" /></td>
-                </tr>
-              </tfoot>
-            </table>
+                </thead>
+                <tbody>
+                  @for (l of s.excluded.lines; track l.reason + (l.key ?? '')) {
+                    <tr>
+                      <th scope="row">
+                        <button type="button" class="line" [attr.aria-label]="lineLabel(l)" (click)="openExcludedLine(l, $event)">
+                          {{ l.label }}
+                        </button>
+                        <span class="sub">
+                          {{
+                            l.reason === 'confirmed_transfer'
+                              ? 'Between your own accounts, confirmed by you'
+                              : 'A category marked as not spending'
+                          }}
+                        </span>
+                      </th>
+                      <td class="num">{{ l.count }}</td>
+                      <td class="num"><app-money [paise]="l.debit_paise" /></td>
+                      <td class="num"><app-money [paise]="l.credit_paise" /></td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Total left out</th>
+                    <td class="num">{{ s.excluded.count }}</td>
+                    <td class="num"><app-money [paise]="s.excluded.debit_paise" /></td>
+                    <td class="num"><app-money [paise]="s.excluded.credit_paise" /></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </details>
           }
 
           @if (s.pending.count > 0) {
@@ -198,21 +206,26 @@
 
         @if (notes().length) {
           <section class="explain" aria-labelledby="coverage-title">
-            <h2 id="coverage-title">Statement coverage</h2>
-            <ul>
-              @for (n of notes(); track $index) {
-                <li [class.gap]="!n.trailing">
-                  <strong>{{ n.account }}.</strong> {{ n.text }}
-                  @if (n.trailing) {
-                    <span class="sub">Normal while the period is still running.</span>
-                  } @else {
-                    <span class="sub"
-                      >Totals for these dates may be low until the statement is imported.</span
-                    >
-                  }
-                </li>
-              }
-            </ul>
+            <details class="fold" [attr.open]="gapCount() > 0 ? '' : null">
+              <summary>
+                <h2 id="coverage-title">Statement coverage</h2>
+                <span class="sum">{{ coverageSummary() }}</span>
+              </summary>
+              <ul>
+                @for (n of notes(); track $index) {
+                  <li [class.gap]="!n.trailing">
+                    <strong>{{ n.account }}.</strong> {{ n.text }}
+                    @if (n.trailing) {
+                      <span class="sub">Normal while the period is still running.</span>
+                    } @else {
+                      <span class="sub"
+                        >Totals for these dates may be low until the statement is imported.</span
+                      >
+                    }
+                  </li>
+                }
+              </ul>
+            </details>
           </section>
         }
 
@@ -243,7 +256,11 @@
                   <tbody>
                     @for (l of sec.group.lines; track l.key ?? '') {
                       <tr>
-                        <th scope="row">{{ l.label }}</th>
+                        <th scope="row">
+                          <button type="button" class="line" [attr.aria-label]="lineLabel(l)" (click)="openLine(sec, l, $event)">
+                            {{ l.label }}
+                          </button>
+                        </th>
                         <td class="num">{{ l.count }}</td>
                         <td class="num"><app-money [paise]="l.amount_paise" /></td>
                         <td class="num">{{ share(l.amount_paise, sec.group.total_paise) }}</td>

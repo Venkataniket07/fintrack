@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { LoadState } from './accounts.service';
 import { importFailure } from './imports.service';
@@ -24,6 +24,7 @@ export const NO_FILTER: TransactionFilter = {
   category: '',
   flagged: false,
   transfer: '',
+  direction: '',
 };
 
 // The query string for a filter; an unset filter sends nothing.
@@ -40,9 +41,19 @@ export function filterParams(
   else if (f.category) p = p.set('category', f.category);
   if (f.flagged) p = p.set('flagged', true);
   if (f.transfer) p = p.set('transfer', f.transfer);
+  if (f.direction) p = p.set('direction', f.direction);
   return p;
 }
 
+// Rows per page, kept while the user moves between screens: every list (the page, and each dashboard
+// dialog) has its own TransactionsService, so the choice lives here.
+@Injectable({ providedIn: 'root' })
+export class ListPrefs {
+  readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+}
+
+// One list's rows and page. Root-provided for the services that read it; TxList provides its own, so each
+// list keeps its own page.
 @Injectable({ providedIn: 'root' })
 export class TransactionsService {
   private readonly http = inject(HttpClient);
@@ -50,8 +61,9 @@ export class TransactionsService {
   readonly items = signal<Transaction[]>([]);
   readonly total = signal(0);
   readonly offset = signal(0);
-  // Rows per page; kept while the user moves between screens.
-  readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
+  readonly pageSize = inject(ListPrefs).pageSize;
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
+  readonly pageNumber = computed(() => Math.floor(this.offset() / this.pageSize()) + 1);
   readonly state = signal<LoadState>('loading');
   // The API's reason when a load is refused (for example a start date after the end date).
   readonly problem = signal('');
@@ -103,14 +115,34 @@ export class TransactionsService {
     return this.http.get<LinkCandidates>(`/api/transactions/${id}/link-candidates`);
   }
 
-  similar(id: number): Observable<SimilarRows> {
-    return this.http.get<SimilarRows>(`/api/transactions/${id}/similar`);
+  // The user's note for one row; null clears it.
+  setNote(id: number, note: string | null): Observable<Transaction> {
+    return this.http.patch<Transaction>(`/api/transactions/${id}`, { note });
+  }
+
+  // The person the row went to or came from; null clears it. Totals stay by category.
+  setPerson(id: number, personId: number | null): Observable<Transaction> {
+    return this.http.patch<Transaction>(`/api/transactions/${id}`, { person_id: personId });
+  }
+
+  // Rows that look like this one, for a category (the default) or for a person.
+  similar(id: number, kind: 'category' | 'person' = 'category'): Observable<SimilarRows> {
+    const params = kind === 'person' ? new HttpParams().set('for', 'person') : undefined;
+    return this.http.get<SimilarRows>(`/api/transactions/${id}/similar`, { params });
   }
 
   // Only the rows in `ids` change. Refused with code `rows_changed` if any is no longer similar.
   applySimilar(id: number, categoryKey: string, ids: number[]): Observable<{ changed: number }> {
     return this.http.post<{ changed: number }>(`/api/transactions/${id}/similar/apply`, {
       category_key: categoryKey,
+      transaction_ids: ids,
+    });
+  }
+
+  // Same, for a person. Refused with code `rows_changed` if any row is no longer similar.
+  applySimilarPerson(id: number, personId: number, ids: number[]): Observable<{ changed: number }> {
+    return this.http.post<{ changed: number }>(`/api/transactions/${id}/similar/apply`, {
+      person_id: personId,
       transaction_ids: ids,
     });
   }

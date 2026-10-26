@@ -56,7 +56,13 @@
     } @else {
       @if (svc.pendingNames().length) {
         <section class="suggestions" aria-labelledby="own-name">
-          <h2 id="own-name">Is this your name?</h2>
+          <details class="fold">
+          <summary>
+            <h2 id="own-name">Is this your name?</h2>
+            <span class="sum">
+              {{ svc.pendingNames().length }} {{ svc.pendingNames().length === 1 ? 'name' : 'names' }} to confirm
+            </span>
+          </summary>
           @for (a of svc.pendingNames(); track a.id) {
             <div class="suggestion">
               <p [id]="'suggestion-' + a.id">
@@ -89,6 +95,7 @@
               }
             </div>
           }
+          </details>
         </section>
       }
 
@@ -105,14 +112,10 @@
         </thead>
         <tbody>
           @for (a of svc.accounts(); track a.id) {
-            <tr>
+            <tr (click)="details(a)">
               <th scope="row">
-                <span class="name">{{ a.name }}</span>
-                @if (detail(a)) {
-                  <span class="sub">{{ detail(a) }}</span>
-                }
-                <button type="button" class="link" [attr.aria-label]="'Edit ' + a.name" (click)="open(a)">
-                  Edit
+                <button type="button" class="open" [attr.data-open]="a.id" (click)="$event.stopPropagation(); details(a)">
+                  {{ a.name }}
                 </button>
               </th>
               <td>{{ kind(a) }}</td>
@@ -123,7 +126,7 @@
                       Dr
                     }</span
                   >
-                  <span class="sub">as of {{ s.snapshot_date | isoDate }}, {{ source(s.source) }}</span>
+                  <span class="sub">as of {{ s.snapshot_date | isoDate }}</span>
                 } @else {
                   <span class="sub">No balance recorded</span>
                 }

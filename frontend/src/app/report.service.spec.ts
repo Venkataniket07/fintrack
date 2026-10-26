@@ -30,6 +30,20 @@ describe('ReportService', () => {
     expect(service.summary()?.income.total_paise).toBe(9100000);
   });
 
+  it('keeps the totals on screen during a quiet reload, replaces them with the new answer, and keeps them if it fails', () => {
+    service.load('2026-10-01', '2026-10-26');
+    call().flush(summary());
+    service.load('2026-10-01', '2026-10-26', true);
+    expect(service.state()).toBe('ready');
+    expect(service.summary()).not.toBeNull();
+    call().flush(summary({ has_imports: false }));
+    expect(service.summary()?.has_imports).toBe(false);
+    service.load('2026-10-01', '2026-10-26', true);
+    call().flush('down', { status: 500, statusText: 'Server Error' });
+    expect(service.state()).toBe('ready');
+    expect(service.summary()?.has_imports).toBe(false);
+  });
+
   it('a newer period cancels an older one still in flight', () => {
     service.load('2026-09-01', '2026-09-30');
     const slow = call();

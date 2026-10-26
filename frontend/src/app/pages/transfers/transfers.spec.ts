@@ -81,6 +81,21 @@ describe('Transfers page', () => {
     });
   });
 
+  describe('the intro', () => {
+    it('says in two lines what a transfer is, and folds how suggestions work', () => {
+      show([]);
+      const lede = root().querySelector('.lede')!.textContent?.replace(/\s+/g, ' ').trim();
+      expect(lede).toBe(
+        'Money you move between your own accounts is not income or spending. Pairs are only suggested, with the evidence, and nothing counts as a transfer until you confirm it.',
+      );
+      const fold = root().querySelector<HTMLDetailsElement>('details.fold')!;
+      expect(fold.open).toBe(false);
+      expect(fold.querySelector('summary')?.textContent?.trim()).toBe('How suggestions work');
+      expect(fold.textContent).toContain('up to 3 days apart in two accounts');
+      expect(fold.querySelector('a')?.getAttribute('href')).toBe('/accounts');
+    });
+  });
+
   describe('a suggestion', () => {
     it('pairs the debit with the credit and shows the evidence in words', () => {
       show([link()]);

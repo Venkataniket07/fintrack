@@ -1,0 +1,189 @@
+<div class="detail">
+  <header class="top">
+    <div class="who">
+      <h2 id="tx-detail-title">{{ row().description || row().narration }}</h2>
+      <p class="sub">{{ row().txn_date | isoDate }} · {{ accountName() }}</p>
+    </div>
+    <p class="amount">
+      <app-money [paise]="signedPaise()" [signed]="true" [tone]="row().direction === 'debit' ? 'expense' : 'income'" />
+      &ngsp;<span class="dc">{{ row().direction === 'debit' ? 'Dr' : 'Cr' }}</span>
+    </p>
+    <button type="button" class="close" (click)="ref.close()">Close</button>
+  </header>
+
+  <p class="notice" aria-live="polite">{{ notice() }}</p>
+
+  <section class="block" aria-labelledby="d-bank">
+    <h3 id="d-bank">As the bank printed it</h3>
+    <dl class="facts">
+      <div class="wide">
+        <dt>Narration</dt>
+        <dd class="narration">
+          <span>{{ row().narration }}</span>
+          <button type="button" class="link" [attr.aria-label]="'Copy narration of ' + date + ' row'" (click)="copy()">
+            Copy
+          </button>
+        </dd>
+      </div>
+      <div>
+        <dt>Reference</dt>
+        <dd>{{ row().ref_no ?? '—' }}</dd>
+      </div>
+      <div>
+        <dt>Channel</dt>
+        <dd>{{ row().channel ?? '—' }}</dd>
+      </div>
+      <div>
+        <dt>Balance after</dt>
+        <dd><app-money [paise]="row().balance_paise" /></dd>
+      </div>
+    </dl>
+    @for (f of row().flags; track f) {
+    <p class="flag"><app-icon name="flag" /> {{ flagText[f] }}</p>
+    }
+  </section>
+
+  <section class="block" aria-labelledby="d-category">
+    <h3 id="d-category">Category</h3>
+    <div class="line">
+      @if (row().category_key; as key) {
+      <app-badge>{{ cats.label(key) }}</app-badge>
+      } @else {
+      <span class="sub">Uncategorised</span>
+      }
+      @if (row().category_source === 'manual') {
+      <span class="sub lock"><app-icon name="lock" /> Set by you</span>
+      }
+      <button type="button" class="small" data-change-category [attr.aria-label]="'Change category of the ' + date + ' row'"
+        [attr.aria-expanded]="editingCategory()" (click)="toggleCategory()">
+        Change
+      </button>
+    </div>
+    @if (editingCategory()) {
+    <select #categoryEditor [attr.aria-label]="'Category for the ' + date + ' row'" [disabled]="savingCategory()"
+      (change)="chooseCategory($event)" (keydown.escape)="cancelCategory($event)">
+      <option value="" selected>Choose a category</option>
+      @for (c of cats.categories(); track c.key) {
+      <option [value]="c.key">{{ c.label }}</option>
+      }
+    </select>
+    @if (categoryProblem()) {
+    <p class="error" role="alert">{{ categoryProblem() }}</p>
+    }
+    }
+    @if (offer(); as o) {
+    @if (o.kind === 'category') {
+    <app-similar-panel kind="category" [heading]="offerHeading(o)" [similar]="o.similar" [problem]="offerProblem()"
+      [busy]="applying()" (apply)="apply($event)" (dismiss)="dismissOffer()" />
+    }
+    }
+  </section>
+
+  <section class="block" aria-labelledby="d-person">
+    <h3 id="d-person">Person</h3>
+    <p class="hint">Who the money went to or came from. It does not change any total.</p>
+    <div class="line">
+      @if (row().person_name; as name) {
+      <span class="who-name">{{ name }}</span>
+      } @else {
+      <span class="sub">No person</span>
+      }
+      <button type="button" class="small" data-change-person [attr.aria-expanded]="editingPerson()"
+        [attr.aria-label]="(row().person_name ? 'Change person of the ' : 'Set person on the ') + date + ' row'"
+        (click)="togglePerson()">
+        {{ row().person_name ? 'Change' : 'Set person' }}
+      </button>
+      @if (row().person_name) {
+      <button type="button" class="small" [disabled]="savingPerson()" (click)="clearPerson()">Clear person</button>
+      }
+    </div>
+    @if (editingPerson()) {
+    @switch (people.state()) {
+    @case ('error') {
+    <p class="error" role="alert">Could not load the people. Check that the local API is running.</p>
+    <div><button type="button" class="small" (click)="people.load()">Retry</button></div>
+    }
+    @default {
+    <div class="field">
+      <label for="d-person-pick">Choose a person</label>
+      <select #personEditor id="d-person-pick" [disabled]="savingPerson()" (change)="choosePerson($event)"
+        (keydown.escape)="cancelPerson($event)">
+        <option value="" selected>Choose a person</option>
+        @for (p of people.people(); track p.id) {
+        <option [value]="p.id">{{ p.name }}</option>
+        }
+      </select>
+    </div>
+    <form class="add" (submit)="$event.preventDefault(); addPerson()">
+      <div class="field">
+        <label for="d-person-new">Or add a person</label>
+        <input id="d-person-new" type="text" maxlength="100" autocomplete="off" [value]="newName()"
+          (input)="typeName($event)" />
+      </div>
+      <button type="submit" class="small" [disabled]="savingPerson() || !newName().trim()">Add and use</button>
+    </form>
+    }
+    }
+    @if (personProblem()) {
+    <p class="error" role="alert">{{ personProblem() }}</p>
+    }
+    }
+    @if (offer(); as o) {
+    @if (o.kind === 'person') {
+    <app-similar-panel kind="person" [heading]="offerHeading(o)" [similar]="o.similar" [problem]="offerProblem()"
+      [busy]="applying()" (apply)="apply($event)" (dismiss)="dismissOffer()" />
+    }
+    }
+  </section>
+
+  <section class="block" aria-labelledby="d-note">
+    <h3 id="d-note">Note</h3>
+    <div class="field">
+      <label for="d-note-text" class="sr-only">Note for the {{ date }} row</label>
+      <textarea id="d-note-text" rows="3" [attr.maxlength]="noteMax" [value]="draft()" [disabled]="savingNote()"
+        (input)="typeNote($event)"></textarea>
+    </div>
+    <div class="actions">
+      <button type="button" class="small primary" [disabled]="savingNote() || !noteChanged()" (click)="saveNote()">
+        Save note
+      </button>
+      @if (row().note) {
+      <button type="button" class="small" [disabled]="savingNote()" (click)="clearNote()">Clear note</button>
+      }
+      <span class="sub count" [class.over]="draft().length >= noteMax">{{ draft().length }} / {{ noteMax }}</span>
+    </div>
+    @if (noteProblem()) {
+    <p class="error" role="alert">{{ noteProblem() }}</p>
+    }
+  </section>
+
+  <section class="block" aria-labelledby="d-transfer">
+    <h3 id="d-transfer">Transfer</h3>
+    @if (row().transfer_status; as mark) {
+    <p class="line">
+      <app-icon name="transfers" />
+      <a routerLink="/transfers" data-mark [queryParams]="{ status: mark }" (click)="leave()">{{ markText(mark) }}</a>
+    </p>
+    } @else {
+    <p class="hint">Not in a transfer.</p>
+    @if (!linking()) {
+    <div>
+      <button type="button" class="small" data-link [attr.aria-label]="linkLabel()" (click)="openLink()">
+        Link to my account
+      </button>
+    </div>
+    }
+    }
+    @if (linking()) {
+    <app-link-panel [row]="row()" (linked)="linkedNow($event)" (closed)="closeLink()" (stale)="staleRows()" />
+    }
+    @if (undoLink() !== null) {
+    <div class="actions">
+      <button type="button" class="small" (click)="undoLast()">Undo</button>
+    </div>
+    }
+    @if (undoProblem()) {
+    <p class="error" role="alert">{{ undoProblem() }}</p>
+    }
+  </section>
+</div>

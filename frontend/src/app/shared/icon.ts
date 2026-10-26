@@ -12,6 +12,7 @@ const PATHS = {
   upload: 'M12 16V4 M7 9l5-5 5 5 M4 20h16',
   lock: 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
+  note: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h4',
 } as const;
 
 export type IconName = keyof typeof PATHS;

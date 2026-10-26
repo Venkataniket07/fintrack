@@ -1,10 +1,12 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { AccountsService, apiReason } from '../../accounts.service';
 import { Account, AccountValues, SnapshotSource } from '../../models/account';
 import { IsoDatePipe } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
+import { AccountDetail, AccountDetailData } from './account-detail';
 import { AccountForm, KIND_LABEL } from './account-form';
 
 // Suggested in the bank field; the banks with a statement profile.
@@ -25,6 +27,8 @@ const SOURCE: Record<SnapshotSource, string> = {
 })
 export class Accounts implements OnInit {
   protected readonly svc = inject(AccountsService);
+  private readonly dialogs = inject(Dialog);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly names = computed(() => new Map(this.svc.accounts().map((a) => [a.id, a.name])));
 
   // The form: closed, a new account, or the account being edited.
@@ -35,6 +39,22 @@ export class Accounts implements OnInit {
 
   ngOnInit() {
     this.svc.load();
+  }
+
+  // One account's details in a dialog; Edit there opens the form on this page.
+  protected details(a: Account) {
+    const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${a.id}"]`);
+    const data: AccountDetailData = { account: a, kind: this.kind(a), detail: this.detail(a), source: a.snapshot ? this.source(a.snapshot.source) : '' };
+    const ref = this.dialogs.open<'edit' | undefined>(AccountDetail, {
+      data,
+      panelClass: 'ft-dialog',
+      backdropClass: 'ft-dialog-backdrop',
+      ariaLabelledBy: 'account-detail-title',
+      restoreFocus: opener ?? true,
+    });
+    ref.closed.subscribe((action) => {
+      if (action === 'edit') this.open(a);
+    });
   }
 
   protected open(target: 'new' | Account) {

@@ -2,6 +2,11 @@
 // The hex values live only in this file; components use the variables.
 // Fonts are bundled from @fontsource (see angular.json): the app makes no network calls.
 @use '@angular/material' as mat;
+@use '@angular/cdk' as cdk;
+@use 'styles/controls';
+
+// The overlay layer the CDK dialog renders into (local; no network).
+@include cdk.overlay();
 
 html {
   height: 100%;

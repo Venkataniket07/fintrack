@@ -37,15 +37,6 @@
   max-width: 64ch;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .picker {
   margin-bottom: 16px;
 }
@@ -70,15 +61,6 @@
 input:focus-visible + .pick-button {
   outline: 2px solid var(--ft-text);
   outline-offset: 2px;
-}
-
-.notice {
-  margin: 0 0 16px;
-  color: var(--ft-healthy);
-
-  &:empty {
-    display: none;
-  }
 }
 
 .warn {

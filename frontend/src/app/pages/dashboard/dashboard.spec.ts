@@ -1,10 +1,14 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { ReportSummary } from '../../models/report';
+import { account } from '../../testing/account-fixture';
+import { buttonIn, flat, tick, type as typeInto } from '../../testing/dialog-helpers';
 import { group, summary } from '../../testing/report-fixture';
+import { category, page, txn } from '../../testing/transaction-fixture';
 import { Dashboard } from './dashboard';
 
 describe('Dashboard page', () => {
@@ -28,6 +32,7 @@ describe('Dashboard page', () => {
   });
 
   afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
     http.verify();
     vi.useRealTimers();
   });
@@ -363,6 +368,209 @@ describe('Dashboard page', () => {
       fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')?.textContent).toContain('Choose up to one year.');
       expect(root().querySelector('.sentence')).toBeNull();
+    });
+  });
+
+  describe('what is folded', () => {
+    const fold = (title: string) =>
+      [...root().querySelectorAll<HTMLDetailsElement>('details.fold')].find((d) =>
+        d.querySelector('summary h2')?.textContent?.includes(title),
+      )!;
+    const sum = (d: Element) =>
+      [...d.querySelector('summary')!.children].map((c) => c.textContent?.replace(/\s+/g, ' ').trim()).join(' ');
+    const cover = (last: string, from: string, to: string, over = {}) =>
+      summary({
+        date_from: '2026-09-01',
+        date_to: '2026-09-30',
+        coverage: [{ account_id: 1, account_name: 'Test Savings', last_covered: last, missing: [{ date_from: from, date_to: to }] }],
+        ...over,
+      });
+
+    it('folds what is left out into one line with its counts and amounts, closed to begin with', () => {
+      show();
+      const d = fold('Left out of the totals');
+      expect(d.open).toBe(false);
+      expect(sum(d)).toBe('Left out of the totals 2 rows left out · money out ₹2,500.00 · money in ₹2,500.00');
+      expect(d.querySelector('table')).not.toBeNull();
+    });
+
+    it('opens the left-out table on a click on its line', () => {
+      show();
+      const d = fold('Left out of the totals');
+      d.querySelector<HTMLElement>('summary')!.click();
+      expect(d.open).toBe(true);
+    });
+
+    it('does not fold anything when nothing was left out', () => {
+      show(summary({ excluded: { count: 0, debit_paise: 0, credit_paise: 0, lines: [] } }));
+      expect(fold('Left out of the totals')).toBeUndefined();
+      expect(text()).toContain('Nothing was left out.');
+    });
+
+    it('keeps the pending transfers line outside the fold, with its amount', () => {
+      show(summary({ pending: { count: 1, amount_paise: 15_500_000 } }));
+      const p = root().querySelector('p.problem')!;
+      expect(p.closest('details')).toBeNull();
+      expect(p.textContent?.replace(/\s+/g, ' ')).toContain('1 suggested transfer not yet applied (₹1,55,000.00)');
+    });
+
+    it('folds the coverage notes, closed when they are only the normal days after the last statement', () => {
+      show(cover('2026-09-25', '2026-09-26', '2026-09-30', { date_to: '2026-10-30' }));
+      const d = fold('Statement coverage');
+      expect(d.open).toBe(false);
+      expect(sum(d)).toContain('Statements end before the period does, which is normal while it is still running');
+    });
+
+    it('opens the coverage on a real gap, and counts it in its line', () => {
+      show(cover('2026-09-10', '2026-09-11', '2026-09-30'));
+      const d = fold('Statement coverage');
+      expect(d.open).toBe(true);
+      expect(sum(d)).toContain('1 gap to look at: totals for those dates may be low');
+      expect(text()).toContain('Totals for these dates may be low');
+    });
+  });
+
+  describe('a line opens its rows', () => {
+    const TX = '/api/transactions?limit=50&offset=0&date_from=2026-10-01&date_to=2026-10-26';
+    const dialog = () => document.querySelector('app-line-rows') as HTMLElement | null;
+    const lineButton = (scope: ParentNode, label: string) =>
+      [...scope.querySelectorAll<HTMLButtonElement>('button.line')].find((b) => b.textContent?.trim() === label)!;
+
+    // The dialog's list asks for the accounts, the categories and the first page of exactly this line.
+    function listArrives(query: string, count: number) {
+      http.expectOne('/api/accounts').flush([account()]);
+      http.expectOne('/api/categories').flush([category({ key: 'groceries', label: 'Groceries' })]);
+      const items = Array.from({ length: count }, (_, i) => txn({ id: i + 1, description: 'Test Shop ' + (i + 1) }));
+      http.expectOne(TX + query).flush(page(items, { total: count }));
+      tick();
+      fixture.detectChanges();
+    }
+
+    function openLine(scope: ParentNode, label: string, query: string, count: number) {
+      lineButton(scope, label).click();
+      tick();
+      listArrives(query, count);
+    }
+
+    // Saves a note on the first row of the open dialog: a change the dashboard has to hear about.
+    function saveNoteOnFirstRow() {
+      dialog()!.querySelector<HTMLButtonElement>('button.open')!.click();
+      http.expectOne('/api/people').flush({ items: [] });
+      tick();
+      typeInto(document.querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
+      buttonIn(document.querySelector('app-tx-detail')!, 'Save note')!.click();
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
+      tick();
+    }
+
+    it('makes each category line a button that says what it opens', () => {
+      show();
+      const b = lineButton(table('Expense by category'), 'Groceries');
+      expect(b.getAttribute('aria-label')).toBe('Show the 3 rows of Groceries');
+      expect(b.getAttribute('type')).toBe('button');
+      expect(rowTexts(table('Expense by category'))[0]).toBe('Groceries 3 ₹3,000.00 60.0%');
+    });
+
+    it('opens the rows of a spending line with its label, period, count and amount', () => {
+      show();
+      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      expect(dialog()!.querySelector('h2')?.textContent).toBe('Groceries');
+      expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-labelledby')).toBe('line-rows-title');
+      expect(flat(dialog())).toContain('01 Oct 2026 to 26 Oct 2026');
+      expect(flat(dialog())).toContain('3 rows · ₹3,000.00');
+    });
+
+    it('lists as many rows as the line counts', () => {
+      show();
+      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      expect(dialog()!.querySelectorAll('table.rows tbody tr').length).toBe(3);
+      expect(flat(dialog())).toContain('Showing 1–3 of 3');
+    });
+
+    it('asks for rows with no category on the Uncategorised line', () => {
+      show();
+      openLine(table('Expense by category'), 'Uncategorised', '&uncategorised=true&transfer=not_confirmed&direction=debit', 2);
+      expect(flat(dialog())).toContain('2 rows · ₹1,000.00');
+    });
+
+    it('asks for the credit side on an income line', () => {
+      show();
+      openLine(table('Income by category'), 'Salary', '&category=salary&transfer=not_confirmed&direction=credit', 1);
+      expect(flat(dialog())).toContain('1 row · ₹90,000.00');
+    });
+
+    it('asks for the debit side on money put into investments', () => {
+      show();
+      openLine(
+        table('Investment put in by category'),
+        'Investments',
+        '&category=investments&transfer=not_confirmed&direction=debit',
+        1,
+      );
+      expect(flat(dialog())).not.toContain('Not income');
+    });
+
+    it('asks for the credit side on money taken out of investments, and keeps it labelled Not income', () => {
+      show();
+      openLine(
+        table('Investment taken out by category'),
+        'Investments',
+        '&category=investments&transfer=not_confirmed&direction=credit',
+        1,
+      );
+      expect(flat(dialog())).toContain('Not income');
+    });
+
+    it('asks only for confirmed transfers on the confirmed-transfer line, and shows both sides', () => {
+      show();
+      openLine(table('Rows left out of the totals'), 'Confirmed transfers', '&transfer=confirmed', 2);
+      expect(flat(dialog())).toContain('2 rows · money out ₹2,500.00 · money in ₹2,500.00');
+      expect(dialog()!.querySelectorAll('table.rows tbody tr').length).toBe(2);
+    });
+
+    it('asks for a left-out category with its own category and no side', () => {
+      const line = { reason: 'category' as const, key: 'groceries', label: 'Groceries', count: 1, debit_paise: 5_000, credit_paise: 0 };
+      show(summary({ excluded: { count: 1, debit_paise: 5_000, credit_paise: 0, lines: [line] } }));
+      openLine(table('Rows left out of the totals'), 'Groceries', '&category=groceries&transfer=not_confirmed', 1);
+      expect(flat(dialog())).toContain('1 row · money out ₹50.00 · money in ₹0.00');
+    });
+
+    it('closes with the Close button and leaves the totals alone when nothing changed', () => {
+      show();
+      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      buttonIn(dialog()!, 'Close')!.click();
+      tick();
+      expect(dialog()).toBeNull();
+      noRequest();
+    });
+
+    it('reads the totals again, in place, when a row was changed in the dialog', () => {
+      show();
+      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      saveNoteOnFirstRow();
+      noRequest(); // not yet: the dialogs are still open
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      const r = request();
+      expect(asked(r)).toBe('2026-10-01..2026-10-26');
+      fixture.detectChanges();
+      expect(root().querySelector('[role="status"]')).toBeNull(); // the totals stay on screen while it loads
+      expect(text()).toContain('Groceries');
+      r.flush(summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 2, amount_paise: 200_000 }]) }));
+      fixture.detectChanges();
+      expect(rowTexts(table('Expense by category'))).toEqual(['Groceries 2 ₹2,000.00 100.0%']);
+    });
+
+    it('keeps the totals when the quiet reload fails', () => {
+      show();
+      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      saveNoteOnFirstRow();
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      request().flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+      expect(rowTexts(table('Expense by category'))[0]).toBe('Groceries 3 ₹3,000.00 60.0%');
     });
   });
 });

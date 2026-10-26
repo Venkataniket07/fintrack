@@ -1,0 +1,263 @@
+:host {
+  display: block;
+  --ft-income: var(--ft-healthy);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  background: var(--ft-card);
+}
+
+th,
+td {
+  padding: 6px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--ft-border);
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ft-raised);
+  color: var(--ft-text-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+tbody tr {
+  cursor: pointer;
+
+  &:last-child > * {
+    border-bottom: none;
+  }
+
+  &:hover > td,
+  &:focus-within > td {
+    background: var(--ft-selected);
+  }
+}
+
+// A flagged row carries a bar and a tint; the flag icon says why in words for a screen reader, and the
+// details say it in full.
+tr[data-flagged] > td {
+  background: var(--ft-raised);
+}
+
+tr[data-flagged] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--ft-accent);
+}
+
+.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.dc {
+  margin-left: 4px;
+  color: var(--ft-text-2);
+  font-size: 12px;
+}
+
+.date {
+  white-space: nowrap;
+}
+
+.desc {
+  max-width: 480px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
+
+// The account sits beside the description, so a row stays one line tall.
+.acct {
+  display: inline;
+  white-space: nowrap;
+}
+
+// The description is the row's button: it opens the details with Enter as well as a click.
+button.open {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  min-height: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+
+  &:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+  }
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  color: var(--ft-text-2);
+
+  &.flagged {
+    color: var(--ft-accent);
+  }
+
+  app-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.category {
+  min-width: 140px;
+  white-space: nowrap;
+
+  .mark {
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+}
+
+.transfer-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  color: var(--ft-text-2);
+
+  a {
+    color: var(--ft-text);
+  }
+}
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+
+  p {
+    flex: 1 1 160px;
+    margin: 0;
+    color: var(--ft-text-2);
+  }
+
+  .error {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  label {
+    color: var(--ft-text-2);
+  }
+
+  .size,
+  .moves,
+  .jump {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .moves {
+    flex-wrap: wrap;
+  }
+
+  .jump input {
+    width: 4.5em;
+    min-height: 32px;
+    padding: 0 8px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+
+    &[aria-invalid='true'] {
+      border-color: var(--ft-expense);
+    }
+  }
+}
+
+// Phone width: each row is a small card (date and amount, then what it was, then its category), so the amount
+// never scrolls out of sight. The headings stay for a screen reader; the roles in the template keep the table.
+@media (max-width: 600px) {
+  table.rows,
+  table.rows tbody {
+    display: block;
+  }
+
+  table.rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  table.rows tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'date amount'
+      'desc desc'
+      'cat cat';
+    gap: 2px 12px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--ft-border);
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  table.rows td {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  tr[data-flagged] {
+    background: var(--ft-raised);
+    box-shadow: inset 3px 0 0 var(--ft-accent);
+  }
+
+  tbody tr:hover,
+  tbody tr:focus-within {
+    background: var(--ft-selected);
+  }
+
+  tr[data-flagged] > td:first-child {
+    box-shadow: none;
+  }
+
+  .date {
+    grid-area: date;
+    color: var(--ft-text-2);
+  }
+
+  td.num {
+    grid-area: amount;
+  }
+
+  .desc {
+    grid-area: desc;
+    max-width: none;
+  }
+
+  .category {
+    grid-area: cat;
+    min-width: 0;
+  }
+}

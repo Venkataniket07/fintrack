@@ -16,11 +16,12 @@ export class ReportService {
   readonly refusal = signal('');
   private inflight: Subscription | null = null;
 
-  // Totals for `from` to `to` (ISO dates, both included). A newer call cancels an older one still in flight,
-  // so a slow answer never overwrites a fresher one.
-  load(from: string, to: string) {
+  // Totals for `from` to `to` (ISO dates, both included). `quiet` keeps what is on screen while it loads (and
+  // when it fails), for a reload after the user changed rows. A newer call cancels an older one still in
+  // flight, so a slow answer never overwrites a fresher one.
+  load(from: string, to: string, quiet = false) {
     this.inflight?.unsubscribe();
-    this.state.set('loading');
+    if (!quiet) this.state.set('loading');
     this.refusal.set('');
     const params = new HttpParams().set('date_from', from).set('date_to', to);
     this.inflight = this.http.get<ReportSummary>('/api/reports/summary', { params }).subscribe({
@@ -29,6 +30,7 @@ export class ReportService {
         this.state.set('ready');
       },
       error: (e) => {
+        if (quiet) return;
         this.summary.set(null); // never show the totals of another period under a refusal
         if (e.status === 400) {
           this.refusal.set(importFailure(e).message);

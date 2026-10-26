@@ -34,85 +34,6 @@
   max-width: 64ch;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.notice {
-  margin: 0 0 16px;
-  color: var(--ft-healthy);
-
-  &:empty {
-    display: none;
-  }
-}
-
-.state {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 24px;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
-
-  p {
-    margin: 0;
-  }
-}
-
-.skeleton {
-  align-self: stretch;
-  height: 44px;
-  border-radius: 8px;
-  background: var(--ft-raised);
-}
-
-button {
-  min-height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ft-text);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: var(--ft-raised);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-
-  &.link {
-    min-height: 24px;
-    margin-top: 4px;
-    padding: 0 8px;
-    font-size: 12px;
-  }
-
-  &.primary {
-    border-color: var(--ft-accent);
-    background: var(--ft-accent);
-    color: var(--ft-on-accent);
-
-    &:hover:not(:disabled) {
-      background: var(--ft-accent);
-      filter: brightness(1.08);
-    }
-  }
-}
-
 .suggestions {
   margin-bottom: 24px;
 
@@ -137,12 +58,6 @@ button {
     margin: 0;
     max-width: 72ch;
   }
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .error {
@@ -192,18 +107,39 @@ tbody tr {
   text-align: right;
 }
 
-.name,
-.sub {
-  display: block;
-}
-
-.sub {
-  color: var(--ft-text-2);
-  font-size: 12px;
-  font-weight: 400;
-}
-
 .balance {
   font-family: var(--ft-font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+button {
+  min-height: 36px;
+}
+
+// The account name is the row's button: it opens the account's details.
+button.open {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+
+  &:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+  }
+}
+
+tbody tr {
+  cursor: pointer;
+
+  &:hover > * {
+    background: var(--ft-selected);
+  }
+}
+
+.name {
+  display: block;
 }

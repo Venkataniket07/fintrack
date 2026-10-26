@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { TransactionFilter } from './models/transaction';
 import { page, similarRows, txn } from './testing/transaction-fixture';
-import { NO_FILTER, TransactionsService, UNCATEGORISED, filterParams } from './transactions.service';
+import { ListPrefs, NO_FILTER, TransactionsService, UNCATEGORISED, filterParams } from './transactions.service';
 
 describe('TransactionsService', () => {
   let http: HttpTestingController;
@@ -43,6 +43,14 @@ describe('TransactionsService', () => {
       expect(query({ transfer: 'confirmed' })).toBe('limit=50&offset=0&transfer=confirmed');
       expect(query({ transfer: 'none' })).toBe('limit=50&offset=0&transfer=none');
       expect(query({ transfer: '' })).toBe('limit=50&offset=0');
+    });
+
+    it('sends the direction and the not-confirmed transfer filter that a report line needs', () => {
+      expect(query({ direction: 'debit', transfer: 'not_confirmed' })).toBe(
+        'limit=50&offset=0&transfer=not_confirmed&direction=debit',
+      );
+      expect(query({ direction: 'credit' })).toBe('limit=50&offset=0&direction=credit');
+      expect(query({ direction: '' })).not.toContain('direction');
     });
 
     it('does not send a flagged filter that is off', () => {
@@ -160,6 +168,79 @@ describe('TransactionsService', () => {
     const req = http.expectOne('/api/transactions/7/similar');
     expect(req.request.method).toBe('GET');
     req.flush(similarRows([txn({ id: 8 })]));
+  });
+
+  it('patches a note, and null clears it', () => {
+    service.setNote(7, 'Test note text').subscribe();
+    const set = http.expectOne('/api/transactions/7');
+    expect(set.request.method).toBe('PATCH');
+    expect(set.request.body).toEqual({ note: 'Test note text' });
+    set.flush(txn({ id: 7, note: 'Test note text' }));
+    service.setNote(7, null).subscribe();
+    const clear = http.expectOne('/api/transactions/7');
+    expect(clear.request.body).toEqual({ note: null });
+    clear.flush(txn({ id: 7 }));
+  });
+
+  it('patches a person, and null clears it, sending nothing else', () => {
+    let got = txn();
+    service.setPerson(7, 3).subscribe((t) => (got = t));
+    const set = http.expectOne('/api/transactions/7');
+    expect(set.request.method).toBe('PATCH');
+    expect(set.request.body).toEqual({ person_id: 3 });
+    set.flush(txn({ id: 7, person_id: 3, person_name: 'Test Person One' }));
+    expect(got.person_name).toBe('Test Person One');
+    service.setPerson(7, null).subscribe();
+    const clear = http.expectOne('/api/transactions/7');
+    expect(clear.request.body).toEqual({ person_id: null });
+    clear.flush(txn({ id: 7 }));
+  });
+
+  it('asks for the similar rows of a person with the for parameter', () => {
+    service.similar(7, 'person').subscribe();
+    const req = http.expectOne('/api/transactions/7/similar?for=person');
+    expect(req.request.method).toBe('GET');
+    req.flush(similarRows([txn({ id: 8 })]));
+  });
+
+  it('applies a person to exactly the confirmed ids, as a person and not a category', () => {
+    let changed = 0;
+    service.applySimilarPerson(7, 3, [8, 9]).subscribe((r) => (changed = r.changed));
+    const req = http.expectOne('/api/transactions/7/similar/apply');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ person_id: 3, transaction_ids: [8, 9] });
+    req.flush({ changed: 2 });
+    expect(changed).toBe(2);
+  });
+
+  describe('pages', () => {
+    it('counts the pages from the total and the page size, at least one', () => {
+      expect(service.pageCount()).toBe(1);
+      service.load(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn()], { total: 120 }));
+      expect(service.pageCount()).toBe(3);
+      expect(service.pageNumber()).toBe(1);
+      service.load(NO_FILTER, 100);
+      http.expectOne('/api/transactions?limit=50&offset=100').flush(page([txn()], { total: 120, offset: 100 }));
+      expect(service.pageNumber()).toBe(3);
+    });
+
+    it('has exactly as many pages as full pages when the total divides evenly', () => {
+      service.load(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn()], { total: 100 }));
+      expect(service.pageCount()).toBe(2);
+    });
+
+    it('has one page for no rows', () => {
+      service.load(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([], { total: 0 }));
+      expect(service.pageCount()).toBe(1);
+    });
+
+    it('keeps the page size the user chose across lists', () => {
+      service.pageSize.set(25);
+      expect(TestBed.inject(ListPrefs).pageSize()).toBe(25);
+    });
   });
 
   it('applies a category to exactly the confirmed ids', () => {

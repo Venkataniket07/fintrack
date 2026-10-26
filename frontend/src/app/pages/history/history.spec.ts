@@ -1,8 +1,10 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AccountCoverage, HistoryItem } from '../../models/history';
+import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
 import { coverage, item, undoResult } from '../../testing/history-fixture';
 import { ImportHistory } from './history';
 
@@ -20,7 +22,10 @@ describe('Import history page', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
+    http.verify();
+  });
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => root().textContent?.replace(/\s+/g, ' ') ?? '';
@@ -28,6 +33,23 @@ describe('Import history page', () => {
     [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
   const dialog = () => root().querySelector('[role="dialog"]');
   const rows = () => [...root().querySelectorAll('table.imports tbody tr')];
+  // A row opens its details in a CDK dialog on the page body; the actions are there.
+  const detail = () => document.querySelector('app-history-detail') as HTMLElement | null;
+  const inDetail = (label: string) => (detail() ? buttonIn(detail()!, label) : undefined);
+
+  function details(row = 0) {
+    rows()[row].querySelector<HTMLButtonElement>('button.open')!.click();
+    tick();
+    fixture.detectChanges();
+  }
+
+  // Opens a row's details and chooses one of its actions; the page then asks, as before.
+  function choose(label: string, row = 0) {
+    details(row);
+    inDetail(label)!.click();
+    tick();
+    fixture.detectChanges();
+  }
 
   function show(items: HistoryItem[], cover: AccountCoverage[] = []) {
     http.expectOne('/api/imports').flush(items);
@@ -73,7 +95,7 @@ describe('Import history page', () => {
     it('has labelled columns and one row per import, in the order given', () => {
       show([item({ id: 2, file_name: 'second.xlsx' }), item({ id: 1, file_name: 'first.xlsx' })]);
       const heads = [...root().querySelectorAll('table.imports thead th')].map((h) => h.textContent?.trim());
-      expect(heads).toEqual(['Statement', 'Period', 'Rows', 'Balance check', 'Imported', 'Actions']);
+      expect(heads).toEqual(['Statement', 'Period', 'Rows', 'Balance check', 'Imported']);
       expect(rows().length).toBe(2);
       expect(rows()[0].textContent).toContain('second.xlsx');
       expect(rows()[1].textContent).toContain('first.xlsx');
@@ -112,35 +134,89 @@ describe('Import history page', () => {
     it('marks an undone import and offers no second undo', () => {
       show([item({ status: 'undone', undone_at: '2026-10-21T09:00:00Z' })]);
       expect(rows()[0].textContent).toContain('Undone 21 Oct 2026');
-      expect(button('Undo')).toBeUndefined();
+      details();
+      expect(flat(detail())).toContain('Undone 21 Oct 2026');
+      expect(inDetail('Undo')).toBeUndefined();
     });
 
     it('offers undo for an active import', () => {
       show([item()]);
-      expect(button('Undo')).toBeDefined();
+      details();
+      expect(inDetail('Undo')).toBeDefined();
+    });
+
+    it('keeps the actions out of the list: a row shows what matters and opens the rest', () => {
+      show([item()]);
+      expect(button('Undo')).toBeUndefined();
+      expect(button('Delete file')).toBeUndefined();
+      expect(root().querySelector('a[download]')).toBeNull();
+      expect(detail()).toBeNull();
+    });
+  });
+
+  describe('the details', () => {
+    it('opens from the file name, or from a click on the row, once', () => {
+      show([item()]);
+      details();
+      expect(document.querySelectorAll('app-history-detail').length).toBe(1);
+      inDetail('Close')!.click();
+      tick();
+      expect(detail()).toBeNull();
+      rows()[0].querySelector<HTMLElement>('td')!.click();
+      tick();
+      expect(document.querySelectorAll('app-history-detail').length).toBe(1);
+    });
+
+    it('is a dialog labelled by the file name, with the facts of the import', () => {
+      show([item({ balance_check: 'fail', balance_breaks: 3, breaks_accepted: true, file_size: 12_345 })]);
+      details();
+      expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-labelledby')).toBe('history-detail-title');
+      const d = flat(detail());
+      expect(d).toContain('test-statement.xlsx');
+      expect(d).toContain('Test Savings · HDFC · xlsx');
+      expect(d).toContain('01 Mar 2026 to 31 Mar 2026');
+      expect(d).toContain('10 new, 2 duplicates');
+      expect(d).toContain('Failed');
+      expect(d).toContain('Imported with breaks (3)');
+      expect(d).toContain('20 Oct 2026');
+      expect(d).toContain('Kept (12.3 kB)');
+    });
+
+    it('gives the focus back to the row’s button when it closes', async () => {
+      show([item()]);
+      const open = rows()[0].querySelector<HTMLButtonElement>('button.open')!;
+      open.focus();
+      details();
+      inDetail('Close')!.click();
+      tick();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(open);
     });
   });
 
   describe('the stored file', () => {
     it('links to the download', () => {
       show([item({ id: 5 })]);
-      const link = rows()[0].querySelector<HTMLAnchorElement>('a[download]');
+      details();
+      const link = detail()!.querySelector<HTMLAnchorElement>('a[download]');
       expect(link?.getAttribute('href')).toBe('/api/imports/5/file');
       expect(link?.textContent).toContain('Download');
-      expect(button('Delete file')).toBeDefined();
+      expect(inDetail('Delete file')).toBeDefined();
     });
 
     it('says an import made before files were kept has none', () => {
       show([item({ file_size: null, file_stored: false })]);
-      expect(rows()[0].querySelector('a[download]')).toBeNull();
-      expect(rows()[0].textContent).toContain('No stored file');
-      expect(button('Delete file')).toBeUndefined();
+      details();
+      expect(detail()!.querySelector('a[download]')).toBeNull();
+      expect(flat(detail())).toContain('No stored file');
+      expect(inDetail('Delete file')).toBeUndefined();
     });
 
     it('says when the user deleted it', () => {
       show([item({ file_stored: false, file_deleted_at: '2026-10-22T10:00:00Z' })]);
-      expect(rows()[0].querySelector('a[download]')).toBeNull();
-      expect(rows()[0].textContent).toContain('File deleted 22 Oct 2026');
+      details();
+      expect(detail()!.querySelector('a[download]')).toBeNull();
+      expect(flat(detail())).toContain('File deleted 22 Oct 2026');
     });
   });
 
@@ -148,24 +224,22 @@ describe('Import history page', () => {
     beforeEach(() => show([item({ id: 4 })]));
 
     it('asks first, says what stays, and sends nothing yet', () => {
-      button('Delete file')!.click();
-      fixture.detectChanges();
+      choose('Delete file');
+      expect(detail()).toBeNull(); // the details closed; the page asks
       expect(dialog()?.textContent).toContain('The statement file is deleted; its rows stay.');
       expect(dialog()?.textContent).toContain('test-statement.xlsx');
       http.expectNone('/api/imports/4/file?confirm=true');
     });
 
     it('cancels without sending', () => {
-      button('Delete file')!.click();
-      fixture.detectChanges();
+      choose('Delete file');
       button('Cancel')!.click();
       fixture.detectChanges();
       expect(dialog()).toBeNull();
     });
 
     it('deletes on confirm, refreshes the list and says what happened', () => {
-      button('Delete file')!.click();
-      fixture.detectChanges();
+      choose('Delete file');
       button('Delete the file')!.click();
       fixture.detectChanges();
       expect(button('Delete the file')!.disabled).toBe(true);
@@ -177,12 +251,12 @@ describe('Import history page', () => {
       expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain(
         'Deleted the stored file of test-statement.xlsx. Its rows stay.',
       );
-      expect(rows()[0].textContent).toContain('File deleted 22 Oct 2026');
+      details();
+      expect(flat(detail())).toContain('File deleted 22 Oct 2026');
     });
 
     it('shows why it failed and keeps the dialog open', () => {
-      button('Delete file')!.click();
-      fixture.detectChanges();
+      choose('Delete file');
       button('Delete the file')!.click();
       refuse(http.expectOne('/api/imports/4/file?confirm=true'), 'file_not_stored', 'The original file of this import is not stored.', 410);
       expect(dialog()?.textContent).toContain('is not stored');
@@ -193,10 +267,7 @@ describe('Import history page', () => {
   describe('undo', () => {
     beforeEach(() => show([item({ id: 4 })]));
 
-    const open = () => {
-      button('Undo')!.click();
-      fixture.detectChanges();
-    };
+    const open = () => choose('Undo');
 
     it('asks first and says what goes and what stays', () => {
       open();
@@ -261,8 +332,7 @@ describe('Import history page', () => {
 
     it('opening Delete file instead replaces the undo dialog', () => {
       open();
-      button('Delete file')!.click();
-      fixture.detectChanges();
+      choose('Delete file');
       expect(root().querySelectorAll('[role="dialog"]').length).toBe(1);
       expect(dialog()?.textContent).toContain('The statement file is deleted');
     });
@@ -275,6 +345,29 @@ describe('Import history page', () => {
       expect(text()).toContain('Test Savings');
       expect(text()).toContain('01 Jan 2026 to 31 Mar 2026');
       expect(text()).toContain('No gaps');
+    });
+
+    it('folds an account to one line, closed while nothing needs a look', () => {
+      show([item()], [coverage({ imports: 2, ranges: [{ period_from: '2026-01-01', period_to: '2026-03-31' }] })]);
+      const fold = root().querySelector('details.fold')!;
+      expect(fold.hasAttribute('open')).toBe(false);
+      expect([...fold.querySelector('summary')!.children].map((c) => c.textContent?.trim()).join(' ')).toBe(
+        'Test Savings 2 statements · covers 01 Jan 2026 to 31 Mar 2026 · no gaps',
+      );
+    });
+
+    it('opens an account that has a gap or a jump, and counts them in its line', () => {
+      show(
+        [item()],
+        [
+          coverage({
+            gaps: [{ period_from: '2026-02-01', period_to: '2026-02-28', days: 28, closing_paise: null, opening_paise: null, balances_match: null }],
+          }),
+        ],
+      );
+      const fold = root().querySelector('details.fold')!;
+      expect(fold.hasAttribute('open')).toBe(true);
+      expect(fold.querySelector('summary')?.textContent).toContain('1 to look at');
     });
 
     it('names a gap and says something is missing when the balances differ', () => {

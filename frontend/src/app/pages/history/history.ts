@@ -9,16 +9,18 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
 import { RouterLink } from '@angular/router';
 import { HistoryService } from '../../history.service';
 import { importFailure } from '../../imports.service';
-import { CoverageGap, HistoryItem, UndoResult } from '../../models/history';
+import { AccountCoverage, CoverageGap, HistoryItem, UndoResult } from '../../models/history';
 import { Badge } from '../../shared/badge';
-import { IsoDatePipe } from '../../shared/date';
+import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
+import { HistoryAction, HistoryDetail, HistoryDetailData } from './history-detail';
 
-interface Dialog {
+interface Ask {
   kind: 'delete' | 'undo';
   item: HistoryItem;
   unlink: boolean; // undo: confirmed transfers use these rows, so the user is asked about unlinking
@@ -37,8 +39,10 @@ const CHECK = { pass: 'Passed', fail: 'Failed', not_run: 'Not run' } as const;
 })
 export class ImportHistory implements OnInit {
   protected readonly svc = inject(HistoryService);
+  private readonly dialogs = inject(Dialog);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly dialog = signal<Dialog | null>(null);
+  protected readonly dialog = signal<Ask | null>(null);
   protected readonly busy = signal(false);
   protected readonly problem = signal('');
   protected readonly notice = signal(''); // announced after an action
@@ -66,6 +70,19 @@ export class ImportHistory implements OnInit {
     return n === 1 ? one : many;
   }
 
+  // One line for a folded account: how many statements, what they cover, and whether anything needs a look.
+  protected coverageLine(c: AccountCoverage): string {
+    const parts = [`${c.imports} ${this.plural(c.imports, 'statement', 'statements')}`];
+    if (c.ranges.length > 0) {
+      const from = c.ranges.map((r) => r.period_from).reduce((a, b) => (a < b ? a : b));
+      const to = c.ranges.map((r) => r.period_to).reduce((a, b) => (a > b ? a : b));
+      parts.push(`covers ${formatIsoDate(from)} to ${formatIsoDate(to)}`);
+    }
+    const look = c.gaps.length + c.jumps.length;
+    parts.push(look === 0 ? 'no gaps' : `${look} to look at`);
+    return parts.join(' · ');
+  }
+
   protected gapNote(g: CoverageGap): string {
     if (g.balances_match === false) {
       return 'The balances differ across it, so something is missing.';
@@ -73,8 +90,25 @@ export class ImportHistory implements OnInit {
     return 'A balance is unknown on one side, so it cannot be checked.';
   }
 
-  protected open(kind: Dialog['kind'], item: HistoryItem) {
-    this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  // One import's details and its actions in a dialog. Undo and Delete file are asked about here on the page,
+  // as before: the dialog only says which the user chose.
+  protected details(item: HistoryItem) {
+    const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${item.id}"]`);
+    const data: HistoryDetailData = { item, fileUrl: this.svc.fileUrl(item.id), check: this.check(item) };
+    const ref = this.dialogs.open<HistoryAction | undefined>(HistoryDetail, {
+      data,
+      panelClass: 'ft-dialog',
+      backdropClass: 'ft-dialog-backdrop',
+      ariaLabelledBy: 'history-detail-title',
+      restoreFocus: opener ?? true,
+    });
+    ref.closed.subscribe((action) => {
+      if (action) this.open(action === 'undo' ? 'undo' : 'delete', item, opener);
+    });
+  }
+
+  protected open(kind: Ask['kind'], item: HistoryItem, from: HTMLElement | null = null) {
+    this.opener = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     this.dialog.set({ kind, item, unlink: false });
     this.problem.set('');
     this.notice.set('');

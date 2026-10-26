@@ -24,6 +24,10 @@ export interface Transaction {
   category_source: CategorySource;
   transfer_link_id: number | null;
   transfer_status: TransferMark | null;
+  note: string | null; // the user's own text, 1 to 500 characters
+  person_id: number | null; // set only when the row's party is a person
+  person_name: string | null;
+  description: string; // the short line for lists: the person, else the counterparty, else the cleaned narration
 }
 
 export interface TransactionPage {
@@ -41,8 +45,12 @@ export interface SimilarRows {
   items: Transaction[];
 }
 
-// Which rows the transfer filter keeps: '' all, none (in no transfer), suggested, or confirmed.
-export type TransferFilter = '' | 'none' | 'suggested' | 'confirmed';
+// Which rows the transfer filter keeps: '' all, none (in no transfer), suggested, confirmed, or not_confirmed
+// (in no confirmed transfer: what the report totals count).
+export type TransferFilter = '' | 'none' | 'suggested' | 'confirmed' | 'not_confirmed';
+
+// '' keeps both sides of the money.
+export type DirectionFilter = '' | Direction;
 
 // The rows a link by hand could pair a row with: the opposite side, the same amount, another account, in no
 // transfer. `items` holds the nearest in date; `count` is how many fit in all.
@@ -58,4 +66,5 @@ export interface TransactionFilter {
   category: string; // '' for all, UNCATEGORISED, or a category key
   flagged: boolean;
   transfer: TransferFilter;
+  direction: DirectionFilter;
 }

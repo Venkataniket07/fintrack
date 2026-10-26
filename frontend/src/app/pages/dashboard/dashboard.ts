@@ -1,16 +1,19 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ReportService } from '../../report.service';
-import { AccountCover, ReportGroup } from '../../models/report';
+import { AccountCover, ExcludedLine, ReportGroup, ReportLine } from '../../models/report';
 import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { formatInr } from '../../shared/inr';
 import { Money } from '../../shared/money';
+import { SectionId, excludedLineFilter, sectionLineFilter } from './line-filter';
+import { LineRows, LineRowsData } from './line-rows';
 import { PROBLEM_TEXT, Period, lastMonth, problemOf, thisMonth, todayIso } from './period';
 import { TotalsChart } from './totals-chart';
 
 interface Section {
-  id: string;
+  id: SectionId;
   title: string;
   note: string;
   group: ReportGroup;
@@ -18,6 +21,8 @@ interface Section {
 
 // The month so far, or any period up to a year: income, money put into investments and expense as a chart,
 // its table and a sentence, then what the totals leave out, what is pending, and the category breakdown.
+// A line of the breakdown, or of what is left out, opens the rows behind it; a change made there reloads the
+// totals when the dialog closes.
 @Component({
   selector: 'app-dashboard',
   imports: [EmptyState, IsoDatePipe, Money, RouterLink, TotalsChart],
@@ -27,6 +32,7 @@ interface Section {
 })
 export class Dashboard implements OnInit {
   protected readonly svc = inject(ReportService);
+  private readonly dialog = inject(Dialog);
 
   protected readonly from = signal('');
   protected readonly to = signal('');
@@ -93,12 +99,71 @@ export class Dashboard implements OnInit {
   }
 
   // A range the API would refuse is not sent: the picker says why instead.
-  private apply() {
-    if (this.problem() === '') this.svc.load(this.from(), this.to());
+  private apply(quiet = false) {
+    if (this.problem() === '') this.svc.load(this.from(), this.to(), quiet);
   }
 
   protected retry() {
     this.apply();
+  }
+
+  // The rows behind one line of a total, in a dialog. Their count equals the line's count.
+  protected openLine(sec: Section, l: ReportLine, e: Event) {
+    const s = this.svc.summary();
+    if (!s) return;
+    this.openRows(
+      {
+        title: l.label,
+        figures: `${this.rows(l.count)} · ${formatInr(l.amount_paise)}`,
+        note: sec.id === 'redeemed' ? 'Not income' : undefined,
+        filter: sectionLineFilter(sec.id, l, s.date_from, s.date_to),
+      },
+      s.date_from,
+      s.date_to,
+      e,
+    );
+  }
+
+  protected openExcludedLine(l: ExcludedLine, e: Event) {
+    const s = this.svc.summary();
+    if (!s) return;
+    this.openRows(
+      {
+        title: l.label,
+        figures: `${this.rows(l.count)} · money out ${formatInr(l.debit_paise)} · money in ${formatInr(l.credit_paise)}`,
+        filter: excludedLineFilter(l, s.date_from, s.date_to),
+      },
+      s.date_from,
+      s.date_to,
+      e,
+    );
+  }
+
+  private openRows(data: Pick<LineRowsData, 'title' | 'figures' | 'note' | 'filter'>, from: string, to: string, e: Event) {
+    let changed = false;
+    const ref = this.dialog.open(LineRows, {
+      data: {
+        ...data,
+        period: `${formatIsoDate(from)} to ${formatIsoDate(to)}`,
+        changed: () => (changed = true),
+      } satisfies LineRowsData,
+      panelClass: 'ft-dialog',
+      backdropClass: 'ft-dialog-backdrop',
+      ariaLabelledBy: 'line-rows-title',
+      restoreFocus: e.currentTarget instanceof HTMLElement ? e.currentTarget : true,
+    });
+    // A category, person or link change can move the totals: read them again, in place.
+    ref.closed.subscribe(() => {
+      if (changed) this.apply(true);
+    });
+  }
+
+  protected rows(n: number): string {
+    return `${n} ${this.plural(n, 'row', 'rows')}`;
+  }
+
+  protected lineLabel(l: { label: string; count: number }): string {
+    return `Show the ${this.rows(l.count)} of ${l.label}`;
   }
 
   // "28.6%" of a group, from integer paise; "—" when the group is empty.
@@ -109,6 +174,13 @@ export class Dashboard implements OnInit {
   protected plural(n: number, one: string, many: string): string {
     return n === 1 ? one : many;
   }
+
+  // What the folded "left out" section holds, in one line: the counts and amounts stay on screen.
+  protected readonly leftOutSummary = computed(() => {
+    const e = this.svc.summary()?.excluded;
+    if (!e) return '';
+    return `${this.rows(e.count)} left out · money out ${formatInr(e.debit_paise)} · money in ${formatInr(e.credit_paise)}`;
+  });
 
   // Notes on the dates no statement covers. The days after the last statement are normal only for a period
   // still running that the statements reach into; a hole earlier on, a finished period cut short, statements
@@ -131,5 +203,14 @@ export class Dashboard implements OnInit {
         return { account: c.account_name, text: `No statement covers ${range}.`, trailing: false };
       }),
     );
+  });
+
+  // Real gaps need a look; notes about the days after the last statement are normal while a period runs.
+  protected readonly gapCount = computed(() => this.notes().filter((n) => !n.trailing).length);
+  protected readonly coverageSummary = computed(() => {
+    const n = this.gapCount();
+    return n > 0
+      ? `${n} ${n === 1 ? 'gap' : 'gaps'} to look at: totals for those dates may be low`
+      : 'Statements end before the period does, which is normal while it is still running';
   });
 }

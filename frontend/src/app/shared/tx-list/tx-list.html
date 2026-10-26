@@ -1,0 +1,137 @@
+@if (confirmedCount() || suggestedCount()) {
+<p class="transfer-note">
+  @if (confirmedCount()) {
+  <span>{{ transferNote('confirmed') }}</span>
+  }
+  @if (suggestedCount()) {
+  <span>{{ transferNote('suggested') }}</span>
+  }
+  <a routerLink="/transfers" [queryParams]="{ status: noteStatus() }">Review transfers</a>
+</p>
+}
+
+@switch (svc.state()) {
+@case ('loading') {
+<div class="state" role="status">
+  <p>Loading the transactions…</p>
+  <div class="skeleton" aria-hidden="true"></div>
+  <div class="skeleton" aria-hidden="true"></div>
+</div>
+}
+@case ('error') {
+<div class="state" role="alert">
+  <p>
+    {{
+    svc.problem() ||
+    'Could not load the transactions. Check that the local API is running, then try again.'
+    }}
+  </p>
+  <button type="button" (click)="reload()">Retry</button>
+</div>
+}
+@default {
+@if (svc.total() === 0) {
+@if (locked()) {
+<app-empty-state icon="transactions" heading="No rows to show"
+  message="Nothing matches this line any more. Close this window to reload the totals." />
+} @else if (active()) {
+<app-empty-state icon="transactions" heading="No rows match these filters"
+  message="Change or clear the filters above to see more rows." />
+} @else {
+<app-empty-state icon="upload" heading="No transactions yet" message="Import a statement and its rows appear here."
+  actionLabel="Import a statement" actionLink="/imports" />
+}
+} @else {
+<div class="table-scroll" role="region" aria-label="Transactions" tabindex="0">
+  <table class="rows" role="table">
+    <caption class="sr-only">
+      Transactions, newest first. Choose a row’s description to open its details.
+    </caption>
+    <thead role="rowgroup">
+      <tr role="row">
+        <th scope="col" role="columnheader">Date</th>
+        <th scope="col" role="columnheader">Description</th>
+        <th scope="col" role="columnheader">Category</th>
+        <th scope="col" role="columnheader" class="num">Amount</th>
+      </tr>
+    </thead>
+    <tbody role="rowgroup">
+      @for (t of svc.items(); track t.id) {
+      <tr role="row" [attr.data-flagged]="t.flags.length ? '' : null" (click)="open(t)">
+        <td role="cell" class="date">{{ t.txn_date | isoDate }}</td>
+        <td role="cell" class="desc">
+          <span class="line">
+            <button type="button" class="open" [attr.data-open]="t.id" (click)="$event.stopPropagation(); open(t)">
+              {{ t.description || t.narration }}
+            </button>
+            @if (t.flags.length) {
+            <span class="mark flagged" [attr.title]="flagTitle(t.flags)">
+              <app-icon name="flag" /><span class="sr-only">Flagged: {{ flagTitle(t.flags) }}</span>
+            </span>
+            }
+            @if (t.transfer_status; as mark) {
+            <span class="mark" [attr.title]="markText(mark)">
+              <app-icon name="transfers" /><span class="sr-only">{{ markText(mark) }}</span>
+            </span>
+            }
+            @if (t.note) {
+            <span class="mark" title="Has a note">
+              <app-icon name="note" /><span class="sr-only">Has a note</span>
+            </span>
+            }
+            @if (showAccount()) {
+            <span class="sub acct">{{ accountName(t.account_id) }}</span>
+            }
+          </span>
+        </td>
+        <td role="cell" class="category">
+          @if (t.category_key; as key) {
+          <app-badge>{{ cats.label(key) }}</app-badge>
+          } @else {
+          <span class="sub">Uncategorised</span>
+          }
+          @if (t.category_source === 'manual') {
+          <span class="mark" title="Set by you"><app-icon name="lock" /><span class="sr-only">Set by you</span></span>
+          }
+        </td>
+        <td role="cell" class="num">
+          <app-money [paise]="signed(t)" [signed]="true" [tone]="t.direction === 'debit' ? 'expense' : 'income'" />
+          &ngsp;<span class="dc">{{ t.direction === 'debit' ? 'Dr' : 'Cr' }}</span>
+        </td>
+      </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<nav class="pager" aria-label="Pages">
+  <p aria-live="polite">Showing {{ first() }}–{{ last() }} of {{ svc.total() }}</p>
+  <div class="size">
+    <label for="tx-size">Rows per page</label>
+    <select id="tx-size" (change)="pickSize($event)">
+      @for (n of pageSizes; track n) {
+      <option [value]="n" [selected]="svc.pageSize() === n">{{ n }}</option>
+      }
+    </select>
+  </div>
+  <div class="moves">
+    <button type="button" class="small" [disabled]="svc.pageNumber() === 1" (click)="toFirst()">First</button>
+    <button type="button" class="small" [disabled]="svc.pageNumber() === 1" (click)="previous()">Previous</button>
+    <form class="jump" (submit)="$event.preventDefault(); jump(pageInput)">
+      <label for="tx-page">Page</label>
+      <input #pageInput id="tx-page" type="text" inputmode="numeric" autocomplete="off" [value]="svc.pageNumber()"
+        [attr.aria-describedby]="pageProblem() ? 'tx-page-problem' : null" [attr.aria-invalid]="pageProblem() ? 'true' : null"
+        />
+      <span>of {{ svc.pageCount() }}</span>
+      <button type="submit" class="small">Go</button>
+    </form>
+    <button type="button" class="small" [disabled]="!hasNext()" (click)="next()">Next</button>
+    <button type="button" class="small" [disabled]="!hasNext()" (click)="toLast()">Last</button>
+  </div>
+  @if (pageProblem()) {
+  <p id="tx-page-problem" class="error" role="alert">{{ pageProblem() }}</p>
+  }
+</nav>
+}
+}
+}

@@ -91,14 +91,15 @@
         <th scope="col" class="num">Rows</th>
         <th scope="col">Balance check</th>
         <th scope="col">Imported</th>
-        <th scope="col">Actions</th>
       </tr>
     </thead>
     <tbody>
       @for (i of svc.items(); track i.id) {
-      <tr [class.undone]="i.status === 'undone'">
+      <tr [class.undone]="i.status === 'undone'" (click)="details(i)">
         <th scope="row">
-          <span class="name">{{ i.file_name }}</span>
+          <button type="button" class="open" [attr.data-open]="i.id" (click)="$event.stopPropagation(); details(i)">
+            {{ i.file_name }}
+          </button>
           <span class="sub">{{ i.account_name }} · {{ i.bank }} · {{ i.file_type }}</span>
           @if (i.status === 'undone' && i.undone_at) {
           <app-badge>Undone {{ day(i.undone_at) | isoDate }}</app-badge>
@@ -122,27 +123,6 @@
           }
         </td>
         <td>{{ day(i.created_at) | isoDate }}</td>
-        <td>
-          <div class="row-actions">
-            @if (i.file_stored) {
-            <a class="button" [href]="svc.fileUrl(i.id)" [attr.aria-label]="'Download ' + i.file_name"
-              download>Download</a>
-            <button type="button" [attr.aria-label]="'Delete the stored file of ' + i.file_name"
-              (click)="open('delete', i)">
-              Delete file
-            </button>
-            } @else if (i.file_deleted_at) {
-            <span class="sub">File deleted {{ day(i.file_deleted_at) | isoDate }}</span>
-            } @else {
-            <span class="sub">No stored file</span>
-            }
-            @if (i.status === 'active') {
-            <button type="button" [attr.aria-label]="'Undo the import of ' + i.file_name" (click)="open('undo', i)">
-              Undo
-            </button>
-            }
-          </div>
-        </td>
       </tr>
       }
     </tbody>
@@ -157,10 +137,11 @@
   </p>
   @for (c of svc.coverage(); track c.account_id) {
   <div class="account">
-    <h3>
-      {{ c.account_name }}
-      <span class="sub">{{ c.imports }} {{ plural(c.imports, 'statement', 'statements') }}</span>
-    </h3>
+    <details class="fold" [attr.open]="c.gaps.length + c.jumps.length > 0 ? '' : null">
+    <summary>
+      <h3>{{ c.account_name }}</h3>
+      <span class="sum">{{ coverageLine(c) }}</span>
+    </summary>
     <ul>
       @for (r of c.ranges; track r.period_from) {
       <li>Covered: {{ r.period_from | isoDate }} to {{ r.period_to | isoDate }}</li>
@@ -190,6 +171,7 @@
       closing balance does not match the opening balance.
     </p>
     }
+    </details>
   </div>
   }
 </section>

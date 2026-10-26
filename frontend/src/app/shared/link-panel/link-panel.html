@@ -1,0 +1,97 @@
+<section class="panel" aria-label="Link to my account">
+  <h3>Link the {{ row().txn_date | isoDate }} row to one of your accounts</h3>
+  <fieldset class="mode">
+    <legend>Link it to</legend>
+    <label>
+      <input type="radio" name="link-mode" value="account" [checked]="mode() === 'account'" [disabled]="busy()"
+        (change)="setMode('account')" />
+      An account of mine
+    </label>
+    <label>
+      <input type="radio" name="link-mode" value="row" [checked]="mode() === 'row'" [disabled]="busy()"
+        (change)="setMode('row')" />
+      The matching row in another account
+    </label>
+  </fieldset>
+  @if (mode() === 'account') {
+  <p>
+    Use this for an account of yours that has no statement here, such as a deposit or cash. It marks
+    this {{ row().direction }} as money moved {{ row().direction === 'debit' ? 'to' : 'from' }} that
+    account, and leaves it out of spending and income totals. If the other account has the matching
+    row, link the two rows instead. Nothing is linked until you choose Link.
+  </p>
+  <div class="field">
+    <label for="link-account">Your account</label>
+    <select #picker id="link-account" [disabled]="busy()" (change)="pickAccount($event)">
+      <option value="" [selected]="choice() === ''">Choose an account</option>
+      @for (a of targets(); track a.id) {
+      <option [value]="a.id" [selected]="choice() === '' + a.id">{{ a.name }}</option>
+      }
+    </select>
+  </div>
+  @if (adding()) {
+  <app-account-form [parents]="accounts.accounts()" [busy]="creating()" [error]="createProblem()"
+    (submitted)="createAccount($event)" (cancelled)="adding.set(false)" />
+  } @else {
+  <div>
+    <button type="button" class="small" (click)="adding.set(true)">Add an account</button>
+  </div>
+  }
+  } @else {
+  <p>
+    Pick the row in your other account that is the other half of this one. Only rows with the same
+    amount on the other side, in no transfer, are listed, nearest date first. Both rows are left out
+    of spending and income totals. Nothing is linked until you choose Link.
+  </p>
+  @switch (candState()) {
+  @case ('loading') {
+  <p role="status">Looking for the rows that fit…</p>
+  }
+  @case ('error') {
+  <p class="error" role="alert">
+    Could not load the rows that fit. Check that the local API is running, then try again.
+  </p>
+  <div><button type="button" class="small" (click)="loadCandidates()">Retry</button></div>
+  }
+  @default {
+  @if (candidates().items.length === 0) {
+  <p>
+    No row in another account has the same amount on the other side and is free of a transfer.
+    If the other account has no statement here, link to the account instead.
+  </p>
+  } @else {
+  @if (candidates().count > candidates().items.length) {
+  <p class="sub">Showing the {{ candidates().items.length }} nearest in date of {{ candidates().count }}.</p>
+  }
+  <ul class="candidates" aria-label="Rows that fit">
+    @for (c of candidates().items; track c.id) {
+    <li>
+      <label>
+        <input type="radio" name="link-row" [value]="c.id" [checked]="pickedRow() === c.id" [disabled]="busy()"
+          (change)="pickedRow.set(c.id)" />
+        <span class="when">
+          <span class="name">{{ c.txn_date | isoDate }}</span>
+          <span class="sub">{{ accountName(c.account_id) }}</span>
+        </span>
+        <span class="what">{{ c.narration }}</span>
+        <span class="amt">
+          <app-money [paise]="c.direction === 'debit' ? -c.amount_paise : c.amount_paise" [signed]="true"
+            [tone]="c.direction === 'debit' ? 'expense' : 'income'" />
+          {{ c.direction === 'debit' ? 'Dr' : 'Cr' }}
+        </span>
+      </label>
+    </li>
+    }
+  </ul>
+  }
+  }
+  }
+  }
+  @if (problem()) {
+  <p class="error" role="alert">{{ problem() }}</p>
+  }
+  <div class="actions">
+    <button type="button" class="primary" [disabled]="busy() || !canLink()" (click)="link()">Link</button>
+    <button type="button" (click)="closed.emit()">Cancel</button>
+  </div>
+</section>

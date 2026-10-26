@@ -19,21 +19,6 @@ label {
   font-weight: 500;
 }
 
-input,
-select {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 8px;
-  background: var(--ft-ground);
-  color: var(--ft-text);
-  font: inherit;
-
-  &[aria-invalid='true'] {
-    border-color: var(--ft-expense);
-  }
-}
-
 .hint {
   margin: 0;
   color: var(--ft-text-2);
@@ -66,40 +51,7 @@ select {
   }
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-button {
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ft-text);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-
-  &:hover:not(:disabled) {
-    background: var(--ft-raised);
-  }
-
-  &.primary {
-    border-color: var(--ft-accent);
-    background: var(--ft-accent);
-    color: var(--ft-on-accent);
-
-    &:hover:not(:disabled) {
-      background: var(--ft-accent);
-      filter: brightness(1.08);
-    }
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
+input[aria-invalid='true'],
+select[aria-invalid='true'] {
+  border-color: var(--ft-expense);
 }

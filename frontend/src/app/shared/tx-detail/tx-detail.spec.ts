@@ -1,0 +1,846 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { AccountsService } from '../../accounts.service';
+import { CategoriesService } from '../../categories.service';
+import { Person } from '../../models/person';
+import { PeopleService } from '../../people.service';
+import { Transaction } from '../../models/transaction';
+import { account } from '../../testing/account-fixture';
+import { buttonIn, choose, flat, tick, type } from '../../testing/dialog-helpers';
+import { category, person, similarRows, txn } from '../../testing/transaction-fixture';
+import { link } from '../../testing/transfer-fixture';
+import { TransactionsService } from '../../transactions.service';
+import { TxDetail } from './tx-detail';
+
+const CATS = [category(), category({ key: 'refund', label: 'Refund', kind: 'income' })];
+const PEOPLE = [person({ id: 1, name: 'Test Person One' }), person({ id: 2, name: 'Test Person Two' })];
+
+describe('TxDetail', () => {
+  let http: HttpTestingController;
+  let svc: TransactionsService;
+  let changed: ReturnType<typeof vi.fn>;
+  let reload: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([{ path: 'transfers', children: [] }]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+    svc = TestBed.inject(TransactionsService);
+    changed = vi.fn();
+    reload = vi.fn();
+  });
+
+  afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
+    http.verify();
+  });
+
+  const d = () => document.querySelector('app-tx-detail') as HTMLElement;
+  const button = (label: string) => buttonIn(d(), label);
+  // The value beside a label in the bank's own columns.
+  const fact = (label: string) =>
+    flat([...d().querySelectorAll('dt')].find((t) => t.textContent?.trim() === label)?.nextElementSibling);
+  const text = () => flat(d());
+  const notice = () => flat(d().querySelector('.notice'));
+  const alert = () => flat(d().querySelector('[role="alert"]'));
+  const panel = () => d().querySelector('app-similar-panel');
+  const changeCategory = () => d().querySelector<HTMLButtonElement>('[data-change-category]')!;
+  const changePerson = () => d().querySelector<HTMLButtonElement>('[data-change-person]')!;
+  const categoryList = () => d().querySelector<HTMLSelectElement>('select[aria-label^="Category for"]');
+  const personList = () => d().querySelector<HTMLSelectElement>('#d-person-pick');
+  const noteBox = () => d().querySelector<HTMLTextAreaElement>('#d-note-text')!;
+  const checks = () => [...(panel()?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])];
+  const applyButton = () => panel()!.querySelector<HTMLButtonElement>('button.apply')!;
+
+  // Opens the dialog for a row the list holds; the dialog asks for the people on start.
+  function open(row: Transaction = txn(), people: Person[] = PEOPLE) {
+    svc.items.set([row]);
+    TestBed.inject(AccountsService).accounts.set([account(), account({ id: 2, name: 'Test Current' })]);
+    TestBed.inject(CategoriesService).categories.set(CATS);
+    TestBed.inject(Dialog).open(TxDetail, {
+      data: { row, changed, reload },
+      injector: TestBed.inject(Injector),
+      ariaLabelledBy: 'tx-detail-title',
+    });
+    http.expectOne('/api/people').flush({ items: people });
+    tick();
+  }
+
+  describe('what it shows', () => {
+    it('names the row, with its date, account and signed amount', () => {
+      open(txn({ description: 'Test Shop Two', txn_date: '2026-03-05', amount_paise: 12_345 }));
+      expect(d().querySelector('h2')?.textContent).toContain('Test Shop Two');
+      expect(text()).toContain('05 Mar 2026 · Test Savings');
+      expect(flat(d().querySelector('.amount'))).toBe('−₹123.45 Dr');
+    });
+
+    it('shows a credit as plus with Cr, in Indian grouping', () => {
+      open(txn({ direction: 'credit', amount_paise: 33_535_000 }));
+      expect(flat(d().querySelector('.amount'))).toBe('+₹3,35,350.00 Cr');
+    });
+
+    it('falls back to the narration when the description is empty', () => {
+      open(txn({ description: '', narration: 'TEST NARRATION ONLY' }));
+      expect(d().querySelector('h2')?.textContent).toContain('TEST NARRATION ONLY');
+    });
+
+    it('is a dialog labelled by its heading', () => {
+      open();
+      const box = document.querySelector('[role="dialog"]')!;
+      expect(box.getAttribute('aria-labelledby')).toBe('tx-detail-title');
+      expect(document.getElementById('tx-detail-title')?.tagName).toBe('H2');
+    });
+
+    it('shows the bank’s own columns: narration, reference, channel and balance', () => {
+      open(txn({ ref_no: 'TESTREF1', channel: 'UPI', balance_paise: 123_456_789 }));
+      expect(text()).toContain('UPI-TEST SHOP TWO-TESTSHOP@YBL');
+      expect(text()).toContain('TESTREF1');
+      expect(text()).toContain('UPI');
+      expect(text()).toContain('₹12,34,567.89');
+    });
+
+    it('shows a dash for what the statement did not print', () => {
+      open(txn({ ref_no: null, channel: null, balance_paise: null }));
+      expect(fact('Reference')).toBe('—');
+      expect(fact('Channel')).toBe('—');
+      expect(fact('Balance after')).toBe('—');
+    });
+
+    it('copies the full narration', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      open(txn({ narration: 'UPI-TEST NARRATION' }));
+      d().querySelector<HTMLButtonElement>('button[aria-label^="Copy narration"]')!.click();
+      tick();
+      expect(writeText).toHaveBeenCalledWith('UPI-TEST NARRATION');
+      expect(notice()).toBe('Narration copied.');
+    });
+
+    it('says each flag in words', () => {
+      open(txn({ flags: ['balance-break', 'long-narration', 'header-text'] }));
+      expect(text()).toContain('Balance break: the balance does not follow from the row before');
+      expect(text()).toContain('Long narration');
+      expect(text()).toContain('Header text');
+    });
+
+    it('says nothing about flags on a clean row', () => {
+      open();
+      expect(d().querySelector('.flag')).toBeNull();
+    });
+
+    it('closes with the Close button', () => {
+      open();
+      button('Close')!.click();
+      tick();
+      expect(document.querySelector('app-tx-detail')).toBeNull();
+    });
+  });
+
+  describe('category', () => {
+    it('names a rule category by its label, without a lock', () => {
+      open(txn({ category_key: 'food', category_source: 'rule' }));
+      const block = flat(d().querySelector('[aria-labelledby="d-category"]'));
+      expect(block).toContain('Food & Dining');
+      expect(block).not.toContain('Set by you');
+    });
+
+    it('says a row has no category yet', () => {
+      open();
+      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Uncategorised');
+    });
+
+    it('shows a lock and says so in words on a manual choice', () => {
+      open(txn({ category_key: 'food', category_source: 'manual' }));
+      const block = d().querySelector('[aria-labelledby="d-category"]')!;
+      expect(flat(block)).toContain('Set by you');
+      expect(block.querySelector('app-icon')).not.toBeNull();
+    });
+
+    it('opens a category list only when asked, and sends nothing', () => {
+      open();
+      expect(categoryList()).toBeNull();
+      changeCategory().click();
+      tick();
+      expect(changeCategory().getAttribute('aria-expanded')).toBe('true');
+      const options = [...categoryList()!.querySelectorAll('option')].map((o) => o.textContent?.trim());
+      expect(options).toEqual(['Choose a category', 'Food & Dining', 'Refund']);
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    it('closes the list on Escape without sending anything, and leaves the dialog open', () => {
+      open();
+      changeCategory().click();
+      tick();
+      categoryList()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(categoryList()).toBeNull();
+      expect(document.querySelector('app-tx-detail')).not.toBeNull();
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    function save(key: string) {
+      changeCategory().click();
+      tick();
+      choose(categoryList()!, key);
+    }
+
+    function saved(key: string, similar = similarRows([])) {
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: key, category_source: 'manual' }));
+      http.expectOne('/api/transactions/1/similar').flush(similar);
+      tick();
+    }
+
+    const others = [
+      txn({ id: 10, txn_date: '2026-02-01', narration: 'UPI-TEST SHOP TWO-TESTSHOP@YBL-1-A', category_key: 'refund', category_source: 'rule' }),
+      txn({ id: 11, txn_date: '2026-01-15', narration: 'UPI-TESTSHOP PRIVATE-TESTSHOP@YBL-2-B', account_id: 2 }),
+    ];
+
+    it('saves the choice for that row only, marks it manual with a lock, and says so', () => {
+      open();
+      save('food');
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ category_key: 'food' });
+      patch.flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
+      http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
+      tick();
+      const block = flat(d().querySelector('[aria-labelledby="d-category"]'));
+      expect(block).toContain('Food & Dining');
+      expect(block).toContain('Set by you');
+      expect(categoryList()).toBeNull();
+      expect(notice()).toContain('Set Food & Dining on the row of 05 Mar 2026.');
+    });
+
+    it('puts the saved row in the list and tells the list something changed', () => {
+      open();
+      save('food');
+      saved('food');
+      expect(svc.items()[0].category_key).toBe('food');
+      expect(changed).toHaveBeenCalled();
+    });
+
+    it('shows why a save failed and keeps the list open to try again', () => {
+      open();
+      save('food');
+      http
+        .expectOne('/api/transactions/1')
+        .flush(
+          { detail: { code: 'unknown_category', message: "'food' is not a category in categories.yaml." } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      tick();
+      expect(alert()).toContain('is not a category');
+      expect(categoryList()).not.toBeNull();
+      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Uncategorised');
+      http.expectNone('/api/transactions/1/similar');
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('does not offer anything when no row looks like it', () => {
+      open();
+      save('food');
+      saved('food', similarRows([], { count: 0 }));
+      expect(panel()).toBeNull();
+    });
+
+    it('still says the row was saved when the similar rows could not be looked up', () => {
+      open();
+      save('food');
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
+      http.expectOne('/api/transactions/1/similar').flush('down', { status: 500, statusText: 'Server Error' });
+      tick();
+      expect(notice()).toContain('Set Food & Dining on the row of 05 Mar 2026.');
+      expect(notice()).toContain('Could not look for similar rows');
+      expect(panel()).toBeNull();
+    });
+
+    describe('similar rows', () => {
+      beforeEach(() => {
+        open();
+        save('food');
+        saved('food', similarRows(others));
+      });
+
+      it('asks, and lists every row before anything is sent', () => {
+        expect(panel()?.textContent).toContain('Also apply Food & Dining to 2 similar rows?');
+        expect(flat(panel())).toContain('the same VPA testshop@ybl');
+        const items = [...panel()!.querySelectorAll('li')].map((li) => flat(li));
+        expect(items.length).toBe(2);
+        expect(items[0]).toContain('01 Feb 2026');
+        expect(items[0]).toContain('UPI-TEST SHOP TWO-TESTSHOP@YBL-1-A');
+        expect(items[0]).toContain('₹123.45');
+        expect(items[0]).toContain('Refund');
+        expect(items[1]).toContain('Uncategorised');
+        expect(items[1]).toContain('Test Current');
+        expect(checks().every((c) => c.checked)).toBe(true);
+        http.expectNone((r) => r.url.endsWith('/similar/apply'));
+      });
+
+      it('sends exactly the confirmed rows and nothing else, then reloads the list quietly', () => {
+        applyButton().click();
+        const req = http.expectOne('/api/transactions/1/similar/apply');
+        expect(req.request.body).toEqual({ category_key: 'food', transaction_ids: [10, 11] });
+        req.flush({ changed: 2 });
+        tick();
+        expect(panel()).toBeNull();
+        expect(notice()).toContain('Set Food & Dining on 2 more rows.');
+        expect(reload).toHaveBeenCalled();
+      });
+
+      it('leaves out a row the user unticks, and the button counts what is ticked', () => {
+        checks()[0].click();
+        tick();
+        expect(applyButton().textContent).toContain('Apply to 1 row');
+        applyButton().click();
+        const req = http.expectOne('/api/transactions/1/similar/apply');
+        expect(req.request.body).toEqual({ category_key: 'food', transaction_ids: [11] });
+        req.flush({ changed: 1 });
+        tick();
+        expect(notice()).toContain('Set Food & Dining on 1 more row.');
+      });
+
+      it('cannot apply with nothing ticked', () => {
+        checks().forEach((c) => c.click());
+        tick();
+        expect(applyButton().disabled).toBe(true);
+      });
+
+      it('applies to none when the user says only this row, and the row itself stays saved', () => {
+        buttonIn(panel()!, 'No, only this row')!.click();
+        tick();
+        expect(panel()).toBeNull();
+        http.expectNone((r) => r.url.endsWith('/similar/apply'));
+        expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Food & Dining');
+      });
+
+      it('shows the API’s reason, and the list again, when the rows changed meanwhile', () => {
+        applyButton().click();
+        http
+          .expectOne('/api/transactions/1/similar/apply')
+          .flush(
+            { detail: { code: 'rows_changed', message: 'The similar rows changed since you looked. Check the list again.' } },
+            { status: 409, statusText: 'Conflict' },
+          );
+        http.expectOne('/api/transactions/1/similar').flush(similarRows([others[1]]));
+        tick();
+        expect(panel()?.textContent).toContain('The similar rows changed since you looked');
+        expect(panel()?.textContent).toContain('Also apply Food & Dining to 1 similar row?');
+        expect(checks().length).toBe(1);
+        expect(reload).not.toHaveBeenCalled();
+      });
+
+      it('shows a plain reason for any other failure and keeps the list', () => {
+        applyButton().click();
+        http.expectOne('/api/transactions/1/similar/apply').flush('down', { status: 500, statusText: 'Server Error' });
+        tick();
+        expect(flat(panel()?.querySelector('[role="alert"]'))).toContain('did not work');
+        expect(checks().length).toBe(2);
+      });
+
+      it('does not send twice while a request is out', () => {
+        const apply = applyButton();
+        apply.click();
+        tick();
+        expect(apply.disabled).toBe(true);
+        apply.click();
+        http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 2 });
+      });
+
+      it('says when no similar rows are left after the rows changed', () => {
+        applyButton().click();
+        http
+          .expectOne('/api/transactions/1/similar/apply')
+          .flush({ detail: { code: 'rows_changed', message: 'Changed.' } }, { status: 409, statusText: 'Conflict' });
+        http.expectOne('/api/transactions/1/similar').flush(similarRows([], { count: 0 }));
+        tick();
+        expect(panel()).toBeNull();
+        expect(notice()).toContain('No similar rows are left to change.');
+      });
+    });
+  });
+
+  describe('person', () => {
+    const personBlock = () => flat(d().querySelector('[aria-labelledby="d-person"]'));
+
+    it('says a person is not a category and changes no total', () => {
+      open();
+      expect(personBlock()).toContain('It does not change any total.');
+    });
+
+    it('says when a row has no person, and offers to set one', () => {
+      open();
+      expect(personBlock()).toContain('No person');
+      expect(changePerson().textContent?.trim()).toBe('Set person');
+      expect(button('Clear person')).toBeUndefined();
+    });
+
+    it('names the person a row has, and offers to change or clear it', () => {
+      open(txn({ person_id: 1, person_name: 'Test Person One' }));
+      expect(personBlock()).toContain('Test Person One');
+      expect(changePerson().textContent?.trim()).toBe('Change');
+      expect(button('Clear person')).toBeDefined();
+    });
+
+    it('lists the people by name when asked, and sends nothing', () => {
+      open();
+      changePerson().click();
+      tick();
+      const options = [...personList()!.querySelectorAll('option')].map((o) => o.textContent?.trim());
+      expect(options).toEqual(['Choose a person', 'Test Person One', 'Test Person Two']);
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    it('shows a plain error with a retry when the people cannot be loaded', () => {
+      svc.items.set([txn()]);
+      TestBed.inject(Dialog).open(TxDetail, {
+        data: { row: txn(), changed, reload },
+        injector: TestBed.inject(Injector),
+      });
+      http.expectOne('/api/people').flush('down', { status: 500, statusText: 'Server Error' });
+      tick();
+      changePerson().click();
+      tick();
+      expect(alert()).toContain('Could not load the people');
+      button('Retry')!.click();
+      http.expectOne('/api/people').flush({ items: PEOPLE });
+      tick();
+      expect(personList()).not.toBeNull();
+    });
+
+    it('closes the list on Escape without sending anything, and leaves the dialog open', () => {
+      open();
+      changePerson().click();
+      tick();
+      personList()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      tick();
+      expect(personList()).toBeNull();
+      expect(document.querySelector('app-tx-detail')).not.toBeNull();
+    });
+
+    function pick(id: string) {
+      changePerson().click();
+      tick();
+      choose(personList()!, id);
+    }
+
+    const rowWith = (id: number, name: string) => txn({ id: 1, person_id: id, person_name: name });
+
+    it('saves the chosen person for that row only and says so, without touching the category', () => {
+      open(txn({ category_key: 'food', category_source: 'rule' }));
+      pick('2');
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ person_id: 2 });
+      patch.flush({ ...rowWith(2, 'Test Person Two'), category_key: 'food', category_source: 'rule' });
+      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      tick();
+      expect(personBlock()).toContain('Test Person Two');
+      expect(notice()).toContain('Set Test Person Two on the row of 05 Mar 2026.');
+      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).not.toContain('Set by you');
+      expect(svc.items()[0].person_name).toBe('Test Person Two');
+      expect(changed).toHaveBeenCalled();
+    });
+
+    it('shows why a save failed and keeps the list open', () => {
+      open();
+      pick('2');
+      http
+        .expectOne('/api/transactions/1')
+        .flush(
+          { detail: { code: 'unknown_person', message: 'That person does not exist.' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      tick();
+      expect(alert()).toContain('That person does not exist.');
+      expect(personList()).not.toBeNull();
+      http.expectNone('/api/transactions/1/similar?for=person');
+    });
+
+    it('clears the person, which is its own request and offers nothing', () => {
+      open(rowWith(1, 'Test Person One'));
+      button('Clear person')!.click();
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.body).toEqual({ person_id: null });
+      patch.flush(txn({ id: 1 }));
+      tick();
+      expect(personBlock()).toContain('No person');
+      expect(notice()).toContain('Cleared the person on the row of 05 Mar 2026.');
+      expect(panel()).toBeNull();
+    });
+
+    it('adds a person by name, then gives the row that person', () => {
+      open();
+      changePerson().click();
+      tick();
+      type(d().querySelector<HTMLInputElement>('#d-person-new')!, '  Test Person Three ');
+      buttonIn(d(), 'Add and use')!.click();
+      const add = http.expectOne('/api/people');
+      expect(add.request.method).toBe('POST');
+      expect(add.request.body).toEqual({ name: 'Test Person Three' });
+      add.flush(person({ id: 3, name: 'Test Person Three' }), { status: 201, statusText: 'Created' });
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.body).toEqual({ person_id: 3 });
+      patch.flush(rowWith(3, 'Test Person Three'));
+      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      tick();
+      expect(personBlock()).toContain('Test Person Three');
+      expect(TestBed.inject(PeopleService).people().map((p) => p.name)).toEqual([
+        'Test Person One',
+        'Test Person Three',
+        'Test Person Two',
+      ]);
+    });
+
+    it('uses the person already there when the name exists in another case', () => {
+      open();
+      changePerson().click();
+      tick();
+      type(d().querySelector<HTMLInputElement>('#d-person-new')!, 'test person one');
+      buttonIn(d(), 'Add and use')!.click();
+      http.expectOne('/api/people').flush(person({ id: 1, name: 'Test Person One' }), { status: 200, statusText: 'OK' });
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.body).toEqual({ person_id: 1 });
+      patch.flush(rowWith(1, 'Test Person One'));
+      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      tick();
+      expect(TestBed.inject(PeopleService).people().length).toBe(2); // not added twice
+    });
+
+    it('cannot add a blank name', () => {
+      open();
+      changePerson().click();
+      tick();
+      type(d().querySelector<HTMLInputElement>('#d-person-new')!, '   ');
+      expect(buttonIn(d(), 'Add and use')!.disabled).toBe(true);
+    });
+
+    it('shows the API’s reason when a name is refused, and does not touch the row', () => {
+      open();
+      changePerson().click();
+      tick();
+      type(d().querySelector<HTMLInputElement>('#d-person-new')!, 'Test Person Three');
+      buttonIn(d(), 'Add and use')!.click();
+      http
+        .expectOne('/api/people')
+        .flush(
+          { detail: { code: 'bad_name', message: 'A person needs a name of 1 to 100 characters.' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      tick();
+      expect(alert()).toContain('A person needs a name');
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    describe('similar rows', () => {
+      const others = [
+        txn({ id: 10, txn_date: '2026-02-01', narration: 'UPI-TEST SHOP TWO-TESTSHOP@YBL-1-A', person_id: 2, person_name: 'Test Person Two' }),
+        txn({ id: 11, txn_date: '2026-01-15', narration: 'UPI-TESTSHOP PRIVATE-TESTSHOP@YBL-2-B', account_id: 2 }),
+      ];
+
+      beforeEach(() => {
+        open();
+        pick('1');
+        http.expectOne('/api/transactions/1').flush(rowWith(1, 'Test Person One'));
+        http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows(others));
+        tick();
+      });
+
+      it('asks for the person, and shows who each row has now', () => {
+        expect(panel()?.textContent).toContain('Also apply Test Person One to 2 similar rows?');
+        const items = [...panel()!.querySelectorAll('li')].map((li) => flat(li));
+        expect(items[0]).toContain('Now: Test Person Two');
+        expect(items[1]).toContain('Now: No person');
+        expect(checks().every((c) => c.checked)).toBe(true);
+      });
+
+      it('sends exactly the ticked rows as a person, not a category', () => {
+        checks()[0].click();
+        tick();
+        applyButton().click();
+        const req = http.expectOne('/api/transactions/1/similar/apply');
+        expect(req.request.body).toEqual({ person_id: 1, transaction_ids: [11] });
+        req.flush({ changed: 1 });
+        tick();
+        expect(panel()).toBeNull();
+        expect(notice()).toContain('Set Test Person One on 1 more row.');
+        expect(reload).toHaveBeenCalled();
+      });
+
+      it('shows the API’s reason and the list again when the rows changed meanwhile', () => {
+        applyButton().click();
+        http
+          .expectOne('/api/transactions/1/similar/apply')
+          .flush(
+            { detail: { code: 'rows_changed', message: 'The similar rows changed since you looked. Check the list again.' } },
+            { status: 409, statusText: 'Conflict' },
+          );
+        http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([others[1]]));
+        tick();
+        expect(panel()?.textContent).toContain('The similar rows changed since you looked');
+        expect(checks().length).toBe(1);
+      });
+
+      it('applies to none when the user says only this row', () => {
+        buttonIn(panel()!, 'No, only this row')!.click();
+        tick();
+        expect(panel()).toBeNull();
+        http.expectNone((r) => r.url.endsWith('/similar/apply'));
+      });
+    });
+  });
+
+  describe('note', () => {
+    it('starts empty with a counter, and cannot save nothing', () => {
+      open();
+      expect(noteBox().value).toBe('');
+      expect(text()).toContain('0 / 500');
+      expect(buttonIn(d(), 'Save note')!.disabled).toBe(true);
+      expect(button('Clear note')).toBeUndefined();
+    });
+
+    it('shows the note a row has', () => {
+      open(txn({ note: 'Test note text' }));
+      expect(noteBox().value).toBe('Test note text');
+      expect(text()).toContain('14 / 500');
+      expect(button('Clear note')).toBeDefined();
+      expect(buttonIn(d(), 'Save note')!.disabled).toBe(true); // nothing changed yet
+    });
+
+    it('counts what is typed and stops at 500 characters', () => {
+      open();
+      type(noteBox(), 'abc');
+      expect(text()).toContain('3 / 500');
+      expect(noteBox().getAttribute('maxlength')).toBe('500');
+    });
+
+    it('saves the trimmed note for that row, and says so', () => {
+      open();
+      type(noteBox(), '  Test note text  ');
+      buttonIn(d(), 'Save note')!.click();
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.method).toBe('PATCH');
+      expect(patch.request.body).toEqual({ note: 'Test note text' });
+      patch.flush(txn({ id: 1, note: 'Test note text' }));
+      tick();
+      expect(notice()).toBe('Note saved.');
+      expect(noteBox().value).toBe('Test note text');
+      expect(svc.items()[0].note).toBe('Test note text');
+      expect(changed).toHaveBeenCalled();
+    });
+
+    it('clears a note with null', () => {
+      open(txn({ note: 'Test note text' }));
+      button('Clear note')!.click();
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.body).toEqual({ note: null });
+      patch.flush(txn({ id: 1 }));
+      tick();
+      expect(notice()).toBe('Note cleared.');
+      expect(noteBox().value).toBe('');
+      expect(button('Clear note')).toBeUndefined();
+    });
+
+    it('clears a note by saving a blank one', () => {
+      open(txn({ note: 'Test note text' }));
+      type(noteBox(), '   ');
+      buttonIn(d(), 'Save note')!.click();
+      expect(http.expectOne('/api/transactions/1').request.body).toEqual({ note: null });
+    });
+
+    it('shows the API’s reason when the note is refused and keeps what was typed', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      buttonIn(d(), 'Save note')!.click();
+      http
+        .expectOne('/api/transactions/1')
+        .flush(
+          { detail: { code: 'note_too_long', message: 'A note can have at most 500 characters.' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      tick();
+      expect(alert()).toContain('at most 500 characters');
+      expect(noteBox().value).toBe('Test note text');
+      expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('does not send twice while a request is out', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      const save = buttonIn(d(), 'Save note')!;
+      save.click();
+      tick();
+      expect(save.disabled).toBe(true);
+      save.click();
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
+    });
+  });
+
+  describe('transfer', () => {
+    const confirmed = () => link({ id: 7, status: 'confirmed', source: 'manual', score: null, reasons: [] });
+    const transferBlock = () => flat(d().querySelector('[aria-labelledby="d-transfer"]'));
+
+    it('says a row is in no transfer, and offers Link to my account', () => {
+      open();
+      expect(transferBlock()).toContain('Not in a transfer.');
+      expect(button('Link to my account')!.getAttribute('aria-label')).toBe('Link the 05 Mar 2026 row to my account');
+    });
+
+    it('says in words that a row is in a confirmed transfer, with a link to the Transfers page', () => {
+      open(txn({ transfer_link_id: 5, transfer_status: 'confirmed' }));
+      const a = d().querySelector('[aria-labelledby="d-transfer"] a')!;
+      expect(a.textContent).toContain('Transfer: confirmed, left out of totals');
+      expect(a.getAttribute('href')).toBe('/transfers?status=confirmed');
+      expect(button('Link to my account')).toBeUndefined();
+    });
+
+    it('says a suggested transfer is not yet applied', () => {
+      open(txn({ transfer_link_id: 5, transfer_status: 'suggested' }));
+      const a = d().querySelector('[aria-labelledby="d-transfer"] a')!;
+      expect(a.textContent).toContain('Transfer: suggested, not yet applied');
+      expect(a.getAttribute('href')).toBe('/transfers?status=suggested');
+    });
+
+    it('leaves the dialog when the Transfers page is chosen', () => {
+      open(txn({ transfer_link_id: 5, transfer_status: 'suggested' }));
+      d().querySelector<HTMLAnchorElement>('[aria-labelledby="d-transfer"] a')!.click();
+      tick();
+      expect(document.querySelector('app-tx-detail')).toBeNull();
+    });
+
+    function linkToDeposit() {
+      TestBed.inject(AccountsService).accounts.update((l) => [...l, account({ id: 3, kind: 'deposit', bank: 'SBI', name: 'Test Deposit' })]);
+      button('Link to my account')!.click();
+      tick();
+      choose(d().querySelector<HTMLSelectElement>('#link-account')!, '3');
+      buttonIn(d(), 'Link')!.click();
+    }
+
+    it('opens the link panel and sends nothing yet', () => {
+      open();
+      button('Link to my account')!.click();
+      tick();
+      expect(d().querySelector('app-link-panel')).not.toBeNull();
+      expect(button('Link to my account')).toBeUndefined();
+      http.expectNone('/api/transfers');
+    });
+
+    it('closes the panel on Cancel and offers the button again', () => {
+      open();
+      button('Link to my account')!.click();
+      tick();
+      buttonIn(d(), 'Cancel')!.click();
+      tick();
+      expect(d().querySelector('app-link-panel')).toBeNull();
+      expect(button('Link to my account')).toBeDefined();
+    });
+
+    it('links the row to the account, marks it confirmed in the list, and says so', () => {
+      open();
+      linkToDeposit();
+      const req = http.expectOne('/api/transfers');
+      expect(req.request.body).toEqual({ transaction_id: 1, account_id: 3 });
+      req.flush(confirmed(), { status: 201, statusText: 'Created' });
+      tick();
+      expect(d().querySelector('app-link-panel')).toBeNull();
+      expect(transferBlock()).toContain('Transfer: confirmed');
+      expect(button('Link to my account')).toBeUndefined();
+      expect(notice()).toContain('Linked the 05 Mar 2026 row to Test Deposit.');
+      expect(notice()).toContain('left out of spending and income totals');
+      expect(svc.items()[0].transfer_status).toBe('confirmed');
+      expect(changed).toHaveBeenCalled();
+    });
+
+    it('marks both rows when both are in the list, and one undo clears both', () => {
+      const mate = txn({ id: 20, account_id: 2, direction: 'credit', txn_date: '2026-03-06' });
+      open();
+      svc.items.set([txn(), mate]);
+      button('Link to my account')!.click();
+      tick();
+      d().querySelector<HTMLInputElement>('input[name="link-mode"][value="row"]')!.click();
+      http.expectOne('/api/transactions/1/link-candidates').flush({ count: 1, items: [mate] });
+      tick();
+      d().querySelector<HTMLInputElement>('input[name="link-row"]')!.click();
+      tick();
+      buttonIn(d(), 'Link')!.click();
+      const req = http.expectOne('/api/transfers');
+      expect(req.request.body).toEqual({ transaction_id: 1, other_transaction_id: 20 });
+      req.flush(confirmed());
+      tick();
+      expect(svc.items().map((t) => t.transfer_status)).toEqual(['confirmed', 'confirmed']);
+      expect(notice()).toContain('Linked the 05 Mar 2026 row to the 06 Mar 2026 row in Test Current.');
+      button('Undo')!.click();
+      http.expectOne('/api/transfers/7/unlink').flush({ link: null });
+      tick();
+      expect(svc.items().map((t) => t.transfer_status)).toEqual([null, null]);
+    });
+
+    it('undoes the link, which removes it, clears the mark, and offers the link again', () => {
+      open();
+      linkToDeposit();
+      http.expectOne('/api/transfers').flush(confirmed());
+      tick();
+      button('Undo')!.click();
+      const req = http.expectOne('/api/transfers/7/unlink');
+      expect(req.request.method).toBe('POST');
+      req.flush({ link: null });
+      tick();
+      expect(transferBlock()).toContain('Not in a transfer.');
+      expect(button('Link to my account')).toBeDefined();
+      expect(button('Undo')).toBeUndefined();
+      expect(notice()).toContain('Link removed.');
+    });
+
+    it('says so, and asks the list to reload, when the undo is refused', () => {
+      open();
+      linkToDeposit();
+      http.expectOne('/api/transfers').flush(confirmed());
+      tick();
+      button('Undo')!.click();
+      http
+        .expectOne('/api/transfers/7/unlink')
+        .flush(
+          { detail: { code: 'transfer_not_found', message: 'That transfer no longer exists.' } },
+          { status: 404, statusText: 'Not Found' },
+        );
+      tick();
+      expect(alert()).toContain('That transfer no longer exists.');
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('asks the list to reload when a row was linked meanwhile, and keeps the panel with the reason', () => {
+      open();
+      linkToDeposit();
+      http
+        .expectOne('/api/transfers')
+        .flush(
+          { detail: { code: 'already_linked', message: 'That row already has a suggested transfer. Confirm or reject it first.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+      tick();
+      expect(d().querySelector('app-link-panel [role="alert"]')?.textContent).toContain('already has a suggested transfer');
+      expect(reload).toHaveBeenCalled();
+    });
+  });
+
+  describe('the row follows the list', () => {
+    it('shows the row as the list holds it after a reload', () => {
+      open(txn({ category_key: null }));
+      svc.items.set([txn({ category_key: 'food', category_source: 'rule' })]);
+      tick();
+      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Food & Dining');
+    });
+
+    it('keeps the row when a reload leaves it out of the list', () => {
+      open(txn({ description: 'Test Shop Two' }));
+      svc.items.set([]);
+      tick();
+      expect(d().querySelector('h2')?.textContent).toContain('Test Shop Two');
+    });
+  });
+});

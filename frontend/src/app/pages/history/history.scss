@@ -21,127 +21,35 @@
   max-width: 64ch;
 }
 
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.notice {
-  margin: 0 0 16px;
-  color: var(--ft-healthy);
-
-  &:empty {
-    display: none;
-  }
-}
-
-.state {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 24px;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
-
-  p {
-    margin: 0;
-  }
-}
-
-.skeleton {
-  align-self: stretch;
-  height: 44px;
-  border-radius: 8px;
-  background: var(--ft-raised);
-}
-
-.panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 24px;
-  padding: 16px 24px 24px;
-  border: 1px solid var(--ft-border);
-  border-left: 3px solid var(--ft-expense);
-  border-radius: 12px;
-  background: var(--ft-card);
-
-  h2 {
-    margin: 0;
-    font-size: 16px;
-  }
-
-  p {
-    margin: 0;
-    max-width: 72ch;
-  }
-}
-
-.quiet,
-.sub {
-  color: var(--ft-text-2);
-}
-
 .error {
   color: var(--ft-expense);
 }
 
-.sub {
-  display: block;
-  font-size: 12px;
-  font-weight: 400;
+.actions {
+  align-items: center;
 }
 
-.actions,
-.row-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-button,
-.button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ft-text);
-  font: inherit;
+// The file name is the row's button: it opens the import's details, with its actions.
+button.open {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
   font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
+  overflow-wrap: anywhere;
 
   &:hover:not(:disabled) {
-    background: var(--ft-raised);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-
-  &.danger {
-    border-color: var(--ft-expense);
-    color: var(--ft-expense);
+    background: none;
+    text-decoration: underline;
   }
 }
 
-.row-actions {
-  button,
-  .button {
-    min-height: 28px;
-    padding: 0 10px;
-    font-size: 13px;
+tbody tr {
+  cursor: pointer;
+
+  &:hover > * {
+    background: var(--ft-selected);
   }
 }
 
@@ -228,4 +136,26 @@ tr.undone > * {
   padding: 8px 12px;
   border-left: 3px solid var(--ft-accent);
   background: var(--ft-raised);
+}
+
+.quiet {
+  color: var(--ft-text-2);
+}
+
+.panel {
+  border-left-color: var(--ft-expense);
+}
+
+button {
+  min-height: 36px;
+
+  &.danger {
+    border-color: var(--ft-expense);
+    color: var(--ft-expense);
+  }
+}
+
+.account summary h3 {
+  margin: 0;
+  font-size: 15px;
 }

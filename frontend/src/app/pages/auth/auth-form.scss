@@ -64,16 +64,6 @@ label {
   font-weight: 500;
 }
 
-input {
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 8px;
-  background: var(--ft-ground);
-  color: var(--ft-text);
-  font: inherit;
-}
-
 .hint {
   color: var(--ft-text-2);
   font-size: 12px;
@@ -87,29 +77,3 @@ input {
   }
 }
 
-button {
-  min-height: 40px;
-  padding: 0 16px;
-  border: 1px solid var(--mat-sys-outline);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ft-text);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-
-  &.primary {
-    border-color: var(--ft-accent);
-    background: var(--ft-accent);
-    color: var(--ft-on-accent);
-
-    &:hover:not(:disabled) {
-      filter: brightness(1.08);
-    }
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-}

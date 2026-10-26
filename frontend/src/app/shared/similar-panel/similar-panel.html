@@ -1,0 +1,53 @@
+<section class="panel" aria-label="Similar rows">
+  <h3>{{ heading() }}</h3>
+  <p>
+    These rows have {{ similar().basis === 'vpa' ? 'the same VPA' : 'the same name' }}
+    {{ similar().match }}, in any account. Rows you set by hand are not listed and never change.
+    Nothing is sent until you apply.
+  </p>
+  <div class="actions">
+    <button type="button" class="small" (click)="toggleAll()">
+      {{ allPicked() ? 'Select none' : 'Select all' }}
+    </button>
+  </div>
+  <ul class="similar">
+    @for (i of similar().items; track i.id) {
+    <li>
+      <label>
+        <input type="checkbox" [checked]="picked().has(i.id)" (change)="toggle(i.id)" />
+        <span class="when">
+          <span class="name">{{ i.txn_date | isoDate }}</span>
+          <span class="sub">{{ accountName(i.account_id) }}</span>
+        </span>
+        <span class="what">
+          <span class="narr-plain">{{ i.narration }}</span>
+          <span class="sub">
+            Now:
+            @if (kind() === 'person') {
+            {{ i.person_name ?? 'No person' }}
+            } @else if (i.category_key; as key) {
+            {{ cats.label(key) }} ({{ i.category_source === 'rule' ? 'by rule' : 'by you' }})
+            } @else {
+            Uncategorised
+            }
+          </span>
+        </span>
+        <span class="amt">
+          <app-money [paise]="i.direction === 'debit' ? -i.amount_paise : i.amount_paise" [signed]="true"
+            [tone]="i.direction === 'debit' ? 'expense' : 'income'" />
+          {{ i.direction === 'debit' ? 'Dr' : 'Cr' }}
+        </span>
+      </label>
+    </li>
+    }
+  </ul>
+  @if (problem()) {
+  <p class="error" role="alert">{{ problem() }}</p>
+  }
+  <div class="actions">
+    <button type="button" class="apply primary" [disabled]="busy() || picked().size === 0" (click)="send()">
+      Apply to {{ picked().size }} {{ plural(picked().size) }}
+    </button>
+    <button #safe type="button" (click)="dismiss.emit()">No, only this row</button>
+  </div>
+</section>

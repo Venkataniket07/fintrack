@@ -1,4 +1,5 @@
 import { Category } from '../models/category';
+import { Person } from '../models/person';
 import { SimilarRows, Transaction, TransactionPage } from '../models/transaction';
 
 // An invented debit row; override what the test is about.
@@ -18,6 +19,10 @@ export function txn(over: Partial<Transaction> = {}): Transaction {
     category_source: 'none',
     transfer_link_id: null,
     transfer_status: null,
+    note: null,
+    person_id: null,
+    person_name: null,
+    description: 'Test Shop Two',
     ...over,
   };
 }
@@ -40,4 +45,9 @@ export function category(over: Partial<Category> = {}): Category {
 
 export function similarRows(items: Transaction[], over: Partial<SimilarRows> = {}): SimilarRows {
   return { basis: 'vpa', match: 'testshop@ybl', count: items.length, items, ...over };
+}
+
+// An invented person.
+export function person(over: Partial<Person> = {}): Person {
+  return { id: 1, name: 'Test Person One', count: 0, ...over };
 }

@@ -1,0 +1,191 @@
+import { Dialog } from '@angular/cdk/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { AccountsService } from '../../accounts.service';
+import { CategoriesService } from '../../categories.service';
+import { RowFlag, Transaction, TransactionFilter, TransferMark } from '../../models/transaction';
+import { NO_FILTER, PAGE_SIZES, TransactionsService } from '../../transactions.service';
+import { Badge } from '../badge';
+import { IsoDatePipe } from '../date';
+import { EmptyState } from '../empty-state';
+import { Icon } from '../icon';
+import { Money } from '../money';
+import { FLAG_TEXT, markText } from '../row-text';
+import { TxDetail, TxDetailData } from '../tx-detail/tx-detail';
+
+// Rows with the essentials only: date, description, category and one signed amount. A row opens its full
+// details in a dialog. Each list has its own TransactionsService, so the Transactions page and every
+// dashboard dialog keep their own page. Filters are the caller's; the list sends them to the API.
+@Component({
+  selector: 'app-tx-list',
+  imports: [Badge, EmptyState, Icon, IsoDatePipe, Money, RouterLink],
+  providers: [TransactionsService],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './tx-list.scss',
+  templateUrl: './tx-list.html',
+})
+export class TxList implements OnInit {
+  readonly filter = input<TransactionFilter>(NO_FILTER);
+  // The caller fixed the filter (a dashboard line): an empty list is not the user's filters.
+  readonly locked = input(false);
+  // A row was changed or linked in the details: totals elsewhere may have moved.
+  readonly changed = output<void>();
+
+  protected readonly svc = inject(TransactionsService);
+  protected readonly cats = inject(CategoriesService);
+  private readonly accounts = inject(AccountsService);
+  private readonly dialog = inject(Dialog);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  protected readonly pageSizes = PAGE_SIZES;
+  protected readonly pageProblem = signal('');
+  protected readonly showAccount = computed(() => this.filter().account_id === null);
+  protected readonly active = computed(() => {
+    const f = this.filter();
+    return (
+      f.account_id !== null ||
+      f.date_from !== '' ||
+      f.date_to !== '' ||
+      f.category !== '' ||
+      f.flagged ||
+      f.transfer !== '' ||
+      f.direction !== ''
+    );
+  });
+  protected readonly first = computed(() => this.svc.offset() + 1);
+  protected readonly last = computed(() => this.svc.offset() + this.svc.items().length);
+  protected readonly hasNext = computed(() => this.svc.pageNumber() < this.svc.pageCount());
+  protected readonly confirmedCount = computed(() => this.markCount('confirmed'));
+  protected readonly suggestedCount = computed(() => this.markCount('suggested'));
+  // The note's link goes to what needs a decision first.
+  protected readonly noteStatus = computed<TransferMark>(() => (this.suggestedCount() ? 'suggested' : 'confirmed'));
+  private readonly accountNames = computed(() => new Map(this.accounts.accounts().map((a) => [a.id, a.name])));
+
+  constructor() {
+    // A new filter starts again from the first page.
+    effect(() => {
+      const f = this.filter();
+      untracked(() => this.svc.load(f));
+    });
+  }
+
+  ngOnInit() {
+    this.accounts.load();
+    this.cats.load();
+  }
+
+  protected accountName(id: number): string {
+    return this.accountNames().get(id) ?? 'Account ' + id;
+  }
+
+  // The amount with its sign: money out is negative.
+  protected signed(t: Transaction): number {
+    return t.direction === 'debit' ? -t.amount_paise : t.amount_paise;
+  }
+
+  protected flagTitle(flags: RowFlag[]): string {
+    return flags.map((f) => FLAG_TEXT[f]).join('. ');
+  }
+
+  protected markText = markText;
+
+  protected reload(quiet = false) {
+    this.svc.load(this.filter(), this.svc.offset(), quiet);
+  }
+
+  // ---- paging ----
+
+  private goTo(page: number) {
+    this.pageProblem.set('');
+    this.svc.load(this.filter(), (page - 1) * this.svc.pageSize());
+  }
+
+  protected toFirst() {
+    this.goTo(1);
+  }
+
+  protected previous() {
+    this.goTo(Math.max(1, this.svc.pageNumber() - 1));
+  }
+
+  protected next() {
+    this.goTo(Math.min(this.svc.pageCount(), this.svc.pageNumber() + 1));
+  }
+
+  protected toLast() {
+    this.goTo(this.svc.pageCount());
+  }
+
+  // A page typed by the user: only a whole number from 1 to the last page is sent.
+  protected jump(input: HTMLInputElement) {
+    const text = input.value.trim();
+    const n = Number(text);
+    const last = this.svc.pageCount();
+    if (text === '' || !Number.isInteger(n) || n < 1 || n > last) {
+      this.pageProblem.set(`Enter a page from 1 to ${last}.`);
+      input.value = String(this.svc.pageNumber());
+      return;
+    }
+    if (n !== this.svc.pageNumber()) this.goTo(n);
+    else this.pageProblem.set('');
+  }
+
+  // A new page size starts again from the first page, with the filters kept.
+  protected pickSize(e: Event) {
+    this.svc.pageSize.set(Number((e.target as HTMLSelectElement).value));
+    this.pageProblem.set('');
+    this.svc.load(this.filter());
+  }
+
+  // ---- details ----
+
+  protected open(t: Transaction) {
+    const data: TxDetailData = {
+      row: t,
+      changed: () => this.changed.emit(),
+      reload: () => this.reload(true),
+    };
+    const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${t.id}"]`);
+    this.dialog.open(TxDetail, {
+      data,
+      injector: this.injector,
+      panelClass: 'ft-dialog',
+      backdropClass: 'ft-dialog-backdrop',
+      ariaLabelledBy: 'tx-detail-title',
+      restoreFocus: opener ?? true,
+    });
+  }
+
+  // ---- transfers on this page ----
+
+  private markCount(mark: TransferMark): number {
+    return this.svc.items().filter((t) => t.transfer_status === mark).length;
+  }
+
+  // What the transfer marks on this page mean for the totals, in words.
+  protected transferNote(mark: TransferMark): string {
+    const n = mark === 'confirmed' ? this.confirmedCount() : this.suggestedCount();
+    const kind = mark === 'confirmed' ? 'confirmed' : 'suggested';
+    const rows =
+      n === 1
+        ? `1 row on this page is in a ${kind} transfer`
+        : `${n} rows on this page are in ${kind} transfers`;
+    return mark === 'confirmed'
+      ? `${rows}, left out of spending and income totals.`
+      : `${rows}, not yet applied.`;
+  }
+}
