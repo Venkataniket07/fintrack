@@ -1,4 +1,5 @@
-"""Listing rows, categorising them by hand and finding the rows that look like one (tasks 7.1, 7.2)."""
+"""Listing rows, categorising them by hand and finding the rows that look like one (tasks 7.1, 7.2), and the
+user's note and person on a row (task R.3)."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -6,13 +7,16 @@ from datetime import date
 
 from app.categorize import active_categories
 from app.narration import parse
+from app.repo import parties
 from app.repo import transactions as repo
 from app.repo import transfers
-from app.repo.db import Connection
+from app.repo.db import Connection, transaction
 from app.repo.transactions import StaleRows, Transaction, TxnFilter
+from app.services import people
 
 _STALE = "The similar rows changed since you looked. Check the list again."
 MAX_CANDIDATES = 50
+NOTE_MAX = 500  # characters, as the schema allows
 
 
 class TransactionError(Exception):
@@ -38,6 +42,21 @@ class ConflictingFilters(TransactionError):
 
 class RowsChanged(TransactionError):
     code = "rows_changed"
+
+
+class NoteTooLong(TransactionError):
+    code = "note_too_long"
+
+
+@dataclass(frozen=True)
+class Edit:
+    """What the user changed on one row. A field is changed only when its `set_` flag is true, so None can
+    clear a note or a person."""
+    category_key: str | None = None  # None: the category is left alone
+    set_note: bool = False
+    note: str | None = None
+    set_person: bool = False
+    person_id: int | None = None
 
 
 @dataclass(frozen=True)
@@ -87,26 +106,62 @@ def list_page(conn: Connection, f: TxnFilter, limit: int, offset: int) -> Page:
 
 def set_category(conn: Connection, txn_id: int, category_key: str) -> Transaction:
     """The user's choice for one row; a rules reload never replaces it."""
-    _require_category(category_key)
-    if not repo.set_manual_category(conn, txn_id, category_key):
-        raise TransactionNotFound("That transaction no longer exists.")
+    return edit(conn, txn_id, Edit(category_key=category_key))
+
+
+def _clean_note(note: str | None) -> str | None:
+    text = (note or "").strip()
+    if len(text) > NOTE_MAX:
+        raise NoteTooLong(f"A note can be up to {NOTE_MAX} characters; this one has {len(text)}.")
+    return text or None
+
+
+def edit(conn: Connection, txn_id: int, e: Edit) -> Transaction:
+    """The user's category, note and person for one row, all or nothing: every field is checked before any is
+    written. A category or a person set here is manual, and a rules reload never replaces either."""
+    _get(conn, txn_id)
+    if e.category_key is not None:
+        _require_category(e.category_key)
+    note = _clean_note(e.note) if e.set_note else None
+    if e.set_person and e.person_id is not None:
+        people.require(conn, e.person_id)
+    with transaction(conn):
+        if e.category_key is not None:
+            repo.set_manual_category(conn, txn_id, e.category_key)
+        if e.set_note:
+            repo.set_note(conn, txn_id, note)
+        if e.set_person:
+            repo.set_manual_party(conn, txn_id, e.person_id)
     return _get(conn, txn_id)
 
 
-def similar(conn: Connection, txn_id: int) -> Similar:
-    """Rows with the same counterparty, in any account, that were not categorised by hand. A VPA names a
-    counterparty better than a name does, so a row with a VPA is matched by VPA alone; only a row without
-    one is matched by its cleaned name."""
+def person_names(conn: Connection, rows: Sequence[Transaction]) -> dict[int, str]:
+    """party id -> name, for the rows' parties that are persons."""
+    found = parties.parties_by_id(conn, [t.party_id for t in rows if t.party_id is not None])
+    return {pid: p.name for pid, p in found.items() if p.kind == "person"}
+
+
+def description(t: Transaction, person_name: str | None) -> str:
+    """A short line for the list: the person, else the counterparty the narration names, else the cleaned
+    narration. The narration itself stays as the bank printed it."""
+    n = parse(t.narration)
+    return person_name or n.name or n.text or t.narration
+
+
+def similar(conn: Connection, txn_id: int, unset: str = "category") -> Similar:
+    """Rows with the same counterparty, in any account, whose `unset` (category or party) was not set by hand.
+    A VPA names a counterparty better than a name does, so a row with a VPA is matched by VPA alone; only a
+    row without one is matched by its cleaned name."""
     t = _get(conn, txn_id)
     n = parse(t.narration)
     if n.vpa is not None:
         vpa = n.vpa
-        rows = [r for r in repo.narration_contains(conn, vpa) if parse(r.narration).vpa == vpa]
+        rows = [r for r in repo.narration_contains(conn, vpa, unset) if parse(r.narration).vpa == vpa]
         return Similar("vpa", vpa, [r for r in rows if r.id != t.id])
     if n.name is not None:
         name = n.name
         # every word of a cleaned name is a run of the narration, so the first one narrows the scan
-        rows = [r for r in repo.narration_contains(conn, name.split()[0]) if parse(r.narration).name == name]
+        rows = [r for r in repo.narration_contains(conn, name.split()[0], unset) if parse(r.narration).name == name]
         return Similar("name", name, [r for r in rows if r.id != t.id])
     return Similar(None, None, [])
 
@@ -136,5 +191,18 @@ def apply_similar(conn: Connection, txn_id: int, category_key: str, confirmed_id
         raise RowsChanged(_STALE)
     try:
         return repo.set_manual_category_many(conn, sorted(ids), category_key)
+    except StaleRows:
+        raise RowsChanged(_STALE) from None
+
+
+def apply_similar_person(conn: Connection, txn_id: int, person_id: int, confirmed_ids: Sequence[int]) -> int:
+    """Give the person to the rows the user confirmed from the list `similar(..., "party")` showed; returns how
+    many changed. All or nothing, as for a category."""
+    people.require(conn, person_id)
+    ids = set(confirmed_ids)
+    if not ids <= {r.id for r in similar(conn, txn_id, "party").items}:
+        raise RowsChanged(_STALE)
+    try:
+        return repo.set_manual_party_many(conn, sorted(ids), person_id)
     except StaleRows:
         raise RowsChanged(_STALE) from None

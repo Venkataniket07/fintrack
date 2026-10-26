@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app import config
 from app.main import app
-from app.repo.db import SCHEMA_VERSION
+from app.repo.db import latest_version
 from tests.api.conftest import BASE
 
 
@@ -27,7 +27,7 @@ def test_startup_builds_the_database(tmp_path: Path, monkeypatch: pytest.MonkeyP
     with TestClient(app):  # the context manager runs the lifespan
         pass
     conn = sqlite3.connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == latest_version()
     conn.close()
 
 

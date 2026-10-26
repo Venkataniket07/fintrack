@@ -2,6 +2,7 @@
 # row that was not categorised by hand.
 #
 # Each entry: key (lower_case, stored on transactions), label, kind, and keywords and/or channels.
+# An entry with neither is never set by a rule; the user chooses it by hand.
 #   kind      income (credits only), expense (debits only), transfer or investment (either side)
 #   keywords  whole words. On a UPI/IMPS/NEFT/RTGS row they match the counterparty's name and VPA
 #             handle only, never the free-text note; on other rows, the whole narration.
@@ -128,3 +129,20 @@ categories:
     label: Shopping
     kind: expense
     keywords: [amazon, flipkart, myntra, ajio, meesho, nykaa, croma, reliance digital, decathlon]
+  # Everyday purposes (phase 9R), often paid to a person: the row's person says who, the category says what for.
+  # Keywords only where the counterparty's own name says it; the payment note is never read.
+  - key: personal_care
+    label: Personal care
+    kind: expense
+    keywords: [salon, saloon, barber, parlour, parlor, spa]
+  - key: home_services
+    label: Home services
+    kind: expense
+    keywords: [urban company, urbancompany, urbanclap]
+  - key: professional_services
+    label: Professional services
+    kind: expense  # fees to a doctor, lawyer, accountant, tutor: usually a person's name, so chosen by hand
+  - key: gifts_donations
+    label: Gifts & donations
+    kind: expense
+    keywords: [giveindia, ketto, milaap, donation, charity]

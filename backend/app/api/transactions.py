@@ -2,18 +2,19 @@ from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.api.deps import Conn
 from app.repo.db import Connection
 from app.repo.transactions import Transaction, TxnFilter
 from app.services import transactions as service
-from app.services.transactions import TransactionError
+from app.services.people import PersonError
+from app.services.transactions import Edit, TransactionError
 
 router = APIRouter(prefix="/api/transactions", tags=["transactions"])
 
 _STATUS = {"transaction_not_found": 404, "unknown_category": 400, "bad_range": 400, "conflicting_filters": 400,
-           "rows_changed": 409}
+           "rows_changed": 409, "note_too_long": 400, "unknown_person": 400, "bad_name": 400}
 MAX_PAGE = 500
 
 
@@ -32,6 +33,10 @@ class TransactionOut(BaseModel):
     category_source: str  # none | rule | manual
     transfer_link_id: int | None = None  # the suggested or confirmed transfer this row is in
     transfer_status: str | None = None  # suggested | confirmed; a rejected link does not hold the row
+    note: str | None = None  # the user's own text
+    person_id: int | None = None  # who the money went to or came from, when the user said so
+    person_name: str | None = None
+    description: str = ""  # a short line for lists: the person, the counterparty, or the cleaned narration
 
 
 class PageOut(BaseModel):
@@ -41,9 +46,20 @@ class PageOut(BaseModel):
     offset: int
 
 
-class CategoryIn(BaseModel):
+class EditIn(BaseModel):
+    """Only the fields sent are changed; null clears a note or a person."""
     model_config = ConfigDict(extra="forbid")
-    category_key: str
+    category_key: str | None = None
+    note: str | None = None
+    person_id: int | None = None
+
+    @model_validator(mode="after")
+    def _something(self) -> "EditIn":
+        if not self.model_fields_set:
+            raise ValueError("send category_key, note or person_id")
+        if "category_key" in self.model_fields_set and self.category_key is None:
+            raise ValueError("category_key cannot be cleared")
+        return self
 
 
 class SimilarOut(BaseModel):
@@ -59,31 +75,43 @@ class CandidatesOut(BaseModel):
 
 
 class ApplyIn(BaseModel):
+    """A category or a person, not both."""
     model_config = ConfigDict(extra="forbid")
-    category_key: str
+    category_key: str | None = None
+    person_id: int | None = None
     transaction_ids: Annotated[list[int], Field(min_length=1)]  # the rows the user confirmed
+
+    @model_validator(mode="after")
+    def _one(self) -> "ApplyIn":
+        if (self.category_key is None) == (self.person_id is None):
+            raise ValueError("send category_key or person_id, not both")
+        return self
 
 
 class AppliedOut(BaseModel):
     changed: int
 
 
-def row_out(t: Transaction, transfer: tuple[int, str] | None = None) -> TransactionOut:
-    """`transfer` is (link id, status) when the row is in a suggested or confirmed transfer."""
+def row_out(t: Transaction, transfer: tuple[int, str] | None = None, person: str | None = None) -> TransactionOut:
+    """`transfer` is (link id, status) when the row is in a suggested or confirmed transfer; `person` is the name
+    of the row's party when it is a person."""
     return TransactionOut(
         id=t.id, account_id=t.account_id, txn_date=t.txn_date, direction=t.direction, amount_paise=t.amount_paise,
         balance_paise=t.balance_paise, narration=t.narration, ref_no=t.ref_no, channel=t.channel,
         flags=list(t.flags), category_key=t.category_key, category_source=t.category_source,
         transfer_link_id=None if transfer is None else transfer[0],
-        transfer_status=None if transfer is None else transfer[1])
+        transfer_status=None if transfer is None else transfer[1], note=t.note,
+        person_id=None if person is None else t.party_id, person_name=person,
+        description=service.description(t, person))
 
 
 def _outs(conn: Connection, rows: list[Transaction]) -> list[TransactionOut]:
     marks = service.transfer_marks(conn, [t.id for t in rows])
-    return [row_out(t, marks.get(t.id)) for t in rows]
+    names = service.person_names(conn, rows)
+    return [row_out(t, marks.get(t.id), None if t.party_id is None else names.get(t.party_id)) for t in rows]
 
 
-def _http(e: TransactionError) -> HTTPException:
+def _http(e: TransactionError | PersonError) -> HTTPException:
     return HTTPException(status_code=_STATUS[e.code], detail={"code": e.code, "message": str(e)})
 
 
@@ -96,15 +124,18 @@ def list_transactions(
     category: str | None = None,
     uncategorised: bool | None = None,
     flagged: bool | None = None,
-    transfer: Literal["none", "suggested", "confirmed", "any"] | None = None,
+    transfer: Literal["none", "suggested", "confirmed", "any", "not_confirmed"] | None = None,
+    direction: Literal["debit", "credit"] | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PageOut:
     """Rows newest first. `uncategorised` and `flagged` filter both ways: true for those rows only, false for
     the rest, left out for all. `transfer` keeps the rows in no transfer (none), in a suggested or a confirmed
-    one, or in either (any); a rejected link holds no row."""
+    one, or in either (any), or in no confirmed one (not_confirmed: what the report totals count); a rejected
+    link holds no row. `direction` keeps one side. Together they list the rows behind one report line."""
     f = TxnFilter(account_id, None if date_from is None else date_from.isoformat(),
-                  None if date_to is None else date_to.isoformat(), category, uncategorised, flagged, transfer)
+                  None if date_to is None else date_to.isoformat(), category, uncategorised, flagged, transfer,
+                  direction)
     try:
         page = service.list_page(conn, f, limit, offset)
     except TransactionError as e:
@@ -113,19 +144,25 @@ def list_transactions(
 
 
 @router.patch("/{txn_id}", response_model=TransactionOut)
-def set_category(txn_id: int, body: CategoryIn, conn: Conn) -> TransactionOut:
-    """Categorise one row by hand. A rules reload never replaces it."""
+def edit(txn_id: int, body: EditIn, conn: Conn) -> TransactionOut:
+    """Change one row's category, note or person, all or nothing. A category or a person set here is the user's
+    own, and a rules reload never replaces either."""
+    sent = body.model_fields_set
+    e = Edit(category_key=body.category_key, set_note="note" in sent, note=body.note,
+             set_person="person_id" in sent, person_id=body.person_id)
     try:
-        return _outs(conn, [service.set_category(conn, txn_id, body.category_key)])[0]
-    except TransactionError as e:
-        raise _http(e) from None
+        return _outs(conn, [service.edit(conn, txn_id, e)])[0]
+    except (TransactionError, PersonError) as err:
+        raise _http(err) from None
 
 
 @router.get("/{txn_id}/similar", response_model=SimilarOut)
-def get_similar(txn_id: int, conn: Conn) -> SimilarOut:
-    """Rows with the same VPA (else the same cleaned name) in any account, not categorised by hand."""
+def get_similar(txn_id: int, conn: Conn,
+                for_: Annotated[Literal["category", "person"], Query(alias="for")] = "category") -> SimilarOut:
+    """Rows with the same VPA (else the same cleaned name) in any account, whose category (or, for a person,
+    whose person) was not set by hand."""
     try:
-        s = service.similar(conn, txn_id)
+        s = service.similar(conn, txn_id, "category" if for_ == "category" else "party")
     except TransactionError as e:
         raise _http(e) from None
     return SimilarOut(basis=s.basis, match=s.match, count=s.count, items=_outs(conn, s.items))
@@ -144,9 +181,14 @@ def get_link_candidates(txn_id: int, conn: Conn) -> CandidatesOut:
 
 @router.post("/{txn_id}/similar/apply", response_model=AppliedOut)
 def apply_similar(txn_id: int, body: ApplyIn, conn: Conn) -> AppliedOut:
-    """Categorise the confirmed similar rows by hand. All or nothing: a row that is no longer similar (or
-    was categorised by hand meanwhile) refuses the whole request."""
+    """Give the confirmed similar rows a category, or a person, by hand. All or nothing: a row that is no longer
+    similar (or was set by hand meanwhile) refuses the whole request."""
     try:
-        return AppliedOut(changed=service.apply_similar(conn, txn_id, body.category_key, body.transaction_ids))
-    except TransactionError as e:
+        if body.person_id is not None:
+            changed = service.apply_similar_person(conn, txn_id, body.person_id, body.transaction_ids)
+        else:
+            assert body.category_key is not None  # the model allows one of the two
+            changed = service.apply_similar(conn, txn_id, body.category_key, body.transaction_ids)
+    except (TransactionError, PersonError) as e:
         raise _http(e) from None
+    return AppliedOut(changed=changed)

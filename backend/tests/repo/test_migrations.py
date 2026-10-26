@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.repo.db import MIGRATIONS, SCHEMA, connect
-from tests.repo.conftest import add_account, count
+from tests.repo.conftest import add_account, add_txn, count
 
 
 def version(conn: sqlite3.Connection) -> int:
@@ -136,3 +136,35 @@ def test_a_fresh_database_equals_schema_plus_all_migrations(tmp_path: Path, fold
     assert version(fresh) == 3
     fresh.close()
     by_hand.close()
+
+
+# --- the real migrations ---
+
+def test_002_adds_note_and_party_source_to_a_version_1_database_with_rows(tmp_path: Path) -> None:
+    path = str(tmp_path / "v1.db")
+    conn = connect(path, migrations_dir=tmp_path / "none")  # schema.sql only: a database from before 9R
+    assert version(conn) == 1
+    tid = add_txn(conn, add_account(conn))
+    conn.close()
+
+    conn = connect(path)
+    assert version(conn) >= 2
+    assert conn.execute('SELECT note, party_source FROM "transaction" WHERE id = ?', (tid,)).fetchone() == (None, None)
+    assert count(conn, "transaction") == 1
+    conn.close()
+
+
+@pytest.mark.parametrize("note", ["", "x" * 501])
+def test_a_note_is_null_or_1_to_500_characters(db: sqlite3.Connection, note: str) -> None:
+    tid = add_txn(db, add_account(db))
+    db.execute('UPDATE "transaction" SET note = ? WHERE id = ?', ("x" * 500, tid))  # the longest allowed
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute('UPDATE "transaction" SET note = ? WHERE id = ?', (note, tid))
+
+
+def test_party_source_is_auto_manual_or_null(db: sqlite3.Connection) -> None:
+    tid = add_txn(db, add_account(db))
+    for ok in ("auto", "manual", None):
+        db.execute('UPDATE "transaction" SET party_source = ? WHERE id = ?', (ok, tid))
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute('UPDATE "transaction" SET party_source = ? WHERE id = ?', ("rule", tid))

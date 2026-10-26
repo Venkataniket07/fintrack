@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+from app.repo.db import latest_version
 from tests.repo.conftest import NOW, SCHEMA, add_account, add_import, add_party, apply_schema, count, self_id
 
 TABLES = {"party", "party_alias", "account", "import", "transaction", "import_transaction", "transfer_link",
@@ -23,9 +24,9 @@ def columns(conn: sqlite3.Connection, table: str) -> list[tuple[str, str]]:
 
 # --- structure and portability ---
 
-def test_all_tables_exist_and_version_is_1(db: sqlite3.Connection) -> None:
+def test_all_tables_exist_and_every_migration_is_applied(db: sqlite3.Connection) -> None:
     assert tables(db) == TABLES
-    assert db.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert db.execute("PRAGMA user_version").fetchone()[0] == latest_version()
 
 
 def test_columns_are_only_integer_or_text(db: sqlite3.Connection) -> None:

@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app import config
-from app.repo.db import SCHEMA_VERSION, connect, db_path
+from app.repo.db import SCHEMA, SCHEMA_VERSION, connect, db_path, latest_version
 from tests.repo.conftest import add_account, count
 
 
@@ -17,15 +17,15 @@ def version(conn: sqlite3.Connection) -> int:
 
 def test_fresh_file_is_built_with_pragmas_set(tmp_path: Path) -> None:
     conn = connect(str(tmp_path / "new.db"))
-    assert version(conn) == SCHEMA_VERSION
+    assert version(conn) == latest_version()  # schema.sql, then every migration
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert conn.execute("SELECT kind FROM party").fetchall() == [("self",)]
     conn.close()
 
 
-def test_schema_version_constant_matches_schema_sql(db: sqlite3.Connection) -> None:
-    assert version(db) == SCHEMA_VERSION
+def test_schema_version_constant_matches_schema_sql() -> None:
+    assert f"PRAGMA user_version = {SCHEMA_VERSION};" in SCHEMA.read_text(encoding="utf-8")
 
 
 def test_reopening_keeps_data_and_does_not_reapply(tmp_path: Path) -> None:
@@ -49,7 +49,7 @@ def test_autocommit_so_writes_are_never_left_pending(tmp_path: Path) -> None:
 def test_newer_schema_is_refused_and_left_alone(tmp_path: Path) -> None:
     path = tmp_path / "newer.db"
     raw = sqlite3.connect(path)
-    raw.execute(f"PRAGMA user_version = {SCHEMA_VERSION + 1}")
+    raw.execute(f"PRAGMA user_version = {latest_version() + 1}")
     raw.close()
     with pytest.raises(RuntimeError, match="newer"):
         connect(str(path))

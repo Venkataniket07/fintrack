@@ -1,6 +1,7 @@
 """Parties (the user, people, merchants, institutions) and the aliases that identify them."""
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.repo.db import clean_name
@@ -99,3 +100,40 @@ def list_aliases(conn: sqlite3.Connection, party_id: int) -> list[Alias]:
     rows = conn.execute(
         "SELECT id, party_id, kind, value, source FROM party_alias WHERE party_id = ? ORDER BY id", (party_id,))
     return [_alias(r) for r in rows]
+
+
+# --- persons a row can be given (task R.3) ---
+
+@dataclass(frozen=True)
+class Person:
+    id: int
+    name: str
+    count: int  # rows that name this person
+
+
+def list_people(conn: sqlite3.Connection) -> list[Person]:
+    """Every party of kind person, by name (any case), with how many rows name it."""
+    rows = conn.execute(
+        'SELECT p.id, p.name, COUNT(t.id) FROM party p LEFT JOIN "transaction" t ON t.party_id = p.id'
+        " WHERE p.kind = 'person' GROUP BY p.id, p.name ORDER BY lower(p.name), p.id")
+    return [Person(*r) for r in rows]
+
+
+def find_person_by_name(conn: sqlite3.Connection, name: str) -> Person | None:
+    """The person whose name equals `name` ignoring case (both with single spaces)."""
+    r = conn.execute(
+        'SELECT p.id, p.name, (SELECT COUNT(*) FROM "transaction" t WHERE t.party_id = p.id) FROM party p'
+        " WHERE p.kind = 'person' AND lower(p.name) = lower(?) ORDER BY p.id", (name,)).fetchone()
+    return None if r is None else Person(*r)
+
+
+def parties_by_id(conn: sqlite3.Connection, party_ids: Sequence[int]) -> dict[int, Party]:
+    """The parties among `party_ids` that exist."""
+    ids = sorted(set(party_ids))
+    out: dict[int, Party] = {}
+    for i in range(0, len(ids), 500):  # well under SQLite's variable limit
+        part = ids[i:i + 500]
+        marks = ", ".join("?" * len(part))
+        for r in conn.execute(f"SELECT id, kind, name FROM party WHERE id IN ({marks})", part):
+            out[r[0]] = Party(*r)
+    return out

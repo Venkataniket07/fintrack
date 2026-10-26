@@ -64,7 +64,6 @@ def entry(**fields: str) -> str:
     (ONE + "  - {key: food, label: Food again, kind: expense, keywords: [dominos]}\n", "category 2 'food': duplicate key"),
     (entry(kind="spend"), "unknown kind 'spend'"),
     (entry(keywords="[]"), "keywords must not be empty"),
-    (entry(keywords="-"), "needs keywords or channels"),
     (entry(keywords="[swiggy, '  ']"), "keyword 2 has no letters or digits"),
     (entry(channels="[TELEGRAPH]"), "unknown channel 'TELEGRAPH'"),
     (ONE + "  - {key: dining, label: Dining, kind: expense, keywords: [SWIGGY]}\n",
@@ -85,3 +84,17 @@ def test_clear_errors(text: str, message: str) -> None:
     with pytest.raises(CategoryFileError, match=re.escape(message)) as e:
         parse_categories(text, "test.yaml")
     assert str(e.value).startswith("test.yaml: ")
+
+
+def test_a_category_without_keywords_or_channels_is_chosen_by_hand_only() -> None:
+    (food,) = parse_categories(entry(keywords="-")).items
+    assert (food.keywords, food.channels) == ((), ())
+
+
+def test_shipped_everyday_categories_for_payments_to_people() -> None:
+    """User (2026-10-26, phase 9R): a payment to a person is categorised by what it was for."""
+    cats = {c.key: c for c in load_categories().items}
+    for key in ("personal_care", "professional_services", "home_services", "gifts_donations"):
+        assert cats[key].kind == "expense", key
+        assert not cats[key].exclude_from_spend, key
+    assert (cats["professional_services"].keywords, cats["professional_services"].channels) == ((), ())

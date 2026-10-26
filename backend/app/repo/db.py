@@ -85,6 +85,12 @@ def migrations(folder: Path) -> list[tuple[int, Path]]:
     return found
 
 
+def latest_version() -> int:
+    """The user_version a database has once connect() has applied every migration."""
+    steps = migrations(MIGRATIONS)
+    return steps[-1][0] if steps else SCHEMA_VERSION
+
+
 def _migrate(conn: sqlite3.Connection, steps: list[tuple[int, Path]]) -> None:
     """Apply each step above the database's version: one transaction per file, which also sets the
     version, so a failure leaves that file entirely unapplied. Files hold no BEGIN or COMMIT."""

@@ -94,8 +94,6 @@ def _category(raw: object, seen: dict[str, str]) -> Category:
     bad = [c for c in channels if c not in CHANNELS]
     if bad:
         raise ValueError(f"unknown channel '{bad[0]}' (use {', '.join(CHANNELS)})")
-    if not keywords and not channels:
-        raise ValueError("needs keywords or channels")
     exclude = raw.get("exclude_from_spend", False)
     if not isinstance(exclude, bool):
         raise ValueError("exclude_from_spend must be true or false")

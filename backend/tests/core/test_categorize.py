@@ -56,6 +56,12 @@ FIXTURE_ROWS = [
     ("SWEEP TFR DR   00000001 TO 00001 TESTBR", "debit", "auto_sweep"),
     ("DEBIT   ATMCard AMC  123456*7890", "debit", "bank_charges"),
     ("INTEREST CREDIT", "credit", "interest"),
+    # everyday purposes (phase 9R): matched on the counterparty only, never on the note
+    ("UPI-TEST UNISEX SALON-SALON1@OKTEST-TEST0000001-428157027001-HAIRCUT", "debit", "personal_care"),
+    ("UPI-URBAN COMPANY-URBANCOMPANY@YBL-YESB0YBLUPI-428157027002-SERVICE", "debit", "home_services"),
+    ("UPI-GIVEINDIA-GIVEINDIA@YBL-YESB0YBLUPI-428157027003-GIFT", "debit", "gifts_donations"),
+    ("UPI-TEST PERSON THREE-PERSON3@OKTEST-TEST0000001-428157027004-SALON", "debit", None),
+    ("UPI-TEST PERSON FOUR-PERSON4@OKTEST-TEST0000001-428157027005-DONATION", "debit", None),
 ]
 
 
@@ -131,6 +137,14 @@ def test_every_shipped_category_can_match(cats: Categories) -> None:
     from its first keyword or channel."""
     for c in cats.items:
         direction = "credit" if c.kind == "income" else "debit"
-        if c.channels:
-            continue  # channel categories are covered by the fixture rows
+        if c.channels or not c.keywords:
+            continue  # channel categories are covered by the fixture rows; the rest are chosen by hand only
         assert key(cats, f"{c.keywords[0].upper()} TEST", direction) == c.key, c.key
+
+
+def test_a_category_chosen_by_hand_only_matches_no_row() -> None:
+    cats = parse_categories("""
+categories:
+  - {key: professional_services, label: Professional services, kind: expense}
+""")
+    assert categorize(parse("UPI-PROFESSIONAL SERVICES-PRO@OKTEST-TEST0000001-1-FEES"), "debit", cats) == (None, "none")

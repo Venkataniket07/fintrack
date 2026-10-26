@@ -70,11 +70,13 @@ class Transaction:
     party_id: int | None
     category_key: str | None
     category_source: str  # none | rule | manual
+    note: str | None = None  # the user's own text; rules never read it
+    party_source: str | None = None  # auto | manual; manual with no party_id means the user chose none
     flags: tuple[str, ...] = ()  # from ROW_FLAGS
 
 
 _TXN = ("id, account_id, txn_date, direction, amount_paise, balance_paise, narration, ref_no, channel, party_id,"
-        " category_key, category_source, flags")
+        " category_key, category_source, note, party_source, flags")
 
 
 def _txn(r: tuple[Any, ...]) -> Transaction:
@@ -206,10 +208,12 @@ class TxnFilter:
     category_key: str | None = None
     uncategorised: bool | None = None  # True: no category yet; False: has one
     flagged: bool | None = None  # on the stored row flags
-    transfer: str | None = None  # none | suggested | confirmed | any: the row's live transfer link
+    transfer: str | None = None  # see TRANSFER_FILTERS: the row's live transfer link
+    direction: str | None = None  # debit | credit
 
 
-TRANSFER_FILTERS = ("none", "suggested", "confirmed", "any")
+# none: in no live link; not_confirmed: in none, or only a suggested one (what the report totals count)
+TRANSFER_FILTERS = ("none", "suggested", "confirmed", "any", "not_confirmed")
 # A live link holds a row; a rejected one does not.
 _IN_LINK = ('EXISTS (SELECT 1 FROM transfer_link l WHERE l.status {status}'
             ' AND (l.debit_txn_id = "transaction".id OR l.credit_txn_id = "transaction".id))')
@@ -235,6 +239,11 @@ def _where(f: TxnFilter) -> tuple[str, list[object]]:
         terms.append("category_source = 'none'" if f.uncategorised else "category_source <> 'none'")
     if f.flagged is not None:
         terms.append("flags IS NOT NULL" if f.flagged else "flags IS NULL")
+    if f.direction is not None:
+        if f.direction not in ("debit", "credit"):
+            raise ValueError("direction must be debit or credit")
+        terms.append("direction = ?")
+        params.append(f.direction)
     if f.transfer is not None:
         if f.transfer not in TRANSFER_FILTERS:
             raise ValueError(f"transfer must be one of {TRANSFER_FILTERS}")
@@ -243,6 +252,8 @@ def _where(f: TxnFilter) -> tuple[str, list[object]]:
             terms.append(live)
         elif f.transfer == "none":
             terms.append("NOT " + live)
+        elif f.transfer == "not_confirmed":
+            terms.append("NOT " + _IN_LINK.format(status="= 'confirmed'"))
         else:
             terms.append(_IN_LINK.format(status="= ?"))
             params.append(f.transfer)
@@ -301,16 +312,52 @@ def set_manual_category_many(conn: sqlite3.Connection, txn_ids: Sequence[int], c
     return changed
 
 
+def set_note(conn: sqlite3.Connection, txn_id: int, note: str | None) -> bool:
+    """The user's note on one row; None removes it. False when no such row."""
+    with transaction(conn):
+        return conn.execute('UPDATE "transaction" SET note = ? WHERE id = ?', (note, txn_id)).rowcount == 1
+
+
+def set_manual_party(conn: sqlite3.Connection, txn_id: int, party_id: int | None) -> bool:
+    """The user's party for one row; None means "nobody", which is still the user's choice. False when no such
+    row."""
+    with transaction(conn):
+        return conn.execute('UPDATE "transaction" SET party_id = ?, party_source = \'manual\' WHERE id = ?',
+                            (party_id, txn_id)).rowcount == 1
+
+
+def set_manual_party_many(conn: sqlite3.Connection, txn_ids: Sequence[int], party_id: int) -> int:
+    """The user's party for several rows, all or nothing. A row whose party was already set by hand is never
+    changed: if any of `txn_ids` is one (or gone), nothing is written and StaleRows is raised."""
+    ids = sorted(set(txn_ids))
+    changed = 0
+    with transaction(conn):
+        for i in range(0, len(ids), _CHUNK):
+            part = ids[i:i + _CHUNK]
+            marks = ", ".join("?" * len(part))
+            changed += conn.execute(
+                'UPDATE "transaction" SET party_id = ?, party_source = \'manual\''
+                f" WHERE {_NOT_MANUAL['party']} AND id IN ({marks})", (party_id, *part)).rowcount
+        if changed != len(ids):
+            raise StaleRows(f"{len(ids) - changed} of {len(ids)} rows could not be changed")
+    return changed
+
+
 def _like(text: str) -> str:
     """`text` as a literal inside a LIKE pattern (ESCAPE '\\')."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def narration_contains(conn: sqlite3.Connection, text: str) -> list[Transaction]:
-    """Rows not categorised by hand whose narration contains `text`, any case, newest first. A coarse
-    filter: the caller checks each row's parsed narration."""
+# What a row must not have been given by hand to be offered again: its category, or its party.
+_NOT_MANUAL = {"category": "category_source <> 'manual'",
+               "party": "(party_source IS NULL OR party_source <> 'manual')"}
+
+
+def narration_contains(conn: sqlite3.Connection, text: str, unset: str = "category") -> list[Transaction]:
+    """Rows whose `unset` (category or party) was not set by hand and whose narration contains `text`, any
+    case, newest first. A coarse filter: the caller checks each row's parsed narration."""
     rows = conn.execute(
-        f'SELECT {_TXN} FROM "transaction" WHERE category_source <> \'manual\''
+        f'SELECT {_TXN} FROM "transaction" WHERE {_NOT_MANUAL[unset]}'
         " AND upper(narration) LIKE ? ESCAPE '\\' ORDER BY txn_date DESC, id DESC", (f"%{_like(text.upper())}%",))
     return [_txn(r) for r in rows]
 
