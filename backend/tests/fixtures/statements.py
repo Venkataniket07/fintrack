@@ -108,6 +108,44 @@ def sbi_rows():
     return _build(SBI_OPENING, items)
 
 
+UNION_OPENING = 3_000_000
+
+
+def union_rows():
+    """The Tran Id is the row's reference. One narration is long enough to wrap, one is an interest credit."""
+    d = date
+    items = [
+        (d(2026, 4, 3), "UPI/426200000001/DR/TEST SHOP ONE/UBIN0000001/shop1@upi", 45_000, 0, "S10000001"),
+        (d(2026, 4, 5), "UPI/426200000002/CR/TEST PERSON ONE/UBIN0000001/person1@upi/Rent share", 0, 1_200_000, "S10000002"),
+        (d(2026, 4, 9), "UPI/426200000003/DR/TEST PERSON TWO WITH A LONG NAME/UBIN0000001/person2@upi/Dinner", 123_450, 0, "T10000003"),
+        (d(2026, 4, 30), "000000000000001:Int.Pd:01-01-2026 to 31-03-2026", 0, 18_525, "T10000004"),
+        (d(2026, 5, 2), "UPI/426200000004/DR/TEST SHOP TWO/UBIN0000001/shop2@upi", 9_990, 0, "U10000005"),
+        (d(2026, 5, 7), "NEFT/426200000005/CR/TEST EMPLOYER LTD/UBIN0000001/Salary", 0, 7_500_000, "U10000006"),
+        (d(2026, 5, 12), "UPI/426200000006/DR/TEST SHOP THREE/UBIN0000001/shop3@upi", 1_234_567, 0, "V10000007"),
+    ]
+    return _build(UNION_OPENING, items)
+
+
+BOB_OPENING = 2_500_000
+
+
+def bob_rows():
+    """Descriptions of one, two, three and four lines when printed; a UPI row, a NEFT row, an interest credit."""
+    d = date
+    items = [
+        (d(2026, 4, 1), "NEFT/TESTN00000001/TEST EMPLOYER LTD", 0, 5_500_000),
+        (d(2026, 4, 3), "UPI/426300000001/10:15:30/TEST SHOP ONE/shop1@testbank", 45_000, 0),
+        (d(2026, 4, 3), "UPI/426300000002/18:40:05/TEST PERSON ONE/9999900001@testbank", 120_000, 0),
+        (d(2026, 4, 9), "UPI/426300000003/09:05:12/TEST PERSON TWO WITH A LONG NAME/person2.long.vpa@testbank/DINNER", 0, 80_000),
+        (d(2026, 4, 15), "IMPS/426300000004/TEST PERSON THREE/TESTBANK/XXXXXX0002/RENT SHARE AND SOME LONGER TEXT TO WRAP", 0, 1_500_000),
+        (d(2026, 4, 30), "INT.PD:01-01-2026 TO 31-03-2026", 0, 12_340),
+        (d(2026, 5, 2), "UPI/426300000005/21:00:00/TEST SHOP TWO/shop2@testbank", 9_990, 0),
+        (d(2026, 5, 6), "ATM WDL TEST BRANCH 000321", 300_000, 0),
+        (d(2026, 5, 7), "UPI/426300000006/07:30:45/TEST SHOP THREE/shop3@testbank", 1_234_567, 0),
+    ]
+    return _build(BOB_OPENING, items)
+
+
 # ---------- formatting ----------
 def fmt(p):  # 1,234,567.89
     return f"{p / 100:,.2f}"
@@ -447,6 +485,94 @@ def indian_pdf(rows, password=None, per_page=8):
                 y -= 9
                 c.drawString(95, y, ln)
             y -= 13
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def union_pdf(rows, password=None, per_page=4):
+    """Date | Tran Id | Remarks | Amount(Dr/Cr) | Balance(Cr), the amount's side in a suffix; no opening balance is
+    printed. Remarks wrap at 30 characters; the header block and column titles repeat per page."""
+    buf, c = _canvas(password)
+    pages = [rows[i:i + per_page] for i in range(0, len(rows), per_page)]
+    for pn, chunk in enumerate(pages, 1):
+        c.setFont("Courier", 7)
+        y = 810
+        if pn == 1:
+            c.drawString(30, y, "Union Bank of India")
+            c.drawString(30, y - 10, "MR TEST USER ONE")
+            c.drawString(30, y - 20, "Account Number 1000000001  IFSC UBIN0000001")
+            c.drawString(30, y - 30, f"Statement Period {rows[0].d.strftime('%d-%m-%Y')} to {rows[-1].d.strftime('%d-%m-%Y')}")
+            y -= 50
+        c.drawString(30, y, "Date")
+        c.drawString(90, y, "Tran Id")
+        c.drawString(150, y, "Remarks")
+        c.drawRightString(470, y, "Amount( )")
+        c.drawRightString(560, y, "Balance( )")
+        y -= 12
+        for r in chunk:
+            lines = wrap(r.narr, 30)
+            amount, side = (r.dr, "Dr") if r.dr else (r.cr, "Cr")
+            c.drawString(30, y, r.d.strftime("%d-%m-%Y"))
+            c.drawString(90, y, r.ref)
+            c.drawString(150, y, lines[0])
+            c.drawRightString(470, y, f"{amount / 100:.2f}({side})")
+            c.drawRightString(560, y, f"{r.bal / 100:.2f}(Cr)")
+            for ln in lines[1:]:
+                y -= 9
+                c.drawString(150, y, ln)
+            y -= 13
+        c.drawString(30, 30, f"Page {pn} of {len(pages)}")
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def bob_pdf(rows, password=None, per_page=4):
+    """Sr.No, Transaction Date, Value Date, Description, Cheque Number, Debit, Credit, Balance, `-` for an empty side.
+    The description is centred on the line that holds the date and the amounts (one line above, a tail below),
+    wrapped mid-token at 34 characters. The first line is the opening balance, with no amount. Titles, a
+    timestamp line and a page note repeat per page."""
+    buf, c = _canvas(password)
+    entries = [(rows[0].d, "Opening Balance", 0, 0, BOB_OPENING)] + [(r.d, r.narr, r.dr, r.cr, r.bal) for r in rows]
+    pages = [entries[i:i + per_page] for i in range(0, len(entries), per_page)]
+    sr = 0
+    for pn, chunk in enumerate(pages, 1):
+        c.setFont("Courier", 7)
+        y = 800
+        if pn == 1:
+            c.drawString(30, y, "Bank of Baroda")
+            c.drawString(120, y - 14, f"Account Statement from {rows[0].d.strftime('%d-%m-%Y')} to {rows[-1].d.strftime('%d-%m-%Y')}")
+            c.drawString(66, y - 40, "Account Name")  # each label has its value on the line below it
+            c.drawString(530, y - 40, "Branch Name")
+            c.drawString(26, y - 54, "TEST USER ONE")
+            c.drawString(500, y - 54, "TEST BRANCH")
+            c.drawString(60, y - 76, "Account Number")
+            c.drawString(540, y - 76, "IFSC")
+            c.drawString(26, y - 90, "1000000001")
+            c.drawString(500, y - 90, "BARB0TEST01")
+            y -= 120
+        for x, title in ((30, "Sr.No"), (46, "Transaction Date"), (91, "Value Date"), (137, "Description"), (340, "Cheque Number")):
+            c.drawString(x, y, title)
+        for x, title in ((426, "Debit"), (492, "Credit"), (571, "Balance")):
+            c.drawRightString(x, y, title)
+        y -= 26
+        for d, narr, dr, cr, bal in chunk:
+            sr += 1
+            lines = wrap(narr, 34)
+            n = len(lines)
+            for i, ln in enumerate(lines):  # centred on the line of figures
+                c.drawString(137, y + (n - 1) * 4.3 - i * 8.6, ln)
+            c.drawRightString(36, y, str(sr))
+            c.drawString(46, y, d.strftime("%d-%m-%Y"))
+            if narr != "Opening Balance":
+                c.drawString(91, y, d.strftime("%d-%m-%Y"))
+            c.drawRightString(426, y, fmt_in(dr) if dr else "-")
+            c.drawRightString(492, y, fmt_in(cr) if cr else "-")
+            c.drawRightString(571, y, fmt_in(bal))
+            y -= max(n, 2) * 8.6 + 13.4
+        c.drawString(385, 60, chunk[0][0].strftime("%d/%m/%Y") + " 10:30:00 Page")
+        c.drawString(268, 30, f"Page {pn} of {len(pages)}")
         c.showPage()
     c.save()
     return buf.getvalue()

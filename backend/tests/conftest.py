@@ -32,3 +32,13 @@ def indian_rows():
 @pytest.fixture
 def sbi_rows():
     return s.sbi_rows()
+
+
+@pytest.fixture
+def union_rows():
+    return s.union_rows()
+
+
+@pytest.fixture
+def bob_rows():
+    return s.bob_rows()

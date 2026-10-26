@@ -1,0 +1,27 @@
+# Bank of Baroda statement (PDF only so far; no spreadsheet seen). Columns: Sr.No, Transaction Date,
+# Value Date, Description, Cheque Number, Debit, Credit, Balance. A line of figures starts with the serial
+# number; an empty side is "-". The description is centred on the line of figures: a line above it and a
+# tail below it, cut mid-token, so the lines go to the nearest row and are joined with no separator.
+# The first numbered line is the opening balance, with no amount. Dates are dd-mm-yyyy. The UPI/IMPS
+# reference is inside the description. In the header block each label has its value on the line below it.
+# The spreadsheet column names below are placeholders: no spreadsheet of this bank has been seen.
+name: Bank of Baroda
+detect: ['Bank of Baroda', 'BARB0\w{6}']
+columns:
+  date: [Transaction Date]
+  description: [Description]
+  ref: [Cheque Number]
+  debit: [Debit]
+  credit: [Credit]
+  balance: [Balance]
+dates: ['%d-%m-%Y']
+wrap: space
+pdf_wrap: none
+pdf_rows: centred
+pdf_header: stacked
+refs: ['^\w+/(\d{12})/']
+header:
+  dates: ['%d-%m-%Y']
+  holder: ['\bAccount\s*Name\s*:?\s*(?![/\s]*Branch\b)(.+)$']  # not the Branch Name label printed beside it
+  account_no: ['\bAccount\s*(?:No|Number)\.?\s*:?\s*([0-9Xx*]{4,})(?=\s|$)']
+  period: ['\bStatement\s+from\s*:?\s*(\d{2}-\d{2}-\d{4})\s*to\s*(\d{2}-\d{2}-\d{4})']

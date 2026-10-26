@@ -13,7 +13,7 @@ class MoneyError(ValueError):
 def to_paise(v):
     """Cell value -> signed integer paise, or None when the cell is empty.
 
-    Handles numbers, '1,23,456.78', '₹', 'INR', and a trailing CR/DR (DR is negative, as in a
+    Handles numbers, '1,23,456.78', '₹', 'INR', and a trailing CR/DR, bare or in brackets (DR is negative, as in a
     balance column). More than two significant decimals (e.g. '171703.170' is fine, '1.005' is not)
     raises MoneyError instead of rounding.
     """
@@ -31,6 +31,7 @@ def to_paise(v):
         d = v
     else:
         s = re.sub(r"\bINR\b|\bRs\.?|₹", "", str(v).replace(",", ""), flags=re.I).strip()
+        s = re.sub(r"\((CR|DR)\)", r" \1", s, flags=re.I)  # "123.45(Dr)", as Union Bank prints it
         if s.lower() in EMPTY:
             return None
         m = _TEXT.fullmatch(s)

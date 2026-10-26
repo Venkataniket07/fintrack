@@ -12,6 +12,8 @@ from app.pdf_layout import Line, Word, _header_rows
 HDFC = Header("TEST USER ONE", "XXXXXXXXXX0001", "2026-07-01", "2026-09-30")
 INDIAN_XLSX = Header("Test User One")  # the export masks the whole number and prints no period
 INDIAN_PDF = Header("Test User One", "XXXXXX0001")
+UNION = Header("TEST USER ONE", "XXXXXX0001", "2026-04-03", "2026-05-12")
+BOB = Header("TEST USER ONE", "XXXXXX0001", "2026-04-01", "2026-05-07")
 SBI = Header("Test User One", "XXXXXXX0001", "2026-07-01", "2026-09-30", 32_000_000, "2026-10-21")
 
 
@@ -46,6 +48,8 @@ def edited(fx, name: str, **cells: str) -> Header:
     ("indian_bank.pdf", INDIAN_PDF),
     ("sbi_statement.xlsx", SBI),
     ("sbi.pdf", SBI),
+    ("union_bank.pdf", UNION),
+    ("bob.pdf", BOB),
 ])
 def test_every_field_per_bank_and_format(fx, name, want):
     assert header(fx, name) == want
@@ -152,3 +156,10 @@ def test_a_lone_line_is_not_joined_when_far_off_unaligned_or_not_words():
         rows = _header_rows([line(100, LABEL, VALUE), extra])
         assert rows[0] == ["Account Holder Name", "Test User"]
         assert len(rows) == 2
+
+
+def test_a_value_under_its_label_is_paired_only_when_the_profile_asks_for_it():
+    lines = [line(100, ("Account Number", 60, 110)), line(114, ("1000000001", 26, 80)), line(128, ("Branch", 300, 330))]
+    assert _header_rows(lines) == [["Account Number"], ["1000000001"], ["Branch"]]
+    assert _header_rows(lines, stacked=True)[-1] == ["Account Number 1000000001"]  # overlapping columns only
+    assert ["Branch 1000000001"] not in _header_rows(lines, stacked=True)

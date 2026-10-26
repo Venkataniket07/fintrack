@@ -50,6 +50,9 @@ class Profile:
     wrap: str = "space"
     refs: list = field(default_factory=list)
     pdf_wrap: str = "space"  # joining a PDF narration wrapped over lines: space, or none (cut mid-word)
+    pdf_ref_first: bool = False  # the PDF prints the reference column before the description
+    pdf_header_stacked: bool = False  # in the PDF header block a value is printed under its label
+    pdf_centred: bool = False  # the PDF centres the description on the line of figures: lines above and below it
     header: HeaderSpec = field(default_factory=HeaderSpec)  # where to find holder, account number, period
 
 
@@ -98,7 +101,7 @@ def load_profiles():
         if missing:
             raise ValueError(f"{p.name}: columns missing {missing}")
         out.append(Profile(raw["name"], raw["detect"], raw["columns"], raw["dates"], raw.get("wrap", "space"), raw.get("refs", []), raw.get("pdf_wrap", "space"),
-                           parse_spec(raw.get("header"), p.name)))
+                           raw.get("pdf_ref", "last") == "first", raw.get("pdf_header", "beside") == "stacked", raw.get("pdf_rows", "below") == "centred", parse_spec(raw.get("header"), p.name)))
     return out
 
 

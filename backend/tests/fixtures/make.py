@@ -11,7 +11,7 @@ PW = "test1234"
 
 
 def files():
-    h, i, b = s.hdfc_rows(), s.indian_rows(), s.sbi_rows()
+    h, i, b, u, o = s.hdfc_rows(), s.indian_rows(), s.sbi_rows(), s.union_rows(), s.bob_rows()
     return {
         "hdfc.xlsx": s.hdfc_xlsx(h),
         "hdfc_desc.xlsx": s.hdfc_xlsx(h, descending=True),
@@ -24,6 +24,8 @@ def files():
         "hdfc_locked.pdf": s.hdfc_pdf(h, password=PW),
         "indian_bank.pdf": s.indian_pdf(i),
         "sbi.pdf": s.sbi_pdf(b),
+        "union_bank.pdf": s.union_pdf(u),
+        "bob.pdf": s.bob_pdf(o),
     }
 
 
@@ -60,6 +62,11 @@ def readme():
         "empty reference column, Statement Summary footer. Has a cash deposit passed straight out and a `SWEEP TFR DR` to the user's own deposit |",
         "| indian_bank.pdf | Indian Bank text layout: no table lines, `INR x` / `-` amount columns, header repeated per page. "
         "Row 3 has an amount inside the narration (\"Txn Amt. 1,00,000.00\"), the trap behind the debit=credit bug |",
+        "| union_bank.pdf | Union Bank text layout: Date, Tran Id, Remarks, one Amount column whose side is a `(Dr)`/`(Cr)` suffix, "
+        "Balance with `(Cr)`; no opening balance printed, remarks wrapped at 30 characters, column titles repeat per page |",
+        "| bob.pdf | Bank of Baroda layout: Sr.No, Transaction Date, Value Date, Description, Cheque Number, Debit, Credit, Balance, `-` for an empty side. "
+        "The description is centred on the line of the dates and amounts (a line above, a tail below), wrapped mid-token; the first line is "
+        "the opening balance with no amount; titles, a timestamp and a page note repeat per page |",
         "",
         "The spreadsheet layouts are copied from the real exports (cell positions, types, footers) with invented content. "
         "A real `.xls` cannot be generated here (no writer library), so the binary `.xls` reader is only exercised by `pytest -m real`.",
@@ -67,6 +74,8 @@ def readme():
         _table("HDFC (hdfc.*, hdfc_statement*.xlsx)", s.hdfc_rows(), s.HDFC_OPENING),
         _table("Indian Bank (indian_bank.pdf, indian_bank_statement.xlsx)", s.indian_rows(), s.INDIAN_OPENING),
         _table("SBI (sbi_statement.xlsx)", s.sbi_rows(), s.SBI_OPENING),
+        _table("Union Bank (union_bank.pdf)", s.union_rows(), s.UNION_OPENING),
+        _table("Bank of Baroda (bob.pdf)", s.bob_rows(), s.BOB_OPENING),
     ])
 
 

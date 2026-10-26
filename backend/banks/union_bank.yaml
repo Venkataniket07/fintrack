@@ -1,0 +1,26 @@
+# Union Bank statement (PDF only so far; no spreadsheet seen). Columns: Date, Tran Id, Remarks, Amount,
+# Balance. The Tran Id comes before the remarks and is the row's reference. One Amount column: its side is
+# a suffix, "123.45(Dr)" or "123.45(Cr)", and the balance carries one too. No opening balance is printed,
+# so the first row's side is its own suffix. Dates are dd-mm-yyyy. The UPI/NEFT reference is inside the remarks.
+# The spreadsheet column names below are placeholders: the engine needs a debit and a credit name, and a
+# single Amount column would not read as a spreadsheet.
+name: Union Bank
+detect: ['Union Bank', 'UBIN0\w{6}']
+columns:
+  date: [Date]
+  description: [Remarks]
+  ref: [Tran Id]
+  debit: [Amount (Dr)]
+  credit: [Amount (Cr)]
+  balance: [Balance]
+dates: ['%d-%m-%Y']
+wrap: space
+pdf_wrap: space
+pdf_ref: first
+refs: ['^\w+/(\d{12})/']
+# The statement period is "Statement <word> dd-mm-yyyy to dd-mm-yyyy"; "Statement Date" is when the file was made.
+header:
+  dates: ['%d-%m-%Y']
+  holder: ['^(?:MR|MRS|MS|MISS|DR|SHRI|SMT)\.?\s+(.+)$']
+  account_no: ['\bAccount\s*(?:No|Number)\.?\s*:?\s*([0-9Xx*]{4,})(?=\s|$)']
+  period: ['\bStatement\s+\w+\s*:?\s*(\d{2}-\d{2}-\d{4})\s*to\s*(\d{2}-\d{2}-\d{4})']

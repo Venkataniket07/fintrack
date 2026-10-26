@@ -138,6 +138,90 @@ def test_sbi_pdf_narration_starts_with_the_line_above_the_date(fx, sbi_rows):
     assert df.description[8] == "INTEREST CREDIT"
 
 
+# ---- Union Bank: Tran Id before the remarks, one amount column whose side is a `(Dr)`/`(Cr)` suffix ----
+def test_union_pdf_rows_exact_in_paise(fx, union_rows):
+    df, bank = parse(fx, "union_bank.pdf")
+    assert bank == "Union Bank"
+    assert got(df) == expected(union_rows)
+    assert df.debit_paise.tolist() == [r.dr for r in union_rows]
+    assert df.credit_paise.tolist() == [r.cr for r in union_rows]
+    assert checks.balance_breaks(df) == []
+    assert failed_checks(df) == []
+
+
+def test_union_pdf_side_comes_from_the_suffix_not_a_guess(fx):
+    """No opening balance is printed: the first row's side is its suffix, and nothing is guessed."""
+    df, _ = parse(fx, "union_bank.pdf")
+    assert df.attrs["issues"] == []
+    assert (df.debit_paise[0], df.credit_paise[0]) == (45_000, 0)
+
+
+def test_union_pdf_tran_id_is_the_reference_and_not_the_narration(fx, union_rows):
+    df, _ = parse(fx, "union_bank.pdf")
+    assert df.ref_no.tolist() == [r.ref for r in union_rows]
+    assert [squash(d) for d in df.description] == [squash(r.narr) for r in union_rows]
+
+
+def test_union_pdf_column_titles_and_page_furniture_stay_out_of_narrations(fx):
+    df, _ = parse(fx, "union_bank.pdf")
+    assert not df.description.str.contains(r"Tran Id|Remarks|Amount|Page \d", case=False).any()
+
+
+def test_a_suffix_that_contradicts_the_balance_fails_the_continuity_check():
+    """The suffix is read, not trusted: the balance chain still decides."""
+    page = [word("Date", 34, 90), word("Remarks", 140, 90)]
+    for k, (side, bal) in enumerate([("Cr", "1,500.00"), ("Cr", "1,000.00")]):
+        top = 100.0 + 20 * k
+        page += [word("01-07-2026", 34, top), word(f"S1000000{k}", 90, top), word("UPI/X", 140, top)]
+        page += [right_aligned(f"500.00({side})", 470, top), right_aligned(f"{bal}(Cr)", 560, top)]
+    st = pdf_layout.read_statement([page])
+    assert st is not None
+    assert [r["credit_paise"] for r in st.rows] == [50_000, 50_000]
+    assert not st.ok
+
+
+# ---- Bank of Baroda: serial number before the date, description centred on the line of figures ----
+def test_bob_pdf_rows_exact_in_paise(fx, bob_rows):
+    df, bank = parse(fx, "bob.pdf")
+    assert bank == "Bank of Baroda"
+    assert got(df) == expected(bob_rows)
+    assert df.debit_paise.tolist() == [r.dr for r in bob_rows]
+    assert df.credit_paise.tolist() == [r.cr for r in bob_rows]
+    assert checks.balance_breaks(df) == []
+    assert failed_checks(df) == []
+    assert df.attrs["issues"] == []
+
+
+def test_bob_pdf_opening_balance_line_is_the_opening_not_a_row(fx):
+    df, _ = parse(fx, "bob.pdf")
+    assert df.attrs["opening_paise"] == s.BOB_OPENING
+    assert not df.description.str.contains("Opening", case=False).any()
+
+
+def test_bob_pdf_description_lines_above_and_below_go_to_their_own_row(fx, bob_rows):
+    """The description is centred on the figures: the line above and the tail below belong to one row, never the next."""
+    df, _ = parse(fx, "bob.pdf")
+    assert [squash(d) for d in df.description] == [squash(r.narr) for r in bob_rows]
+
+
+def test_bob_pdf_serial_numbers_and_page_furniture_stay_out_of_narrations(fx):
+    df, _ = parse(fx, "bob.pdf")
+    assert not df.description.str.contains(r"Sr\.No|Transaction Date|Value Date|Cheque|Page \d|10:30:00", case=False).any()
+    assert not df.description.str.match(r"^\d+\s").any()
+
+
+def test_bob_pdf_reference_from_description(fx):
+    df, _ = parse(fx, "bob.pdf")
+    assert df.ref_no.tolist()[1:3] == ["426300000001", "426300000002"]
+
+
+def test_a_line_before_the_first_amount_is_not_a_serial_number_row():
+    """A number then a date starts a row; a bare number line does not."""
+    page = [word("42", 33, 90), word("Description", 137, 90)]
+    st = pdf_layout.read_statement([page])
+    assert st is None
+
+
 # ---- statements with one side only: the side comes from the balance, the first row from the opening balance ----
 @pytest.mark.parametrize("side", ["debit", "credit"])
 def test_one_sided_statement_uses_balance_movement(side):
