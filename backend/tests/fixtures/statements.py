@@ -195,6 +195,56 @@ def hdfc_xlsx(rows, descending=False):
     return buf.getvalue()
 
 
+# ---------- shapes that stress the reader (task 13.3) ----------
+EDGE_OPENING = 1_000_000
+
+
+def same_day_rows():
+    """Four days with the shapes that trip a reader: two equal cafe payments and a salary on one day, a
+    payment taken, refunded and taken again (the first and third agree on date, amount and balance), and a
+    single row. Oldest first, with a true running balance."""
+    d = date
+    return _build(EDGE_OPENING, [
+        (d(2026, 7, 1), "UPI-TEST CAFE ONE-PAYMENT", 25_000, 0),
+        (d(2026, 7, 1), "UPI-TEST CAFE ONE-PAYMENT", 25_000, 0),
+        (d(2026, 7, 1), "NEFT CR-TEST EMPLOYER-PAY", 0, 500_000),
+        (d(2026, 7, 2), "IMPS-TEST SHOP-PAYMENT", 40_000, 0),
+        (d(2026, 7, 2), "IMPS-TEST SHOP-REFUND", 0, 40_000),
+        (d(2026, 7, 2), "IMPS-TEST SHOP-PAYMENT", 40_000, 0),
+        (d(2026, 7, 5), "ATM WDL TEST BRANCH", 200_000, 0),
+    ])
+
+
+def newest_day_first(rows):
+    """Days newest first with each day's rows still oldest first, as a sort on the date column alone gives."""
+    days = {}
+    for r in rows:
+        days.setdefault(r.d, []).append(r)
+    return [r for day in sorted(days, reverse=True) for r in days[day]]
+
+
+def edge_xlsx(rows, wrapped=None, notice=None, blank_before_notice=False, balances=True):
+    """The plain HDFC column set with the rows written in the order given. `wrapped` maps a written row
+    index to the lines its narration continues on (own rows, nothing in the other columns); `notice` is
+    text left under the last row in the narration column, after a blank row when asked."""
+    wb = Workbook()
+    ws = _sheet(wb)
+    for line in (["HDFC BANK LIMITED"], ["Statement of account"], ["Account No : 50100000000001  IFSC: HDFC0000001"], []):
+        ws.append(line)
+    ws.append(HDFC_HEAD)
+    for k, r in enumerate(rows):
+        ds = r.d.strftime("%d/%m/%y")
+        ws.append([ds, r.narr, r.ref, ds, r.dr / 100 if r.dr else None, r.cr / 100 if r.cr else None,
+                   r.bal / 100 if balances else None])
+        for more in (wrapped or {}).get(k, []):
+            ws.append([None, more, None, None, None, None, None])
+    if notice:
+        if blank_before_notice:
+            ws.append([])
+        ws.append([None, notice, None, None, None, None, None])
+    return _save(wb)
+
+
 def hdfc_csv(rows):
     buf = io.StringIO()
     w = csv.writer(buf)

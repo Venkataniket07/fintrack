@@ -16,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from . import chain
 from .header import Header, HeaderSpec, parse_spec, read_header
 from .money import MoneyError, to_paise
 
@@ -31,6 +32,7 @@ LABELS = {
 }
 COUNTS = ("dr_count", "cr_count")
 DASHES = re.compile(r"^[*\-=_\s]{4,}$")
+FOOTER_TEXT = re.compile(r"computer generated|end of statement|generated on|statement summary|does not require", re.I)
 
 
 class NotASpreadsheet(ValueError):
@@ -222,10 +224,14 @@ def pick_ref(v, desc, patterns):
 # ---------------- rows ----------------
 def _read_rows(grid, hi, cols, profile):
     rows, issues, started, i = [], [], False, hi + 1
+    current = None  # the row a continuation line belongs to; None after a row that was not read
+    gap = False  # a blank row came since the last data row
+    last_dated = None  # the last row with a date, found the first time a notice might be the footer
     get = lambda r, k: r[cols[k]] if k in cols and cols[k] < len(r) else None
     for i in range(hi + 1, len(grid)):
         r = grid[i]
         if all(c is None for c in r):
+            gap = True
             continue
         d = _parse_date(get(r, "date"), profile.dates)
         if d is None:
@@ -234,10 +240,17 @@ def _read_rows(grid, hi, cols, profile):
             text = get(r, "description")
             if (get(r, "date") is None and text is not None and not DASHES.match(str(text))
                     and all(get(r, k) is None for k in ("debit", "credit", "balance"))):
-                rows[-1]["raw"] += "\n" + str(text)  # narration continued on its own row
+                if gap or FOOTER_TEXT.search(str(text)):
+                    if last_dated is None:
+                        last_dated = max((k for k in range(hi + 1, len(grid)) if _parse_date(get(grid[k], "date"), profile.dates)),
+                                         default=-1)
+                    if i > last_dated:
+                        break  # a notice under the data, not the end of a narration
+                if current is not None:
+                    current["raw"] += "\n" + str(text)  # narration continued on its own row
                 continue
             break  # footer
-        started = True
+        started, gap, current = True, False, None
         try:
             dr, cr, bal = (to_paise(get(r, k)) for k in ("debit", "credit", "balance"))
         except MoneyError as e:
@@ -249,8 +262,9 @@ def _read_rows(grid, hi, cols, profile):
         if (dr or 0) < 0 or (cr or 0) < 0:
             issues.append(f"row {i + 1}: negative amount")
             continue
-        rows.append({"txn_date": d, "raw": str(get(r, "description") or ""), "refcell": get(r, "ref"),
-                     "debit_paise": dr or 0, "credit_paise": cr or 0, "balance_paise": bal, "sheet_row": i + 1})
+        current = {"txn_date": d, "raw": str(get(r, "description") or ""), "refcell": get(r, "ref"),
+                   "debit_paise": dr or 0, "credit_paise": cr or 0, "balance_paise": bal, "sheet_row": i + 1}
+        rows.append(current)
     for row in rows:
         row["description"] = _description(row.pop("raw"), profile.wrap) or "UNKNOWN"
         row["ref_no"] = pick_ref(row.pop("refcell"), row["description"], profile.refs)
@@ -286,7 +300,9 @@ def reconcile(rows, controls):
     checks = []
     if not rows:
         return checks, None
-    chrono = rows[::-1] if rows[0]["txn_date"] > rows[-1]["txn_date"] else rows
+    chrono = [rows[i] for i in chain.chronological([r["txn_date"] for r in rows],
+                                                   [r["credit_paise"] - r["debit_paise"] for r in rows],
+                                                   [r["balance_paise"] for r in rows])]
     first = chrono[0]
     opening = None if first["balance_paise"] is None else first["balance_paise"] - first["credit_paise"] + first["debit_paise"]
     breaks, prev = [], controls.get("opening", opening)

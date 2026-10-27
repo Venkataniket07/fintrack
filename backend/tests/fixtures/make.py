@@ -12,6 +12,7 @@ PW = "test1234"
 
 def files():
     h, i, b, u, o = s.hdfc_rows(), s.indian_rows(), s.sbi_rows(), s.union_rows(), s.bob_rows()
+    e = s.same_day_rows()
     return {
         "hdfc.xlsx": s.hdfc_xlsx(h),
         "hdfc_desc.xlsx": s.hdfc_xlsx(h, descending=True),
@@ -20,6 +21,12 @@ def files():
         "hdfc_statement_desc.xlsx": s.hdfc_statement_xlsx(h, descending=True),
         "indian_bank_statement.xlsx": s.indian_statement_xlsx(i),
         "sbi_statement.xlsx": s.sbi_statement_xlsx(b),
+        "hdfc_same_day.xlsx": s.edge_xlsx(e),
+        "hdfc_same_day_desc.xlsx": s.edge_xlsx(e[::-1]),
+        "hdfc_same_day_days_desc.xlsx": s.edge_xlsx(s.newest_day_first(e)),
+        "hdfc_one_day_desc.xlsx": s.edge_xlsx(e[:3][::-1]),
+        "hdfc_wrapped.xlsx": s.edge_xlsx(e, wrapped={0: ["WRAPPED SECOND LINE", "AND A THIRD 1,234.50 DR"], 3: ["REST"]},
+                                         notice="This is a computer generated statement.", blank_before_notice=True),
         "hdfc.pdf": s.hdfc_pdf(h),
         "hdfc_locked.pdf": s.hdfc_pdf(h, password=PW),
         "indian_bank.pdf": s.indian_pdf(i),
@@ -56,6 +63,11 @@ def readme():
         f"| hdfc_locked.pdf | same, password `{PW}` |",
         "| hdfc_statement.xlsx / hdfc_statement_desc.xlsx | HDFC netbanking layout: header block, a row of asterisks under the "
         "column header, text dates, STATEMENT SUMMARY footer (opening, debits, credits, closing, Dr/Cr counts); second file newest first |",
+        "| hdfc_same_day.xlsx and three more | Plain HDFC columns, no summary. Seven rows on four days: two equal cafe payments and a salary on "
+        "one day, a payment taken, refunded and taken again, a single row. `_desc` is fully reversed, `_days_desc` has days newest first "
+        "with each day oldest first, `hdfc_one_day_desc` is the first day alone, newest first |",
+        "| hdfc_wrapped.xlsx | The same rows with narrations continued on their own rows (one with an amount-like text), and a "
+        "\"computer generated statement\" notice in the narration column under the last row |",
         "| indian_bank_statement.xlsx | Indian Bank layout: merged banner, key/value block, real dates, balance as text "
         "(`123456.780 CR`), `Total` row. Rows are the same as indian_bank.pdf |",
         "| sbi_statement.xlsx | SBI layout: all text, each description cut in two halves with a newline and a one-space indent, "
@@ -72,6 +84,7 @@ def readme():
         "A real `.xls` cannot be generated here (no writer library), so the binary `.xls` reader is only exercised by `pytest -m real`.",
         "",
         _table("HDFC (hdfc.*, hdfc_statement*.xlsx)", s.hdfc_rows(), s.HDFC_OPENING),
+        _table("Same-day shapes (hdfc_same_day*.xlsx)", s.same_day_rows(), s.EDGE_OPENING),
         _table("Indian Bank (indian_bank.pdf, indian_bank_statement.xlsx)", s.indian_rows(), s.INDIAN_OPENING),
         _table("SBI (sbi_statement.xlsx)", s.sbi_rows(), s.SBI_OPENING),
         _table("Union Bank (union_bank.pdf)", s.union_rows(), s.UNION_OPENING),

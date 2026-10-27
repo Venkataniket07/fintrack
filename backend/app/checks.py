@@ -3,6 +3,8 @@ import re
 
 import pandas as pd
 
+from . import chain
+
 LONG_NARRATION = 150
 HEADER_JUNK = re.compile(r"page\s?no|date\s+transaction|tran\s+date|txn amt|statement\s?of|account\s?(no|branch)|custid", re.I)
 
@@ -10,19 +12,25 @@ HEADER_JUNK = re.compile(r"page\s?no|date\s+transaction|tran\s+date|txn amt|stat
 def balance_breaks(df, tol=0.01):
     """Indexes where previous balance + credit - debit != balance (file order, either direction).
 
-    Frames from the spreadsheet importer carry integer paise and are compared exactly; others use
-    the rupee floats with a tolerance.
+    Frames from the spreadsheet importer carry integer paise and are compared exactly, in the order the
+    balance gives (a newest-first file, or rows of one day listed the other way); others use the rupee
+    floats with a tolerance and the direction of the dates.
     """
     if df.empty or df["balance"].isna().all():
         return []
     exact = "balance_paise" in df
-    dr, cr, bal = ("debit_paise", "credit_paise", "balance_paise") if exact else ("debit", "credit", "balance")
+    if exact:  # integer paise: the order comes from the balance, see app/chain.py
+        bals = [None if pd.isna(b) else int(b) for b in df["balance_paise"]]
+        deltas = (df["credit_paise"] - df["debit_paise"]).astype(int).tolist()
+        order = chain.chronological(df["txn_date"].tolist(), deltas, bals)
+        return [df.index[i] for i in chain.breaks(order, deltas, bals)]
+    dr, cr, bal = "debit", "credit", "balance"
     desc = df["txn_date"].iloc[0] > df["txn_date"].iloc[-1]
     idx = list(df.index[::-1] if desc else df.index)
     out, prev = [], None
     for i in idx:
         r = df.loc[i]
-        if prev is not None and pd.notna(r[bal]) and abs(prev + r[cr] - r[dr] - r[bal]) > (0 if exact else tol):
+        if prev is not None and pd.notna(r[bal]) and abs(prev + r[cr] - r[dr] - r[bal]) > tol:
             out.append(i)
         if pd.notna(r[bal]):
             prev = r[bal]

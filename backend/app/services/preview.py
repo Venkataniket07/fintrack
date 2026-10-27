@@ -15,7 +15,7 @@ from pathlib import PureWindowsPath
 
 import pandas as pd
 
-from app import checks, config, parsers, sheets
+from app import chain, checks, config, parsers, sheets
 from app.dedupe import file_hash
 from app.header import Header
 from app.repo import accounts, transactions
@@ -181,7 +181,7 @@ class Held:
     detected_bank: str | None
     txns: tuple[NewTxn, ...]
     flags: tuple[tuple[str, ...], ...]  # per row, from STORED_FLAGS
-    file_reversed: bool  # the file listed newest first, so file row n is held row len - n + 1
+    file_rows: tuple[int, ...]  # per held row, its 1-based row in the file (a newest-first file runs backwards)
     header: Header
     footer: dict[str, int]
     totals: Totals
@@ -336,10 +336,12 @@ def _build(name: str, data: bytes, password: str | None) -> Held:
     balance = _balance(df, file_order)
     flag_map = checks.row_flags(df)
     flags = [tuple(f for f in flag_map[i] if f in STORED_FLAGS) for i in df.index]
-    reverse = file_order[0].txn_date > file_order[-1].txn_date
-    if reverse:  # newest first: store oldest first
-        file_order.reverse()
-        flags.reverse()
+    # oldest first: a newest-first file is read backwards, and a day listed the other way is put right by its balances
+    order = chain.chronological([t.txn_date for t in file_order],
+                                [t.amount_paise if t.direction == "credit" else -t.amount_paise for t in file_order],
+                                [t.balance_paise for t in file_order])
+    file_order = [file_order[i] for i in order]
+    flags = [flags[i] for i in order]
     if any(a.txn_date > b.txn_date for a, b in zip(file_order, file_order[1:])):
         raise Unreadable("The rows of this file are not in date order.")
     header = df.attrs.get("header")
@@ -349,7 +351,7 @@ def _build(name: str, data: bytes, password: str | None) -> Held:
     return Held(
         token=secrets.token_urlsafe(16), created=clock(), file_name=_display_name(name), file_type=file_type,
         file_size=len(data), file_hash=file_hash(data), data=data, detected_bank=bank or None,
-        txns=tuple(file_order), flags=tuple(flags), file_reversed=reverse, header=header,
+        txns=tuple(file_order), flags=tuple(flags), file_rows=tuple(i + 1 for i in order), header=header,
         footer={k: int(v) for k, v in controls.items()}, totals=_totals(file_order, df.attrs.get("opening_paise")),
         balance=balance,
         period_from=header.period_from if printed and header.period_from else file_order[0].txn_date,
@@ -496,8 +498,7 @@ def preview_rows(token: str, offset: int, limit: int, flagged_only: bool) -> Row
     """A page of the parsed rows, oldest first, optionally only those with a flag. Reads only the held
     result, so it costs no parse."""
     entry = held(token)
-    n = len(entry.txns)
-    rows = [PreviewRow(n - i if entry.file_reversed else i + 1, t.txn_date, t.direction, t.amount_paise,
+    rows = [PreviewRow(entry.file_rows[i], t.txn_date, t.direction, t.amount_paise,
                        t.balance_paise, t.narration, t.ref_no, entry.flags[i])
             for i, t in enumerate(entry.txns) if entry.flags[i] or not flagged_only]
     return RowsPage(len(rows), tuple(rows[offset:offset + limit]))

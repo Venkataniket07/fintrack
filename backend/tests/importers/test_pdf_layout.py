@@ -172,7 +172,8 @@ def test_a_suffix_that_contradicts_the_balance_fails_the_continuity_check():
     page = [word("Date", 34, 90), word("Remarks", 140, 90)]
     for k, (side, bal) in enumerate([("Cr", "1,500.00"), ("Cr", "1,000.00")]):
         top = 100.0 + 20 * k
-        page += [word("01-07-2026", 34, top), word(f"S1000000{k}", 90, top), word("UPI/X", 140, top)]
+        # two days: on one date the balance may legitimately reorder the rows (app/chain.py)
+        page += [word(f"0{k + 1}-07-2026", 34, top), word(f"S1000000{k}", 90, top), word("UPI/X", 140, top)]
         page += [right_aligned(f"500.00({side})", 470, top), right_aligned(f"{bal}(Cr)", 560, top)]
     st = pdf_layout.read_statement([page])
     assert st is not None
