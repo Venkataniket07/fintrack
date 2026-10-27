@@ -10,6 +10,7 @@ from app import config, storage
 from app.api import (
     accounts,
     auth,
+    backup,
     categories,
     history,
     imports,
@@ -40,6 +41,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(config.ALLOWED_HOST
 _guarded = [Depends(require_session)]  # every router but auth; a test walks the routes to check
 app.include_router(auth.router)
 app.include_router(accounts.router, dependencies=_guarded)
+app.include_router(backup.router, dependencies=_guarded)
 app.include_router(categories.router, dependencies=_guarded)
 app.include_router(imports.router, dependencies=_guarded)
 app.include_router(history.router, dependencies=_guarded)

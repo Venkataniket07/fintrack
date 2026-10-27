@@ -68,6 +68,13 @@ def sweep_partial() -> int:
     return len(found)
 
 
+def names() -> list[str]:
+    """The names of the stored files, sorted. Temp files of an unfinished write and other files are not listed."""
+    if not config.UPLOADS_DIR.is_dir():
+        return []
+    return sorted(p.name for p in config.UPLOADS_DIR.iterdir() if _HASH.fullmatch(p.name) and p.is_file())
+
+
 def path_of(name: str) -> Path:
     path = _path(name)
     if not path.is_file():

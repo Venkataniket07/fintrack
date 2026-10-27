@@ -61,3 +61,9 @@ def fmt(paise):
             parts.insert(0, head)
         s = ",".join(parts + [tail])
     return f"{sign}{s}.{frac:02d}"
+
+
+def plain(paise):
+    """12345678 -> '123456.78': no grouping, so a spreadsheet reads it as a number."""
+    whole, frac = divmod(abs(paise), 100)
+    return f"{'-' if paise < 0 else ''}{whole}.{frac:02d}"

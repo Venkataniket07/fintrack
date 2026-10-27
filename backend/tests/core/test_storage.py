@@ -128,3 +128,14 @@ def test_sweep_without_a_directory_does_nothing(uploads: Path) -> None:
 def test_sweep_of_a_clean_directory_removes_nothing(uploads: Path) -> None:
     storage.put(DATA)
     assert storage.sweep_partial() == 0 and storage.exists(HASH)
+
+
+# --- listing, for a backup ---
+
+def test_names_lists_the_stored_files_only(uploads: Path) -> None:
+    assert storage.names() == []  # no directory yet
+    storage.put(DATA)
+    other = storage.put(b"second invented file").file_hash
+    (uploads / PART).write_bytes(b"half")  # an unfinished write is not a stored file
+    (uploads / "notes.txt").write_text("not ours")
+    assert storage.names() == sorted([HASH, other])

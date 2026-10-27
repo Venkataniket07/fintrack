@@ -2,7 +2,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.money import MoneyError, fmt, to_paise
+from app.money import MoneyError, fmt, plain, to_paise
 
 
 @pytest.mark.parametrize("v,paise", [
@@ -34,3 +34,10 @@ def test_three_decimals_ok_when_third_is_zero():
                                  (33535000, "3,35,350.00"), (-12345678, "-1,23,456.78")])
 def test_fmt(p, s):
     assert fmt(p) == s
+
+
+@pytest.mark.parametrize("p,s", [(0, "0.00"), (5, "0.05"), (100000, "1000.00"), (33535000, "335350.00"),
+                                 (-12345678, "-123456.78"), (-5, "-0.05")])
+def test_plain_has_no_grouping_so_a_spreadsheet_reads_it_as_a_number(p, s):
+    assert plain(p) == s
+    assert to_paise(s) == p  # and it round-trips
