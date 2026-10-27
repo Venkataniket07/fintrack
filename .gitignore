@@ -16,3 +16,6 @@ uploads/
 
 # project docs stay local
 docs/
+
+# Local planning files (not shared)
+plan/

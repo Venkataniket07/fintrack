@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinTrack UI Mockup</title>
+<meta name="color-scheme" content="dark">
+<!-- Mockup for review only (phase 14). All names, amounts and accounts are invented.
+     No network: no web fonts, no scripts from anywhere. Open the file directly in a browser. -->
+<style>
+:root {
+  /* Surfaces, darkest to lightest (kept from the app) */
+  --sidebar: #0a0c0f; --ground: #0d0f12; --card: #15181d; --raised: #1b1f25; --selected: #1e2229;
+  /* Lines: decorative edge 1.6:1 (was 1.25:1); controls 3.6:1 */
+  --line: #343a45; --line-strong: #6b717c;
+  /* Text (on card): 14.8, 7.4, 5.5 */
+  --text: #eceae4; --text-2: #a3a7b0; --muted: #8a8f99;
+  /* Meaning */
+  --accent: #f2b84b; --on-accent: #1a1405; --accent-tint: #3a2c0a;
+  --in: #62c7e8; --out: #ff8a6b; --ok: #9bd18b; --transfer: #b79cf2;
+  /* Type scale (px): label 12 caps, caption 13, body 14, row 16, section 20, page 28, hero 36 */
+  --t-label: 12px; --t-cap: 13px; --t-body: 14px; --t-row: 16px; --t-sec: 20px; --t-page: 28px; --t-hero: 36px;
+  /* Spacing scale */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --radius: 4px; --target: 40px;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--ground); color: var(--text); font: 400 var(--t-body)/1.5 var(--sans); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, input, select { font: inherit; color: inherit; }
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+p { margin: 0; }
+.mono, .amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.in { color: var(--in); } .out { color: var(--text); } .muted { color: var(--muted); } .t2 { color: var(--text-2); }
+.label { font-size: var(--t-label); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Shell */
+.shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100%; }
+.side { background: var(--sidebar); border-right: 1px solid var(--line); padding: var(--s5) var(--s3); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { font-weight: 600; font-size: var(--t-row); padding: 0 var(--s3) var(--s5); }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; min-height: var(--target); padding: 0 var(--s3); border-radius: var(--radius); color: var(--text-2); cursor: pointer; }
+.nav button:hover { background: var(--card); color: var(--text); }
+.nav button[aria-current="page"] { background: var(--selected); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+.nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.nav button:disabled { color: var(--muted); cursor: default; background: none; }
+.nav .group { margin: var(--s5) var(--s3) var(--s2); }
+.count { font-size: var(--t-label); font-weight: 600; background: var(--accent-tint); color: var(--accent); border-radius: 999px; padding: 1px 8px; }
+.side-foot { margin-top: var(--s6); padding: 0 var(--s3); display: flex; flex-direction: column; gap: var(--s3); }
+main { padding: var(--s6) var(--s6) var(--s7); max-width: 1180px; width: 100%; }
+.mock-bar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; justify-content: space-between; padding: var(--s3) var(--s4); margin-bottom: var(--s5); border: 1px dashed var(--line-strong); border-radius: var(--radius); color: var(--text-2); font-size: var(--t-cap); }
+.mock-bar label { display: inline-flex; gap: var(--s2); align-items: center; min-height: 36px; cursor: pointer; }
+
+/* Labels for feedback, e.g. [T3] */
+.ref { display: none; font: 600 11px/1 var(--mono); color: var(--on-accent); background: var(--accent); border-radius: 3px; padding: 3px 5px; margin-right: 6px; vertical-align: middle; }
+body.show-refs .ref { display: inline-block; }
+.chips .ref, .bar .ref { align-self: center; }
+
+/* Page head: title, short line, then one hero number */
+.head { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: flex-end; justify-content: space-between; margin-bottom: var(--s5); }
+.head h1 { font-size: var(--t-page); line-height: 1.2; }
+.lede { color: var(--text-2); max-width: 64ch; margin-top: var(--s1); }
+.hero { margin: var(--s5) 0 var(--s6); }
+.hero .num { font: 600 var(--t-hero)/1.1 var(--mono); }
+.hero .sub { color: var(--text-2); margin-top: var(--s2); }
+section { margin-top: var(--s6); }
+.sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); margin-bottom: var(--s3); }
+
+/* Controls */
+.btn { min-height: var(--target); padding: 0 var(--s4); border-radius: var(--radius); border: 1px solid var(--line-strong); background: transparent; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s2); }
+.btn:hover { background: var(--raised); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.quiet { border-color: transparent; color: var(--text-2); }
+.btn.quiet:hover { color: var(--text); }
+.btn.sm { min-height: 36px; padding: 0 var(--s3); }
+.chips { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.chip { min-height: 36px; padding: 0 var(--s4); border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--ground); border-color: var(--text); font-weight: 600; }
+.field { min-height: var(--target); padding: 0 var(--s3); border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--card); }
+.bar { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-bottom: var(--s4); }
+.period { display: inline-flex; align-items: center; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.period button { min-width: var(--target); min-height: var(--target); background: none; border: 0; cursor: pointer; }
+.period span { padding: 0 var(--s3); min-width: 120px; text-align: center; }
+
+/* Cards and badges */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s5); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s4); }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s4); }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-label); font-weight: 600; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.b-transfer { color: var(--transfer); } .b-accent { color: var(--accent); } .b-ok { color: var(--ok); } .b-out { color: var(--out); } .b-muted { color: var(--text-2); }
+.note { border-left: 3px solid var(--accent); background: var(--raised); padding: var(--s3) var(--s4); border-radius: 0 var(--radius) var(--radius) 0; color: var(--text-2); }
+.dash { border: 0; border-top: 1px dashed var(--line); margin: var(--s4) 0; }
+
+/* Lists: avatar | title + subtitle | amount + date */
+.list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.day { position: sticky; top: 0; background: var(--card); padding: var(--s3) var(--s4) var(--s2); border-bottom: 1px solid var(--line); z-index: 1; }
+.row { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 40px 1fr auto; gap: var(--s3); align-items: center; min-height: 64px; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); cursor: pointer; }
+.row:last-child { border-bottom: 0; }
+.row:hover, .row[aria-expanded="true"] { background: var(--selected); }
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); border: 1px solid var(--line); font-weight: 600; font-size: var(--t-cap); color: var(--text-2); }
+.av.person { color: var(--in); } .av.ent { color: var(--accent); }
+.rt { font-size: var(--t-row); font-weight: 500; }
+.rs { color: var(--text-2); font-size: var(--t-cap); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ra { text-align: right; } .ra .amt { font-size: var(--t-row); } .ra .rs { justify-content: flex-end; }
+
+/* Detail side panel */
+.layout { display: grid; grid-template-columns: 1fr; gap: var(--s5); align-items: start; }
+.layout.open { grid-template-columns: minmax(0, 1fr) 400px; }
+.panel { display: none; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s5); position: sticky; top: var(--s4); max-height: calc(100vh - 32px); overflow-y: auto; }
+.layout.open .panel { display: block; }
+.panel-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--s4); }
+.kv { display: grid; grid-template-columns: 120px 1fr; gap: var(--s2) var(--s4); padding: var(--s3) 0; border-top: 1px dashed var(--line); }
+.kv dt { color: var(--muted); font-size: var(--t-cap); } .kv dd { margin: 0; }
+.suggest { border: 1px solid var(--accent); background: var(--accent-tint); border-radius: var(--radius); padding: var(--s4); margin: var(--s4) 0; }
+.suggest .why { margin: var(--s2) 0 var(--s3); padding-left: var(--s4); color: var(--text-2); font-size: var(--t-cap); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
+
+/* Score meter: number is always written out; the bar is extra */
+.score { display: inline-flex; align-items: center; gap: var(--s2); font-size: var(--t-cap); }
+.meter { width: 72px; height: 6px; background: var(--raised); border-radius: 3px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: var(--s2) var(--s4); border-bottom: 1px solid var(--line); }
+th { font-size: var(--t-label); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+td.n, th.n { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+caption { text-align: left; color: var(--text-2); padding-bottom: var(--s2); }
+
+/* Recurring timeline */
+.tl { position: relative; padding-left: 36px; }
+.tl::before { content: ""; position: absolute; left: 15px; top: 8px; bottom: 8px; border-left: 2px solid var(--line); }
+.ti { position: relative; margin-bottom: var(--s3); }
+.dot { position: absolute; left: -36px; top: 18px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 2px solid var(--line-strong); font-size: 14px; }
+.dot.paid { border-color: var(--ok); color: var(--ok); } .dot.missed { border-color: var(--out); color: var(--out); }
+.dot.gap { border-style: dashed; color: var(--muted); } .dot.due { border-color: var(--accent); color: var(--accent); }
+.ti .card { display: grid; grid-template-columns: 1fr auto; gap: var(--s3); padding: var(--s4); }
+.gapcard { background: repeating-linear-gradient(135deg, var(--card) 0 10px, var(--raised) 10px 20px) !important; }
+.today { position: relative; margin: var(--s4) 0 var(--s4) -36px; display: flex; align-items: center; gap: var(--s3); }
+.today::after { content: ""; flex: 1; border-top: 1px dashed var(--accent); }
+.today span { background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: var(--t-label); letter-spacing: .12em; padding: 3px 10px; border-radius: 999px; }
+
+/* Transfer pair */
+.pair { display: grid; grid-template-columns: 1fr 40px 1fr; gap: var(--s3); align-items: center; margin: var(--s4) 0; }
+.leg { background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); }
+.arrow { text-align: center; color: var(--transfer); font-size: 20px; }
+.reasons { list-style: none; padding: 0; margin: var(--s3) 0; display: grid; gap: 6px; font-size: var(--t-cap); }
+.reasons li { display: grid; grid-template-columns: 48px 1fr; gap: var(--s2); color: var(--text-2); }
+.reasons b { font-family: var(--mono); color: var(--text); font-weight: 500; text-align: right; }
+
+/* Chart */
+.chart { width: 100%; height: auto; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s4); font-size: var(--t-cap); color: var(--text-2); margin-top: var(--s2); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+
+/* Session layer */
+.toast { position: fixed; right: var(--s5); bottom: var(--s5); max-width: 380px; background: var(--raised); border: 1px solid var(--line-strong); border-left: 3px solid var(--accent); border-radius: var(--radius); padding: var(--s4); box-shadow: 0 8px 24px rgba(0,0,0,.5); display: none; z-index: 20; }
+.toast.on { display: block; }
+.scrim { position: fixed; inset: 0; background: rgba(5,6,8,.82); display: none; place-items: center; z-index: 30; padding: var(--s4); }
+.scrim.on { display: grid; }
+.dialog { width: min(440px, 100%); background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: var(--s5); }
+.dialog h2 { font-size: var(--t-sec); margin-bottom: var(--s2); }
+.dialog .field { width: 100%; margin: var(--s4) 0 var(--s2); }
+details.fold summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; color: var(--text-2); }
+
+.view { display: none; } .view.on { display: block; }
+.swatch { display: grid; grid-template-columns: 40px 1fr auto; gap: var(--s3); align-items: center; padding: var(--s2) 0; border-bottom: 1px dashed var(--line); }
+.swatch i { width: 40px; height: 28px; border-radius: var(--radius); border: 1px solid var(--line-strong); }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: 1fr; }
+  .side { position: static; height: auto; padding: var(--s3); }
+  .nav { flex-direction: row; flex-wrap: wrap; }
+  .nav .group, .side-foot { display: none; }
+  main { padding: var(--s4); }
+  .layout.open { grid-template-columns: 1fr; }
+  .pair { grid-template-columns: 1fr; } .arrow { transform: rotate(90deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel, .toast.on, .scrim.on .dialog { animation: rise .16s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+</style>
+</head>
+<body>
+<a class="sr" href="#main">Skip to content</a>
+<div class="shell">
+  <aside class="side" aria-label="Main menu">
+    <div class="brand">FinTrack</div>
+    <nav class="nav">
+      <button data-view="dash" aria-current="page"><span>Dashboard</span></button>
+      <button data-view="tx"><span>Transactions</span></button>
+      <button data-view="rec"><span>Recurring</span><span class="count" aria-label="2 to review">2</span></button>
+      <button data-view="xfer"><span>Transfers</span><span class="count" aria-label="3 to review">3</span></button>
+      <button data-view="people"><span>People &amp; payees</span><span class="count" aria-label="4 to review">4</span></button>
+      <div class="group label">Data</div>
+      <button data-view="acc" disabled title="Not in this mockup"><span>Accounts</span></button>
+      <button data-view="imp" disabled title="Not in this mockup"><span>Import</span></button>
+      <button data-view="bak" disabled title="Not in this mockup"><span>Backup</span></button>
+      <div class="group label">Mockup only</div>
+      <button data-view="session"><span>Sign-in &amp; session</span></button>
+      <button data-view="tokens"><span>Design scale</span></button>
+    </nav>
+    <div class="side-foot">
+      <button class="btn sm quiet" type="button">Log out</button>
+    </div>
+  </aside>
+
+  <main id="main" tabindex="-1">
+    <div class="mock-bar" role="note">
+      <span>Mockup for review. Invented data. Dark mode only. Nothing here is saved.</span>
+      <label><input type="checkbox" id="refs" checked> Show labels like <span class="ref" style="display:inline-block">T3</span> to name a part in your feedback</label>
+    </div>
+
+    <!-- ============ DASHBOARD ============ -->
+    <div class="view on" id="v-dash">
+      <div class="head">
+        <div><h1><span class="ref">D1</span>Dashboard</h1><p class="lede">Where the money went this month. Transfers between your own accounts are left out.</p></div>
+        <div class="bar" style="margin:0">
+          <select class="field" aria-label="Accounts"><option>All accounts</option><option>Account A · HDFC ••4821</option><option>Account B · SBI ••0937</option></select>
+          <div class="period" role="group" aria-label="Period"><button aria-label="Previous month">‹</button><span>October 2026</span><button aria-label="Next month">›</button></div>
+        </div>
+      </div>
+
+      <div class="hero"><span class="ref">D2</span>
+        <div class="label">Spent in October</div>
+        <div class="num">₹48,210.50</div>
+        <p class="sub">₹2,310 more than your 6-month average of <span class="mono">₹45,900</span>. Income: <span class="mono in">₹92,000.00</span>.</p>
+      </div>
+
+      <div class="grid2">
+        <div class="card"><span class="ref">D3</span>
+          <div class="label">Left out of these totals</div>
+          <p style="margin-top:8px"><span class="mono">₹62,000.00</span> moved between your own accounts (4 transfers)</p>
+          <p class="t2"><span class="mono">₹15,000.00</span> invested (1 row)</p>
+          <button class="btn sm quiet" style="margin-top:8px">See the rows</button>
+        </div>
+        <div class="card" style="border-color:var(--accent)"><span class="ref">D4</span>
+          <div class="label" style="color:var(--accent)">Waiting for you</div>
+          <p style="margin-top:8px"><span class="mono">₹10,000.00</span> in 2 possible transfers. <b>Counted as spending</b> until you decide.</p>
+          <p class="t2">No statement for Account B after 30 Sep, so October is incomplete there.</p>
+          <button class="btn sm" style="margin-top:8px" data-go="xfer">Review transfers</button>
+        </div>
+      </div>
+
+      <section>
+        <div class="sec-head"><h2 style="font-size:var(--t-sec)"><span class="ref">D5</span>Last 6 months</h2><span class="t2">Chart, table and summary show the same numbers</span></div>
+        <div class="card">
+          <p style="margin-bottom:12px">Spending rose in October, mostly in Food &amp; dining. It was highest in August (<span class="mono">₹51,400</span>).</p>
+          <svg class="chart" viewBox="0 0 640 220" role="img" aria-labelledby="ct cd">
+            <title id="ct">Spending per month, May to October 2026</title>
+            <desc id="cd">Bars for six months; the table below lists each value. A dashed line marks the average of 45,900 rupees.</desc>
+            <g font-family="IBM Plex Mono, monospace" font-size="12" fill="#a3a7b0">
+              <rect x="40" y="70" width="64" height="120" fill="#343a45"/><text x="72" y="62" text-anchor="middle">42.1k</text><text x="72" y="210" text-anchor="middle">May</text>
+              <rect x="140" y="60" width="64" height="130" fill="#343a45"/><text x="172" y="52" text-anchor="middle">44.0k</text><text x="172" y="210" text-anchor="middle">Jun</text>
+              <rect x="240" y="66" width="64" height="124" fill="#343a45"/><text x="272" y="58" text-anchor="middle">43.2k</text><text x="272" y="210" text-anchor="middle">Jul</text>
+              <rect x="340" y="40" width="64" height="150" fill="#343a45"/><text x="372" y="32" text-anchor="middle">51.4k</text><text x="372" y="210" text-anchor="middle">Aug</text>
+              <rect x="440" y="58" width="64" height="132" fill="#343a45"/><text x="472" y="50" text-anchor="middle">46.5k</text><text x="472" y="210" text-anchor="middle">Sep</text>
+              <rect x="540" y="52" width="64" height="138" fill="#f2b84b"/><text x="572" y="44" text-anchor="middle" fill="#eceae4">48.2k</text><text x="572" y="210" text-anchor="middle" fill="#eceae4">Oct</text>
+              <line x1="30" x2="620" y1="59" y2="59" stroke="#eceae4" stroke-dasharray="4 4" opacity=".6"/>
+              <text x="620" y="54" text-anchor="end" fill="#eceae4">avg 45.9k</text>
+            </g>
+          </svg>
+          <details class="fold" style="margin-top:8px" open>
+            <summary>Table</summary>
+            <table>
+              <caption class="sr">Spending per month</caption>
+              <thead><tr><th>Month</th><th class="n">Spent</th><th class="n">Income</th><th class="n">Left out</th></tr></thead>
+              <tbody>
+                <tr><td>May</td><td class="n">42,100.00</td><td class="n">90,000.00</td><td class="n">20,000.00</td></tr>
+                <tr><td>Jun</td><td class="n">44,000.00</td><td class="n">90,000.00</td><td class="n">35,000.00</td></tr>
+                <tr><td>Jul</td><td class="n">43,200.00</td><td class="n">90,000.00</td><td class="n">25,000.00</td></tr>
+                <tr><td>Aug</td><td class="n">51,400.00</td><td class="n">92,000.00</td><td class="n">40,000.00</td></tr>
+                <tr><td>Sep</td><td class="n">46,500.00</td><td class="n">92,000.00</td><td class="n">55,000.00</td></tr>
+                <tr><td>Oct</td><td class="n">48,210.50</td><td class="n">92,000.00</td><td class="n">77,000.00</td></tr>
+              </tbody>
+            </table>
+          </details>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head"><h2 style="font-size:var(--t-sec)"><span class="ref">D6</span>By category</h2><span class="label">High to low</span></div>
+        <div class="list">
+          <button class="row"><span class="sw" style="width:14px;height:14px;background:#f48fb1;margin:auto"></span><span><span class="rt">Food &amp; dining</span><span class="rs">31% · 22 rows</span></span><span class="ra amt">₹14,950.00</span></button>
+          <button class="row"><span class="sw" style="width:14px;height:14px;background:#b79cf2;margin:auto"></span><span><span class="rt">Rent</span><span class="rs">29% · 1 row</span></span><span class="ra amt">₹14,000.00</span></button>
+          <button class="row"><span class="sw" style="width:14px;height:14px;background:#f2b84b;margin:auto"></span><span><span class="rt">Groceries</span><span class="rs">17% · 9 rows</span></span><span class="ra amt">₹8,240.50</span></button>
+          <button class="row"><span class="sw" style="width:14px;height:14px;background:#8a8f99;margin:auto"></span><span><span class="rt">Uncategorised</span><span class="rs">23% · 14 rows · <span class="b-accent">set a category</span></span></span><span class="ra amt">₹11,020.00</span></button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ TRANSACTIONS ============ -->
+    <div class="view" id="v-tx">
+      <div class="head">
+        <div><h1><span class="ref">T1</span>Transactions</h1><p class="lede">Select a row to see its details, set a category or person, or add a note.</p></div>
+      </div>
+      <div class="bar"><span class="ref">T2</span>
+        <div class="chips" role="group" aria-label="Show">
+          <button class="chip" aria-pressed="true">All</button>
+          <button class="chip" aria-pressed="false">Money out</button>
+          <button class="chip" aria-pressed="false">Money in</button>
+          <button class="chip" aria-pressed="false">Transfers</button>
+          <button class="chip" aria-pressed="false">Needs a decision · 6</button>
+        </div>
+        <input class="field" type="search" placeholder="Search payee, note or narration" aria-label="Search" style="flex:1;min-width:200px">
+        <select class="field" aria-label="Accounts"><option>All accounts</option></select>
+        <div class="period" role="group" aria-label="Period"><button aria-label="Previous month">‹</button><span>October 2026</span><button aria-label="Next month">›</button></div>
+      </div>
+      <p class="t2" style="margin-bottom:12px"><span class="mono">142</span> rows · out <span class="mono">₹1,25,210.50</span> · in <span class="mono in">₹1,07,000.00</span> · <span class="b-transfer">4 transfers marked</span></p>
+
+      <div class="layout" id="txLayout">
+        <div class="list"><span class="ref" style="margin:8px">T3</span>
+          <div class="day label">Tue 21 Oct</div>
+          <button class="row">
+            <span class="av ent" aria-hidden="true">Zo</span>
+            <span><span class="rt">Zomato</span><span class="rs">Food &amp; dining · Account A</span></span>
+            <span class="ra"><span class="amt">₹612.00</span><span class="rs">UPI</span></span>
+          </button>
+          <button class="row" data-detail aria-expanded="false" aria-controls="txPanel">
+            <span class="av" aria-hidden="true">AR</span>
+            <span><span class="rt">A Rao</span><span class="rs">Uncategorised · Account A · <span class="badge b-accent">person suggested</span></span></span>
+            <span class="ra"><span class="amt">₹2,000.00</span><span class="rs">UPI</span></span>
+          </button>
+          <div class="day label">Mon 20 Oct</div>
+          <button class="row">
+            <span class="av" aria-hidden="true">⇄</span>
+            <span><span class="rt">To Account B</span><span class="rs"><span class="badge b-transfer">Transfer · confirmed</span> left out of totals</span></span>
+            <span class="ra"><span class="amt">₹25,000.00</span><span class="rs">IMPS</span></span>
+          </button>
+          <button class="row">
+            <span class="av" aria-hidden="true">Em</span>
+            <span><span class="rt">Employer Pvt Ltd</span><span class="rs">Salary · Account A</span></span>
+            <span class="ra"><span class="amt in">+₹92,000.00</span><span class="rs">NEFT</span></span>
+          </button>
+          <div class="day label">Sat 18 Oct</div>
+          <button class="row">
+            <span class="av ent" aria-hidden="true">Bm</span>
+            <span><span class="rt">BookMyShow</span><span class="rs">Entertainment · Account B</span></span>
+            <span class="ra"><span class="amt">₹780.00</span><span class="rs">Card</span></span>
+          </button>
+          <button class="row">
+            <span class="av" aria-hidden="true">⇄</span>
+            <span><span class="rt">To Account C</span><span class="rs"><span class="badge b-accent">Transfer? · 85 of 100</span> counted until you decide</span></span>
+            <span class="ra"><span class="amt">₹5,000.00</span><span class="rs">UPI</span></span>
+          </button>
+        </div>
+
+        <aside class="panel" id="txPanel" aria-label="Transaction details">
+          <div class="panel-top"><span class="label"><span class="ref">T4</span>Transaction</span><button class="btn sm quiet" data-close aria-label="Close details">Close ✕</button></div>
+          <div style="text-align:center;margin-bottom:16px">
+            <div class="av" style="width:56px;height:56px;margin:0 auto 8px;font-size:16px">AR</div>
+            <h2 style="font-size:var(--t-sec)">A Rao</h2>
+            <div class="mono" style="font-size:28px;margin:4px 0">₹2,000.00</div>
+            <div class="label">Tue 21 Oct 2026 · paid from Account A</div>
+            <div style="margin-top:12px" class="actions"><button class="btn sm" style="margin:auto"><span class="sw" style="background:#8a8f99"></span>Uncategorised · set</button></div>
+          </div>
+
+          <div class="suggest"><span class="ref">T5</span>
+            <div class="label" style="color:var(--accent)">Person · suggestion</div>
+            <p style="margin-top:6px">This payee could be <b>Asha Rao</b>.</p>
+            <span class="score">Score 78 of 100 <span class="meter"><i style="width:78%"></i></span></span>
+            <ul class="reasons" aria-label="Why"><li><b>+40</b>Its phone-number UPI ID is on 4 rows you set to Asha Rao</li><li><b>+25</b>Name words "A Rao" fit "Asha Rao"</li><li><b>+13</b>You paid this payee 6 times</li></ul>
+            <div class="actions"><button class="btn sm primary">Set Asha Rao</button><button class="btn sm">Someone else…</button><button class="btn sm quiet">Not a person</button></div>
+            <p class="t2" style="font-size:13px;margin-top:8px">Sets this row only. To link every row of this payee, use People &amp; payees.</p>
+          </div>
+
+          <dl style="margin:0"><span class="ref">T6</span>
+            <div class="kv"><dt>Payee (found)</dt><dd>A Rao</dd></div>
+            <div class="kv"><dt>Person</dt><dd class="t2">None set</dd></div>
+            <div class="kv"><dt>UPI ID</dt><dd class="mono">98•••••210@upi</dd></div>
+            <div class="kv"><dt>Reference</dt><dd class="mono">629410071234</dd></div>
+            <div class="kv"><dt>Note</dt><dd><input class="field" style="width:100%" value="Rent share, October" aria-label="Note"><div class="actions" style="margin-top:8px"><button class="btn sm primary">Save note</button><span class="t2" style="align-self:center;font-size:13px">Not saved yet</span></div></dd></div>
+            <div class="kv"><dt>Narration</dt><dd class="mono t2" style="font-size:12px;white-space:normal;word-break:break-all">UPI/629410071234/A RAO/98•••••210@upi/RENT SHARE</dd></div>
+          </dl>
+
+          <div style="margin-top:16px"><span class="ref">T7</span>
+            <div class="sec-head"><span class="label">Past payments to A Rao</span><span class="t2" style="font-size:13px">6 rows · ₹12,000.00</span></div>
+            <div class="list">
+              <button class="row"><span class="av">AR</span><span><span class="rt" style="font-size:14px">21 Sep</span><span class="rs">Asha Rao · set by you</span></span><span class="ra amt">₹2,000.00</span></button>
+              <button class="row"><span class="av">AR</span><span><span class="rt" style="font-size:14px">20 Aug</span><span class="rs">Asha Rao · set by you</span></span><span class="ra amt">₹2,000.00</span></button>
+              <button class="row"><span class="av">AR</span><span><span class="rt" style="font-size:14px">21 Jul</span><span class="rs">No person</span></span><span class="ra amt">₹2,000.00</span></button>
+            </div>
+            <button class="btn sm quiet" style="margin-top:8px">Show all 6</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ============ RECURRING ============ -->
+    <div class="view" id="v-rec">
+      <div class="head">
+        <div><h1><span class="ref">R1</span>Recurring</h1><p class="lede">Payments that repeat. A date with no statement imported is shown as "No statement", never as missed.</p></div>
+        <button class="btn">Find repeats again</button>
+      </div>
+      <div class="chips" role="group" aria-label="Show" style="margin-bottom:8px"><span class="ref">R2</span>
+        <button class="chip" aria-pressed="true">Money out · 5</button>
+        <button class="chip" aria-pressed="false">Money in · 1</button>
+        <button class="chip" aria-pressed="false">To review · 2</button>
+      </div>
+
+      <div class="hero"><span class="ref">R3</span>
+        <div class="label">Due in October</div>
+        <div class="num">₹24,500.00</div>
+        <p class="sub"><span class="b-ok">3 paid</span> · <span class="b-out">1 missed</span> · 1 due in 4 days · <span class="t2">1 can't be checked (no statement)</span></p>
+      </div>
+
+      <div class="grid2" style="align-items:start">
+        <div class="tl" aria-label="Timeline"><span class="ref">R4</span>
+          <div class="ti"><span class="dot paid" aria-hidden="true">✓</span>
+            <div class="card"><div><div class="rt">Home loan EMI</div><div class="rs">Paid 5 Oct · monthly, 5th · 18 in a row</div></div><div class="ra"><div class="amt">₹14,000.00</div><span class="badge b-ok">Paid</span></div></div></div>
+          <div class="ti"><span class="dot paid" aria-hidden="true">✓</span>
+            <div class="card"><div><div class="rt">Mutual fund SIP</div><div class="rs">Paid 10 Oct · monthly, 10th · 9 in a row</div></div><div class="ra"><div class="amt">₹5,000.00</div><span class="badge b-ok">Paid</span></div></div></div>
+          <div class="ti"><span class="dot gap" aria-hidden="true">?</span>
+            <div class="card gapcard"><div><div class="rt">Phone bill</div><div class="rs">Usually 12th · from Account B · no statement after 30 Sep</div></div><div class="ra"><div class="amt t2">₹599.00</div><span class="badge b-muted">No statement</span></div></div></div>
+          <div class="ti"><span class="dot missed" aria-hidden="true">!</span>
+            <div class="card"><div><div class="rt">Gym membership</div><div class="rs">Expected 15 Oct · statement covers this date · not found</div></div><div class="ra"><div class="amt">₹1,500.00</div><span class="badge b-out">Missed</span></div></div></div>
+          <div class="today"><span>Today · 27 Oct</span></div>
+          <div class="ti"><span class="dot due" aria-hidden="true">•</span>
+            <div class="card"><div><div class="rt">Video streaming</div><div class="rs">Due 31 Oct · monthly, last day</div></div><div class="ra"><div class="amt">₹3,401.00</div><span class="badge b-accent">In 4 days</span></div></div></div>
+        </div>
+
+        <div>
+          <div class="label" style="margin-bottom:8px"><span class="ref">R5</span>Looks recurring · needs your decision</div>
+          <div class="card" style="border-color:var(--accent);margin-bottom:16px">
+            <div class="rt">IBPS</div><p class="t2">Yearly, around 10 Aug · ₹850.00 · 2 payments</p>
+            <span class="score" style="margin-top:8px">Score 58 of 100 <span class="meter"><i style="width:58%"></i></span></span>
+            <ul class="reasons"><li><b>+30</b>Same payee and amount each time</li><li><b>+20</b>12 months apart, ±3 days</li><li><b>+8</b>Known payee type: exam fees</li><li><b>0</b>Only 2 payments so far</li></ul>
+            <div class="actions"><button class="btn sm primary">Yes, recurring</button><button class="btn sm">Not recurring</button></div>
+          </div>
+          <div class="card" style="border-color:var(--accent)">
+            <div class="rt">Electricity board</div><p class="t2">Monthly, around 20th · ₹1,180 to ₹1,420 · 7 payments</p>
+            <span class="score" style="margin-top:8px">Score 74 of 100 <span class="meter"><i style="width:74%"></i></span></span>
+            <ul class="reasons"><li><b>+30</b>Same payee every month for 7 months</li><li><b>+25</b>Paid between 18th and 22nd</li><li><b>+19</b>Amount changes by up to 20% (a bill)</li></ul>
+            <div class="actions"><button class="btn sm primary">Yes, recurring</button><button class="btn sm">Not recurring</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ TRANSFERS ============ -->
+    <div class="view" id="v-xfer">
+      <div class="head">
+        <div><h1><span class="ref">X1</span>Transfers</h1><p class="lede">Money moving between your own accounts. Nothing is confirmed without you. Until you confirm, both rows count as spending and income.</p></div>
+      </div>
+      <div class="chips" role="group" aria-label="Show" style="margin-bottom:16px">
+        <button class="chip" aria-pressed="true">Suggested · 3</button><button class="chip" aria-pressed="false">Possible misses · 50</button><button class="chip" aria-pressed="false">Confirmed</button><button class="chip" aria-pressed="false">Rejected</button>
+      </div>
+
+      <div class="card"><span class="ref">X2</span>
+        <div class="sec-head"><span class="rt">₹5,000.00 · Account A to Account C</span><span class="score">Score 85 of 100 <span class="meter"><i style="width:85%"></i></span></span></div>
+        <div class="pair">
+          <div class="leg"><div class="label">Leaves</div><div>Account A · HDFC ••4821</div><div class="t2">Fri 3 Oct · UPI</div><div class="mono t2" style="font-size:12px">UPI/7712.../TO SELF ACC ••5530</div></div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="leg"><div class="label">Arrives</div><div>Account C · Indian Bank ••5530</div><div class="t2">Sat 4 Oct · UPI</div><div class="mono t2" style="font-size:12px">UPI/7712.../FROM A RAO</div></div>
+        </div>
+        <ul class="reasons" aria-label="Why this was suggested"><span class="ref">X3</span>
+          <li><b>+30</b>Same amount</li><li><b>+20</b>1 day apart</li><li><b>+20</b>Debit narration gives the other account's number (••5530)</li><li><b>+20</b>Credit narration names you</li><li><b>+5</b>Same channel (UPI)</li><li><b>−10</b>One other row could also match</li>
+        </ul>
+        <div class="actions"><button class="btn primary">Confirm transfer</button><button class="btn">Not a transfer</button><button class="btn quiet">See the other possible match</button></div>
+      </div>
+
+      <section>
+        <div class="sec-head"><h2 style="font-size:var(--t-sec)"><span class="ref">X4</span>Possible misses · one-off check</h2><span class="t2">12 of 50 checked</span></div>
+        <p class="t2" style="margin-bottom:12px">Same amount, close dates, but no proof they are yours. Your answers are used to measure the matcher, and a "Yes" links them.</p>
+        <div class="list">
+          <div class="row" style="cursor:default"><span class="av">?</span><span><span class="rt">₹12,000.00 · Account B → Account A</span><span class="rs">8 Sep → 10 Sep · 2 days apart · no name or account number</span></span><span class="actions"><button class="btn sm">Yes, link</button><button class="btn sm">No</button><button class="btn sm quiet">Skip</button></span></div>
+          <div class="row" style="cursor:default"><span class="av">?</span><span><span class="rt">₹3,000.00 · Account A → Cash</span><span class="rs">1 Sep · ATM withdrawal, two cash accounts</span></span><span class="actions"><button class="btn sm">Yes, link</button><button class="btn sm">No</button><button class="btn sm quiet">Skip</button></span></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ PEOPLE ============ -->
+    <div class="view" id="v-people">
+      <div class="head">
+        <div><h1><span class="ref">P1</span>People &amp; payees</h1><p class="lede">A person is a label on a row, next to the payee. It never changes category totals.</p></div>
+        <button class="btn">Add person</button>
+      </div>
+
+      <div class="label" style="margin-bottom:8px"><span class="ref">P2</span>Suggestions · 4</div>
+      <div class="grid2">
+        <div class="card" style="border-color:var(--accent)">
+          <div class="rt">“Ravi K” and “Ravi Kumar” may be one person</div>
+          <span class="score" style="margin-top:8px">Score 90 of 100 <span class="meter"><i style="width:90%"></i></span></span>
+          <ul class="reasons"><li><b>+60</b>Same UPI ID on both</li><li><b>+30</b>Names match after removing initials</li></ul>
+          <div class="actions"><button class="btn sm primary">Same person</button><button class="btn sm">Keep apart</button></div>
+        </div>
+        <div class="card" style="border-color:var(--accent)">
+          <div class="rt">Payee “98•••••210@upi” could be Asha Rao</div>
+          <span class="score" style="margin-top:8px">Score 55 of 100 <span class="meter"><i style="width:55%"></i></span></span>
+          <ul class="reasons"><li><b>+35</b>Phone-number UPI ID; you set Asha Rao on 4 of its 6 rows</li><li><b>+20</b>Paid every month</li></ul>
+          <div class="actions"><button class="btn sm primary">Link to Asha Rao</button><button class="btn sm">New person…</button><button class="btn sm quiet">Not a person</button></div>
+        </div>
+      </div>
+
+      <section>
+        <div class="sec-head"><h2 style="font-size:var(--t-sec)"><span class="ref">P3</span>Recent links · can be undone</h2></div>
+        <div class="list">
+          <div class="row" style="cursor:default"><span class="av person">AR</span><span><span class="rt">Payee “A Rao” linked to Asha Rao</span><span class="rs">You confirmed on 22 Oct · 9 rows got the person · rows you set by hand were not touched</span></span><button class="btn sm">Undo link</button></div>
+          <div class="row" style="cursor:default"><span class="av person">MK</span><span><span class="rt">“Meena K” merged into Meena Krishnan</span><span class="rs">You confirmed on 18 Oct · 3 names, 21 rows moved</span></span><button class="btn sm">Undo merge</button></div>
+        </div>
+      </section>
+
+      <section>
+        <div class="sec-head"><h2 style="font-size:var(--t-sec)"><span class="ref">P4</span>People</h2><span class="t2">Totals include transfers and investments</span></div>
+        <table>
+          <thead><tr><th>Name</th><th>Payees linked</th><th class="n">Paid to</th><th class="n">Received from</th><th class="n">Rows</th></tr></thead>
+          <tbody>
+            <tr><td>Asha Rao</td><td class="t2">2</td><td class="n">18,000.00</td><td class="n in">4,500.00</td><td class="n">22</td></tr>
+            <tr><td>Ravi Kumar</td><td class="t2">1</td><td class="n">6,200.00</td><td class="n in">0.00</td><td class="n">7</td></tr>
+            <tr><td>Meena Krishnan</td><td class="t2">3</td><td class="n">2,400.00</td><td class="n in">12,000.00</td><td class="n">21</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+
+    <!-- ============ SESSION ============ -->
+    <div class="view" id="v-session">
+      <div class="head"><div><h1><span class="ref">S1</span>Sign-in &amp; session</h1><p class="lede">How signing in, expiry and recovery would look. Use the buttons to try each state.</p></div></div>
+      <div class="actions" style="margin-bottom:24px">
+        <button class="btn" id="demoWarn">Show expiry warning</button>
+        <button class="btn" id="demoExpired">Show "session ended" over the page</button>
+        <button class="btn" id="demoTab">Show "signed out in another tab"</button>
+      </div>
+      <div class="grid2" style="align-items:start">
+        <div class="card"><span class="ref">S2</span>
+          <h2 style="font-size:var(--t-sec);margin-bottom:4px">Log in</h2>
+          <p class="t2">Your data stays on this computer.</p>
+          <label style="display:block;margin-top:16px">Password<input class="field" type="password" style="width:100%;margin-top:6px" autocomplete="current-password"></label>
+          <div class="actions" style="margin-top:16px"><button class="btn primary">Log in</button></div>
+          <details class="fold" style="margin-top:16px"><summary>Forgot your password?</summary>
+            <div class="t2" style="padding:8px 0">
+              <p><b>On this computer:</b> stop the app, then in the <span class="mono">backend</span> folder run:</p>
+              <p class="mono" style="background:var(--raised);padding:8px;margin:8px 0;border-radius:4px;font-size:12px">..\.venv\Scripts\python -m app.tools.reset_password</p>
+              <p>Your accounts and transactions are not touched. Every login ends.</p>
+              <hr class="dash">
+              <p><b>Have a recovery code?</b> Only if you turned one on in Settings.</p>
+              <button class="btn sm" style="margin-top:8px">Use a recovery code</button>
+            </div>
+          </details>
+        </div>
+        <div class="card"><span class="ref">S3</span>
+          <h2 style="font-size:var(--t-sec);margin-bottom:4px">Settings · Password</h2>
+          <p class="t2">Change your password. Other logins end; this one stays.</p>
+          <div class="actions" style="margin-top:12px"><button class="btn">Change password</button></div>
+          <hr class="dash">
+          <div class="label">Recovery code · optional</div>
+          <p class="t2" style="margin-top:6px">A one-time code that can replace your password from the login page. <b>Anyone who finds it can take over your data.</b> Store it offline. Off by default.</p>
+          <div class="actions" style="margin-top:12px"><button class="btn">Turn on and show code</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ TOKENS ============ -->
+    <div class="view" id="v-tokens">
+      <div class="head"><div><h1><span class="ref">K1</span>Design scale</h1><p class="lede">The shared sizes and colours every page would use. Today the app has 9 hard-coded font sizes and no spacing scale.</p></div></div>
+      <div class="grid2" style="align-items:start">
+        <div class="card"><div class="label" style="margin-bottom:12px">Type</div>
+          <div class="mono" style="font-size:36px">₹48,210.50</div><p class="t2" style="font-size:13px;margin-bottom:12px">Hero number · 36 mono · one per page</p>
+          <div style="font-size:28px;font-weight:600">Page title</div><p class="t2" style="font-size:13px;margin-bottom:12px">28 · 600</p>
+          <div style="font-size:20px;font-weight:600">Section title</div><p class="t2" style="font-size:13px;margin-bottom:12px">20 · 600</p>
+          <div style="font-size:16px;font-weight:500">Row title</div><p class="t2" style="font-size:13px;margin-bottom:12px">16 · 500</p>
+          <div>Body text</div><p class="t2" style="font-size:13px;margin-bottom:12px">14 · 400</p>
+          <div class="t2" style="font-size:13px">Caption and row details · 13</div>
+          <div class="label" style="margin-top:12px">Section label · 12 caps</div>
+        </div>
+        <div class="card"><div class="label" style="margin-bottom:12px">Colour roles · contrast on the card surface</div>
+          <div class="swatch"><i style="background:#0d0f12"></i><span>Ground (page)</span><span class="mono t2">—</span></div>
+          <div class="swatch"><i style="background:#15181d"></i><span>Card</span><span class="mono t2">—</span></div>
+          <div class="swatch"><i style="background:#343a45"></i><span>Card edge (decorative)</span><span class="mono t2">1.6 : 1</span></div>
+          <div class="swatch"><i style="background:#6b717c"></i><span>Control edge (inputs, buttons)</span><span class="mono t2">3.6 : 1</span></div>
+          <div class="swatch"><i style="background:#eceae4"></i><span>Text</span><span class="mono t2">14.8 : 1</span></div>
+          <div class="swatch"><i style="background:#a3a7b0"></i><span>Secondary text</span><span class="mono t2">7.4 : 1</span></div>
+          <div class="swatch"><i style="background:#8a8f99"></i><span>Labels</span><span class="mono t2">5.5 : 1</span></div>
+          <div class="swatch"><i style="background:#f2b84b"></i><span>Accent · needs your decision</span><span class="mono t2">9.9 : 1</span></div>
+          <div class="swatch"><i style="background:#62c7e8"></i><span>Money in</span><span class="mono t2">9.2 : 1</span></div>
+          <div class="swatch"><i style="background:#ff8a6b"></i><span>Missed, overdue</span><span class="mono t2">7.7 : 1</span></div>
+          <div class="swatch"><i style="background:#9bd18b"></i><span>Paid, confirmed</span><span class="mono t2">10.1 : 1</span></div>
+          <div class="swatch"><i style="background:#b79cf2"></i><span>Transfer</span><span class="mono t2">7.7 : 1</span></div>
+        </div>
+        <div class="card"><div class="label" style="margin-bottom:12px">Spacing and targets</div>
+          <p class="t2">Spacing steps: 4 · 8 · 12 · 16 · 24 · 32 · 48 px. Page gutter 32 (16 on narrow screens). Card padding 24. List rows at least 64 tall.</p>
+          <p class="t2" style="margin-top:8px">Click targets: buttons 40, small buttons and chips 36. Today some links and row buttons are 24 to 28.</p>
+          <div class="actions" style="margin-top:12px"><button class="btn primary">Primary 40</button><button class="btn">Secondary 40</button><button class="btn sm">Small 36</button><button class="chip" aria-pressed="false">Chip 36</button></div>
+        </div>
+        <div class="card"><div class="label" style="margin-bottom:12px">Rules carried into every page</div>
+          <ul class="t2" style="margin:0;padding-left:18px;display:grid;gap:6px">
+            <li>Number first, then chart, then list.</li>
+            <li>Every chart has a table and a one-line summary with the same numbers.</li>
+            <li>Left-out and pending amounts are always written out, never hidden in a fold.</li>
+            <li>Suggestions are amber, always show a score and reasons, and need a click.</li>
+            <li>Amounts in mono with tabular digits, right-aligned.</li>
+            <li>Visible focus ring on everything you can click.</li>
+            <li>Motion is limited to a short fade and rise, and is off when the system asks for reduced motion.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Session layer -->
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <div class="label" style="color:var(--accent)">Still there?</div>
+  <p style="margin:6px 0 12px">You'll be logged out in <b class="mono" id="cd">2:00</b> because nothing happened for a while. Unsaved edits stay on the page.</p>
+  <div class="actions"><button class="btn sm primary" data-dismiss>Stay logged in</button><button class="btn sm quiet" data-dismiss>Log out now</button></div>
+</div>
+<div class="toast" id="tabToast" role="status" aria-live="polite">
+  <div class="label">Another tab</div>
+  <p style="margin:6px 0 12px">You logged out in another tab. This tab is logged out too.</p>
+  <div class="actions"><button class="btn sm primary" data-relogin>Log in again here</button></div>
+</div>
+<div class="scrim" id="scrim">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+    <h2 id="dlgT">Your session ended</h2>
+    <p class="t2">Log in to carry on. This page and your typed text stay as they are.</p>
+    <div class="note" style="margin-top:12px">Not saved: <b>note on A Rao, 21 Oct</b>. After you log in, press <b>Save note</b> again. Changes are never re-sent by themselves, so nothing is saved twice.</div>
+    <label style="display:block;margin-top:12px">Password<input class="field" type="password" id="pw" autocomplete="current-password"></label>
+    <div class="actions"><button class="btn primary" data-dismiss>Log in</button><button class="btn quiet" data-dismiss>Go to the login page</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const show = (id) => {
+    $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + id));
+    $$('.nav button[data-view]').forEach(b => {
+      if (b.dataset.view === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0);
+    try { history.replaceState(null, '', '#' + id); } catch (_) {}
+  };
+  $$('.nav button[data-view]').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+  $$('[data-go]').forEach(b => b.addEventListener('click', () => show(b.dataset.go)));
+  const fromHash = () => { const h = location.hash.slice(1); if (h && $('#v-' + h)) show(h); };
+  window.addEventListener('hashchange', fromHash); fromHash();
+
+  $('#refs').addEventListener('change', e => document.body.classList.toggle('show-refs', e.target.checked));
+  document.body.classList.add('show-refs');
+
+  // chips behave as single-choice groups
+  $$('.chips').forEach(g => g.addEventListener('click', e => {
+    const c = e.target.closest('.chip'); if (!c) return;
+    $$('.chip', g).forEach(x => x.setAttribute('aria-pressed', String(x === c)));
+  }));
+
+  // detail panel
+  const layout = $('#txLayout'), opener = $('[data-detail]');
+  const openPanel = (btn) => { layout.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); $('#txPanel [data-close]').focus(); };
+  const closePanel = () => { layout.classList.remove('open'); opener.setAttribute('aria-expanded', 'false'); opener.focus(); };
+  $$('#v-tx .list > .row').forEach(r => r.addEventListener('click', () => openPanel(opener)));
+  $('#txPanel [data-close]').addEventListener('click', closePanel);
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if ($('#scrim').classList.contains('on')) return hideAll();
+    if (layout.classList.contains('open')) closePanel();
+  });
+
+  // session demos
+  let timer = null, lastFocus = null;
+  const hideAll = () => { clearInterval(timer); $$('.toast, .scrim').forEach(x => x.classList.remove('on')); lastFocus && lastFocus.focus(); };
+  $$('[data-dismiss], [data-relogin]').forEach(b => b.addEventListener('click', hideAll));
+  $('#demoWarn').addEventListener('click', e => {
+    hideAll(); lastFocus = e.target; $('#toast').classList.add('on');
+    let s = 120; const cd = $('#cd');
+    timer = setInterval(() => { s = Math.max(0, s - 1); cd.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 1000);
+  });
+  $('#demoExpired').addEventListener('click', e => { hideAll(); lastFocus = e.target; $('#scrim').classList.add('on'); $('#pw').focus(); });
+  $('#demoTab').addEventListener('click', e => { hideAll(); lastFocus = e.target; $('#tabToast').classList.add('on'); });
+})();
+</script>
+</body>
+</html>
