@@ -118,6 +118,15 @@ def test_without_a_footer_the_figures_come_from_the_first_and_last_row(db: sqlit
     assert (s.opening_paise, s.closing_paise) == (100_000, 137_500)  # before the first debit; after the last row
 
 
+def test_rows_on_one_date_are_ended_by_their_order_in_the_file(db: sqlite3.Connection) -> None:
+    a = account(db)
+    rows = [row("2026-01-05", "debit", 10_000, 90_000), row("2026-01-05", "credit", 5_000, 95_000, "NEFT-TEST ONE"),
+            row("2026-01-05", "debit", 1_000, 94_000, "UPI-TEST TWO")]
+    stmt(db, a, "a", "2026-01-01", "2026-01-31", rows)
+    s = imports.coverage_inputs(db)[0]
+    assert (s.opening_paise, s.closing_paise) == (100_000, 94_000)  # first and last of the day, not the lowest balance
+
+
 def test_a_credit_first_row_gives_the_opening_balance(db: sqlite3.Connection) -> None:
     a = account(db)
     stmt(db, a, "a", "2026-01-01", "2026-01-31", [row("2026-01-05", "credit", 30_000, 130_000)])

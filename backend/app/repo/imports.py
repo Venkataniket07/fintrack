@@ -109,16 +109,14 @@ class CoverageInput:
     closing_paise: int | None  # the bank's printed closing balance, else the last row's balance
 
 
-# The first and the last row of each import, by date then id. A row shared with another import belongs to both.
-_ENDS = (
-    "WITH ordered AS ("
-    " SELECT it.import_id AS import_id, t.direction AS direction, t.amount_paise AS amount_paise,"
-    "  t.balance_paise AS balance_paise,"
-    "  ROW_NUMBER() OVER (PARTITION BY it.import_id ORDER BY t.txn_date, t.id) AS first_n,"
-    "  ROW_NUMBER() OVER (PARTITION BY it.import_id ORDER BY t.txn_date DESC, t.id DESC) AS last_n"
+# The first (MIN) and the last (MAX) row of each import, by date then id. A row shared with another import belongs
+# to both. The bare columns come from the row that holds the MIN or MAX of the key; one pass, no sort of the rows
+# (window functions ranked every row twice: seconds at 500,000 rows).
+_END = (
+    "SELECT it.import_id, t.direction, t.amount_paise, t.balance_paise, {pick}(t.txn_date || printf('%012d', t.id))"
     ' FROM import_transaction it JOIN "transaction" t ON t.id = it.transaction_id'
-    ' JOIN "import" i ON i.id = it.import_id WHERE i.status = \'active\' AND i.period_from IS NOT NULL)'
-    " SELECT import_id, first_n, last_n, direction, amount_paise, balance_paise FROM ordered WHERE first_n = 1 OR last_n = 1"
+    ' JOIN "import" i ON i.id = it.import_id WHERE i.status = \'active\' AND i.period_from IS NOT NULL'
+    " GROUP BY it.import_id"
 )
 
 
@@ -126,11 +124,11 @@ def coverage_inputs(conn: sqlite3.Connection) -> list[CoverageInput]:
     """Active imports that have a period, with the balances at both ends of each."""
     opening: dict[int, int | None] = {}
     closing: dict[int, int | None] = {}
-    for import_id, first_n, last_n, direction, amount, balance in conn.execute(_ENDS):
-        if first_n == 1:  # the balance before the first row: after it, undo that row
-            opening[import_id] = None if balance is None else balance + (amount if direction == "debit" else -amount)
-        if last_n == 1:
-            closing[import_id] = balance
+    for import_id, direction, amount, balance, _ in conn.execute(_END.format(pick="MIN")):
+        # the balance before the first row: after it, undo that row
+        opening[import_id] = None if balance is None else balance + (amount if direction == "debit" else -amount)
+    for import_id, _, _, balance, _ in conn.execute(_END.format(pick="MAX")):
+        closing[import_id] = balance
     out: list[CoverageInput] = []
     for r in conn.execute('SELECT id, account_id, period_from, period_to, footer_opening_paise, footer_closing_paise'
                           ' FROM "import" WHERE status = \'active\' AND period_from IS NOT NULL ORDER BY id'):

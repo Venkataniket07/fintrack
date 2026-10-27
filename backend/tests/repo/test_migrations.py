@@ -168,3 +168,34 @@ def test_party_source_is_auto_manual_or_null(db: sqlite3.Connection) -> None:
         db.execute('UPDATE "transaction" SET party_source = ? WHERE id = ?', (ok, tid))
     with pytest.raises(sqlite3.IntegrityError):
         db.execute('UPDATE "transaction" SET party_source = ? WHERE id = ?', ("rule", tid))
+
+
+def plan(conn: sqlite3.Connection, sql: str, *params: object) -> str:
+    return " | ".join(r[3] for r in conn.execute("EXPLAIN QUERY PLAN " + sql, params))
+
+
+def test_003_adds_the_date_and_party_indexes_to_a_version_2_database_with_rows(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_note.sql", (MIGRATIONS / "002_transaction_note_and_person.sql").read_text(encoding="utf-8"))
+    path = str(tmp_path / "v2.db")
+    conn = connect(path, migrations_dir=folder)  # a database from before 13.4
+    assert version(conn) == 2
+    tid = add_txn(conn, add_account(conn))
+    conn.close()
+
+    conn = connect(path)
+    assert version(conn) >= 3
+    assert count(conn, "transaction") == 1 and conn.execute('SELECT id FROM "transaction"').fetchone() == (tid,)
+    names = {r[1] for r in conn.execute('PRAGMA index_list("transaction")')}
+    assert {"transaction_date", "transaction_party_amount", "transaction_account_date"} <= names
+    assert "transaction_party" not in names  # the new party index starts with party_id, so it covers lookups by it
+    conn.close()
+
+
+def test_a_list_by_date_is_read_in_index_order_without_a_sort(db: sqlite3.Connection) -> None:
+    text = plan(db, 'SELECT id FROM "transaction" ORDER BY txn_date DESC, id DESC LIMIT 50')
+    assert "transaction_date" in text and "TEMP B-TREE" not in text
+
+
+def test_a_party_total_is_read_from_the_index_alone(db: sqlite3.Connection) -> None:
+    text = plan(db, 'SELECT COUNT(*), SUM(amount_paise) FROM "transaction" WHERE party_id = ? AND direction = ?', 1, "debit")
+    assert "COVERING INDEX transaction_party_amount" in text
