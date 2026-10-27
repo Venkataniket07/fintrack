@@ -18,7 +18,7 @@ MAX_PAGE = 500
 
 
 class ReasonOut(BaseModel):
-    code: str  # amount | date | own_name | own_vpa | own_account | channel | rivals | sweep | manual | one_sided
+    code: str  # amount | date | own_name | own_vpa | own_account | channel | rivals | sweep | cash | manual | one_sided
     text: str  # plain words; names no party, number or amount
     points: int  # what it added to (or took from) the score
 
@@ -53,6 +53,7 @@ class LinkPageOut(BaseModel):
 class MatchOut(BaseModel):
     suggested: int  # two-sided pairs added
     sweeps: int  # SBI sweeps added
+    cash: int  # ATM withdrawals and cash deposits linked to the cash account
 
 
 class UnlinkOut(BaseModel):
@@ -117,7 +118,7 @@ def list_links(
 def match(conn: Conn) -> MatchOut:
     """Look for new suggestions among rows that are in no link. Nothing is confirmed."""
     r = service.run_matcher(conn)
-    return MatchOut(suggested=r.suggested, sweeps=r.sweeps)
+    return MatchOut(suggested=r.suggested, sweeps=r.sweeps, cash=r.cash)
 
 
 @router.post("", response_model=LinkOut, status_code=201)

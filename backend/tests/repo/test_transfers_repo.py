@@ -56,6 +56,26 @@ def test_rejected_pairs_and_sweeps_are_remembered(db: sqlite3.Connection) -> Non
     assert repo.rejected_one_sided(db) == {(sweep, mod)}
 
 
+def test_a_rejected_cash_deposit_is_remembered_by_its_credit_row(db: sqlite3.Connection) -> None:
+    sav = add_account(db)
+    cash = add_account(db, "cash", "Test Cash", None)
+    atm = add_txn(db, sav, "debit", 500000, "2026-02-01")
+    cdm = add_txn(db, sav, "credit", 750000, "2026-02-02")
+    add_link(db, sav, cash, 500000, atm, None, "rejected")
+    add_link(db, cash, sav, 750000, None, cdm, "rejected")
+    add_link(db, cash, sav, 900, None, add_txn(db, sav, "credit", 900, "2026-02-03"), "suggested")
+    assert repo.rejected_one_sided(db) == {(atm, cash)}
+    assert repo.rejected_one_sided_credits(db) == {(cdm, cash)}
+
+
+def test_cash_accounts_are_listed_in_id_order(db: sqlite3.Connection) -> None:
+    add_account(db)
+    one = add_account(db, "cash", "Test Cash One", None)
+    add_account(db, "deposit", "Test MOD", "sbi")
+    two = add_account(db, "cash", "Test Cash Two", None)
+    assert repo.cash_accounts(db) == [one, two]
+
+
 # --- insert ---
 
 def test_insert_links_writes_all(db: sqlite3.Connection) -> None:

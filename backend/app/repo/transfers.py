@@ -49,18 +49,19 @@ class NewLink:
 
 @dataclass(frozen=True)
 class FreeRow:
-    """A statement row that is in no live link, with its account's masked number."""
+    """A statement row that is in no live link, with its account's masked number and kind."""
     txn: Transaction
     account_no: str | None
+    account_kind: str
 
 
 def free_rows(conn: sqlite3.Connection) -> list[FreeRow]:
     """Every row that is in no suggested or confirmed link: what a matcher may pair."""
     rows = conn.execute(
-        f'SELECT {_T}, a.account_no_masked FROM "transaction" t JOIN account a ON a.id = t.account_id'
+        f'SELECT {_T}, a.account_no_masked, a.kind FROM "transaction" t JOIN account a ON a.id = t.account_id'
         f" WHERE NOT EXISTS (SELECT 1 FROM transfer_link l WHERE l.{_LIVE} AND (l.debit_txn_id = t.id OR l.credit_txn_id = t.id))"
         " ORDER BY t.id")
-    return [FreeRow(_txn(r[:-1]), r[-1]) for r in rows]
+    return [FreeRow(_txn(r[:-2]), r[-2], r[-1]) for r in rows]
 
 
 def rejected_pairs(conn: sqlite3.Connection) -> set[tuple[int, int]]:
@@ -75,6 +76,18 @@ def rejected_one_sided(conn: sqlite3.Connection) -> set[tuple[int, int]]:
     return {(t, a) for t, a in conn.execute(
         "SELECT debit_txn_id, credit_account_id FROM transfer_link"
         " WHERE status = 'rejected' AND debit_txn_id IS NOT NULL AND credit_txn_id IS NULL")}
+
+
+def rejected_one_sided_credits(conn: sqlite3.Connection) -> set[tuple[int, int]]:
+    """(row id, account id) of every one-sided link the user rejected; the row is the credit side."""
+    return {(t, a) for t, a in conn.execute(
+        "SELECT credit_txn_id, debit_account_id FROM transfer_link"
+        " WHERE status = 'rejected' AND credit_txn_id IS NOT NULL AND debit_txn_id IS NULL")}
+
+
+def cash_accounts(conn: sqlite3.Connection) -> list[int]:
+    """Ids of the cash accounts, oldest first."""
+    return [r[0] for r in conn.execute("SELECT id FROM account WHERE kind = 'cash' ORDER BY id")]
 
 
 def deposits_by_parent(conn: sqlite3.Connection) -> dict[int, list[int]]:

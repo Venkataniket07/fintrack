@@ -18,7 +18,8 @@ from app.narration import Narration, parse
 
 MAX_DAYS = 3
 NOT_ACCOUNT_TO_ACCOUNT = frozenset({"ATM", "CDM", "CASH", "POS"})  # cash and card rows never pair bank to bank
-_DATE_POINTS = {0: 25, 1: 20, 2: 10, 3: 5}
+CASH_IN_CHANNELS = frozenset({"CDM", "CASH"})  # cash deposit machine, cash deposit at the counter
+_DATE_POINTS ={0: 25, 1: 20, 2: 10, 3: 5}
 _AMOUNT = 30
 _EVIDENCE = 20  # per leg
 _SAME_CHANNEL = 5
@@ -49,7 +50,7 @@ class Leg:
 
 @dataclass(frozen=True)
 class Reason:
-    code: str  # amount | date | own_name | own_vpa | own_account | channel | rivals | sweep | manual | one_sided
+    code: str  # amount | date | own_name | own_vpa | own_account | channel | rivals | sweep | cash | manual | one_sided
     text: str  # shown to the user; never holds a name, VPA, number or amount
     points: int = 0
 
@@ -98,6 +99,22 @@ def is_sweep(leg: Leg) -> bool:
 
 def sweep_reason() -> Reason:
     return Reason("sweep", "SBI auto sweep: this debit moves money to your own term deposit.", 0)
+
+
+def is_cash_out(leg: Leg) -> bool:
+    """An ATM withdrawal: money leaves the account as cash in the user's pocket."""
+    return leg.direction == "debit" and leg.channel == "ATM"
+
+
+def is_cash_in(leg: Leg) -> bool:
+    """A cash deposit, at a CDM or the counter: cash from the user's pocket goes into the account."""
+    return leg.direction == "credit" and leg.channel in CASH_IN_CHANNELS
+
+
+def cash_reason(out: bool) -> Reason:
+    if out:
+        return Reason("cash", "ATM withdrawal: this debit may be cash moved to your cash account.", 0)
+    return Reason("cash", "Cash deposit: this credit may be cash moved in from your cash account.", 0)
 
 
 def _named(leg: Leg, n: Narration, ident: Identity) -> Reason | None:

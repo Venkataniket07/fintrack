@@ -14,11 +14,15 @@ from app.repo.db import Connection, transaction
 from app.repo.transactions import Transaction
 from app.repo.transfers import Link, LinkConflict, NewLink
 from app.services import imports
-from app.transfer_match import Identity, Leg, Reason, find_pairs, is_sweep, reasons_for, sweep_reason
+from app.transfer_match import (
+    Identity, Leg, Reason, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, reasons_for, sweep_reason,
+)
 
 log = logging.getLogger(__name__)
 
 SWEEP_SCORE = 90  # a `SWEEP TFR DR` row and the account's only deposit: the narration says it outright
+CASH_SCORE = 70  # the rail says cash moved; that it is the user's own cash account is the one assumption
+CASH_FROM_KINDS = ("savings", "current")  # a card cash advance is borrowing, not own money moving
 
 
 class TransferError(Exception):
@@ -74,6 +78,7 @@ class AmountMismatch(TransferError):
 class MatchResult:
     suggested: int  # two-sided pairs added
     sweeps: int  # one-sided SBI sweep links added
+    cash: int = 0  # one-sided links between a bank row and the cash account added
 
 
 @dataclass(frozen=True)
@@ -118,7 +123,9 @@ def _leg(t: Transaction, account_no: str | None) -> Leg:
 def run_matcher(conn: Connection) -> MatchResult:
     """Suggest links for rows that are in no live link. Safe to run again: a row already linked, and a pair or
     sweep the user rejected, are left out, so a re-run adds nothing it added before. Never confirms."""
-    legs = [_leg(f.txn, f.account_no) for f in repo.free_rows(conn)]
+    free = repo.free_rows(conn)
+    legs = [_leg(f.txn, f.account_no) for f in free]
+    cash_legs = [leg for leg, f in zip(legs, free) if f.account_kind in CASH_FROM_KINDS]
     sweeps = [leg for leg in legs if is_sweep(leg)]
     swept = {leg.id for leg in sweeps}
     debits = {leg.id: leg for leg in legs if leg.direction == "debit" and leg.id not in swept}
@@ -135,9 +142,31 @@ def run_matcher(conn: Connection) -> MatchResult:
         if len(found) == 1 and (leg.id, found[0]) not in rejected:  # with several deposits, which one is not known
             new.append(NewLink(leg.amount_paise, leg.account_id, leg.id, found[0], None, "suggested", "matcher",
                                SWEEP_SCORE))
+    sweep_count = len(new) - pairs
+    new.extend(_cash_links(conn, cash_legs))
     if new:
         repo.insert_links(conn, new)
-    return MatchResult(pairs, len(new) - pairs)
+    return MatchResult(pairs, sweep_count, len(new) - pairs - sweep_count)
+
+
+def _cash_links(conn: Connection, legs: list[Leg]) -> list[NewLink]:
+    """ATM withdrawals and cash deposits against the user's cash account, which has no statement rows. With
+    several cash accounts, which one is not known, so nothing is suggested."""
+    cash = repo.cash_accounts(conn)
+    if len(cash) != 1:
+        return []
+    account = cash[0]
+    rejected_out = repo.rejected_one_sided(conn)
+    rejected_in = repo.rejected_one_sided_credits(conn)
+    new: list[NewLink] = []
+    for leg in legs:
+        if is_cash_out(leg) and (leg.id, account) not in rejected_out:
+            new.append(NewLink(leg.amount_paise, leg.account_id, leg.id, account, None, "suggested", "matcher",
+                               CASH_SCORE))
+        elif is_cash_in(leg) and (leg.id, account) not in rejected_in:
+            new.append(NewLink(leg.amount_paise, account, None, leg.account_id, leg.id, "suggested", "matcher",
+                               CASH_SCORE))
+    return new
 
 
 def after_import(conn: Connection, import_id: int) -> None:
@@ -181,6 +210,10 @@ def _view(conn: Connection, link: Link, accts: dict[int, Account], ident: Identi
                                    _leg(credit.txn, accts[link.credit_account_id].account_no_masked), ident))
     elif debit.txn is not None and is_sweep(_leg(debit.txn, None)):
         reasons.append(sweep_reason())
+    elif debit.txn is not None and is_cash_out(_leg(debit.txn, None)):
+        reasons.append(cash_reason(True))
+    elif credit.txn is not None and is_cash_in(_leg(credit.txn, None)):
+        reasons.append(cash_reason(False))
     else:
         reasons.append(Reason("one_sided", "One side is an account with no statement rows."))
     return LinkView(link, debit, credit, tuple(reasons))

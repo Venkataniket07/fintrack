@@ -168,6 +168,136 @@ def test_a_sweep_on_a_non_sbi_account_with_no_deposit_is_ignored(db: sqlite3.Con
     assert service.run_matcher(db) == service.MatchResult(0, 0)
 
 
+# --- cash: ATM withdrawals and cash deposits against the cash account ---
+
+ATM = "ATM WDL 400000000001 TESTBR"
+CDM = "CSH DEP (CDM) 400000000002 TESTBR"
+COUNTER = "CASH DEP 400000000003 TESTBR"
+
+
+def with_cash(db: sqlite3.Connection) -> tuple[int, int]:
+    return add_account(db), add_account(db, "cash", "Test Cash", None)
+
+
+def test_an_atm_withdrawal_is_suggested_against_the_cash_account(db: sqlite3.Connection) -> None:
+    sav, cash = with_cash(db)
+    t = add_txn(db, sav, "debit", 500000, "2026-03-10", narration=ATM)
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 1)
+    (link,) = repo.list_links(db, "suggested", 10, 0)[0]
+    assert (link.debit_account_id, link.debit_txn_id, link.credit_account_id, link.credit_txn_id) == (sav, t, cash, None)
+    assert link.status == "suggested" and link.source == "matcher" and link.decided_at is None
+    assert link.amount_paise == 500000 and link.score is not None and 0 < link.score <= 100
+
+
+def test_a_cdm_deposit_is_suggested_from_the_cash_account(db: sqlite3.Connection) -> None:
+    sav, cash = with_cash(db)
+    t = add_txn(db, sav, "credit", 750000, "2026-03-11", narration=CDM)
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 1)
+    (link,) = repo.list_links(db, "suggested", 10, 0)[0]
+    assert (link.debit_account_id, link.debit_txn_id, link.credit_account_id, link.credit_txn_id) == (cash, None, sav, t)
+    assert link.status == "suggested" and link.amount_paise == 750000
+
+
+def test_a_counter_cash_deposit_is_suggested_too(db: sqlite3.Connection) -> None:
+    sav, cash = with_cash(db)
+    t = add_txn(db, sav, "credit", 20000, "2026-03-11", narration=COUNTER)
+    assert service.run_matcher(db).cash == 1
+    (link,) = repo.list_links(db, "suggested", 10, 0)[0]
+    assert (link.debit_account_id, link.credit_txn_id) == (cash, t)
+
+
+def test_a_cash_rerun_adds_nothing_and_nothing_is_confirmed(db: sqlite3.Connection) -> None:
+    sav, _ = with_cash(db)
+    add_txn(db, sav, "debit", 500000, "2026-03-10", narration=ATM)
+    add_txn(db, sav, "credit", 750000, "2026-03-11", narration=CDM)
+    assert service.run_matcher(db).cash == 2
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 0)
+    assert statuses(db) == [("suggested", "matcher")] * 2
+
+
+def test_cash_needs_exactly_one_cash_account(db: sqlite3.Connection) -> None:
+    sav = add_account(db)
+    add_txn(db, sav, "debit", 500000, "2026-03-10", narration=ATM)
+    add_txn(db, sav, "credit", 750000, "2026-03-11", narration=CDM)
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 0)  # none
+    add_account(db, "cash", "Test Cash One", None)
+    add_account(db, "cash", "Test Cash Two", None)
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 0)  # two: which one is not known
+    assert count(db, "transfer_link") == 0
+
+
+def test_only_atm_and_cash_deposit_rows_are_cash(db: sqlite3.Connection) -> None:
+    sav, _ = with_cash(db)
+    add_txn(db, sav, "debit", 1200, "2026-03-10", narration="POS 400000000004 TEST SHOP")
+    add_txn(db, sav, "debit", 1300, "2026-03-10", narration="UPI/DR/400000000005/SOMEONE ELSE/TESTBANK")
+    add_txn(db, sav, "credit", 1400, "2026-03-10", narration="ATM REVERSAL 400000000006")
+    add_txn(db, sav, "debit", 1500, "2026-03-10", narration="ATMCard AMC 2026")  # a card fee, not a withdrawal
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 0)
+
+
+def test_a_card_account_is_left_alone(db: sqlite3.Connection) -> None:
+    """A card cash advance is borrowing, not the user's own money moving."""
+    card = add_account(db, "credit_card", "Test Card", "hdfc")
+    add_account(db, "cash", "Test Cash", None)
+    add_txn(db, card, "debit", 500000, "2026-03-10", narration=ATM)
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 0)
+
+
+def test_a_current_account_counts_as_a_bank_account(db: sqlite3.Connection) -> None:
+    _, cur = two(db)
+    add_account(db, "cash", "Test Cash", None)
+    add_txn(db, cur, "debit", 500000, "2026-03-10", narration=ATM)
+    assert service.run_matcher(db).cash == 1
+
+
+def test_a_rejected_cash_link_is_not_suggested_again(db: sqlite3.Connection) -> None:
+    sav, cash = with_cash(db)
+    out = add_txn(db, sav, "debit", 500000, "2026-03-10", narration=ATM)
+    inn = add_txn(db, sav, "credit", 750000, "2026-03-11", narration=CDM)
+    add_link(db, sav, cash, 500000, out, None, "rejected")
+    add_link(db, cash, sav, 750000, None, inn, "rejected")
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 0)
+    assert {s for s, _ in statuses(db)} == {"rejected"}
+
+
+def test_a_confirmed_cash_link_keeps_its_row(db: sqlite3.Connection) -> None:
+    sav, cash = with_cash(db)
+    t = add_txn(db, sav, "debit", 500000, "2026-03-10", narration=ATM)
+    add_link(db, sav, cash, 500000, t, None, "confirmed")
+    assert service.run_matcher(db) == service.MatchResult(0, 0, 0)
+    assert statuses(db) == [("confirmed", "matcher")]
+
+
+def test_a_rejected_withdrawal_does_not_block_another(db: sqlite3.Connection) -> None:
+    sav, cash = with_cash(db)
+    first = add_txn(db, sav, "debit", 500000, "2026-03-10", narration=ATM)
+    add_link(db, sav, cash, 500000, first, None, "rejected")
+    second = add_txn(db, sav, "debit", 500000, "2026-03-12", narration=ATM)
+    assert service.run_matcher(db).cash == 1
+    assert repo.live_links(db, [second]) and not repo.live_links(db, [first])
+
+
+def test_a_cash_link_explains_itself_on_both_sides(db: sqlite3.Connection) -> None:
+    sav, cash = with_cash(db)
+    out = add_txn(db, sav, "debit", 500000, "2026-03-10", narration=ATM)
+    inn = add_txn(db, sav, "credit", 750000, "2026-03-11", narration=CDM)
+    service.run_matcher(db)
+    links = {v.link.debit_txn_id or v.link.credit_txn_id: v for v in service.list_links(db, "suggested", 10, 0).items}
+    out_view, in_view = links[out], links[inn]
+    assert [r.code for r in out_view.reasons] == ["cash"] and [r.code for r in in_view.reasons] == ["cash"]
+    assert out_view.credit.txn is None and out_view.credit.account_name == "Test Cash"
+    assert in_view.debit.txn is None and in_view.debit.account_id == cash
+
+
+def test_a_cash_account_does_not_change_a_pair_or_sweep(db: sqlite3.Connection) -> None:
+    confirm_own_name(db)
+    sav, cur = two(db)
+    add_account(db, "cash", "Test Cash", None)
+    add_txn(db, sav, "debit", 250000, "2026-03-10", narration=OWN)
+    add_txn(db, cur, "credit", 250000, "2026-03-10", narration=STRANGER)
+    assert service.run_matcher(db) == service.MatchResult(1, 0, 0)
+
+
 # --- the import and undo hooks ---
 
 @pytest.fixture

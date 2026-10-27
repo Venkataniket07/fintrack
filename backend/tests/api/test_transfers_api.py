@@ -96,6 +96,17 @@ def test_a_sweep_link_has_no_credit_row_and_says_why(client: TestClient, db: sql
     assert [r["code"] for r in item["reasons"]] == ["sweep"]
 
 
+def test_a_cash_link_has_no_row_on_the_cash_side_and_says_why(client: TestClient, db: sqlite3.Connection) -> None:
+    sav = add_account(db)
+    cash = add_account(db, "cash", "Test Cash", None)
+    t = add_txn(db, sav, "debit", 500000, "2026-03-10", narration="ATM WDL 400000000001 TESTBR")
+    assert post(client, "/match").json() == {"suggested": 0, "sweeps": 0, "cash": 1}
+    (item,) = listing(client)["items"]
+    assert item["credit"] == {"account_id": cash, "account_name": "Test Cash", "transaction": None}
+    assert item["debit"]["transaction"]["id"] == t and item["status"] == "suggested"
+    assert [r["code"] for r in item["reasons"]] == ["cash"]
+
+
 def test_list_filters_by_status_and_pages(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
     suggested(db, pair, "confirmed")
     for day in ("2026-04-01", "2026-04-02", "2026-04-03"):
@@ -118,8 +129,8 @@ def test_bad_list_parameters_are_refused(client: TestClient) -> None:
 def test_match_suggests_and_reports_the_counts(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
     own_name(db)
     r = post(client, "/match")
-    assert r.status_code == 200 and r.json() == {"suggested": 1, "sweeps": 0}
-    assert post(client, "/match").json() == {"suggested": 0, "sweeps": 0}
+    assert r.status_code == 200 and r.json() == {"suggested": 1, "sweeps": 0, "cash": 0}
+    assert post(client, "/match").json() == {"suggested": 0, "sweeps": 0, "cash": 0}
     assert listing(client)["total"] == 1
 
 
@@ -135,7 +146,7 @@ def test_reject_makes_it_rejected_and_the_matcher_leaves_it_alone(client: TestCl
     own_name(db)
     link = suggested(db, pair)
     assert post(client, f"/{link}/reject").json()["status"] == "rejected"
-    assert post(client, "/match").json() == {"suggested": 0, "sweeps": 0}
+    assert post(client, "/match").json() == {"suggested": 0, "sweeps": 0, "cash": 0}
     assert listing(client, "rejected")["total"] == 1
 
 

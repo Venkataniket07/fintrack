@@ -7,7 +7,7 @@ import pytest
 from app import transfer_match as tm
 from app.narration import Narration
 from app.transfer_match import (
-    Identity, Leg, candidate, find_pairs, is_sweep, reasons_for, sweep_reason,
+    Identity, Leg, candidate, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, reasons_for, sweep_reason,
 )
 
 ME = Identity(names=frozenset({"test owner name"}), vpas=frozenset({"testowner@testbank"}))
@@ -225,6 +225,44 @@ def test_other_text_around_sweep_does_not_count() -> None:
 def test_a_sweep_reason_has_text_and_no_amount() -> None:
     r = sweep_reason()
     assert r.code == "sweep" and r.text and not any(ch.isdigit() for ch in r.text)
+
+
+# --- cash: ATM withdrawals out, CDM and counter deposits in ---
+
+def test_an_atm_debit_is_cash_out() -> None:
+    assert is_cash_out(leg(1, 1, "debit", narration="ATM WDL 400000000001 TESTBR", channel="ATM"))
+
+
+def test_an_atm_credit_is_not_cash_out() -> None:
+    assert not is_cash_out(leg(1, 1, "credit", narration="ATM REVERSAL", channel="ATM"))
+
+
+def test_only_the_atm_rail_is_cash_out() -> None:
+    for channel in ("POS", "UPI", "CDM", "CASH", None):
+        assert not is_cash_out(leg(1, 1, "debit", channel=channel))
+
+
+def test_a_cdm_or_counter_credit_is_cash_in() -> None:
+    assert is_cash_in(leg(1, 1, "credit", narration="CSH DEP (CDM) TESTBR", channel="CDM"))
+    assert is_cash_in(leg(1, 1, "credit", narration="CASH DEP TESTBR", channel="CASH"))
+
+
+def test_a_cash_debit_or_another_rail_is_not_cash_in() -> None:
+    assert not is_cash_in(leg(1, 1, "debit", channel="CDM"))
+    for channel in ("ATM", "POS", "UPI", "IMPS", None):
+        assert not is_cash_in(leg(1, 1, "credit", channel=channel))
+
+
+def test_a_cash_reason_has_text_and_no_amount() -> None:
+    for out in (True, False):
+        r = cash_reason(out)
+        assert r.code == "cash" and r.text and not any(ch.isdigit() for ch in r.text)
+    assert cash_reason(True).text != cash_reason(False).text
+
+
+def test_atm_and_cdm_rows_still_never_pair_bank_to_bank() -> None:
+    assert candidate(debit(narration=OWN_NAME_NARR, channel="ATM"), credit(), ME) is None
+    assert candidate(debit(), credit(narration=OWN_NAME_NARR, channel="CDM"), ME) is None
 
 
 # --- scale: only rows inside the 3-day window are compared, and a narration is read once ---
