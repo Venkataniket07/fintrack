@@ -1,11 +1,16 @@
 import csv
 import io
 import re
+from collections.abc import Callable
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 import pandas as pd
 
 from . import sheets
+
+if TYPE_CHECKING:
+    from pdfplumber.pdf import PDF
 
 COLS = ["txn_date", "description", "ref_no", "debit", "credit", "balance"]
 
@@ -217,28 +222,44 @@ def parse_excel(data, name):
     return finalize(recs), detect_bank(head_text)
 
 
-def parse_pdf(data, password=None, max_pages=None):
-    """Rows by column position (pdf_layout); the ruled-table reader only when no such rows exist.
-    More than `max_pages` pages raises TooManyPages before any page is read."""
+def _open_pdf(data: bytes, password: str | None) -> "PDF":
+    """The PDF, open for reading. A missing or wrong password raises PasswordRequired."""
     import pdfplumber
     from pdfminer.pdfdocument import PDFPasswordIncorrect
     from pdfplumber.utils.exceptions import PdfminerException
 
-    from . import pdf_layout
-
     try:
-        pdf = pdfplumber.open(io.BytesIO(data), password=password)
+        return pdfplumber.open(io.BytesIO(data), password=password)
     except PdfminerException as e:
         # pdfplumber 0.11 wraps the cause; a missing and a wrong password both raise PDFPasswordIncorrect
         if e.args and isinstance(e.args[0], PDFPasswordIncorrect):
             raise PasswordRequired("PDF is password protected or password is wrong") from e
         raise
-    with pdf:
-        if max_pages is not None and len(pdf.pages) > max_pages:
-            raise TooManyPages(len(pdf.pages), max_pages)
-        pages = [[pdf_layout.Word(w["text"], w["x0"], w["x1"], w["top"], w["size"])
-                  for w in p.extract_words(x_tolerance=1.5, y_tolerance=2, extra_attrs=["size"])]
-                 for p in pdf.pages]
+
+
+def pdf_page_count(data: bytes, password: str | None = None) -> int:
+    """How many pages the PDF has, without reading any of them."""
+    with _open_pdf(data, password) as pdf:
+        return len(pdf.pages)
+
+
+def parse_pdf(data: bytes, password: str | None = None, max_pages: int | None = None,
+              progress: Callable[[int, int], None] | None = None):
+    """Rows by column position (pdf_layout); the ruled-table reader only when no such rows exist.
+    More than `max_pages` pages raises TooManyPages before any page is read. `progress(done, total)` is
+    called after each page is read."""
+    from . import pdf_layout
+
+    with _open_pdf(data, password) as pdf:
+        total = len(pdf.pages)
+        if max_pages is not None and total > max_pages:
+            raise TooManyPages(total, max_pages)
+        pages = []
+        for p in pdf.pages:
+            pages.append([pdf_layout.Word(w["text"], w["x0"], w["x1"], w["top"], w["size"])
+                          for w in p.extract_words(x_tolerance=1.5, y_tolerance=2, extra_attrs=["size"])])
+            if progress is not None:
+                progress(len(pages), total)
         st = pdf_layout.read_statement(pages)
         if st is not None:
             return st.frame(), st.bank or None
@@ -260,10 +281,11 @@ def paise_rows(df):
     return out
 
 
-def parse_file(name, data, password=None, max_pages=None):
+def parse_file(name: str, data: bytes, password: str | None = None, max_pages: int | None = None,
+               progress: Callable[[int, int], None] | None = None):
     low = name.lower()
     if low.endswith(".pdf"):
-        return parse_pdf(data, password, max_pages)
+        return parse_pdf(data, password, max_pages, progress)
     if low.endswith((".xlsx", ".xlsm", ".xls", ".csv")):
         return parse_excel(data, name)
     raise ValueError(f"Unsupported file type: {name}")

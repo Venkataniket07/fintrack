@@ -10,6 +10,7 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import PureWindowsPath
 
@@ -251,9 +252,10 @@ def _display_name(name: str) -> str:
     return PureWindowsPath(name).name.strip()[:255] or "statement"
 
 
-def _parse(file_type: str, data: bytes, password: str | None) -> tuple[pd.DataFrame, str | None]:
+def _parse(file_type: str, data: bytes, password: str | None,
+           progress: Callable[[int, int], None] | None = None) -> tuple[pd.DataFrame, str | None]:
     try:
-        df, bank = parsers.parse_file(f"statement.{file_type}", data, password, config.MAX_PDF_PAGES)
+        df, bank = parsers.parse_file(f"statement.{file_type}", data, password, config.MAX_PDF_PAGES, progress)
     except parsers.PasswordRequired:
         raise
     except parsers.TooManyPages as e:
@@ -323,11 +325,11 @@ def _totals(rows: list[NewTxn], opening: object) -> Totals:
         start, last.balance_paise)
 
 
-def _build(name: str, data: bytes, password: str | None) -> Held:
+def _build(name: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None = None) -> Held:
     if len(data) > config.MAX_UPLOAD_BYTES:
         raise FileTooLarge(f"This file is larger than {config.MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
     file_type = sniff(data)
-    df, bank = _parse(file_type, data, password)
+    df, bank = _parse(file_type, data, password, progress)
     if len(df) == 0:
         raise NoTransactions("No transactions were found in this file.")
     if len(df) > config.MAX_IMPORT_ROWS:
@@ -462,13 +464,26 @@ def _view(conn: Connection, held_: Held, override: str | None) -> Preview:
         rows_new=new, rows_duplicate=dup, already_imported=again[0] if again else None)
 
 
+def check_bank(bank: str | None) -> None:
+    """Refuse a bank FinTrack does not know, before the (slow) parse."""
+    if bank and bank.strip():
+        _canonical_bank(bank)
+
+
 def preview_file(conn: Connection, name: str, data: bytes, password: str | None, bank: str | None) -> Preview:
     """Parse and check one file and hold the result. Nothing is written to the database or to disk."""
-    if bank and bank.strip():
-        _canonical_bank(bank)  # refuse an unknown bank before the (slow) parse
+    check_bank(bank)
     held_ = _build(name, data, password)
     _keep(held_)
     return _view(conn, held_, bank)
+
+
+def hold_file(name: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None = None) -> str:
+    """The parse and checks of `preview_file` without the database part, for a background job: the held
+    preview's token, to be read with `get_preview`. `progress(done, total)` is called as pages are read."""
+    held_ = _build(name, data, password, progress)
+    _keep(held_)
+    return held_.token
 
 
 def get_preview(conn: Connection, token: str, bank: str | None) -> Preview:

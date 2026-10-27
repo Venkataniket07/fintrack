@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict
 from app import config
 from app.api.deps import Conn, require_session
 from app.services import auth as service
-from app.services import preview
+from app.services import preview, preview_jobs
 from app.services.auth import AlreadySetUp, AuthError, BadNewPassword, LockedOut, NotSetUp, Status, WrongPassword
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -76,6 +76,7 @@ def logout(request: Request, conn: Conn) -> Response:
     token = request.cookies.get(config.SESSION_COOKIE)
     if service.session_valid(conn, token):  # a stranger's logout call must not wipe the user's previews
         preview.forget_all()
+        preview_jobs.forget_all()
     service.logout(conn, token)
     response = Response(status_code=204)
     response.delete_cookie(config.SESSION_COOKIE, httponly=True, samesite="strict", path="/api")

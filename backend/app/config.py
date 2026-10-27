@@ -33,3 +33,5 @@ MAX_IMPORT_ROWS = 50_000
 PREVIEW_MAX_HELD = 20
 PREVIEW_MAX_HELD_BYTES = 100 * 1024 * 1024  # the held files together; a preview holds its original file
 PREVIEW_TTL_SECONDS = 15 * 60
+BACKGROUND_PDF_PAGES = 50  # a PDF with more pages can be read in the background (services/preview_jobs.py)
+PREVIEW_MAX_JOBS = 2  # background reads running at once; another is refused until one ends
