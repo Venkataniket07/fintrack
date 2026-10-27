@@ -1,38 +1,88 @@
 # FinTrack
 
-Local-only personal finance app for Indian bank statements. No network calls, no telemetry; the API binds to 127.0.0.1 only. Build plan and findings: [plan.md](plan.md). Parser rules per bank: [docs/format-notes.md](docs/format-notes.md).
+A personal finance app for Indian bank statements. It runs on your own computer: no network calls, no telemetry, no fonts or icons fetched from anywhere, and the API listens on 127.0.0.1 only. Your statements and your database stay in this folder.
 
-Status: v2 is being built phase by phase (phase 0 = skeleton).
+You import statements (spreadsheet first, PDF as a second choice). FinTrack checks each one against its own running balance before anything is saved, then shows your transactions, who you paid, what is a transfer between your own accounts, what repeats every month, and where the money went.
 
-## Layout
+Build plan and findings: [plan.md](plan.md). Parser rules per bank: [docs/format-notes.md](docs/format-notes.md).
+
+## Set up (once)
+Needs Python 3.12+ and Node 20.19+ (24 works). Use PowerShell in this folder:
+```
+.\tasks.ps1 setup
+```
+It makes the `.venv`, installs the backend packages and runs `npm install` for the UI.
+
+`tasks.ps1` finds a Node 20+ on your PATH (for example one from nvm) and uses it for its own run only, then puts your PATH back. A system Node 16 kept for other projects is never changed. If you run `ng` or `npm` by hand in `frontend/`, they use whichever Node your shell has, so use `tasks.ps1` instead.
+
+## Daily use
+```
+.\tasks.ps1 run
+```
+Then open http://127.0.0.1:8000. It builds the UI (about a minute), serves it together with the API on one port, and stops with Ctrl+C. It will not start if port 8000 is already in use. `FINTRACK_PORT` changes the port.
+
+- **First time:** the app asks you to set a password (8 to 256 characters). There is no account name and no email.
+- **Every visit:** log in with that password. A login ends after 30 minutes without use, or after 12 hours. Five wrong passwords in a row make the app wait 30 seconds, then longer each time (up to 15 minutes).
+- **Import:** open **Import**, choose a statement, and read the preview: the bank it detected, the balance check, and how many rows are new and how many you already have. Nothing is written until you confirm. A statement that fails its balance check is never imported by accident: importing it anyway is a separate choice that names the check. A PDF password is used for that import only and is not stored.
+- **Look at the data:** **Dashboard** (totals for a month or year, with what is left out and what is waiting for you), **Transactions**, **People & payees**, **Accounts**, **Transfers**, **Recurring**. **Import history** (on the Import page) lists each import and what your statements cover, and can undo an import.
+- **Suggestions are never applied by themselves.** Transfers between your own accounts, categories and recurring payments are suggested with the evidence. You accept or reject them, and anything you set by hand is kept when rules run again.
+- **Money:** amounts are stored as whole paise and shown with two decimals. Debit and credit are separate columns, with the running balance, as on the bank's own statement.
+
+Supported banks: HDFC, Indian Bank, SBI, Union Bank and Bank of Baroda (profiles in `backend/banks/`). Adding a bank means adding one YAML file there. Spreadsheets (`.xlsx`, `.xls`, `.csv`) are the main input. Limits per import: 25 MB, 500 PDF pages, 50,000 rows.
+
+## Where things are
 | Path | What |
 |---|---|
-| `backend/` | FastAPI app (`app/`), parsers, categorizer, pytest tests and fixtures |
-| `backend/banks/` | One YAML profile per bank (HDFC, Indian Bank, SBI) read by the spreadsheet importer in `app/sheets.py`. Adding a bank means adding a file |
-| `frontend/` | Angular app (standalone components, signals, Angular Material) |
-| `test-data/` | Your real statements (git-ignored, never committed) |
-| `review/` | Generated review reports (git-ignored) |
+| `fintrack_v2.db` | Your database (SQLite). Made on first run. Ignored by git |
+| `uploads/` | A copy of each statement you imported, named by its hash. Ignored by git |
+| `backend/` | The API (`app/`), parsers, bank profiles, migrations, tests |
+| `frontend/` | The Angular app |
+| `test-data/` | Real statements for checking the parser. Ignored by git; never copied into tests or docs |
+| `review/` | Reports from the review tool. Ignored by git |
 
-## Setup
-Needs Python 3.12+ and Node 20.19+ (24 works). On Windows without `make`, use `.\tasks.ps1 <target>`; the targets are the same. `tasks.ps1` finds a Node 20+ on your PATH (for example the nvm one) and uses it for its own run only, then restores PATH, so a system Node 16 for other projects is never changed. Running `ng` or `npm` by hand inside `frontend/` still uses whichever Node your shell has.
-```
-make setup          # .\tasks.ps1 setup   (venv, backend deps, npm install)
-make run            # .\tasks.ps1 run   Daily use: builds the UI and serves it with the API on http://127.0.0.1:8000 (one port, no dev servers)
-make dev-api        # API on http://127.0.0.1:8000  (GET /api/health)
-make dev-ui         # Angular dev server on http://localhost:4300 (port set in frontend/angular.json), proxies /api to the API
-make test           # backend and frontend tests
-```
-**Daily use:** `.\tasks.ps1 run`, then open http://127.0.0.1:8000. It rebuilds the UI each time (about a minute) and stops with Ctrl+C. It refuses to start if port 8000 is already in use; `dev-api` and `dev-ui` are for development only. `FINTRACK_PORT` changes the port.
+`FINTRACK_DB_URL` and `FINTRACK_UPLOADS_DIR` point the app at another database or uploads folder. Database changes after the first release are small files in `backend/migrations/`, applied automatically the next time the app opens the database; they keep your data.
 
-## Checking the parser against a real statement
+## Back up and move your data
+Open **Backup** in the menu. Nothing there changes your data.
+
+- **Full backup (zip):** the database, every stored statement file and a CSV of all transactions. Keep it private: it holds your password hash and your statements.
+- **Transactions (CSV):** one row per transaction, plain rupee amounts, opens in Excel. Transfers are marked, not removed.
+- **Export (JSON):** every table with its ids, for moving the data. It has no password hash and no statement files.
+
+To restore from a zip: stop the app, unzip it, put `fintrack.db` in the project folder as `fintrack_v2.db` and the `uploads` folder back, and start the app again. Do not overwrite a database you want to keep without copying it first.
+
+To load a JSON export into a new, empty database (run from `backend/`):
 ```
-cd backend
+..\.venv\Scripts\python -m app.tools.load_export fintrack-export-YYYY-MM-DD.json [--db PATH]
+```
+It refuses a database that already has data, and all of it loads or none of it does. Set the password again when you first open the app, and copy `uploads/` back from a zip if you want the original files.
+
+## Forgot the password?
+The password cannot be recovered, but it can be replaced from the machine that holds the database. Stop the app, then run from `backend/`:
+```
+..\.venv\Scripts\python -m app.tools.reset_password [--db PATH]
+```
+It asks twice for a new password (nothing is shown as you type), ends every login and clears any lockout. Accounts, imports and transactions are not touched. The password is never taken on the command line, so it does not end up in your shell history.
+
+## Other tools (run from `backend/`, all print counts only)
+```
 ..\.venv\Scripts\python -m app.tools.review "..\test-data\HDFC.pdf" [--password PW] [--export-golden]
+..\.venv\Scripts\python -m app.tools.resolve_parties [--dry-run]
+..\.venv\Scripts\python -m app.tools.reimport [folder] [--db PATH]
+..\.venv\Scripts\python -m app.tools.load_test [--accounts 10] [--rows 50000] [--export] [--load]
 ```
-It takes spreadsheets (`.xlsx`, `.xls`, `.csv`) the same way as PDFs; for a spreadsheet the report also compares the footer totals the bank prints with the parsed rows. Open `review/HDFC.html` beside the PDF. It shows totals, checks (balance breaks, debit and credit both set, header text in narrations, row count against the PDF's date lines), every parsed row, and the raw page text. `--export-golden` writes a draft to `test-data/golden/`; after you correct it, `make test-real` holds the parser to it.
+- **review:** reads a statement the way the importer does and writes `review/<name>.html` to compare with the original. It takes spreadsheets and PDFs; for a spreadsheet it also compares the footer totals the bank prints with the parsed rows. `--export-golden` writes a draft to `test-data/golden/`; correct it by hand, and `test-real` then holds the parser to it.
+- **resolve_parties:** gives rows imported before the People page their payee. `--dry-run` shows what it would change and writes nothing. Run it on a copy first; new imports do this themselves.
+- **reimport:** loads every statement in a folder into a scratch database under `review/`, to check a parser change. It refuses an existing file and never touches your database.
+- **load_test:** builds a scratch database of invented rows (default 500,000) in a temporary folder and times the import and the screens. It never touches your database or uploads.
 
 ## Tests
-- Run only what you changed: `make test-impact F=app/sheets.py` (tests that import those files), `make test-backend A=core` (one area folder: `core`, `importers`, `tools`, `api`), `make test-frontend N=dashboard`. On Windows: `.\tasks.ps1 test-impact app/sheets.py`, `.\tasks.ps1 test-backend core`, `.\tasks.ps1 test-frontend dashboard`.
-- `make test-backend`: synthetic fixtures (HDFC and Indian Bank layouts, generated in `backend/tests/fixtures`; expected rows in its README). Tests marked `xfail(strict)` pin known parser bugs from plan.md.
-- `make test-real`: only the golden files you made from real statements; skipped if there are none.
-- `make fixtures`: writes the synthetic statements to `backend/tests/fixtures/out/` so you can open them.
+- Run only what you changed: `.\tasks.ps1 test-impact app/sheets.py` (the tests that import those files), `.\tasks.ps1 test-backend core` (one area folder: `core`, `importers`, `tools`, `api`, `repo`), `.\tasks.ps1 test-frontend dashboard`.
+- `.\tasks.ps1 test`: the whole backend and frontend suites. Run it before you rely on a change.
+- Backend tests use invented statements generated in `backend/tests/fixtures`; `.\tasks.ps1 fixtures` writes them to `backend/tests/fixtures/out/` so you can open them. Tests marked `xfail(strict)` pin known parser bugs.
+- `.\tasks.ps1 test-real`: only the golden files you made from real statements; skipped if there are none.
+
+`.\tasks.ps1` with no target lists every target. A `Makefile` has the setup, test and dev targets for systems with `make`; `run` is in `tasks.ps1` only.
+
+## For development
+`.\tasks.ps1 dev-api` serves the API on http://127.0.0.1:8000 and `.\tasks.ps1 dev-ui` serves the Angular dev server on http://localhost:4300 (set in `frontend/angular.json`), which proxies `/api` to the API. Check that ports 4300 and 8000 are free first, and do not run `run` and `dev-api` at once.
