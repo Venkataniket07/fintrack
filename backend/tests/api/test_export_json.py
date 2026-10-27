@@ -142,7 +142,7 @@ def test_an_export_never_overwrites_a_file_and_a_failure_leaves_none(db: sqlite3
         service.write_json(db, keep)
     assert keep.read_text() == "keep me"
 
-    def boom(*_: object, **__: object) -> None:
+    def boom(*_: object) -> None:
         raise OSError("disk full")
 
     populate(db)
@@ -167,7 +167,8 @@ def test_a_round_trip_gives_identical_rows_and_links(db: sqlite3.Connection, tar
     assert target.execute("PRAGMA foreign_key_check").fetchall() == []
     again = export(target, tmp_path, "again.json")  # the loaded copy exports the same file
     first, second = (json.loads(p.read_text(encoding="utf-8")) for p in (path, again))
-    first.pop("created_at"), second.pop("created_at")
+    for doc in (first, second):
+        doc.pop("created_at")
     assert first == second
 
 
@@ -299,7 +300,7 @@ def test_the_export_downloads_as_an_attachment_and_loads(client: TestClient, db:
 
 def test_a_failed_download_leaves_no_temporary_file(client: TestClient, tmp_path: Path,
                                                     monkeypatch: pytest.MonkeyPatch) -> None:
-    def boom(*_: object, **__: object) -> None:
+    def boom(*_: object) -> None:
         raise OSError("disk full")
 
     monkeypatch.setattr(service, "write_json", boom)

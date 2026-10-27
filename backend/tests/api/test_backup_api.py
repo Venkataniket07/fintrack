@@ -272,7 +272,7 @@ def test_the_zip_downloads_as_an_attachment_and_opens(client: TestClient, db: sq
 
 
 def test_a_failed_backup_leaves_no_temporary_file(client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def boom(*_: object, **__: object) -> None:
+    def boom(*_: object) -> None:
         raise OSError("disk full")
 
     monkeypatch.setattr(backup, "write_backup", boom)

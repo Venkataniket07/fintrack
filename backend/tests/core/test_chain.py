@@ -1,8 +1,12 @@
 """Which way a statement's rows run, found from the running balance (task 13.3). Invented data."""
 
+from collections.abc import Sequence
+
 import pytest
 
 from app import chain
+
+Rows = Sequence[tuple[str, int, int | None]]  # (date, signed change, balance); read-only, so tuples with int fit
 
 # (date, signed change, balance): a true chain, oldest first.
 DAY1 = [("2026-07-01", -1000, 9000), ("2026-07-01", 500, 9500), ("2026-07-01", -200, 9300)]
@@ -10,11 +14,11 @@ DAY2 = [("2026-07-02", -300, 9000), ("2026-07-02", -100, 8900)]
 TRUE = DAY1 + DAY2
 
 
-def order_of(rows: list[tuple[str, int, int | None]]) -> list[int]:
+def order_of(rows: Rows) -> list[int]:
     return chain.chronological([r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows])
 
 
-def after(rows: list[tuple[str, int, int | None]]) -> list[tuple[str, int, int | None]]:
+def after(rows: Rows) -> Rows:
     return [rows[i] for i in order_of(rows)]
 
 
