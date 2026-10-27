@@ -60,6 +60,28 @@
   }
 }
 
+.cash-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 16px;
+  border: 1px solid var(--ft-border);
+  border-left: 3px solid var(--ft-accent);
+  border-radius: 12px;
+  background: var(--ft-card);
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  p {
+    margin: 0;
+    max-width: 72ch;
+  }
+}
+
 .error {
   color: var(--ft-expense);
 }

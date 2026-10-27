@@ -59,13 +59,13 @@ describe('TransfersService', () => {
 
   describe('the calls the user makes', () => {
     it('match posts with no body and returns the counts', () => {
-      let got = { suggested: -1, sweeps: -1 };
+      let got = { suggested: -1, sweeps: -1, cash: -1 };
       service.match().subscribe((r) => (got = r));
       const req = http.expectOne('/api/transfers/match');
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toBeNull();
-      req.flush({ suggested: 2, sweeps: 1 });
-      expect(got).toEqual({ suggested: 2, sweeps: 1 });
+      req.flush({ suggested: 2, sweeps: 1, cash: 3 });
+      expect(got).toEqual({ suggested: 2, sweeps: 1, cash: 3 });
     });
 
     it.each([

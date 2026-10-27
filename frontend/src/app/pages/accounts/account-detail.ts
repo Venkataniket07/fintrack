@@ -10,6 +10,7 @@ export interface AccountDetailData {
   kind: string; // "Savings"
   detail: string; // bank, masked number and, for a deposit, the account it sweeps from
   source: string; // where the balance came from, in words
+  note: string; // what else to know about this kind of account; empty for most
 }
 
 // One account's details. Editing it opens the form on the page; nothing is saved from here.
@@ -45,6 +46,9 @@ export interface AccountDetailData {
           </dd>
         </div>
       </dl>
+      @if (data.note) {
+        <p class="sub">{{ data.note }}</p>
+      }
       <div class="actions">
         <button type="button" [attr.aria-label]="'Edit ' + account.name" (click)="ref.close('edit')">Edit</button>
       </div>

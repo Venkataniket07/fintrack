@@ -16,8 +16,20 @@
       when they show your confirmed name or UPI ID, or the other account’s number. Confirm your name on
       the <a routerLink="/accounts">Accounts</a> page.
     </p>
+    <p>
+      An ATM withdrawal, or a cash deposit at a machine or the counter, is suggested as cash moving to
+      or from your cash account, but only when you have exactly one cash account. Add it on the
+      <a routerLink="/accounts">Accounts</a> page.
+    </p>
   </details>
 </header>
+
+@if (cashAccounts() > 1) {
+  <p class="totals">
+    You have {{ cashAccounts() }} cash accounts. ATM withdrawals and cash deposits are not suggested
+    while there is more than one, because FinTrack cannot tell which one you mean.
+  </p>
+}
 
 <p class="notice" aria-live="polite">
   {{ notice() }}
@@ -57,7 +69,11 @@
       <p class="when">{{ t.txn_date | isoDate }}</p>
       <p class="narr">{{ t.narration }}</p>
     } @else {
-      <p class="sub">No statement rows for this account.</p>
+      @if (isCash(side)) {
+        <p class="sub">Your cash account has no statement.</p>
+      } @else {
+        <p class="sub">No statement rows for this account.</p>
+      }
       @if (deposit(side); as d) {
         <p class="sub">
           Balance as of {{ d.snapshot?.snapshot_date | isoDate }}, {{ snapshotSource(d) }}:

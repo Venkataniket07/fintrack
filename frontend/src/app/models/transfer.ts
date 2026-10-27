@@ -46,6 +46,7 @@ export interface TransferPage {
 export interface MatchResult {
   suggested: number; // pairs added
   sweeps: number; // SBI sweeps added
+  cash: number; // ATM withdrawals and cash deposits linked to the cash account
 }
 
 // Link a row to an own account that has no statement, or to the opposite row of another account. One of the two.

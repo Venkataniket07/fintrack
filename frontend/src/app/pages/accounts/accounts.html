@@ -35,6 +35,7 @@
         </h2>
         <app-account-form
           [account]="edited()"
+          [initial]="preset()"
           [parents]="svc.accounts()"
           [bankHints]="banks"
           [busy]="saving()"
@@ -96,6 +97,28 @@
             </div>
           }
           </details>
+        </section>
+      }
+
+      @if (cashCount() === 0 && form() === null) {
+        <section class="cash-note" aria-labelledby="cash-offer">
+          <h2 id="cash-offer">Track cash</h2>
+          <p>
+            Add a cash account and FinTrack will suggest ATM withdrawals and cash deposits as money
+            moving to and from it, so they are not counted as spending or income. Nothing is linked
+            without your say-so.
+          </p>
+          <div class="actions">
+            <button type="button" (click)="open('new', { kind: 'cash' })">Add a cash account</button>
+          </div>
+        </section>
+      } @else if (cashCount() > 1) {
+        <section class="cash-note" aria-labelledby="cash-many">
+          <h2 id="cash-many">Cash</h2>
+          <p>
+            You have {{ cashCount() }} cash accounts. ATM withdrawals and cash deposits are suggested
+            only when there is exactly one, because FinTrack cannot tell which one you mean.
+          </p>
         </section>
       }
 

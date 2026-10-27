@@ -356,6 +356,102 @@ describe('Accounts page', () => {
     });
   });
 
+  describe('cash', () => {
+    const cash = (id = 2, name = 'Test Cash') => account({ id, kind: 'cash', bank: null, name, account_no_masked: null });
+    const control = (label: string) => {
+      const id = [...root().querySelectorAll('label')].find((l) => l.textContent?.trim() === label)?.htmlFor;
+      return root().querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
+    };
+
+    it('offers to add a cash account when there are accounts but none is cash', () => {
+      show([account()]);
+      expect(text()).toContain('Track cash');
+      expect(text()).toContain('ATM withdrawals and cash deposits');
+      expect(text()).toContain('Nothing is linked without your say-so');
+      expect(button('Add a cash account')).toBeDefined();
+    });
+
+    it('opens the account form on the Cash type, with no bank, and sends nothing until saved', () => {
+      show([account()]);
+      button('Add a cash account')!.click();
+      fixture.detectChanges();
+      expect(text()).toContain('Add an account');
+      expect((control('Type') as HTMLSelectElement).value).toBe('cash');
+      expect([...root().querySelectorAll('label')].some((l) => l.textContent?.trim().startsWith('Bank'))).toBe(false);
+      http.expectNone('/api/accounts');
+    });
+
+    it('creates it as a cash account through the same form', () => {
+      show([account()]);
+      button('Add a cash account')!.click();
+      fixture.detectChanges();
+      const name = control('Name');
+      name.value = 'Wallet';
+      name.dispatchEvent(new Event('input'));
+      root().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      const req = http.expectOne('/api/accounts');
+      expect(req.request.body).toEqual({ kind: 'cash', name: 'Wallet', bank: null, account_no_masked: null, parent_account_id: null });
+      req.flush(cash(2, 'Wallet'), { status: 201, statusText: 'Created' });
+      fixture.detectChanges();
+      expect(root().querySelector('form')).toBeNull();
+      expect(text()).not.toContain('Track cash');
+    });
+
+    it('the plain Add account button still starts on the first kind', () => {
+      show([account()]);
+      button('Add account')!.click();
+      fixture.detectChanges();
+      expect((control('Type') as HTMLSelectElement).value).toBe('savings');
+    });
+
+    it('does not suggest cash before there is any account', () => {
+      show([]);
+      expect(text()).not.toContain('Track cash');
+    });
+
+    it('hides the offer when the form is open', () => {
+      show([account()]);
+      button('Add account')!.click();
+      fixture.detectChanges();
+      expect(button('Add a cash account')).toBeUndefined();
+    });
+
+    it('lists a cash account like any other, with no balance invented', () => {
+      show([account(), cash()]);
+      const rows = root().querySelectorAll('tbody tr');
+      expect(rows[1].textContent).toContain('Test Cash');
+      expect(rows[1].textContent).toContain('Cash');
+      expect(rows[1].textContent).toContain('No balance recorded');
+      expect(text()).not.toContain('Track cash');
+    });
+
+    it('says in the details what feeds a cash account', () => {
+      show([account(), cash()]);
+      details(1);
+      const d = flat(detail());
+      expect(d).toContain('A cash account has no statement.');
+      expect(d).toContain('ATM withdrawals and cash deposits');
+      expect(d).toContain('Transfers page');
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      details(0);
+      expect(flat(detail())).not.toContain('A cash account has no statement.');
+    });
+
+    it('warns when there is more than one cash account', () => {
+      show([account(), cash(2, 'Test Cash One'), cash(3, 'Test Cash Two')]);
+      expect(text()).toContain('You have 2 cash accounts.');
+      expect(text()).toContain('exactly one');
+      expect(text()).not.toContain('Track cash');
+    });
+
+    it('says nothing about cash when there is exactly one', () => {
+      show([account(), cash()]);
+      expect(text()).not.toContain('cash accounts.');
+      expect(text()).not.toContain('Track cash');
+    });
+  });
+
   describe('own-name suggestion', () => {
     it('asks, with the reason, and sends nothing by itself', () => {
       show([suggested()]);

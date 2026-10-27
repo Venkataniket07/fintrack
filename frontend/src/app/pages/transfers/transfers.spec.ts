@@ -6,7 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { Account } from '../../models/account';
 import { TransferLink, TransferPage, TransferStatus } from '../../models/transfer';
 import { account } from '../../testing/account-fixture';
-import { link, sweepLink, transferPage } from '../../testing/transfer-fixture';
+import { cashInLink, cashOutLink, link, sweepLink, transferPage } from '../../testing/transfer-fixture';
 import { Transfers } from './transfers';
 
 const url = (status: TransferStatus, offset = 0) => `/api/transfers?status=${status}&limit=50&offset=${offset}`;
@@ -93,6 +93,66 @@ describe('Transfers page', () => {
       expect(fold.querySelector('summary')?.textContent?.trim()).toBe('How suggestions work');
       expect(fold.textContent).toContain('up to 3 days apart in two accounts');
       expect(fold.querySelector('a')?.getAttribute('href')).toBe('/accounts');
+    });
+  });
+
+  describe('cash', () => {
+    const cashAccount = (id = 4) => account({ id, kind: 'cash', bank: null, name: 'Test Cash', account_no_masked: null });
+
+    it('shows an ATM withdrawal going to the cash account, which has no statement', () => {
+      show([cashOutLink()], 'suggested', [account(), cashAccount()]);
+      const card = cards()[0].textContent?.replace(/\s+/g, ' ') ?? '';
+      expect(card).toContain('₹5,000.00');
+      expect(card).toContain('ATM WDL TEST BRANCH');
+      expect(card).toContain('Test Cash');
+      expect(card).toContain('Your cash account has no statement.');
+      expect(card).not.toContain('No statement rows for this account.');
+      expect(card).not.toContain('Balance as of');
+      expect([...cards()[0].querySelectorAll('.evidence li')].map((li) => li.textContent?.trim())).toEqual([
+        'ATM withdrawal: this debit may be cash moved to your cash account.',
+      ]);
+    });
+
+    it('shows a cash deposit coming from the cash account on the debit side', () => {
+      show([cashInLink()], 'suggested', [account(), cashAccount()]);
+      const legs = [...cards()[0].querySelectorAll('section.leg')].map((l) => l.textContent?.replace(/\s+/g, ' ').trim());
+      expect(legs[0]).toContain('Money out (debit)');
+      expect(legs[0]).toContain('Test Cash');
+      expect(legs[0]).toContain('Your cash account has no statement.');
+      expect(legs[1]).toContain('CSH DEP (CDM) TEST BRANCH');
+    });
+
+    it('keeps the plain wording for an account that is not cash', () => {
+      show([sweepLink()], 'suggested', [account(), account({ id: 3, kind: 'deposit', name: 'Test SBI MOD' })]);
+      expect(cards()[0].textContent).toContain('No statement rows for this account.');
+      expect(cards()[0].textContent).not.toContain('Your cash account');
+    });
+
+    it('can be confirmed like any other suggestion, and nothing is sent by showing it', () => {
+      show([cashOutLink()], 'suggested', [account(), cashAccount()]);
+      http.expectNone('/api/transfers/4/confirm');
+      expect(root().querySelector('button.primary[aria-label^="Confirm"]')?.getAttribute('aria-label')).toBe(
+        'Confirm the transfer of 10 Mar 2026 from Test Savings to Test Cash',
+      );
+    });
+
+    it('explains in the fold how cash is suggested', () => {
+      show([]);
+      const fold = root().querySelector('details.fold')!.textContent?.replace(/\s+/g, ' ') ?? '';
+      expect(fold).toContain('ATM withdrawal');
+      expect(fold).toContain('cash deposit');
+      expect(fold).toContain('exactly one cash account');
+    });
+
+    it('says why nothing is suggested when there are two cash accounts', () => {
+      show([], 'suggested', [account(), cashAccount(4), cashAccount(5)]);
+      expect(text()).toContain('You have 2 cash accounts.');
+      expect(text()).toContain('ATM withdrawals and cash deposits are not suggested');
+    });
+
+    it('stays quiet with one cash account, or none', () => {
+      show([], 'suggested', [account(), cashAccount()]);
+      expect(text()).not.toContain('cash accounts.');
     });
   });
 
@@ -274,17 +334,33 @@ describe('Transfers page', () => {
       expect(button('Looking…')!.disabled).toBe(true);
       const req = http.expectOne('/api/transfers/match');
       expect(req.request.method).toBe('POST');
-      req.flush({ suggested: 2, sweeps: 1 });
+      req.flush({ suggested: 2, sweeps: 1, cash: 0 });
       reload([link(), link({ id: 2 }), sweepLink({ id: 3 })]);
       const live = root().querySelector('[aria-live="polite"]')?.textContent ?? '';
       expect(live).toContain('Found 3 new suggestions. Nothing is applied until you confirm it.');
       expect(cards().length).toBe(3);
     });
 
+    it('counts the cash suggestions too', () => {
+      show([]);
+      button('Find transfers')!.click();
+      http.expectOne('/api/transfers/match').flush({ suggested: 0, sweeps: 0, cash: 2 });
+      reload([cashOutLink(), cashInLink()]);
+      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Found 2 new suggestions.');
+    });
+
+    it('uses the singular for one cash suggestion', () => {
+      show([]);
+      button('Find transfers')!.click();
+      http.expectOne('/api/transfers/match').flush({ suggested: 0, sweeps: 0, cash: 1 });
+      reload([cashOutLink()]);
+      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Found 1 new suggestion.');
+    });
+
     it('says when there is nothing new', () => {
       show([]);
       button('Find transfers')!.click();
-      http.expectOne('/api/transfers/match').flush({ suggested: 0, sweeps: 0 });
+      http.expectOne('/api/transfers/match').flush({ suggested: 0, sweeps: 0, cash: 0 });
       reload([]);
       expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('No new suggestions.');
     });

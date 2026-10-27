@@ -45,6 +45,32 @@ export function sweepLink(over: Partial<TransferLink> = {}): TransferLink {
   });
 }
 
+// An ATM withdrawal moved to the own cash account: the credit leg has no statement row.
+export function cashOutLink(over: Partial<TransferLink> = {}): TransferLink {
+  return link({
+    id: 4,
+    score: 70,
+    amount_paise: 500_000,
+    debit: side({ transaction: txn({ id: 30, direction: 'debit', amount_paise: 500_000, txn_date: '2026-03-10', narration: 'ATM WDL TEST BRANCH' }) }),
+    credit: { account_id: 4, account_name: 'Test Cash', transaction: null },
+    reasons: [{ code: 'cash', text: 'ATM withdrawal: this debit may be cash moved to your cash account.', points: 0 }],
+    ...over,
+  });
+}
+
+// A cash deposit moved in from the own cash account: the debit leg has no statement row.
+export function cashInLink(over: Partial<TransferLink> = {}): TransferLink {
+  return link({
+    id: 5,
+    score: 70,
+    amount_paise: 750_000,
+    debit: { account_id: 4, account_name: 'Test Cash', transaction: null },
+    credit: side({ transaction: txn({ id: 31, direction: 'credit', amount_paise: 750_000, txn_date: '2026-03-11', narration: 'CSH DEP (CDM) TEST BRANCH' }) }),
+    reasons: [{ code: 'cash', text: 'Cash deposit: this credit may be cash moved in from your cash account.', points: 0 }],
+    ...over,
+  });
+}
+
 export function transferPage(items: TransferLink[], over: Partial<TransferPage> = {}): TransferPage {
   const counts = { suggested: 0, confirmed: 0, rejected: 0 };
   for (const i of items) counts[i.status] += 1;

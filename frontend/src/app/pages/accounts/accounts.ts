@@ -18,6 +18,9 @@ const SOURCE: Record<SnapshotSource, string> = {
   manual: 'entered by you',
 };
 
+const CASH_NOTE =
+  'A cash account has no statement. ATM withdrawals and cash deposits are suggested as moves to and from it on the Transfers page.';
+
 @Component({
   selector: 'app-accounts',
   imports: [AccountForm, EmptyState, Money, IsoDatePipe],
@@ -36,6 +39,11 @@ export class Accounts implements OnInit {
   protected readonly saving = signal(false);
   protected readonly formError = signal('');
   protected readonly banks = REFERENCE_BANKS;
+  // What a new account starts from: nothing, or the Cash type when it was started from the cash offer.
+  protected readonly preset = signal<Partial<AccountValues>>({});
+  // Cash rows are suggested only against exactly one cash account: offer one when there is none and
+  // there is something to take cash from, and say so when there are several.
+  protected readonly cashCount = computed(() => this.svc.accounts().filter((a) => a.kind === 'cash').length);
 
   ngOnInit() {
     this.svc.load();
@@ -44,7 +52,13 @@ export class Accounts implements OnInit {
   // One account's details in a dialog; Edit there opens the form on this page.
   protected details(a: Account) {
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${a.id}"]`);
-    const data: AccountDetailData = { account: a, kind: this.kind(a), detail: this.detail(a), source: a.snapshot ? this.source(a.snapshot.source) : '' };
+    const data: AccountDetailData = {
+      account: a,
+      kind: this.kind(a),
+      detail: this.detail(a),
+      source: a.snapshot ? this.source(a.snapshot.source) : '',
+      note: a.kind === 'cash' ? CASH_NOTE : '',
+    };
     const ref = this.dialogs.open<'edit' | undefined>(AccountDetail, {
       data,
       panelClass: 'ft-dialog',
@@ -57,7 +71,8 @@ export class Accounts implements OnInit {
     });
   }
 
-  protected open(target: 'new' | Account) {
+  protected open(target: 'new' | Account, start: Partial<AccountValues> = {}) {
+    this.preset.set(start);
     this.form.set(target);
     this.formError.set('');
   }

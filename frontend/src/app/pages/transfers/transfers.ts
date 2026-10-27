@@ -65,6 +65,8 @@ export class Transfers implements OnInit {
   protected readonly last = computed(() => this.svc.offset() + this.svc.items().length);
   protected readonly hasNext = computed(() => this.svc.offset() + TRANSFER_PAGE_SIZE < this.svc.total());
   private readonly byId = computed(() => new Map(this.accounts.accounts().map((a) => [a.id, a])));
+  // Cash is suggested only against exactly one cash account, so more than one needs saying.
+  protected readonly cashAccounts = computed(() => this.accounts.accounts().filter((a) => a.kind === 'cash').length);
 
   // A link from another page can name the tab (?status=confirmed); anything else opens on Suggested.
   ngOnInit() {
@@ -107,6 +109,10 @@ export class Transfers implements OnInit {
     return a && a.kind === 'deposit' && a.snapshot ? a : null;
   }
 
+  protected isCash(side: TransferSide): boolean {
+    return this.byId().get(side.account_id)?.kind === 'cash';
+  }
+
   protected snapshotSource(a: Account): string {
     return a.snapshot?.source === 'manual' ? 'entered by you' : 'from statement header';
   }
@@ -119,7 +125,7 @@ export class Transfers implements OnInit {
     this.svc.match().subscribe({
       next: (r) => {
         this.finding.set(false);
-        const n = r.suggested + r.sweeps;
+        const n = r.suggested + r.sweeps + r.cash;
         this.notice.set(
           n === 0
             ? 'No new suggestions.'
