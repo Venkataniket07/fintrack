@@ -9,7 +9,7 @@ import pytest
 
 from app.repo.db import connect, latest_version, open_read_only
 from app.tools import measure
-from tests.repo.conftest import add_account, add_link, add_txn, self_id
+from tests.repo.conftest import NOW, add_account, add_link, add_party, add_txn, self_id
 
 SECRET = "TEST SECRET NARRATION"
 
@@ -221,3 +221,48 @@ def test_a_blank_reference_is_not_shared(tmp_path: Path) -> None:
     finally:
         conn.close()
     assert got["near_miss_pairs"] == 2 and got["near_miss_shared_ref"] == 0
+
+
+def add_series(conn: sqlite3.Connection, account: int, party: int, amount: int, status: str) -> None:
+    conn.execute(
+        "INSERT INTO recurring_series (account_id, party_id, direction, cadence, expected_amount_paise, status,"
+        " created_at, decided_at) VALUES (?, ?, 'debit', 'monthly', ?, ?, ?, ?)",
+        (account, party, amount, status, NOW, None if status == "suggested" else NOW))
+
+
+@pytest.fixture
+def series(tmp_path: Path) -> Path:
+    """Recurring series: 2 suggested, 3 confirmed, 1 dismissed."""
+    path = tmp_path / "series.db"
+    conn = connect(str(path))
+    account, party = add_account(conn), add_party(conn)
+    for amount, status in [(1_000, "suggested"), (2_000, "suggested"), (3_000, "confirmed"), (4_000, "confirmed"),
+                           (5_000, "confirmed"), (6_000, "dismissed")]:
+        add_series(conn, account, party, amount, status)
+    conn.close()
+    return path
+
+
+def test_recurring_counts_the_series_by_decision_and_the_share_wrong(series: Path) -> None:
+    conn = open_read_only(str(series))
+    try:
+        assert measure.recurring(conn) == {"suggested": 2, "confirmed": 3, "dismissed": 1, "share_wrong_pct": 25.0}
+    finally:
+        conn.close()
+
+
+def test_the_share_wrong_is_left_out_until_something_is_decided(copy: Path) -> None:
+    conn = open_read_only(str(copy))
+    try:
+        assert measure.recurring(conn) == {"suggested": 0, "confirmed": 0, "dismissed": 0}
+    finally:
+        conn.close()
+
+
+def test_the_recurring_counts_are_printed_and_saved(series: Path, tmp_path: Path,
+                                                    capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "out"
+    assert measure.main(["recurring", "--db", str(series), "--out", str(out)]) == 0
+    assert "share_wrong_pct: 25.0" in capsys.readouterr().out
+    saved = json.loads((out / f"measure-{date.today().isoformat()}.json").read_text(encoding="utf-8"))
+    assert saved["recurring"]["dismissed"] == 1

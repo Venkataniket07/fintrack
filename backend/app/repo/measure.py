@@ -27,3 +27,9 @@ def confirmed_pair_counts(conn: sqlite3.Connection) -> Counts:
         ' FROM transfer_link l JOIN "transaction" d ON d.id = l.debit_txn_id JOIN "transaction" c ON c.id = l.credit_txn_id'
         " WHERE l.status = 'confirmed'").fetchone()
     return {"confirmed_pairs": row[0], "confirmed_shared_ref": row[1]}
+
+
+def series_counts(conn: sqlite3.Connection) -> Counts:
+    """Recurring series by decision. The detector makes every series, so there is no source to split on."""
+    by_status = dict(conn.execute("SELECT status, count(*) FROM recurring_series GROUP BY status"))
+    return {status: by_status.get(status, 0) for status in ("suggested", "confirmed", "dismissed")}

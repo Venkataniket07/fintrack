@@ -1,6 +1,6 @@
 """Count how good the suggestions are on a copy of the database. Counts only are printed and saved.
 
-    python -m app.tools.measure {transfers} --db COPY [--out DIR]
+    python -m app.tools.measure {transfers,recurring} --db COPY [--out DIR]
 
 The file is opened read-only, so nothing in it can change, and a database from an older app version is
 refused instead of migrated. --db is required: copy the database first and measure the copy. The counts are
@@ -14,7 +14,7 @@ from datetime import date
 from pathlib import Path
 
 from ..repo.db import Connection, open_read_only
-from ..repo.measure import Counts, confirmed_pair_counts, database_counts, transfer_link_counts
+from ..repo.measure import Counts, confirmed_pair_counts, database_counts, series_counts, transfer_link_counts
 from ..services import transfers as transfer_service
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -37,7 +37,16 @@ def transfers(conn: Connection) -> Counts:
     return counts
 
 
-REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers}
+def recurring(conn: Connection) -> Counts:
+    """Share wrong is dismissed over decided; with nothing decided there is no share to report."""
+    counts = series_counts(conn)
+    decided = counts["confirmed"] + counts["dismissed"]
+    if decided:
+        counts["share_wrong_pct"] = round(100 * counts["dismissed"] / decided, 1)
+    return counts
+
+
+REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers, "recurring": recurring}
 
 
 def save(report: dict[str, Counts], folder: Path) -> Path:
