@@ -89,7 +89,6 @@ class Statement:
         return df
 
 
-# ---------------- profiles ----------------
 def _norm(s):
     return re.sub(r"[^a-z0-9]", "", str(s).lower())
 
@@ -107,7 +106,6 @@ def load_profiles():
     return out
 
 
-# ---------------- reading the file ----------------
 def _cell(v):
     if isinstance(v, str):
         v = v.strip("\r\x00") if v.strip() else None
@@ -155,7 +153,6 @@ def read_grids(data):
     return [[[_cell(c) for c in r] for r in csv.reader(io.StringIO(text))]]
 
 
-# ---------------- locating things ----------------
 def _find_header(grid, profile):
     want = {k: [_norm(n) for n in v] for k, v in profile.columns.items()}
     for i, row in enumerate(grid[:60]):
@@ -221,7 +218,6 @@ def pick_ref(v, desc, patterns):
     return ref
 
 
-# ---------------- rows ----------------
 def _read_rows(grid, hi, cols, profile):
     rows, issues, started, i = [], [], False, hi + 1
     current = None  # the row a continuation line belongs to; None after a row that was not read
@@ -294,7 +290,6 @@ def _controls(grid, start, cols):
     return out
 
 
-# ---------------- checks ----------------
 def reconcile(rows, controls):
     """Chain and footer checks, in date order whichever way the file is sorted."""
     checks = []
@@ -322,7 +317,6 @@ def reconcile(rows, controls):
     return checks, opening
 
 
-# ---------------- entry point ----------------
 def read_statement(data):
     """Parse a spreadsheet with a bank profile. None means no profile recognised it."""
     try:

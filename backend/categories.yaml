@@ -20,7 +20,7 @@ categories:
     label: Cash withdrawal
     kind: transfer
     channels: [ATM]
-    exclude_from_spend: true  # own money into the cash pocket (user, 2026-10-22)
+    exclude_from_spend: true  # own money into the cash pocket
   - key: cash_deposit
     label: Cash deposit
     kind: transfer
@@ -35,7 +35,7 @@ categories:
     label: Credit card payment
     kind: transfer
     keywords: [cred, credit card, creditcard, cc payment, billdesk cc]
-    exclude_from_spend: true  # the card's own purchases are the spend (user, 2026-10-22)
+    exclude_from_spend: true  # the card's own purchases are the spend
   - key: self_transfer
     label: Self transfer
     kind: transfer  # own money between own accounts;
@@ -133,7 +133,7 @@ categories:
     label: Shopping
     kind: expense
     keywords: [amazon, flipkart, myntra, ajio, meesho, nykaa, croma, reliance digital, decathlon]
-  # Everyday purposes (phase 9R), often paid to a person: the row's person says who, the category says what for.
+  # Everyday purposes, often paid to a person: the row's person says who, the category says what for.
   # Keywords only where the counterparty's own name says it; the payment note is never read.
   - key: personal_care
     label: Personal care

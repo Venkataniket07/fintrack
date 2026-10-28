@@ -86,3 +86,5 @@ It asks twice for a new password (nothing is shown as you type), ends every logi
 
 ## For development
 `.\tasks.ps1 dev-api` serves the API on http://127.0.0.1:8000 and `.\tasks.ps1 dev-ui` serves the Angular dev server on http://localhost:4300 (set in `frontend/angular.json`), which proxies `/api` to the API. Check that ports 4300 and 8000 are free first, and do not run `run` and `dev-api` at once.
+
+Module notes for contributors: [backend/app](backend/app/README.md) (core parsing and rules).

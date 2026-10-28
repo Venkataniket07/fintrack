@@ -1,6 +1,6 @@
-"""Narration cleanup: channel, counterparty name and alias keys from one statement narration (F3, F4).
+"""Narration cleanup: channel, counterparty name and alias keys from one statement narration.
 
-Pure functions. Layouts are in docs/format-notes.md. HDFC separates fields with '-'
+Pure functions. HDFC separates fields with '-'
 (`UPI-<name>-<vpa>-<ifsc>-<rrn>-<note>`); Indian Bank and SBI with '/' (SBI NEFT with '*'). The
 reference may come before the name (IMPS, SBI UPI) or after it, but a free-text note always comes
 after the VPA or masked account number, so nothing past those is read as a name.
@@ -25,8 +25,8 @@ _CHANNELS = (
 CHANNELS = tuple(c for c, _ in _CHANNELS)
 _CHANNEL_RX = tuple((c, re.compile(p)) for c, p in _CHANNELS)
 
-_INR = re.compile(r"(?<![A-Z])INR(?![A-Z])")  # F3: the amount columns' token leaking into the text
-_TXN_AMT = re.compile(r"TXN AMT\.?[\d,. ]*CHARGES\.?[\d,. ]*")  # I4: an amount inside the narration
+_INR = re.compile(r"(?<![A-Z])INR(?![A-Z])")  # the amount columns' token leaking into the text
+_TXN_AMT = re.compile(r"TXN AMT\.?[\d,. ]*CHARGES\.?[\d,. ]*")  # an amount inside the narration
 _ACH_SIDE = re.compile(r"(?<![A-Z])ACH ([DC])(?![A-Z])")  # HDFC "ACH D-" is one word, like SBI "ACHDr"
 _IFSC = re.compile(r"(?<![A-Z0-9])[A-Z]{4}0[A-Z0-9]{6}")  # also when glued to the next word
 _VPA = re.compile(r"[A-Z0-9._-]+@[A-Z][A-Z0-9.]*")
@@ -80,7 +80,7 @@ def _name(fields: list[str], spans: bool) -> str | None:
     for f in fields:
         if "@" in f or _MASK.search(f):
             break
-        bank_code = after_rail and _BANK_CODE.fullmatch(f)  # I14: `/NEFT/<bank code>/` before the name
+        bank_code = after_rail and _BANK_CODE.fullmatch(f)  # `/NEFT/<bank code>/` before the name
         after_rail = f in RAILS
         cleaned = "" if bank_code else _clean_name(f)
         if cleaned:

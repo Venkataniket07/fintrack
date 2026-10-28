@@ -1,4 +1,4 @@
-"""Transfer matching (task 8.1, F6): which pairs of rows may be one movement of the user's own money.
+"""Transfer matching: which pairs of rows may be one movement of the user's own money.
 
 Pure functions, no database. A pair is a debit in one account and a credit of the same amount in another
 within 3 days, and it is offered only with evidence that the money is the user's own: a confirmed own

@@ -5,7 +5,7 @@ with amount cells; between them sit the description and, on some banks, a refere
 Column x positions are learned from the amount cells themselves (right-aligned, left-aligned or
 centred: whichever alignment gives the tightest columns), so a PDF with no header text still reads.
 The rightmost column is the balance, then credit, then debit. An amount that sits inside a narration
-is part of a text cell, so it can never become a column (F1).
+is part of a text cell, so it can never become a column.
 """
 import math
 import re
@@ -100,7 +100,6 @@ class Row:
     lead_text: str = ""  # a first line printed above the date line
 
 
-# ---------------- lines and cells ----------------
 def lines_of(page: int, words: list[Word]) -> list[Line]:
     out: list[Line] = []
     for w in sorted(words, key=lambda w: (w.top, w.x0)):
@@ -194,7 +193,6 @@ def _split_lead(cand: Candidate, ref_first: bool = False) -> tuple[list[Cell], l
     return desc, [c for c in cand.lead if c.seg != pick and c.kind == "text"]
 
 
-# ---------------- columns ----------------
 def _clusters(values: list[float]) -> list[list[float]]:
     out: list[list[float]] = []
     for v in sorted(values):
@@ -228,7 +226,6 @@ def _paise(cell: Cell) -> int | None:
     return to_paise(" ".join(w.text for w in cell.words))
 
 
-# ---------------- reading ----------------
 def _opening(lines: list[Line]) -> int | None:
     for i, ln in enumerate(lines):
         if not re.search(r"opening bal", ln.text, re.I):
@@ -261,7 +258,7 @@ def read_statement(pages: list[list[Word]]) -> sheets.Statement | None:
         return None
     by_position = len(centres) >= 3
     bal_col, credit_col, debit_col = len(centres) - 1, len(centres) - 2, len(centres) - 3
-    # the bank comes from the text above the first transaction, never from a narration (F18)
+    # the bank comes from the text above the first transaction, never from a narration
     header_lines = _before(all_lines, cands)
     header = " ".join(ln.text for ln in header_lines)
     profile = sheets.detect_profile(header)

@@ -1,0 +1,48 @@
+# backend/app: core
+
+Pure parsing and rules for bank statements. No database access and no HTTP here; `repo/`, `services/` and
+`api/` build on these modules. The app wiring lives in `main.py` and `config.py`.
+
+## Structure
+| Module | Purpose |
+|---|---|
+| `parsers.py` | Entry point `parse_file()`: dispatches by type; generic column detection for banks with no profile |
+| `sheets.py` | Spreadsheets read with a bank profile (`backend/banks/*.yaml`): rows, footer controls, checks |
+| `pdf_layout.py` | PDFs read by column position from pdfplumber word boxes |
+| `header.py` | Holder name, masked account number, period, SBI MOD balance from the header block |
+| `chain.py`, `checks.py` | Row order from the running balance; balance breaks and row flags |
+| `money.py` | Cell text to integer paise via `Decimal`; Indian and plain formatting |
+| `narration.py` | Channel, cleaned counterparty name, VPA and account number from a narration |
+| `categorize.py` | Loads `backend/categories.yaml` and assigns a category per row |
+| `dedupe.py` | File hash and the per-account row identity used to skip rows already imported |
+| `transfer_match.py` | Scores debit/credit pairs that may be the user's own transfer |
+| `recurring.py` | Detects repeating payments and their next due date |
+| `coverage.py` | Which dates an account's statements cover, and the gaps |
+| `storage.py` | Original statement files on disk, one per sha256 |
+| `config.py` | Host, paths, login and import limits (env overrides `FINTRACK_*`) |
+
+## Import flow
+1. `parsers.parse_file()`: a PDF goes to `pdf_layout` (the ruled-table reader only if that finds no rows).
+   A spreadsheet goes to `sheets.read_statement()`. If no profile matches, the generic reader takes over.
+2. `chain` puts the rows oldest first: newest-first files are reversed, and the rows within a day are
+   reordered until the balances chain. `checks` flags any row that still breaks.
+3. `parsers.paise_rows()` gives the exact rows that the services preview, dedupe (`dedupe_key`) and commit.
+4. The commit categorizes each row (`narration` → `categorize`). Post-import hooks then resolve counterparties,
+   suggest transfers (`transfer_match`) and detect recurring series (`recurring`), in that order.
+
+## Data dependencies
+- `backend/banks/*.yaml`: one profile per bank (`detect` patterns, columns, date format, PDF and header hints).
+  Adding a bank means adding a profile.
+- `backend/categories.yaml`: categories, tried top to bottom, first match wins. Loaded strictly at startup;
+  `POST /api/categories/reload` replaces the rules only when the new file is valid.
+
+## Gotchas
+- Money never passes through float on the profile and column-position paths. Floats appear only in the
+  generic spreadsheet fallback and the ruled-table PDF reader, rounded to paise in `paise_rows()`.
+- The file extension is never trusted, and the bank is taken from the header text, never from a narration:
+  narrations carry other banks' IFSCs.
+- Category rules see the bank's text about the counterparty only. The user's note never decides a category,
+  and manual choices are never re-run.
+- Transfers need evidence that the money is the user's own (own name, VPA or the other account's number).
+  Amount and date alone are not enough. Every matcher and detector only suggests; the user confirms.
+- `config` values marked "read at call time" are read on each use, so tests can lower them.

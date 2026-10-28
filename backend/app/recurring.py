@@ -1,4 +1,4 @@
-"""Recurring-series detection (task 11.1): which rows are one payment or receipt that repeats.
+"""Recurring-series detection: which rows are one payment or receipt that repeats.
 
 Pure functions, no database. Rows of one account, party and direction with exactly the same amount form a
 candidate, the same key the schema keeps a series under. It is a series when its months line up on a cadence:

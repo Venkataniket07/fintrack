@@ -2,7 +2,7 @@
 
 A rule sees only what the bank wrote about the counterparty: the channel, plus the cleaned name and
 VPA of a UPI/IMPS/NEFT/RTGS row, or the whole cleaned narration of any other row (interest, charges,
-NACH mandates, sweeps). Free-text notes never decide a category (F5). Categories are tried top to
+NACH mandates, sweeps). Free-text notes never decide a category. Categories are tried top to
 bottom and the first match wins. Manual choices never reach this module: services.categories keeps
 them out of a re-run, and the repo refuses to overwrite them.
 """
@@ -53,7 +53,6 @@ def words(text: str) -> str:
     return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
 
 
-# ---------------- the file ----------------
 def _str_list(value: object, what: str) -> list[str]:
     if not isinstance(value, list):
         raise ValueError(f"{what} must be a list")
@@ -161,7 +160,6 @@ def set_active(cats: Categories) -> None:
     _active = cats
 
 
-# ---------------- the rules ----------------
 def _subject(n: Narration) -> str:
     """What a keyword may match: on a rail, the counterparty (name and VPA handle), never the note."""
     if n.channel in RAILS:

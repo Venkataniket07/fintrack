@@ -5,7 +5,7 @@ from pathlib import Path
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("FINTRACK_PORT", "8000"))
 
-# Fresh v2 database at the project root, beside the old ref_test.db (which is never opened).
+# The database, at the project root.
 DEFAULT_DB = Path(__file__).resolve().parents[2] / "fintrack_v2.db"
 DB_URL = os.environ.get("FINTRACK_DB_URL", f"sqlite:///{DEFAULT_DB.as_posix()}")
 
@@ -15,7 +15,7 @@ ALLOWED_HOSTS = ("127.0.0.1", "localhost")
 # The built Angular app (`tasks.ps1 run`), served by the API on the same port. Read at call time.
 UI_DIR = Path(os.environ.get("FINTRACK_UI_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist" / "frontend" / "browser"))
 
-# Login limits (plan/limits-and-risks.md). The cookie is HttpOnly, SameSite=Strict, Path=/api.
+# Login limits. The cookie is HttpOnly, SameSite=Strict, Path=/api.
 SESSION_COOKIE = "fintrack_session"
 SESSION_IDLE_SECONDS = 30 * 60
 SESSION_MAX_SECONDS = 12 * 60 * 60
@@ -26,7 +26,7 @@ LOGIN_WAIT_MAX_SECONDS = 15 * 60
 # Original statement files, one per sha256 (app/storage.py). Real statements: git-ignored, never in tests.
 UPLOADS_DIR = Path(os.environ.get("FINTRACK_UPLOADS_DIR", Path(__file__).resolve().parents[2] / "uploads"))
 
-# Import limits (plan/limits-and-risks.md). Read at call time, so tests can lower them.
+# Import limits. Read at call time, so tests can lower them.
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_PDF_PAGES = 500
 MAX_IMPORT_ROWS = 50_000
