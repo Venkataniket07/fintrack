@@ -250,6 +250,17 @@ def test_another_browsers_logout_keeps_my_job(client: TestClient, slow: SlowPars
     assert client.get(f"/api/imports/jobs/{job_id}").status_code == 200
 
 
+def test_changing_the_password_forgets_the_jobs_of_the_sessions_it_ends(client: TestClient, slow: SlowParser) -> None:
+    slow.read_all()
+    mine = finished(client, upload(client, background="true").json()["job_id"])["job_id"]
+    other = TestClient(client.app, base_url=BASE)
+    assert other.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
+    theirs = finished(other, upload(other, background="true").json()["job_id"])["job_id"]
+    assert client.post("/api/auth/password", json={"current": PASSWORD, "new": "another-pass-phrase"}).status_code == 204
+    assert client.get(f"/api/imports/jobs/{mine}").status_code == 200
+    assert theirs not in preview_jobs._jobs
+
+
 def test_another_session_cannot_read_my_job(client: TestClient, slow: SlowParser) -> None:
     slow.read_all()
     job_id = finished(client, upload(client, background="true").json()["job_id"])["job_id"]

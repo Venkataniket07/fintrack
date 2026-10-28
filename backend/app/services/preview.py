@@ -240,6 +240,13 @@ def forget_session(owner: str) -> None:
             del _held[token]
 
 
+def forget_others(owner: str) -> None:
+    """When a password change ends every other session: previews held for them can never be reached again."""
+    with _lock:
+        for token in [t for t, h in _held.items() if h.owner != owner]:
+            del _held[token]
+
+
 def sniff(data: bytes) -> str:
     """pdf, xlsx, xls or csv, from the content: the extension is never trusted."""
     if b"%PDF-" in data[:1024]:

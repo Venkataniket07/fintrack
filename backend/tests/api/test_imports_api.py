@@ -196,6 +196,27 @@ def test_a_logout_forgets_only_that_sessions_previews(client: TestClient, fx: di
         preview.held(theirs, theirs_owner)
 
 
+def test_changing_the_password_forgets_the_previews_of_the_sessions_it_ends(client: TestClient,
+                                                                            fx: dict[str, bytes]) -> None:
+    other = second_browser(client)
+    mine = upload(client, fx).json()["token"]
+    theirs = upload(other, fx).json()["token"]
+    theirs_owner = session_of(other)
+    r = client.post("/api/auth/password", json={"current": PASSWORD, "new": "another-pass-phrase"})
+    assert r.status_code == 204
+    assert preview.held(mine, session_of(client))
+    with pytest.raises(preview.PreviewExpired):
+        preview.held(theirs, theirs_owner)
+
+
+def test_a_failed_password_change_keeps_every_preview(client: TestClient, fx: dict[str, bytes]) -> None:
+    other = second_browser(client)
+    theirs = upload(other, fx).json()["token"]
+    r = client.post("/api/auth/password", json={"current": "not-the-password", "new": "another-pass-phrase"})
+    assert r.status_code == 403
+    assert preview.held(theirs, session_of(other))
+
+
 def test_another_session_cannot_read_or_commit_my_preview(client: TestClient, fx: dict[str, bytes]) -> None:
     token = upload(client, fx).json()["token"]
     other = second_browser(client)

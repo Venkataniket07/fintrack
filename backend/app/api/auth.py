@@ -92,4 +92,6 @@ def change_password(body: ChangeIn, request: Request, conn: Conn) -> Response:
         service.change_password(conn, token, body.current, body.new)
     except AuthError as e:
         raise _http(e, wrong_status=403) from None  # a 401 here would send the UI to the login screen
+    preview.forget_others(service.session_key(token))
+    preview_jobs.forget_others(service.session_key(token))
     return Response(status_code=204)

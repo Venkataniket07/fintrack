@@ -42,7 +42,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **Held previews live in memory.** They expire after `PREVIEW_TTL_SECONDS`, are capped by count and total
   bytes (`app.config`), and are gone after a restart. Each preview and job belongs to the session that made it
   (its token hash): only that session can read or commit it, another session's token is refused like an unknown
-  one, and a logout forgets only its own. The PDF password is used for the parse and never kept, on the preview
+  one, and a logout forgets only its own. A password change forgets those of every session it ends (all but the one that changed it). The PDF password is used for the parse and never kept, on the preview
   or on a job.
 - **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
   overwritten, and a rules run skips rows categorised by hand.

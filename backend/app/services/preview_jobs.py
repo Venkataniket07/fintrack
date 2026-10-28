@@ -79,6 +79,13 @@ def forget_session(owner: str) -> None:
             del _jobs[job_id]
 
 
+def forget_others(owner: str) -> None:
+    """When a password change ends every other session. A job still reading finishes into nothing."""
+    with _lock:
+        for job_id in [j for j, job in _jobs.items() if job.owner != owner]:
+            del _jobs[job_id]
+
+
 def pages_if_long(data: bytes, password: str | None) -> int | None:
     """The page count of a PDF that is worth reading in the background, else None: not a PDF, short, too big a
     file, or over the page limit (the ordinary read refuses that with its usual message). A missing or wrong
