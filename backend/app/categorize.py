@@ -14,6 +14,7 @@ from pathlib import Path
 import yaml
 
 from app.narration import CHANNELS, RAILS, Narration
+from app.rules_file import FileProblem, RulesFileError, read_rules
 
 CATEGORIES_FILE = Path(__file__).resolve().parents[1] / "categories.yaml"
 KINDS = ("income", "expense", "transfer", "investment")
@@ -25,7 +26,7 @@ _TOP = {"categories", "refund_category"}
 _KEY = re.compile(r"[a-z][a-z0-9_]*")
 
 
-class CategoryFileError(ValueError):
+class CategoryFileError(RulesFileError):
     """categories.yaml is unreadable or breaks a rule. The message names the file and the entry."""
 
 
@@ -99,21 +100,36 @@ def _category(raw: object, seen: dict[str, str]) -> Category:
     return Category(key, label.strip(), kind, tuple(keywords), tuple(channels), exclude)
 
 
+def _entry_lines(text: str) -> list[int]:
+    """The 1-based line each entry of `categories:` starts on, for error messages."""
+    try:
+        root = yaml.compose(text)
+    except yaml.YAMLError:
+        return []
+    if isinstance(root, yaml.MappingNode):
+        for key, value in root.value:
+            if key.value == "categories" and isinstance(value, yaml.SequenceNode):
+                return [item.start_mark.line + 1 for item in value.value]
+    return []
+
+
 def parse_categories(text: str, source: str = "categories.yaml") -> Categories:
     try:
         raw = yaml.safe_load(text)
     except yaml.YAMLError as e:
-        raise CategoryFileError(f"{source}: not valid YAML ({e})") from e
+        mark = getattr(e, "problem_mark", None)
+        raise CategoryFileError(source, f"not valid YAML ({e})", mark.line + 1 if mark else None) from e
     if not isinstance(raw, dict):
-        raise CategoryFileError(f"{source}: expected 'categories:' at the top")
+        raise CategoryFileError(source, "expected 'categories:' at the top")
     unknown = sorted(str(k) for k in raw if k not in _TOP)
     if unknown:
-        raise CategoryFileError(f"{source}: unknown top-level field '{unknown[0]}'")
+        raise CategoryFileError(source, f"unknown top-level field '{unknown[0]}'")
     entries = raw.get("categories")
     if not isinstance(entries, list):
-        raise CategoryFileError(f"{source}: categories must be a list")
+        raise CategoryFileError(source, "categories must be a list")
     if not entries:
-        raise CategoryFileError(f"{source}: no categories")
+        raise CategoryFileError(source, "no categories")
+    lines = _entry_lines(text)
     items: list[Category] = []
     seen: dict[str, str] = {}
     for i, e in enumerate(entries, 1):
@@ -121,27 +137,30 @@ def parse_categories(text: str, source: str = "categories.yaml") -> Categories:
         try:
             c = _category(e, seen)
         except ValueError as err:
-            raise CategoryFileError(f"{source}: {label}: {err}") from None
+            raise CategoryFileError(source, f"{label}: {err}", lines[i - 1] if i <= len(lines) else None) from None
         if any(x.key == c.key for x in items):
-            raise CategoryFileError(f"{source}: {label}: duplicate key")
+            raise CategoryFileError(source, f"{label}: duplicate key", lines[i - 1] if i <= len(lines) else None)
         items.append(c)
     cats = Categories(tuple(items), raw.get("refund_category"))
     if cats.refund_key is not None:
         refund = cats.get(cats.refund_key)
         if refund is None:
-            raise CategoryFileError(f"{source}: refund_category '{cats.refund_key}' is not a category")
+            raise CategoryFileError(source, f"refund_category '{cats.refund_key}' is not a category")
         if refund.kind != "income":
-            raise CategoryFileError(f"{source}: refund_category '{cats.refund_key}' must be an income category")
+            raise CategoryFileError(source, f"refund_category '{cats.refund_key}' must be an income category")
     return cats
 
 
+def read_categories(path: Path | None = None) -> Categories | FileProblem:
+    """The categories in the file, or the problem with it (and its line). Never raises for a bad file."""
+    return read_rules(path or CATEGORIES_FILE, parse_categories)
+
+
 def load_categories(path: Path | None = None) -> Categories:
-    path = path or CATEGORIES_FILE
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        raise CategoryFileError(f"{path.name}: file not found") from None
-    return parse_categories(text, path.name)
+    got = read_categories(path)
+    if isinstance(got, FileProblem):
+        raise CategoryFileError(got.source, got.detail, got.line)
+    return got
 
 
 _active: Categories | None = None

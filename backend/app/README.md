@@ -14,6 +14,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `money.py` | Cell text to integer paise via `Decimal`; Indian and plain formatting |
 | `narration.py` | Channel, cleaned counterparty name, VPA and account number from a narration |
 | `categorize.py` | Loads `backend/categories.yaml` and assigns a category per row |
+| `rules_file.py` | The safe loader for hand-edited rules files: the parsed rules, or a `FileProblem` with the line and reason |
 | `dedupe.py` | File hash and the per-account row identity used to skip rows already imported |
 | `transfer_match.py` | Scores debit/credit pairs that may be the user's own transfer |
 | `recurring.py` | Detects repeating payments and their next due date |
