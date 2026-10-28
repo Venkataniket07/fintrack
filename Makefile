@@ -6,7 +6,7 @@ PY = .venv/Scripts/python
 
 setup:
 	python -m venv .venv
-	$(PY) -m pip install -r backend/requirements.txt
+	$(PY) -m pip install -r backend/requirements-dev.txt
 	npm --prefix frontend install
 
 test: test-backend test-frontend

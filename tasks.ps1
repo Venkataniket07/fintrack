@@ -38,7 +38,7 @@ function FrontendArgs([string[]]$a) {
 try { switch ($Target) {
     "setup" {
         python -m venv (Join-Path $root ".venv")
-        Run "." { & $py -m pip install -r backend/requirements.txt }
+        Run "." { & $py -m pip install -r backend/requirements-dev.txt }
         Run "frontend" { npm install }
     }
     "setup-ui" { Run "frontend" { npm install } }
