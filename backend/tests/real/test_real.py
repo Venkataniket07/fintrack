@@ -23,6 +23,8 @@ def test_matches_golden(path):
         pytest.skip("no golden files in test-data/golden")
     g = json.loads(path.read_text(encoding="utf-8"))
     src = DATA / g["statement"]
+    if not src.exists():
+        pytest.skip(f"{g['statement']} missing")
     df, bank = parsers.parse_file(src.name, src.read_bytes(), g.get("password"))
     if g.get("bank"):
         assert bank == g["bank"]
