@@ -27,6 +27,11 @@ class ConfirmedLinks(UndoError):
         self.links = links
 
 
+class HandEditsWouldGo(UndoError):
+    """Rows this undo would remove carry the user's own choices. Losing them needs a second confirm."""
+    code = "hand_edits"
+
+
 @dataclass(frozen=True)
 class UndoResult:
     import_id: int
@@ -47,6 +52,12 @@ class UndoPreview:
     rejected_pairs: int
 
 
+def _edits_text(e: repo.HandEdits) -> str:
+    parts = [f"{e.rows_edited} row{'s' if e.rows_edited != 1 else ''} you edited by hand" if e.rows_edited else "",
+             f"{e.rejected_pairs} transfer pair{'s' if e.rejected_pairs != 1 else ''} you rejected" if e.rejected_pairs else ""]
+    return f"Undoing this import loses {' and '.join(p for p in parts if p)}. Confirm to undo it anyway."
+
+
 def undo_preview(conn: Connection, import_id: int) -> UndoPreview:
     """What an undo would drop of the user's own choices. Changes nothing."""
     record = repo.get_import(conn, import_id)
@@ -58,11 +69,12 @@ def undo_preview(conn: Connection, import_id: int) -> UndoPreview:
     return UndoPreview(import_id, e.manual_category_rows, e.note_rows, e.manual_person_rows, e.rows_edited, e.rejected_pairs)
 
 
-def undo(conn: Connection, import_id: int, unlink_transfers: bool = False) -> UndoResult:
+def undo(conn: Connection, import_id: int, unlink_transfers: bool = False, confirm_edits: bool = False) -> UndoResult:
     """Undo one import. Refused when a row it would remove is in a confirmed transfer, unless the caller
     passes `unlink_transfers`, which removes those links with the rows. A row a confirmed link keeps through
     another import is not removed, so it does not block. The post-undo hooks run afterwards; an exception from
-    one is not caught and does not reverse the undo."""
+    one is not caught and does not reverse the undo. Refused too when the rows carry a category, note or person
+    the user set, or a rejected transfer pair, unless the caller passes `confirm_edits`."""
     with transaction(conn):
         record = repo.get_import(conn, import_id)
         if record is None:
@@ -74,6 +86,9 @@ def undo(conn: Connection, import_id: int, unlink_transfers: bool = False) -> Un
             raise ConfirmedLinks(
                 f"{links} confirmed transfer{'s' if links != 1 else ''} use rows from this import. "
                 "Unlink them to undo it.", links)
+        edits = repo.own_hand_edits(conn, import_id)
+        if (edits.rows_edited or edits.rejected_pairs) and not confirm_edits:
+            raise HandEditsWouldGo(_edits_text(edits))
         counts = repo.undo_import(conn, import_id)
     for hook in imports.POST_UNDO_HOOKS:
         hook(conn, import_id)

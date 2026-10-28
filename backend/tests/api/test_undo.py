@@ -172,7 +172,7 @@ def test_unlink_and_undo_removes_the_confirmed_link(db: sqlite3.Connection, fx: 
     assert count(db, "transaction") == other_rows == 1  # the other account's row is not part of this import
 
 
-def test_unconfirmed_links_on_removed_rows_go_without_the_flag(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+def test_unconfirmed_links_on_removed_rows_go_without_unlinking(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = make_account(db)
     r = load(db, fx, "hdfc_statement.xlsx", acc)
     t = [t for t in transactions.list_transactions(db, acc) if t.direction == "debit"]
@@ -180,7 +180,7 @@ def test_unconfirmed_links_on_removed_rows_go_without_the_flag(db: sqlite3.Conne
     for status, row in (("suggested", t[0]), ("rejected", t[1])):
         credit = add_txn(db, other, "credit", row.amount_paise, row.txn_date, 5_000_000 + row.id)
         add_link(db, acc, other, row.amount_paise, row.id, credit, status)
-    res = undo.undo(db, r.import_id)
+    res = undo.undo(db, r.import_id, confirm_edits=True)  # one of the two is a pair the user rejected
     assert (res.confirmed_links_removed, res.other_links_removed) == (0, 2) and count(db, "transfer_link") == 0
 
 
@@ -329,3 +329,43 @@ def test_the_undo_preview_route_returns_the_counts_and_changes_nothing(
                           "rows_edited": 4, "rejected_pairs": 0}
     assert list(db.iterdump()) == before
     assert client.get("/api/imports/99/undo-preview").status_code == 404
+
+
+def test_undo_is_refused_without_the_extra_confirm_when_hand_edits_would_go(
+        db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    r = load(db, fx, "hdfc_statement.xlsx", make_account(db))
+    hand_edit(db, edit_rows(db, r.import_id))
+    before = list(db.iterdump())
+    with pytest.raises(UndoError) as e:
+        undo.undo(db, r.import_id)
+    assert code(e) == "hand_edits" and list(db.iterdump()) == before
+    res = undo.undo(db, r.import_id, confirm_edits=True)
+    assert res.rows_removed == r.rows_new and count(db, "transaction") == 0
+
+
+def test_a_rejected_pair_alone_needs_the_extra_confirm(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    acc = make_account(db)
+    r = load(db, fx, "hdfc_statement.xlsx", acc)
+    link_for(db, acc, "rejected")
+    with pytest.raises(UndoError) as e:
+        undo.undo(db, r.import_id)
+    assert code(e) == "hand_edits"
+    assert undo.undo(db, r.import_id, confirm_edits=True).other_links_removed == 1
+
+
+def test_no_extra_confirm_is_needed_without_hand_edits(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    acc = make_account(db)
+    r = load(db, fx, "hdfc_statement.xlsx", acc)
+    link_for(db, acc, "suggested")
+    undo.undo(db, r.import_id)
+    assert get_import(db, r.import_id).status == "undone"  # type: ignore[union-attr]
+
+
+def test_the_undo_route_needs_confirm_edits_when_hand_edits_would_go(
+        client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    r = load(db, fx, "hdfc_statement.xlsx", make_account(db))
+    hand_edit(db, edit_rows(db, r.import_id))
+    res = client.post(f"/api/imports/{r.import_id}/undo")
+    assert res.status_code == 409 and res.json()["detail"]["code"] == "hand_edits"
+    assert count(db, "transaction") == r.rows_new
+    assert client.post(f"/api/imports/{r.import_id}/undo?confirm_edits=true").status_code == 200

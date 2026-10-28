@@ -12,7 +12,7 @@ from app.services.undo import UndoPreview, UndoResult
 router = APIRouter(prefix="/api/imports", tags=["imports"])
 
 _STATUS = {"import_not_found": 404, "file_not_stored": 410, "confirmation_required": 400,
-           "already_undone": 409, "confirmed_links": 409}
+           "already_undone": 409, "confirmed_links": 409, "hand_edits": 409}
 _MIME = {
     "pdf": "application/pdf",
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -59,12 +59,14 @@ def undo_preview(import_id: int, conn: Conn) -> UndoPreview:
 
 
 @router.post("/{import_id}/undo", response_model=UndoResult)
-def undo_import(import_id: int, conn: Conn, unlink_transfers: Annotated[bool, Query()] = False) -> UndoResult:
+def undo_import(import_id: int, conn: Conn, unlink_transfers: Annotated[bool, Query()] = False,
+                confirm_edits: Annotated[bool, Query()] = False) -> UndoResult:
     """Undo an import: its rows (unless another import carries them) and snapshots are removed, the record
     stays as undone and the stored file is kept. Refused while a removed row is in a confirmed transfer,
-    unless `unlink_transfers=true`, which removes those links too."""
+    unless `unlink_transfers=true`, which removes those links too. Refused with `hand_edits` while a removed row
+    carries a category, note or person you set, or a rejected pair, unless `confirm_edits=true`."""
     try:
-        return undo.undo(conn, import_id, unlink_transfers)
+        return undo.undo(conn, import_id, unlink_transfers, confirm_edits)
     except HistoryError as e:
         raise _http(e) from None
 
