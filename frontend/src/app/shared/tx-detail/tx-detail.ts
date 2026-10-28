@@ -145,8 +145,6 @@ export class TxDetail {
     this.notice.set('Narration copied.');
   }
 
-  // ---- category ----
-
   protected toggleCategory() {
     this.categoryProblem.set('');
     this.editingCategory.update((v) => !v);
@@ -183,8 +181,6 @@ export class TxDetail {
       },
     });
   }
-
-  // ---- person ----
 
   protected togglePerson() {
     this.personProblem.set('');
@@ -257,8 +253,6 @@ export class TxDetail {
     });
   }
 
-  // ---- note ----
-
   protected typeNote(e: Event) {
     this.draft.set((e.target as HTMLTextAreaElement).value);
   }
@@ -289,8 +283,6 @@ export class TxDetail {
       },
     });
   }
-
-  // ---- similar rows ----
 
   private lookUpSimilar(pick: { kind: 'category'; key: string; label: string } | { kind: 'person'; id: number; label: string }) {
     this.svc.similar(this.row().id, pick.kind).subscribe({
@@ -354,8 +346,6 @@ export class TxDetail {
       error: () => undefined,
     });
   }
-
-  // ---- transfer ----
 
   protected openLink() {
     this.clearMessages();

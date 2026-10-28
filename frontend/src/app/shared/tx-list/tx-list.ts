@@ -107,8 +107,6 @@ export class TxList implements OnInit {
     this.svc.load(this.filter(), this.svc.offset(), quiet);
   }
 
-  // ---- paging ----
-
   private goTo(page: number) {
     this.pageProblem.set('');
     this.svc.load(this.filter(), (page - 1) * this.svc.pageSize());
@@ -151,8 +149,6 @@ export class TxList implements OnInit {
     this.svc.load(this.filter());
   }
 
-  // ---- details ----
-
   protected open(t: Transaction) {
     const data: TxDetailData = {
       row: t,
@@ -169,8 +165,6 @@ export class TxList implements OnInit {
       restoreFocus: opener ?? true,
     });
   }
-
-  // ---- transfers on this page ----
 
   private markCount(mark: TransferMark): number {
     return this.svc.items().filter((t) => t.transfer_status === mark).length;

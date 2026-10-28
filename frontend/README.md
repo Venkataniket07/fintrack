@@ -1,59 +1,33 @@
-# Frontend
+# frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.3.
+The FinTrack screens: Angular 22, standalone components, signals, the Angular CDK for dialogs, vitest for
+tests. It talks only to the backend's `/api` and makes no other network call (fonts are bundled from
+`@fontsource`). In production the backend serves the built files from the same port; see `backend/app/api/ui.py`.
 
-## Development server
+## Structure
+| Path | Purpose |
+|---|---|
+| `src/app/app.routes.ts` | The routes and the nav list (`NAV`); pages load lazily, all but login and setup behind `authGuard` |
+| `src/app/*.service.ts` | One service per API area (accounts, imports, history, transactions, transfers, recurring, parties, people, report, categories, backup) (HTTP calls, and signals for the state a screen shares) |
+| `src/app/auth.*` | Session state, the guards, and the interceptor that sends the user to the login on a 401 |
+| `src/app/models/` | Types that mirror the API responses one-to-one |
+| `src/app/pages/<name>/` | One folder per screen: component, template, styles and spec |
+| `src/app/shared/` | Pieces more than one screen uses: transaction list and detail dialog, link and similar-rows panels, money and date formatting, badge, icon |
+| `src/app/testing/` | Fixtures that build API responses for specs |
+| `src/styles.scss`, `src/styles/_controls.scss` | The colour tokens (hex values only here) and the controls every page shares |
 
-To start a local development server, run:
+## Commands
+Run from the repository root; they pick a suitable Node for their own run.
+- `.\tasks.ps1 dev-ui`: dev server on http://localhost:4300, proxying `/api` to the API on 127.0.0.1:8000 (`proxy.conf.json`). Start `dev-api` too.
+- `.\tasks.ps1 build-ui`: production build into `dist/frontend/browser`, which `run` serves.
+- `.\tasks.ps1 test-frontend [name]`: all specs, or `**/<name>*.spec.ts`.
+- Format with Prettier (`.prettierrc`); there is no lint target.
 
-```bash
-ng serve
-```
-
-Once the server is running, open your browser and navigate to `http://localhost:4300/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+## Conventions and gotchas
+- **Money is integer paise.** Show it with `formatInr` / the `inr` pipe (`shared/inr.ts`) or the `money` component (`shared/money.ts`); do not convert to floats for arithmetic.
+- **Dates are ISO text.** They are formatted from the text (`shared/date.ts`) and never turned into a `Date` and back, so a time zone cannot move a day.
+- **Errors from the API** arrive as `{code, message}` (or a plain message from a few routes). The UI reacts to `code`, and shows `message` as written.
+- **A 401 from a data route ends the session.** `/api/auth/*` answers 401 for a wrong password, which the login form shows itself.
+- **Suggestions are not applied.** Transfers, categories, recurring series and people change nothing until the user confirms.
+- **Models and the API move together.** Change a type in `models/` in the same change that alters the response it mirrors, and update the module README of the backend router.
+- **Specs sit beside the code** and use `HttpTestingController`; an unexpected request fails the spec.
