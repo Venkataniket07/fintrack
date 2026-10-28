@@ -49,6 +49,13 @@ def test_preview_returns_the_checked_statement(client: TestClient, fx: dict[str,
     assert all(isinstance(p["totals"][k], int) for k in ("debit_paise", "credit_paise"))  # paise, never rupee floats
 
 
+def test_the_preview_carries_the_layout_warning(client: TestClient, fx: dict[str, bytes]) -> None:
+    data = fx["hdfc.csv"].replace(b"Withdrawal Amt.", b"Debit Amount")
+    r = client.post("/api/imports/preview", files={"file": ("hdfc.csv", data)})
+    assert r.status_code == 200 and r.json()["layout_changed"] == "HDFC"
+    assert upload(client, fx).json()["layout_changed"] is None
+
+
 def test_a_matched_account_is_returned(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = accounts.create_account(db, parties.get_self_party(db).id, "savings", "Test", "HDFC", "XXXXXXXXXX0001").id
     p = upload(client, fx).json()

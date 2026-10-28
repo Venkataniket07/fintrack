@@ -219,7 +219,9 @@ def parse_excel(data, name):
     for rows in grids:
         head_text += " ".join(_text(c) for r in rows[:12] for c in r)
         recs += table_to_records(rows)
-    return finalize(recs), detect_bank(head_text)
+    df = finalize(recs)
+    df.attrs["layout_changed"] = sheets.layout_changed(head_text)
+    return df, detect_bank(head_text)
 
 
 def _open_pdf(data: bytes, password: str | None) -> "PDF":
@@ -264,8 +266,10 @@ def parse_pdf(data: bytes, password: str | None = None, max_pages: int | None = 
         if st is not None:
             return st.frame(), st.bank or None
         rows = [row for p in pdf.pages for t in p.extract_tables() for row in t]
-    bank = detect_bank(" ".join(w.text for w in pages[0])[:800]) if pages else None
-    return (finalize(table_to_records(rows, continuation=True)) if rows else pd.DataFrame(columns=COLS)), bank
+    head = " ".join(w.text for w in pages[0])[:800] if pages else ""
+    df = finalize(table_to_records(rows, continuation=True)) if rows else pd.DataFrame(columns=COLS)
+    df.attrs["layout_changed"] = sheets.layout_changed(head)
+    return df, detect_bank(head) if pages else None
 
 
 def paise_rows(df):

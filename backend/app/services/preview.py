@@ -165,6 +165,7 @@ class Preview:
     rows_new: int | None  # None while the account is not decided
     rows_duplicate: int | None
     already_imported: ImportRef | None  # an active import of exactly this file
+    layout_changed: str | None = None  # a bank no profile could read, but whose name the header carries
 
 
 @dataclass(frozen=True)
@@ -173,6 +174,7 @@ class Held:
     token: str
     created: float
     owner: str | None  # the session that made it
+    layout_changed: str | None
     file_name: str
     file_type: str
     file_size: int
@@ -356,7 +358,8 @@ def _build(name: str, data: bytes, password: str | None, progress: Callable[[int
     controls = df.attrs.get("controls") or {}
     printed = header.period_from is not None and header.period_to is not None
     return Held(
-        token=secrets.token_urlsafe(16), created=clock(), owner=owner, file_name=_display_name(name), file_type=file_type,
+        token=secrets.token_urlsafe(16), created=clock(), owner=owner,
+        layout_changed=df.attrs.get("layout_changed"), file_name=_display_name(name), file_type=file_type,
         file_size=len(data), file_hash=file_hash(data), data=data, detected_bank=bank or None,
         txns=tuple(file_order), flags=tuple(flags), file_rows=tuple(i + 1 for i in order), header=header,
         footer={k: int(v) for k, v in controls.items()}, totals=_totals(file_order, df.attrs.get("opening_paise")),
@@ -464,7 +467,8 @@ def _view(conn: Connection, held_: Held, override: str | None) -> Preview:
         known_banks=known_banks(), holder_name=h.holder_name, account_no_masked=h.account_no_masked,
         period_from=held_.period_from, period_to=held_.period_to, rows=len(held_.txns), totals=held_.totals,
         footer=held_.footer, balance=held_.balance, account=choice, deposit=_deposit(conn, held_, bank, choice),
-        rows_new=new, rows_duplicate=dup, already_imported=again[0] if again else None)
+        rows_new=new, rows_duplicate=dup, already_imported=again[0] if again else None,
+        layout_changed=held_.layout_changed)
 
 
 def check_bank(bank: str | None) -> None:

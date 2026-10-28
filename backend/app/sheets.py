@@ -182,6 +182,13 @@ def detect_profile(text):
     return best if best is not None and _score(best, text) else None
 
 
+def layout_changed(text):
+    """The bank whose profile `detect` patterns hit this header text, for a file that no profile could read:
+    the bank's export has most likely changed. None when no profile is named in it."""
+    p = detect_profile(text)
+    return p.name if p else None
+
+
 def _parse_date(v, formats):
     if isinstance(v, (datetime, date)):
         return v.strftime("%Y-%m-%d")

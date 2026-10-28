@@ -478,3 +478,10 @@ def test_the_bank_list_names_each_bank_once(db: sqlite3.Connection) -> None:
     assert "Bank of Baroda" in banks and "Indian Bank" in banks and "BoB" not in banks
     assert len({b.casefold() for b in banks}) == len(banks)
 
+
+def test_the_preview_says_when_a_known_banks_layout_has_changed(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    data = fx["hdfc.csv"].replace(b"Withdrawal Amt.", b"Debit Amount")
+    p = preview.preview_file(db, "hdfc.csv", data, None, None)
+    assert (p.bank, p.layout_changed) == ("HDFC", "HDFC")
+    assert preview.get_preview(db, p.token, None).layout_changed == "HDFC"
+    assert run(db, fx, "hdfc.csv").layout_changed is None  # the same file as the bank prints it
