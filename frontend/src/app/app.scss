@@ -158,6 +158,23 @@ main {
   }
 }
 
+// A rules file that was set aside at startup. It stays on every page until the file is fixed.
+.rules-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--ft-accent);
+  border-radius: 12px;
+  background: var(--ft-card);
+  color: var(--ft-text);
+
+  span {
+    color: var(--ft-text-2);
+  }
+}
+
 // Phone width: the menu sits above the page as a wrapping row, so the page keeps the full width.
 @media (max-width: 760px) {
   :host {

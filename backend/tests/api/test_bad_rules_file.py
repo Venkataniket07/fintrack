@@ -96,3 +96,24 @@ def test_fixing_the_file_and_reloading_brings_the_rules_back(rules: Path, client
     assert categorize.categories_problem() is None
     assert [c["key"] for c in client.get("/api/categories").json()] == ["food"]
 
+
+def test_the_api_returns_the_problem_with_its_line_and_reason(rules: Path, client: TestClient) -> None:
+    assert client.get("/api/categories/problem").json() == {"problem": None}
+    rules.write_text(BAD, encoding="utf-8")
+    restart()
+    got = client.get("/api/categories/problem").json()["problem"]
+    assert got["file"] == "categories.yaml" and got["line"] == 3 and "unknown kind 'spend'" in got["detail"]
+    assert got["text"].startswith("categories.yaml has a problem on line 3: ")
+
+
+def test_the_problem_goes_once_the_file_is_fixed_and_reloaded(rules: Path, client: TestClient) -> None:
+    rules.write_text(BAD, encoding="utf-8")
+    restart()
+    assert client.get("/api/categories/problem").json()["problem"] is not None
+    rules.write_text(GOOD, encoding="utf-8")
+    client.post("/api/categories/reload")
+    assert client.get("/api/categories/problem").json() == {"problem": None}
+
+
+def test_the_problem_route_needs_a_session(rules: Path, anon: TestClient) -> None:
+    assert anon.get("/api/categories/problem").status_code == 401

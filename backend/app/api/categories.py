@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.api.deps import Conn
-from app.categorize import CategoryFileError, active_categories
+from app.categorize import CategoryFileError, active_categories, categories_problem
 from app.services.categories import reload_categories
 
 router = APIRouter(prefix="/api/categories", tags=["categories"])
@@ -17,6 +17,17 @@ class CategoryOut(BaseModel):
     exclude_from_spend: bool
 
 
+class ProblemOut(BaseModel):
+    file: str
+    line: int | None
+    detail: str
+    text: str  # "categories.yaml has a problem on line 42: ..."
+
+
+class ProblemStatus(BaseModel):
+    problem: ProblemOut | None
+
+
 class ReloadOut(BaseModel):
     categories: int
     rows: int  # rows looked at
@@ -28,6 +39,13 @@ class ReloadOut(BaseModel):
 def list_categories() -> list[CategoryOut]:
     return [CategoryOut(key=c.key, label=c.label, kind=c.kind, keywords=list(c.keywords), channels=list(c.channels),
                         exclude_from_spend=c.exclude_from_spend) for c in active_categories().items]
+
+
+@router.get("/problem", response_model=ProblemStatus)
+def problem() -> ProblemStatus:
+    """Why categories.yaml was set aside at startup (its rules are not running), or null."""
+    p = categories_problem()
+    return ProblemStatus(problem=None if p is None else ProblemOut(file=p.source, line=p.line, detail=p.detail, text=p.text()))
 
 
 @router.post("/reload", response_model=ReloadOut)
