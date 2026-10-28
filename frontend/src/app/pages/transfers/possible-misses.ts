@@ -1,0 +1,130 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  output,
+  signal,
+} from '@angular/core';
+import { importFailure } from '../../imports.service';
+import { MissAnswer, MissedPair } from '../../models/transfer';
+import { EmptyState } from '../../shared/empty-state';
+import { IsoDatePipe } from '../../shared/date';
+import { formatInr } from '../../shared/inr';
+import { Money } from '../../shared/money';
+import { TransfersService } from '../../transfers.service';
+
+// A refusal that means the list on screen is out of date: nothing was changed, so show it as it is now.
+const STALE = ['already_answered', 'not_a_near_miss', 'transaction_not_found', 'already_linked'];
+
+// Pairs of rows with the same amount and close dates but no sign they are the user's own money. The user
+// answers each once: Yes links them, No hides the pair for good, Skip asks again next time. The answers are
+// also the key the matcher is measured against.
+@Component({
+  selector: 'app-possible-misses',
+  imports: [EmptyState, IsoDatePipe, Money],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './possible-misses.scss',
+  templateUrl: './possible-misses.html',
+})
+export class PossibleMisses implements OnInit {
+  protected readonly svc = inject(TransfersService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  // A Yes changes what the other tabs count, so the page refreshes them.
+  readonly decided = output<void>();
+
+  protected readonly busy = signal(false);
+  protected readonly notice = signal('');
+  protected readonly problem = signal<{ id: number; message: string } | null>(null);
+  // Skipped pairs go to the end, for this visit only; they are asked again the next time.
+  private readonly skipped = signal<ReadonlySet<number>>(new Set());
+  protected readonly ordered = computed(() => {
+    const items = this.svc.misses().items;
+    const skipped = this.skipped();
+    return [
+      ...items.filter((p) => !skipped.has(this.key(p))),
+      ...items.filter((p) => skipped.has(this.key(p))),
+    ];
+  });
+
+  ngOnInit() {
+    this.svc.loadMisses();
+  }
+
+  protected reload() {
+    this.svc.loadMisses();
+  }
+
+  protected key(p: MissedPair): number {
+    return p.debit.transaction?.id ?? 0;
+  }
+
+  protected days(p: MissedPair): string {
+    return p.days_apart === 0
+      ? 'same day'
+      : `${p.days_apart} ${p.days_apart === 1 ? 'day' : 'days'} apart`;
+  }
+
+  // Names the pair, so a screen reader hears which of many buttons it is on.
+  protected label(lead: string, p: MissedPair): string {
+    return `${lead} the transfer of ${formatInr(p.debit.transaction?.amount_paise)} from ${p.debit.account_name} to ${p.credit.account_name}`;
+  }
+
+  protected answer(p: MissedPair, how: MissAnswer) {
+    const debit = p.debit.transaction;
+    const credit = p.credit.transaction;
+    if (this.busy() || !debit || !credit) return;
+    this.busy.set(true);
+    this.notice.set('');
+    this.problem.set(null);
+    this.svc
+      .answerMiss({ debit_transaction_id: debit.id, credit_transaction_id: credit.id, answer: how })
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.notice.set(
+            how === 'yes'
+              ? 'Linked. It is now left out of spending and income totals; undo it from the Confirmed tab.'
+              : 'Noted. This pair will not be asked again.',
+          );
+          this.svc.loadMisses(true);
+          this.decided.emit();
+          this.refocus();
+        },
+        error: (e: HttpErrorResponse) => {
+          this.busy.set(false);
+          const failure = importFailure(e);
+          if (STALE.includes(failure.code)) {
+            // The pair is about to leave the list, so the message cannot stay beside it.
+            this.notice.set(failure.message);
+            this.svc.loadMisses(true);
+          } else {
+            this.problem.set({ id: this.key(p), message: failure.message });
+          }
+        },
+      });
+  }
+
+  protected skip(p: MissedPair) {
+    this.notice.set('Skipped. It will be asked again next time.');
+    this.problem.set(null);
+    this.skipped.update((s) => new Set(s).add(this.key(p)));
+  }
+
+  // The button that was pressed is gone with its pair, so the heading takes the focus.
+  private refocus() {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('[data-list-heading]')?.focus(),
+      {
+        injector: this.injector,
+      },
+    );
+  }
+}

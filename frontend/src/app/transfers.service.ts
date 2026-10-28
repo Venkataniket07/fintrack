@@ -2,7 +2,17 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, Subscription } from 'rxjs';
 import { LoadState } from './accounts.service';
-import { ManualLinkBody, MatchResult, TransferCounts, TransferLink, TransferPage, TransferStatus } from './models/transfer';
+import {
+  ManualLinkBody,
+  MatchResult,
+  MissedAnswerBody,
+  MissedAnswerResult,
+  MissedPage,
+  TransferCounts,
+  TransferLink,
+  TransferPage,
+  TransferStatus,
+} from './models/transfer';
 
 export const TRANSFER_PAGE_SIZE = 50;
 const NO_COUNTS: TransferCounts = { suggested: 0, confirmed: 0, rejected: 0 };
@@ -19,6 +29,11 @@ export class TransfersService {
   readonly counts = signal<TransferCounts>(NO_COUNTS);
   readonly state = signal<LoadState>('loading');
   private inflight: Subscription | null = null;
+
+  // The pairs the user is asked about once. Kept apart from the links above: it has its own list and state.
+  readonly misses = signal<MissedPage>({ items: [], answered: 0, size: 0 });
+  readonly missesState = signal<LoadState>('loading');
+  private missesInflight: Subscription | null = null;
 
   // One page of the links with `status`, newest first. `quiet` keeps what is on screen while it loads. A newer
   // call cancels an older one still in flight, so a slow answer never overwrites a fresher one.
@@ -38,6 +53,26 @@ export class TransfersService {
         if (!quiet) this.state.set('error');
       },
     });
+  }
+
+  // `quiet` keeps what is on screen while it loads, like `load`.
+  loadMisses(quiet = false) {
+    this.missesInflight?.unsubscribe();
+    if (!quiet) this.missesState.set('loading');
+    this.missesInflight = this.http.get<MissedPage>('/api/transfers/possible-misses').subscribe({
+      next: (page) => {
+        this.misses.set(page);
+        this.missesState.set('ready');
+      },
+      error: () => {
+        if (!quiet) this.missesState.set('error');
+      },
+    });
+  }
+
+  // "yes" links the pair by hand and confirms it; "no" hides it for good. Both are final.
+  answerMiss(body: MissedAnswerBody): Observable<MissedAnswerResult> {
+    return this.http.post<MissedAnswerResult>('/api/transfers/possible-misses/answer', body);
   }
 
   // Look for new suggestions. Nothing is confirmed.

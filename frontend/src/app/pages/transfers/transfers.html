@@ -84,7 +84,10 @@
   </section>
 </ng-template>
 
-@switch (svc.state()) {
+@switch (view()) {
+  @case ('misses') {
+    <app-possible-misses (decided)="refreshCounts()" />
+  }
   @case ('loading') {
     <div class="state" role="status">
       <p>Loading the transfers…</p>

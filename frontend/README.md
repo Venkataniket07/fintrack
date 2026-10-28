@@ -27,6 +27,7 @@ Run from the repository root; they pick a suitable Node for their own run.
 - **Money is integer paise.** Show it with `formatInr` / the `inr` pipe (`shared/inr.ts`) or the `money` component (`shared/money.ts`); do not convert to floats for arithmetic.
 - **Dates are ISO text.** They are formatted from the text (`shared/date.ts`) and never turned into a `Date` and back, so a time zone cannot move a day.
 - **Errors from the API** arrive as `{code, message}` (or a plain message from a few routes). The UI reacts to `code`, and shows `message` as written.
+- **Possible misses.** The Transfers page has a tab of pairs the matcher could not offer (same amount, close dates, no sign they are the user's own). Yes links the pair by hand, No hides it for good, Skip only moves it to the end for this visit; each answer is final and is kept as an answer key.
 - **A 401 from a data route ends the session.** `/api/auth/*` answers 401 for a wrong password, which the login form shows itself.
 - **Suggestions are not applied.** Transfers, categories, recurring series and people change nothing until the user confirms.
 - **Models and the API move together.** Change a type in `models/` in the same change that alters the response it mirrors, and update the module README of the backend router.

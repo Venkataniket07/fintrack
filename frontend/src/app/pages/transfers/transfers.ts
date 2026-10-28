@@ -22,6 +22,7 @@ import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
 import { TRANSFER_PAGE_SIZE, TransfersService } from '../../transfers.service';
+import { PossibleMisses } from './possible-misses';
 
 interface Undo {
   label: string;
@@ -29,8 +30,12 @@ interface Undo {
   done: string; // announced when it worked
 }
 
-const TABS: readonly { status: TransferStatus; label: string }[] = [
+// 'misses' is not a link status: it lists pairs the matcher could not offer, for the user to judge.
+type Tab = TransferStatus | 'misses';
+
+const TABS: readonly { status: Tab; label: string }[] = [
   { status: 'suggested', label: 'Suggested' },
+  { status: 'misses', label: 'Possible misses' },
   { status: 'confirmed', label: 'Confirmed' },
   { status: 'rejected', label: 'Rejected' },
 ];
@@ -42,7 +47,7 @@ const STALE = ['not_suggested', 'not_confirmed', 'not_rejected', 'transfer_not_f
 // for the pairing. The matcher only suggests: confirming and rejecting are the user's clicks, each undoable.
 @Component({
   selector: 'app-transfers',
-  imports: [Badge, EmptyState, IsoDatePipe, Money, NgTemplateOutlet, RouterLink],
+  imports: [Badge, EmptyState, IsoDatePipe, Money, NgTemplateOutlet, PossibleMisses, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './transfers.scss',
   templateUrl: './transfers.html',
@@ -55,7 +60,7 @@ export class Transfers implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly tabs = TABS;
-  protected readonly shown = signal<TransferStatus>('suggested');
+  protected readonly shown = signal<Tab>('suggested');
   protected readonly finding = signal(false);
   protected readonly busyId = signal<number | null>(null);
   protected readonly problem = signal<{ id: number | null; message: string } | null>(null);
@@ -64,6 +69,13 @@ export class Transfers implements OnInit {
   protected readonly first = computed(() => this.svc.offset() + 1);
   protected readonly last = computed(() => this.svc.offset() + this.svc.items().length);
   protected readonly hasNext = computed(() => this.svc.offset() + TRANSFER_PAGE_SIZE < this.svc.total());
+  // The link list behind the tab on screen; the misses tab has its own list and leaves the links as they were.
+  private readonly listed = computed<TransferStatus>(() => {
+    const tab = this.shown();
+    return tab === 'misses' ? 'suggested' : tab;
+  });
+  // What the page body shows: the misses tab, or the link list in the state it has loaded to.
+  protected readonly view = computed(() => (this.shown() === 'misses' ? 'misses' : this.svc.state()));
   private readonly byId = computed(() => new Map(this.accounts.accounts().map((a) => [a.id, a])));
   // Cash is suggested only against exactly one cash account, so more than one needs saying.
   protected readonly cashAccounts = computed(() => this.accounts.accounts().filter((a) => a.kind === 'cash').length);
@@ -74,25 +86,30 @@ export class Transfers implements OnInit {
     const tab = TABS.find((t) => t.status === asked);
     if (tab) this.shown.set(tab.status);
     this.accounts.load();
-    this.svc.load(this.shown());
+    this.svc.load(this.listed());
   }
 
-  protected show(status: TransferStatus) {
+  protected show(status: Tab) {
     this.shown.set(status);
     this.clearMessages();
-    this.svc.load(status);
+    if (status !== 'misses') this.svc.load(status);
   }
 
   protected reload() {
-    this.svc.load(this.shown(), this.svc.offset());
+    this.svc.load(this.listed(), this.svc.offset());
   }
 
   protected page(delta: 1 | -1) {
-    this.svc.load(this.shown(), Math.max(0, this.svc.offset() + delta * TRANSFER_PAGE_SIZE));
+    this.svc.load(this.listed(), Math.max(0, this.svc.offset() + delta * TRANSFER_PAGE_SIZE));
   }
 
-  protected tabLabel(t: { status: TransferStatus; label: string }): string {
-    return `${t.label} (${this.svc.counts()[t.status]})`;
+  // A yes in the misses tab made a confirmed link, so the counts in the other tabs are out of date.
+  protected refreshCounts() {
+    this.svc.load('suggested', 0, true);
+  }
+
+  protected tabLabel(t: { status: Tab; label: string }): string {
+    return t.status === 'misses' ? t.label : `${t.label} (${this.svc.counts()[t.status]})`;
   }
 
   protected plural(n: number, one: string, many: string): string {
@@ -131,7 +148,7 @@ export class Transfers implements OnInit {
             ? 'No new suggestions.'
             : `Found ${n} new ${this.plural(n, 'suggestion', 'suggestions')}. Nothing is applied until you confirm it.`,
         );
-        this.svc.load(this.shown(), this.svc.offset(), true);
+        this.svc.load(this.listed(), this.svc.offset(), true);
       },
       error: (e: HttpErrorResponse) => {
         this.finding.set(false);
@@ -172,12 +189,12 @@ export class Transfers implements OnInit {
     u.run().subscribe({
       next: () => {
         this.notice.set(u.done);
-        this.svc.load(this.shown(), this.svc.offset(), true);
+        this.svc.load(this.listed(), this.svc.offset(), true);
         this.refocus();
       },
       error: (e: HttpErrorResponse) => {
         this.problem.set({ id: null, message: importFailure(e).message });
-        this.svc.load(this.shown(), this.svc.offset(), true);
+        this.svc.load(this.listed(), this.svc.offset(), true);
       },
     });
   }
@@ -204,14 +221,14 @@ export class Transfers implements OnInit {
         this.busyId.set(null);
         this.notice.set(message);
         this.undo.set(undo);
-        this.svc.load(this.shown(), this.svc.offset(), true);
+        this.svc.load(this.listed(), this.svc.offset(), true);
         this.refocus();
       },
       error: (e: HttpErrorResponse) => {
         this.busyId.set(null);
         const failure = importFailure(e);
         this.problem.set({ id: l.id, message: failure.message });
-        if (STALE.includes(failure.code)) this.svc.load(this.shown(), this.svc.offset(), true);
+        if (STALE.includes(failure.code)) this.svc.load(this.listed(), this.svc.offset(), true);
       },
     });
   }

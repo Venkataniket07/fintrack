@@ -1,4 +1,4 @@
-import { TransferLink, TransferPage, TransferSide } from '../models/transfer';
+import { MissedPage, MissedPair, TransferLink, TransferPage, TransferSide } from '../models/transfer';
 import { txn } from './transaction-fixture';
 
 export function side(over: Partial<TransferSide> = {}): TransferSide {
@@ -75,4 +75,24 @@ export function transferPage(items: TransferLink[], over: Partial<TransferPage> 
   const counts = { suggested: 0, confirmed: 0, rejected: 0 };
   for (const i of items) counts[i.status] += 1;
   return { items, total: items.length, counts, limit: 50, offset: 0, ...over };
+}
+
+// An invented pair that fits every matching rule but shows no sign of being the user's own money.
+export function missedPair(over: Partial<MissedPair> = {}): MissedPair {
+  return {
+    days_apart: 2,
+    debit: side({
+      transaction: txn({ id: 40, direction: 'debit', amount_paise: 1_200_000, txn_date: '2026-09-08', narration: 'IMPS-TEST OUT NARRATION' }),
+    }),
+    credit: side({
+      account_id: 2,
+      account_name: 'Test Current',
+      transaction: txn({ id: 41, account_id: 2, direction: 'credit', amount_paise: 1_200_000, txn_date: '2026-09-10', narration: 'IMPS-TEST IN NARRATION' }),
+    }),
+    ...over,
+  };
+}
+
+export function missedPage(items: MissedPair[], over: Partial<MissedPage> = {}): MissedPage {
+  return { items, answered: 0, size: 50, ...over };
 }

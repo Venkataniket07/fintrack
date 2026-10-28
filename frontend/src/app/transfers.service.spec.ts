@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { link, transferPage } from './testing/transfer-fixture';
+import { link, missedPage, missedPair, transferPage } from './testing/transfer-fixture';
 import { TransfersService } from './transfers.service';
 
 describe('TransfersService', () => {
@@ -94,6 +94,43 @@ describe('TransfersService', () => {
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({ transaction_id: 5, account_id: 9 });
       req.flush(link({ status: 'confirmed', source: 'manual' }));
+    });
+  });
+
+  describe('possible misses', () => {
+    const LIST = '/api/transfers/possible-misses';
+
+    it('loads the pairs from their own url and leaves the links alone', () => {
+      service.loadMisses();
+      expect(service.missesState()).toBe('loading');
+      http.expectOne(LIST).flush(missedPage([missedPair()], { answered: 3 }));
+      expect(service.missesState()).toBe('ready');
+      expect([service.misses().items.length, service.misses().answered]).toEqual([1, 3]);
+      expect(service.items()).toEqual([]);
+    });
+
+    it('keeps the pairs on screen during a quiet reload and when it fails', () => {
+      service.loadMisses();
+      http.expectOne(LIST).flush(missedPage([missedPair()]));
+      service.loadMisses(true);
+      expect(service.missesState()).toBe('ready');
+      http.expectOne(LIST).flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.missesState()).toBe('ready');
+      expect(service.misses().items.length).toBe(1);
+    });
+
+    it('reports an error when a normal load fails', () => {
+      service.loadMisses();
+      http.expectOne(LIST).flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.missesState()).toBe('error');
+    });
+
+    it('an answer posts the two row ids and the answer', () => {
+      service.answerMiss({ debit_transaction_id: 4, credit_transaction_id: 5, answer: 'no' }).subscribe();
+      const req = http.expectOne(`${LIST}/answer`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ debit_transaction_id: 4, credit_transaction_id: 5, answer: 'no' });
+      req.flush({ link: null, answered: 1 });
     });
   });
 });

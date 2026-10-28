@@ -1,0 +1,92 @@
+@switch (svc.missesState()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the pairs…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p>Could not load the pairs. Check that the local API is running, then try again.</p>
+      <button type="button" (click)="reload()">Retry</button>
+    </div>
+  }
+  @default {
+    <div class="head">
+      <h2 class="list-heading" tabindex="-1" data-list-heading>Possible misses · one-off check</h2>
+      <span class="meta">{{ svc.misses().answered }} of {{ svc.misses().size }} checked</span>
+    </div>
+    <p class="intro">
+      Same amount and close dates, but no proof they are yours. Your answers measure how well the
+      matcher finds transfers. A “Yes” links them; a “No” hides the pair for good.
+    </p>
+    <p class="notice" aria-live="polite">{{ notice() }}</p>
+
+    @if (ordered().length === 0) {
+      @if (svc.misses().answered > 0) {
+        <app-empty-state
+          icon="transfers"
+          heading="All checked"
+          [message]="
+            svc.misses().answered +
+            (svc.misses().answered === 1 ? ' pair answered.' : ' pairs answered.')
+          "
+        />
+      } @else {
+        <app-empty-state
+          icon="transfers"
+          heading="Nothing to check"
+          message="Rows with the same amount on both sides and close dates, but no sign they are yours, are listed here after an import."
+        />
+      }
+    } @else {
+      <ul class="misses">
+        @for (p of ordered(); track key(p)) {
+          <li class="miss">
+            <div class="top">
+              <app-money class="amount" [paise]="p.debit.transaction?.amount_paise ?? null" />
+              <span class="route">{{ p.debit.account_name }} to {{ p.credit.account_name }}</span>
+            </div>
+            <p class="sub">
+              {{ p.debit.transaction?.txn_date | isoDate }} to
+              {{ p.credit.transaction?.txn_date | isoDate }} · {{ days(p) }} · no name or account
+              number
+            </p>
+            <p class="narr"><span class="lbl">Leaves</span> {{ p.debit.transaction?.narration }}</p>
+            <p class="narr">
+              <span class="lbl">Arrives</span> {{ p.credit.transaction?.narration }}
+            </p>
+            <div class="actions">
+              <button
+                type="button"
+                class="primary"
+                [disabled]="busy()"
+                [attr.aria-label]="label('Yes, link', p)"
+                (click)="answer(p, 'yes')"
+              >
+                Yes, link
+              </button>
+              <button
+                type="button"
+                [disabled]="busy()"
+                [attr.aria-label]="label('No, this is not', p)"
+                (click)="answer(p, 'no')"
+              >
+                No
+              </button>
+              <button type="button" [attr.aria-label]="label('Skip', p)" (click)="skip(p)">
+                Skip
+              </button>
+            </div>
+            @if (problem(); as pr) {
+              @if (pr.id === key(p)) {
+                <p class="error" role="alert">{{ pr.message }}</p>
+              }
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+}

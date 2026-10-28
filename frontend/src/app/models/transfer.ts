@@ -55,3 +55,30 @@ export interface ManualLinkBody {
   other_transaction_id?: number;
   account_id?: number;
 }
+
+// Rows with the same amount on both sides and close dates, but no sign they are the user's own money. One
+// answer per pair, for good; skipping is not an answer and is not sent.
+export interface MissedPair {
+  debit: TransferSide;
+  credit: TransferSide;
+  days_apart: number;
+}
+
+export interface MissedPage {
+  items: MissedPair[];
+  answered: number; // pairs the user has answered, yes or no
+  size: number; // answered plus still-open pairs never pass this
+}
+
+export type MissAnswer = 'yes' | 'no';
+
+export interface MissedAnswerBody {
+  debit_transaction_id: number;
+  credit_transaction_id: number;
+  answer: MissAnswer;
+}
+
+export interface MissedAnswerResult {
+  link: TransferLink | null; // the link a "yes" made; null for "no"
+  answered: number;
+}
