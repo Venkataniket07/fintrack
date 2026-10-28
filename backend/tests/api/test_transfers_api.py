@@ -310,7 +310,7 @@ class Miss:
         self.sav = add_account(db)
         self.cur = add_account(db, "current", "Test Current", "indian_bank")
         self.d = add_txn(db, self.sav, "debit", 1_200_000, "2026-09-08", narration=STRANGER)
-        self.c = add_txn(db, self.cur, "credit", 1_200_000, "2026-09-10", narration=STRANGER)
+        self.c = add_txn(db, self.cur, "credit", 1_200_000, "2026-09-08", narration=STRANGER)
 
 
 def misses(client: TestClient) -> dict[str, Any]:
@@ -339,7 +339,7 @@ def test_a_pair_is_listed_with_both_sides(client: TestClient, db: sqlite3.Connec
     [item] = page["items"]
     assert (item["debit"]["account_name"], item["credit"]["account_name"]) == ("Test Savings", "Test Current")
     assert (item["debit"]["transaction"]["id"], item["credit"]["transaction"]["id"]) == (m.d, m.c)
-    assert item["days_apart"] == 2 and page["answered"] == 0
+    assert item["days_apart"] == 0 and page["answered"] == 0
 
 
 def test_yes_links_the_pair_by_hand_and_it_leaves_the_list(client: TestClient, db: sqlite3.Connection) -> None:

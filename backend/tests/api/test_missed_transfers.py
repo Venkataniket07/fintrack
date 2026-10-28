@@ -17,9 +17,9 @@ def two(db: sqlite3.Connection) -> tuple[int, int]:
 
 
 def pairs(db: sqlite3.Connection, sav: int, cur: int, n: int, first: int = 1) -> list[tuple[int, int]]:
-    """n debit/credit pairs of distinct amounts that fit every matching rule but have no evidence."""
+    """n same-day debit/credit pairs of distinct amounts that fit every matching rule but have no evidence."""
     return [(add_txn(db, sav, "debit", (first + i) * 1_000, "2026-03-10", narration=f"{STRANGER} {first + i}"),
-             add_txn(db, cur, "credit", (first + i) * 1_000, "2026-03-11", narration=f"{STRANGER} {first + i}"))
+             add_txn(db, cur, "credit", (first + i) * 1_000, "2026-03-10", narration=f"{STRANGER} {first + i}"))
             for i in range(n)]
 
 
@@ -63,12 +63,22 @@ def test_each_row_is_in_one_pair_at_most(db: sqlite3.Connection) -> None:
     sav, cur = two(db)
     d = add_txn(db, sav, "debit", 5_000, "2026-03-10", narration=STRANGER)
     c1 = add_txn(db, cur, "credit", 5_000, "2026-03-10", narration=STRANGER)
-    c2 = add_txn(db, cur, "credit", 5_000, "2026-03-11", narration=STRANGER + " 2")
-    d2 = add_txn(db, sav, "debit", 5_000, "2026-03-12", narration=STRANGER + " 3")
+    c2 = add_txn(db, cur, "credit", 5_000, "2026-03-10", narration=STRANGER + " 2")
+    d2 = add_txn(db, sav, "debit", 5_000, "2026-03-10", narration=STRANGER + " 3")
     sample = ids(service.missed_sample(db))
     rows = [t for pair in sample for t in pair]
     assert len(rows) == len(set(rows)) and len(sample) == 2  # two debits, two credits: two pairs, not four
     assert set(rows) == {d, c1, c2, d2}
+
+
+def test_only_pairs_on_the_same_day_are_asked(db: sqlite3.Connection) -> None:
+    sav, cur = two(db)
+    [same] = pairs(db, sav, cur, 1)
+    d = add_txn(db, sav, "debit", 9_000, "2026-03-10", narration=STRANGER + " 9")
+    c = add_txn(db, cur, "credit", 9_000, "2026-03-12", narration=STRANGER + " 9")
+    assert ids(service.missed_sample(db)) == [same]
+    assert (d, c) in ids(service.near_misses(db))  # still a near miss, only not asked
+    assert service.answer_missed(db, d, c, "no") is None  # and an old answer or a direct request still works
 
 
 def test_a_row_in_a_live_link_never_appears(db: sqlite3.Connection) -> None:

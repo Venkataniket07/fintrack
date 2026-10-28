@@ -193,9 +193,11 @@ def missed_sample(conn: Connection, size: int = SAMPLE_SIZE) -> list[tuple[Trans
     """The near-miss pairs the user is asked about, so that answered and still-open pairs together make `size`.
     Pairs come in a fixed order that follows neither date nor id (a hash of the two ids), so the same data
     always gives the same questions and the sample does not lean to old or new rows. A row is in one pair at
-    most, taken in that order. A pair already answered is left out."""
+    most, taken in that order. A pair already answered is left out. Only pairs dated on the same day are asked;
+    the others stay near misses, and can still be answered if asked for directly."""
     answered = repo.labelled_pairs(conn, repo.MISSED_TRANSFER)
-    ordered = sorted((p for p in near_misses(conn) if (p[0].id, p[1].id) not in answered),
+    ordered = sorted((p for p in near_misses(conn)
+                      if p[0].txn_date == p[1].txn_date and (p[0].id, p[1].id) not in answered),
                      key=lambda p: hashlib.sha1(f"{p[0].id}:{p[1].id}".encode()).hexdigest())
     used: set[int] = set()
     picked: list[tuple[Transaction, Transaction]] = []
