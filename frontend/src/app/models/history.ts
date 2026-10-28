@@ -64,6 +64,16 @@ export interface FileDeleted {
   file_removed: boolean;
 }
 
+// What undoing an import would drop of the user's own choices (GET /api/imports/{id}/undo-preview).
+export interface UndoPreview {
+  import_id: number;
+  manual_category_rows: number;
+  note_rows: number;
+  manual_person_rows: number;
+  rows_edited: number; // rows with a manual category, a note or a manual person
+  rejected_pairs: number;
+}
+
 export interface UndoResult {
   import_id: number;
   rows_removed: number;

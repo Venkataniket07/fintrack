@@ -5,7 +5,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AccountCoverage, HistoryItem } from '../../models/history';
 import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
-import { coverage, item, undoResult } from '../../testing/history-fixture';
+import { UndoPreview } from '../../models/history';
+import { coverage, item, undoPreview, undoResult } from '../../testing/history-fixture';
 import { ImportHistory } from './history';
 
 describe('Import history page', () => {
@@ -267,7 +268,13 @@ describe('Import history page', () => {
   describe('undo', () => {
     beforeEach(() => show([item({ id: 4 })]));
 
-    const open = () => choose('Undo');
+    // Choosing Undo asks what the undo would drop of the user's own choices before the panel can be confirmed.
+    const open = (edits: Partial<UndoPreview> = {}) => {
+      choose('Undo');
+      http.expectOne('/api/imports/4/undo-preview').flush(undoPreview(edits));
+      fixture.detectChanges();
+    };
+    const tickBox = () => dialog()?.querySelector<HTMLInputElement>('input[type="checkbox"]') ?? null;
 
     it('asks first and says what goes and what stays', () => {
       open();
@@ -328,6 +335,90 @@ describe('Import history page', () => {
       refuse(http.expectOne('/api/imports/4/undo'), 'already_undone', 'That import was already undone.', 409);
       expect(dialog()?.textContent).toContain('already undone');
       expect(button('Unlink and undo')).toBeUndefined();
+    });
+
+    describe('hand edits', () => {
+      const edited = { manual_category_rows: 2, note_rows: 1, manual_person_rows: 1, rows_edited: 3, rejected_pairs: 2 };
+
+      it('says how many hand-edited rows and rejected pairs would be lost, and keeps Undo off until ticked', () => {
+        open(edited);
+        expect(dialog()?.textContent).toContain('3 rows you edited by hand (category, note or person) will lose those edits');
+        expect(dialog()?.textContent).toContain('2 transfer pairs you rejected will be forgotten');
+        expect(button('Undo import')!.disabled).toBe(true);
+        tickBox()!.click();
+        fixture.detectChanges();
+        expect(button('Undo import')!.disabled).toBe(false);
+        tickBox()!.click();
+        fixture.detectChanges();
+        expect(button('Undo import')!.disabled).toBe(true);
+      });
+
+      it('uses the singular for one row and one pair', () => {
+        open({ rows_edited: 1, manual_category_rows: 1, rejected_pairs: 1 });
+        expect(dialog()?.textContent).toContain('1 row you edited by hand');
+        expect(dialog()?.textContent).toContain('1 transfer pair you rejected will be forgotten');
+      });
+
+      it('sends the extra confirm once ticked', () => {
+        open(edited);
+        tickBox()!.click();
+        fixture.detectChanges();
+        button('Undo import')!.click();
+        const req = http.expectOne((r) => r.url === '/api/imports/4/undo');
+        expect(req.request.params.get('confirm_edits')).toBe('true');
+        req.flush(undoResult());
+        reload([item({ id: 4, status: 'undone', undone_at: '2026-10-22T10:00:00Z' })]);
+      });
+
+      it('keeps the tick through the question about unlinking', () => {
+        open(edited);
+        tickBox()!.click();
+        fixture.detectChanges();
+        button('Undo import')!.click();
+        refuse(http.expectOne((r) => r.url === '/api/imports/4/undo'), 'confirmed_links', '1 confirmed transfer uses rows from this import. Unlink them to undo it.', 409);
+        button('Unlink and undo')!.click();
+        const req = http.expectOne((r) => r.url === '/api/imports/4/undo');
+        expect(req.request.params.get('confirm_edits')).toBe('true');
+        expect(req.request.params.get('unlink_transfers')).toBe('true');
+        req.flush(undoResult());
+        reload([item({ id: 4, status: 'undone', undone_at: '2026-10-22T10:00:00Z' })]);
+      });
+
+      it('shows no tick and sends no extra confirm when nothing would be lost', () => {
+        open();
+        expect(tickBox()).toBeNull();
+        expect(dialog()?.textContent).not.toContain('you edited by hand');
+        button('Undo import')!.click();
+        const req = http.expectOne((r) => r.url === '/api/imports/4/undo');
+        expect(req.request.params.has('confirm_edits')).toBe(false);
+        req.flush(undoResult());
+        reload([item({ id: 4, status: 'undone', undone_at: '2026-10-22T10:00:00Z' })]);
+      });
+
+      it('cannot be confirmed before the counts arrive, or when they cannot be read', () => {
+        choose('Undo');
+        expect(button('Undo import')!.disabled).toBe(true);
+        refuse(http.expectOne('/api/imports/4/undo-preview'), 'import_not_found', 'That import does not exist.', 404);
+        expect(dialog()?.textContent).toContain('That import does not exist.');
+        expect(button('Undo import')!.disabled).toBe(true);
+        expect(button('Cancel')).toBeDefined();
+      });
+
+      it('asks again when edits appear after the counts were read', () => {
+        open();
+        button('Undo import')!.click();
+        refuse(http.expectOne('/api/imports/4/undo'), 'hand_edits', 'Undoing this import loses 1 row you edited by hand.', 409);
+        http.expectOne('/api/imports/4/undo-preview').flush(undoPreview({ rows_edited: 1, manual_category_rows: 1 }));
+        fixture.detectChanges();
+        expect(dialog()?.textContent).toContain('1 row you edited by hand');
+        expect(button('Undo import')!.disabled).toBe(true);
+      });
+
+      it('labels the tick', () => {
+        open(edited);
+        expect(tickBox()).not.toBeNull();
+        expect(dialog()?.querySelector('label')?.textContent).toContain('I understand');
+      });
     });
 
     it('opening Delete file instead replaces the undo dialog', () => {

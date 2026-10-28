@@ -2,7 +2,13 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, forkJoin } from 'rxjs';
 import { LoadState } from './accounts.service';
-import { AccountCoverage, FileDeleted, HistoryItem, UndoResult } from './models/history';
+import {
+  AccountCoverage,
+  FileDeleted,
+  HistoryItem,
+  UndoPreview,
+  UndoResult,
+} from './models/history';
 
 @Injectable({ providedIn: 'root' })
 export class HistoryService {
@@ -42,9 +48,17 @@ export class HistoryService {
     });
   }
 
-  // Refused with code `confirmed_links` while confirmed transfers use rows of this import, unless `unlink`.
-  undo(id: number, unlink: boolean): Observable<UndoResult> {
-    const params = unlink ? new HttpParams().set('unlink_transfers', 'true') : undefined;
+  // What an undo would drop of the user's own choices. Changes nothing.
+  undoPreview(id: number): Observable<UndoPreview> {
+    return this.http.get<UndoPreview>(`/api/imports/${id}/undo-preview`);
+  }
+
+  // Refused with code `confirmed_links` while confirmed transfers use rows of this import, unless `unlink`,
+  // and with `hand_edits` while rows carry the user's own choices, unless `confirmEdits`.
+  undo(id: number, unlink: boolean, confirmEdits = false): Observable<UndoResult> {
+    let params = new HttpParams();
+    if (unlink) params = params.set('unlink_transfers', 'true');
+    if (confirmEdits) params = params.set('confirm_edits', 'true');
     return this.http.post<UndoResult>(`/api/imports/${id}/undo`, null, { params });
   }
 }

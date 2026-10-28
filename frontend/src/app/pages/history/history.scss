@@ -25,6 +25,26 @@
   color: var(--ft-expense);
 }
 
+// What an undo would lose of the user's own choices, and the tick that accepts it.
+.edits p {
+  margin: 0 0 8px;
+}
+
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 8px;
+  cursor: pointer;
+
+  input {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+  }
+}
+
 .actions {
   align-items: center;
 }

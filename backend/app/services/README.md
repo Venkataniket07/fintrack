@@ -31,7 +31,9 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   needs each row's party. A hook that fails is logged and never hides the import that triggered it (the
   post-undo hooks are not wrapped: an exception from one does not reverse the undo).
 - **Undo.** `undo()` removes the rows only that import carries and their transfer links. A confirmed transfer
-  link refuses the undo unless the caller passes `unlink_transfers`.
+  link refuses the undo unless the caller passes `unlink_transfers`. Rows the user edited by hand (category, note or
+  person) and rejected transfer pairs refuse it too (`hand_edits`) unless the caller passes `confirm_edits`;
+  `undo_preview()` returns those counts without changing anything.
 
 ## Gotchas
 - **Errors.** Each module raises its own `*Error` subclasses. Where the UI must react, the exception has a

@@ -46,11 +46,39 @@
     balance snapshots. The import stays in the history, marked undone, and the stored file is
     kept.
   </p>
+  @if (d.edits; as e) { @if (loses(e)) {
+  <div class="edits">
+    @if (e.rows_edited > 0) {
+    <p>
+      {{ e.rows_edited }} {{ plural(e.rows_edited, 'row', 'rows') }} you edited by hand (category,
+      note or person) will lose those edits.
+    </p>
+    } @if (e.rejected_pairs > 0) {
+    <p>
+      {{ e.rejected_pairs }} transfer {{ plural(e.rejected_pairs, 'pair', 'pairs') }} you rejected
+      will be forgotten.
+    </p>
+    }
+    <label class="confirm">
+      <input
+        type="checkbox"
+        [checked]="d.understood"
+        (change)="setUnderstood($any($event.target).checked)"
+      />
+      I understand these will be lost
+    </label>
+  </div>
+  } }
   @if (problem()) {
   <p class="error" role="alert">{{ problem() }}</p>
   }
   <div class="actions">
-    <button type="button" class="danger" [disabled]="busy()" (click)="confirmUndo()">
+    <button
+      type="button"
+      class="danger"
+      [disabled]="busy() || !canUndo(d)"
+      (click)="confirmUndo()"
+    >
       Undo import
     </button>
     <button #cancel type="button" (click)="close()">Cancel</button>

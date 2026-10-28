@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { HistoryService } from './history.service';
-import { coverage, item, undoResult } from './testing/history-fixture';
+import { coverage, item, undoPreview, undoResult } from './testing/history-fixture';
 
 describe('HistoryService', () => {
   let http: HttpTestingController;
@@ -72,6 +72,22 @@ describe('HistoryService', () => {
     const req = http.expectOne((r) => r.url === '/api/imports/4/undo');
     expect(req.request.params.get('unlink_transfers')).toBe('true');
     req.flush(undoResult({ confirmed_links_removed: 2 }));
+  });
+
+  it('asks what an undo would drop of the user own choices', () => {
+    let rows = -1;
+    service.undoPreview(4).subscribe((p) => (rows = p.rows_edited));
+    const req = http.expectOne('/api/imports/4/undo-preview');
+    expect(req.request.method).toBe('GET');
+    req.flush(undoPreview({ rows_edited: 3 }));
+    expect(rows).toBe(3);
+  });
+
+  it('sends the extra confirm only when told', () => {
+    service.undo(4, false, true).subscribe();
+    const req = http.expectOne((r) => r.url === '/api/imports/4/undo');
+    expect(req.request.params.get('confirm_edits')).toBe('true');
+    req.flush(undoResult());
   });
 
   it('links to the stored file by import id', () => {

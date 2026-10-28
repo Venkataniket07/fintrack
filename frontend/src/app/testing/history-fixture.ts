@@ -1,4 +1,4 @@
-import { AccountCoverage, HistoryItem, UndoResult } from '../models/history';
+import { AccountCoverage, HistoryItem, UndoPreview, UndoResult } from '../models/history';
 
 // An invented active import with its original file stored; override what the test is about.
 export function item(over: Partial<HistoryItem> = {}): HistoryItem {
@@ -47,6 +47,18 @@ export function undoResult(over: Partial<UndoResult> = {}): UndoResult {
     snapshots_removed: 1,
     confirmed_links_removed: 0,
     other_links_removed: 0,
+    ...over,
+  };
+}
+
+export function undoPreview(over: Partial<UndoPreview> = {}): UndoPreview {
+  return {
+    import_id: 4,
+    manual_category_rows: 0,
+    note_rows: 0,
+    manual_person_rows: 0,
+    rows_edited: 0,
+    rejected_pairs: 0,
     ...over,
   };
 }

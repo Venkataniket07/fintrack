@@ -13,7 +13,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { RouterLink } from '@angular/router';
 import { HistoryService } from '../../history.service';
 import { importFailure } from '../../imports.service';
-import { AccountCoverage, CoverageGap, HistoryItem, UndoResult } from '../../models/history';
+import { AccountCoverage, CoverageGap, HistoryItem, UndoPreview, UndoResult } from '../../models/history';
 import { Badge } from '../../shared/badge';
 import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
@@ -24,6 +24,8 @@ interface Ask {
   kind: 'delete' | 'undo';
   item: HistoryItem;
   unlink: boolean; // undo: confirmed transfers use these rows, so the user is asked about unlinking
+  edits: UndoPreview | null; // undo: what it would drop of the user's own choices; null until it is known
+  understood: boolean; // undo: the user ticked that they accept losing those
 }
 
 const CHECK = { pass: 'Passed', fail: 'Failed', not_run: 'Not run' } as const;
@@ -109,9 +111,30 @@ export class ImportHistory implements OnInit {
 
   protected open(kind: Ask['kind'], item: HistoryItem, from: HTMLElement | null = null) {
     this.opener = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    this.dialog.set({ kind, item, unlink: false });
+    this.dialog.set({ kind, item, unlink: false, edits: null, understood: false });
     this.problem.set('');
     this.notice.set('');
+    if (kind === 'undo') this.loadEdits(item);
+  }
+
+  private loadEdits(item: HistoryItem) {
+    this.svc.undoPreview(item.id).subscribe({
+      next: (edits) => this.dialog.update((d) => (d?.item.id === item.id ? { ...d, edits, understood: false } : d)),
+      error: (e: HttpErrorResponse) => this.problem.set(importFailure(e).message),
+    });
+  }
+
+  // Undo waits for the counts, and for the tick when any of the user's own choices would be lost.
+  protected canUndo(d: Ask): boolean {
+    return d.edits !== null && (!this.loses(d.edits) || d.understood);
+  }
+
+  protected loses(e: UndoPreview): boolean {
+    return e.rows_edited > 0 || e.rejected_pairs > 0;
+  }
+
+  protected setUnderstood(on: boolean) {
+    this.dialog.update((d) => (d ? { ...d, understood: on } : d));
   }
 
   protected close() {
@@ -137,7 +160,7 @@ export class ImportHistory implements OnInit {
     if (!d || this.busy()) return;
     this.busy.set(true);
     this.problem.set('');
-    this.svc.undo(d.item.id, d.unlink).subscribe({
+    this.svc.undo(d.item.id, d.unlink, d.understood).subscribe({
       next: (r) => this.done(undoNotice(d.item.file_name, r)),
       error: (e: HttpErrorResponse) => {
         const failure = importFailure(e);
@@ -146,6 +169,11 @@ export class ImportHistory implements OnInit {
           this.busy.set(false);
           this.dialog.set({ ...d, unlink: true });
           this.problem.set(failure.message);
+        } else if (failure.code === 'hand_edits') {
+          // Choices were made after the counts were read: show the new counts and ask for the tick.
+          this.busy.set(false);
+          this.dialog.update((x) => (x ? { ...x, edits: null, understood: false } : x));
+          this.loadEdits(d.item);
         } else {
           this.refused(e);
         }
