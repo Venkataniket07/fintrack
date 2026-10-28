@@ -83,12 +83,48 @@ describe('PossibleMisses', () => {
     open([missedPair()], { answered: 12 });
     const row = rows()[0].textContent?.replace(/\s+/g, ' ') ?? '';
     expect(row).toContain('₹12,000.00');
-    expect(row).toContain('Test Savings to Test Current');
+    expect(row).toContain('Test Savings');
+    expect(row).toContain('Test Current');
     expect(row).toContain('2 days apart');
     expect(row).toContain('no name or account number');
     expect(row).toContain('IMPS-TEST OUT NARRATION');
     expect(row).toContain('IMPS-TEST IN NARRATION');
     expect(text()).toContain('12 of 50 checked');
+  });
+
+  it('draws the debit and the credit as two legs, with the sign and colour the other screens use', () => {
+    open([missedPair()]);
+    const [out, into] = [...rows()[0].querySelectorAll('section.leg')];
+    const part = (leg: Element) => ({
+      text: leg.textContent?.replace(/\s+/g, ' ') ?? '',
+      money: leg.querySelector('app-money'),
+    });
+    expect(part(out).text).toContain('Debit');
+    expect(part(out).text).toContain('Test Savings');
+    expect(part(out).text).toContain('08 Sep 2026');
+    expect(part(out).text).toContain('IMPS-TEST OUT NARRATION');
+    expect(part(out).money?.textContent).toBe('−₹12,000.00');
+    expect(part(out).money?.getAttribute('data-tone')).toBe('expense');
+    expect(part(into).text).toContain('Credit');
+    expect(part(into).text).toContain('Test Current');
+    expect(part(into).text).toContain('10 Sep 2026');
+    expect(part(into).text).toContain('IMPS-TEST IN NARRATION');
+    expect(part(into).money?.textContent).toBe('+₹12,000.00');
+    expect(part(into).money?.getAttribute('data-tone')).toBe('income');
+  });
+
+  it('keeps a long narration whole instead of cutting it', () => {
+    const long = 'UPI-' + 'LONGNARRATION'.repeat(12);
+    const first = missedPair();
+    open([
+      missedPair({
+        debit: {
+          ...first.debit,
+          transaction: txn({ ...first.debit.transaction!, narration: long }),
+        },
+      }),
+    ]);
+    expect(rows()[0].querySelector('section.leg .narr')?.textContent).toContain(long);
   });
 
   it('says "same day" instead of "0 days apart"', () => {

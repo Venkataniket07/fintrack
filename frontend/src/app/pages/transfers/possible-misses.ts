@@ -22,7 +22,7 @@ import { TransfersService } from '../../transfers.service';
 // A refusal that means the list on screen is out of date: nothing was changed, so show it as it is now.
 const STALE = ['already_answered', 'not_a_near_miss', 'transaction_not_found', 'already_linked'];
 
-// Pairs of rows with the same amount and close dates but no sign they are the user's own money. The user
+// Pairs of rows with the same amount and the same day but no sign they are the user's own money. The user
 // answers each once: Yes links them, No hides the pair for good, Skip asks again next time. The answers are
 // also the key the matcher is measured against.
 @Component({

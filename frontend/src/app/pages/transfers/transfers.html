@@ -61,8 +61,8 @@
   }
 </nav>
 
-<ng-template #leg let-side let-kind="kind">
-  <section class="leg" [attr.aria-label]="kind + ' leg'">
+<ng-template #leg let-side let-kind="kind" let-dir="dir">
+  <section class="leg" [class.out]="dir === 'out'" [class.in]="dir === 'in'" [attr.aria-label]="kind + ' leg'">
     <h3>{{ kind }}</h3>
     <p class="account">{{ side.account_name }}</p>
     @if (side.transaction; as t) {
@@ -150,11 +150,11 @@
             </div>
             <div class="pair">
               <ng-container
-                *ngTemplateOutlet="leg; context: { $implicit: l.debit, kind: 'Money out (debit)' }"
+                *ngTemplateOutlet="leg; context: { $implicit: l.debit, kind: 'Money out (debit)', dir: 'out' }"
               />
               <span class="arrow" aria-hidden="true">→</span>
               <ng-container
-                *ngTemplateOutlet="leg; context: { $implicit: l.credit, kind: 'Money in (credit)' }"
+                *ngTemplateOutlet="leg; context: { $implicit: l.credit, kind: 'Money in (credit)', dir: 'in' }"
               />
             </div>
             <div class="evidence">

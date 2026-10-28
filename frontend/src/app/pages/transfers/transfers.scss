@@ -102,10 +102,16 @@
   h3 {
     margin: 0 0 4px;
     color: var(--ft-text-2);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+  }
+
+  &.out h3 {
+    color: var(--ft-expense);
+  }
+
+  &.in h3 {
+    color: var(--ft-income);
   }
 
   p {
@@ -116,12 +122,8 @@
     font-weight: 500;
   }
 
+  // The narration is the evidence for the match, so it is shown whole; the long codes in it break anywhere.
   .narr {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
     overflow-wrap: anywhere;
     margin-top: 2px;
   }

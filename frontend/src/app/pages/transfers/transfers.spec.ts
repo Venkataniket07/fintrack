@@ -157,6 +157,13 @@ describe('Transfers page', () => {
   });
 
   describe('a suggestion', () => {
+    it('marks the debit leg as out and the credit leg as in', () => {
+      show([link()]);
+      const legs = [...cards()[0].querySelectorAll('section.leg')];
+      expect(legs.map((l) => l.classList.contains('out'))).toEqual([true, false]);
+      expect(legs.map((l) => l.classList.contains('in'))).toEqual([false, true]);
+    });
+
     it('pairs the debit with the credit and shows the evidence in words', () => {
       show([link()]);
       const card = cards()[0].textContent?.replace(/\s+/g, ' ') ?? '';

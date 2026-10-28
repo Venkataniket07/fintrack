@@ -54,31 +54,80 @@
   }
 }
 
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-}
-
-.amount {
-  font-size: 18px;
-  font-weight: 600;
-}
-
 .sub {
   color: var(--ft-text-2);
 }
 
-.narr {
-  overflow-wrap: anywhere;
-  font-size: 13px;
+// Money out on the left, money in on the right, joined by an arrow; stacked on a narrow screen.
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+}
 
-  .lbl {
-    display: inline-block;
-    min-width: 52px;
-    color: var(--ft-text-2);
+.arrow {
+  align-self: center;
+  color: var(--ft-text-2);
+  font-size: 20px;
+}
+
+.leg {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--ft-ground);
+
+  h3 {
+    margin: 0;
+    font-size: 13px;
     font-weight: 600;
+  }
+
+  &.out h3 {
+    color: var(--ft-expense);
+  }
+
+  &.in h3 {
+    color: var(--ft-income);
+  }
+
+  .amount {
+    font-size: 20px;
+    font-weight: 600;
+  }
+
+  .account {
+    margin-top: 4px;
+    font-weight: 500;
+  }
+
+  .when {
+    color: var(--ft-text-2);
+  }
+
+  // The narration is the evidence for the answer, so it is shown whole; the long codes in it break anywhere.
+  .narr {
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+  }
+}
+
+.actions {
+  margin-top: 6px;
+}
+
+@media (max-width: 720px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .arrow {
+    justify-self: center;
+    transform: rotate(90deg);
   }
 }
 

@@ -18,7 +18,7 @@
       <span class="meta">{{ svc.misses().answered }} of {{ svc.misses().size }} checked</span>
     </div>
     <p class="intro">
-      Same amount and close dates, but no proof they are yours. Your answers measure how well the
+      Same amount on the same day, but no proof they are yours. Your answers measure how well the
       matcher finds transfers. A “Yes” links them; a “No” hides the pair for good.
     </p>
     <p class="notice" aria-live="polite">{{ notice() }}</p>
@@ -37,26 +37,41 @@
         <app-empty-state
           icon="transfers"
           heading="Nothing to check"
-          message="Rows with the same amount on both sides and close dates, but no sign they are yours, are listed here after an import."
+          message="Rows with the same amount on both sides on the same day, but no sign they are yours, are listed here after an import."
         />
       }
     } @else {
       <ul class="misses">
         @for (p of ordered(); track key(p)) {
           <li class="miss">
-            <div class="top">
-              <app-money class="amount" [paise]="p.debit.transaction?.amount_paise ?? null" />
-              <span class="route">{{ p.debit.account_name }} to {{ p.credit.account_name }}</span>
+            <p class="sub">{{ days(p) }} · no name or account number</p>
+            <div class="pair">
+              <section class="leg out" aria-label="Debit leg">
+                <h3>Debit</h3>
+                <app-money
+                  class="amount"
+                  [paise]="p.debit.transaction ? -p.debit.transaction.amount_paise : null"
+                  [signed]="true"
+                  tone="expense"
+                />
+                <p class="account">{{ p.debit.account_name }}</p>
+                <p class="when">{{ p.debit.transaction?.txn_date | isoDate }}</p>
+                <p class="narr">{{ p.debit.transaction?.narration }}</p>
+              </section>
+              <span class="arrow" aria-hidden="true">→</span>
+              <section class="leg in" aria-label="Credit leg">
+                <h3>Credit</h3>
+                <app-money
+                  class="amount"
+                  [paise]="p.credit.transaction?.amount_paise ?? null"
+                  [signed]="true"
+                  tone="income"
+                />
+                <p class="account">{{ p.credit.account_name }}</p>
+                <p class="when">{{ p.credit.transaction?.txn_date | isoDate }}</p>
+                <p class="narr">{{ p.credit.transaction?.narration }}</p>
+              </section>
             </div>
-            <p class="sub">
-              {{ p.debit.transaction?.txn_date | isoDate }} to
-              {{ p.credit.transaction?.txn_date | isoDate }} · {{ days(p) }} · no name or account
-              number
-            </p>
-            <p class="narr"><span class="lbl">Leaves</span> {{ p.debit.transaction?.narration }}</p>
-            <p class="narr">
-              <span class="lbl">Arrives</span> {{ p.credit.transaction?.narration }}
-            </p>
             <div class="actions">
               <button
                 type="button"
