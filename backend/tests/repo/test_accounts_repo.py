@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 
 from app.repo import accounts, parties
+from app.repo.db import transaction
 from app.repo.accounts import Account
 from tests.repo.conftest import add_import, count
 
@@ -158,6 +159,20 @@ def test_second_account_with_the_same_name_confirms_to_the_same_alias(db: sqlite
         accounts.suggest_holder_name(db, acc.id, "Test User One")
         accounts.confirm_holder_name(db, acc.id)
     assert len(parties.list_aliases(db, parties.get_self_party(db).id)) == 1
+
+
+def test_confirm_inside_an_open_transaction_follows_it(db: sqlite3.Connection) -> None:
+    a = make(db)
+    accounts.suggest_holder_name(db, a.id, "Test User One")
+    with pytest.raises(RuntimeError):
+        with transaction(db):
+            accounts.confirm_holder_name(db, a.id)
+            raise RuntimeError
+    assert holder(db, a.id) == ("Test User One", "suggested")
+    assert own_alias(db, "Test User One") is None
+    with transaction(db):
+        accounts.confirm_holder_name(db, a.id)
+    assert holder(db, a.id) == ("Test User One", "confirmed")
 
 
 def test_snapshot_round_trip_and_timestamp(db: sqlite3.Connection) -> None:

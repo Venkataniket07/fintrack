@@ -6,6 +6,7 @@ import sqlite3
 import pytest
 
 from app.categorize import Categories, parse_categories
+from app.repo.db import transaction
 from app.repo.transactions import CategoryUpdate, list_transactions, set_categories
 from app.services.categories import recategorize
 from tests.repo.conftest import add_account, add_txn
@@ -69,3 +70,16 @@ def test_set_categories_refuses_manual_source_and_is_all_or_nothing(db: sqlite3.
     with pytest.raises(sqlite3.IntegrityError):  # the schema refuses a rule row without a key
         set_categories(db, [CategoryUpdate(t, "UPI", "food", "rule"), CategoryUpdate(t, "UPI", None, "rule")])
     assert rows(db) == [(None, None, "none")]
+
+
+def test_set_categories_inside_an_open_transaction_follows_it(db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    t = add_txn(db, acc, narration=SWIGGY)
+    with transaction(db):
+        set_categories(db, [CategoryUpdate(t, "UPI", "food", "rule")])
+    assert rows(db) == [("UPI", "food", "rule")]
+    with pytest.raises(RuntimeError):
+        with transaction(db):
+            set_categories(db, [CategoryUpdate(t, "UPI", "shopping", "rule")])
+            raise RuntimeError
+    assert rows(db) == [("UPI", "food", "rule")]

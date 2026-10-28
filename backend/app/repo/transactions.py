@@ -392,8 +392,7 @@ def set_categories(conn: sqlite3.Connection, updates: Sequence[CategoryUpdate]) 
     which is read from the narration and not a choice, is still updated."""
     if any(u.category_source == "manual" for u in updates):
         raise ValueError("set_categories writes rule results only, never a manual category")
-    conn.execute("BEGIN")
-    try:
+    with transaction(conn):
         conn.executemany(
             'UPDATE "transaction" SET channel = ?,'
             " category_key = CASE WHEN category_source = 'manual' THEN category_key ELSE ? END,"
@@ -401,7 +400,3 @@ def set_categories(conn: sqlite3.Connection, updates: Sequence[CategoryUpdate]) 
             " WHERE id = ?",
             [(u.channel, u.category_key, u.category_source, u.txn_id) for u in updates],
         )
-        conn.execute("COMMIT")
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise

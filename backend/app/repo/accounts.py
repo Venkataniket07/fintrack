@@ -4,7 +4,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from app.repo import parties
-from app.repo.db import clean_name, require_paise, utc_now
+from app.repo.db import clean_name, require_paise, transaction, utc_now
 
 _ACCOUNT = ("id, owner_party_id, kind, bank, name, account_no_masked, parent_account_id, holder_name,"
             " holder_name_status")
@@ -106,8 +106,7 @@ def reject_holder_name(conn: sqlite3.Connection, account_id: int) -> Account | N
 
 
 def _decide(conn: sqlite3.Connection, account_id: int, status: str) -> Account | None:
-    conn.execute("BEGIN")
-    try:
+    with transaction(conn):
         account = get_account(conn, account_id)
         if account is not None:
             if account.holder_name is None or account.holder_name_status != "suggested":
@@ -115,10 +114,6 @@ def _decide(conn: sqlite3.Connection, account_id: int, status: str) -> Account |
             conn.execute("UPDATE account SET holder_name_status = ? WHERE id = ?", (status, account_id))
             if status == "confirmed":
                 parties.add_alias(conn, parties.get_self_party(conn).id, "name", account.holder_name, "manual")
-        conn.execute("COMMIT")
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
     return get_account(conn, account_id)
 
 
