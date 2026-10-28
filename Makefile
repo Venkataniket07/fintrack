@@ -1,4 +1,4 @@
-# Same targets as tasks.ps1 (Windows without make: .\tasks.ps1 <target>)
+# Same targets as tasks.ps1 except run and build-ui (Windows without make: .\tasks.ps1 <target>)
 PY = .venv/Scripts/python
 
 # make test-backend A=core  |  make test-impact F=app/sheets.py  |  make test-frontend N=dashboard
