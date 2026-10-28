@@ -7,6 +7,7 @@ bottom and the first match wins. Manual choices never reach this module: service
 them out of a re-run, and the repo refuses to overwrite them.
 """
 
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,8 @@ import yaml
 
 from app.narration import CHANNELS, RAILS, Narration
 from app.rules_file import FileProblem, RulesFileError, read_rules
+
+log = logging.getLogger(__name__)
 
 CATEGORIES_FILE = Path(__file__).resolve().parents[1] / "categories.yaml"
 KINDS = ("income", "expense", "transfer", "investment")
@@ -164,19 +167,33 @@ def load_categories(path: Path | None = None) -> Categories:
 
 
 _active: Categories | None = None
+_problem: FileProblem | None = None
 
 
 def active_categories() -> Categories:
-    """The categories in force: read from the file on first use, replaced only by a good reload."""
-    global _active
+    """The categories in force: read from the file on first use, replaced only by a good reload. A file
+    that cannot be used is set aside: no rules run (new rows stay uncategorised, manual categories are
+    kept) and `categories_problem()` says why, until a good reload."""
+    global _active, _problem
     if _active is None:
-        _active = load_categories()
+        got = read_categories()
+        if isinstance(got, FileProblem):
+            log.warning("%s. Running without its rules until it is fixed and reloaded.", got.text())
+            _problem, _active = got, Categories(())
+        else:
+            _active = got
     return _active
 
 
+def categories_problem() -> FileProblem | None:
+    """Why the file was set aside at startup, or None when its rules are in force."""
+    active_categories()
+    return _problem
+
+
 def set_active(cats: Categories) -> None:
-    global _active
-    _active = cats
+    global _active, _problem
+    _active, _problem = cats, None
 
 
 def _subject(n: Narration) -> str:
