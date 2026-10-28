@@ -15,6 +15,7 @@ class StatusOut(BaseModel):
     logged_in: bool
     idle_seconds_left: int | None = None
     session_seconds_left: int | None = None
+    idle_limit_seconds: int | None = None
 
 
 class PasswordIn(BaseModel):
@@ -30,7 +31,13 @@ class ChangeIn(BaseModel):
 
 def _out(s: Status) -> StatusOut:
     return StatusOut(password_set=s.password_set, logged_in=s.logged_in, idle_seconds_left=s.idle_seconds_left,
-                     session_seconds_left=s.session_seconds_left)
+                     session_seconds_left=s.session_seconds_left, idle_limit_seconds=s.idle_limit_seconds)
+
+
+def _fresh() -> StatusOut:
+    """A session just started has all of both times left."""
+    return StatusOut(password_set=True, logged_in=True, idle_seconds_left=config.SESSION_IDLE_SECONDS,
+                     session_seconds_left=config.SESSION_MAX_SECONDS, idle_limit_seconds=config.SESSION_IDLE_SECONDS)
 
 
 def _http(e: AuthError, wrong_status: int = 401) -> HTTPException:
@@ -62,7 +69,7 @@ def setup(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
         _set_cookie(response, service.setup(conn, body.password))
     except AuthError as e:
         raise _http(e) from None  # from None: no traceback holds the request
-    return StatusOut(password_set=True, logged_in=True)
+    return _fresh()
 
 
 @router.post("/login", response_model=StatusOut, response_model_exclude_none=True)
@@ -71,7 +78,7 @@ def login(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
         _set_cookie(response, service.login(conn, body.password))
     except AuthError as e:
         raise _http(e) from None
-    return StatusOut(password_set=True, logged_in=True)
+    return _fresh()
 
 
 @router.post("/logout", status_code=204)

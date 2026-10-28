@@ -5,6 +5,8 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
+import { SESSION_CHANNEL } from './session-sync';
+import { FakeSessionChannel } from './testing/session-channel';
 
 @Component({ template: '' })
 class Blank {}
@@ -27,6 +29,7 @@ describe('authInterceptor', () => {
         ]),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        { provide: SESSION_CHANNEL, useValue: new FakeSessionChannel() },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -63,6 +66,24 @@ describe('authInterceptor', () => {
     await settle();
     expect(router.url).toBe('/accounts');
     expect(auth.loggedIn()).toBe(true);
+  });
+
+  it('counts a successful data request as activity, and nothing else', async () => {
+    const active = vi.spyOn(auth, 'active');
+    client.get('/api/accounts').subscribe();
+    http.expectOne('/api/accounts').flush([]);
+    expect(active).toHaveBeenCalledTimes(1);
+
+    client.get('/api/auth/status').subscribe();
+    http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: true });
+    client.get('/api/health').subscribe();
+    http.expectOne('/api/health').flush({ status: 'ok' });
+    client.get('/api/accounts').subscribe({ error: () => undefined });
+    http.expectOne('/api/accounts').flush('boom', { status: 500, statusText: 'Server Error' });
+    client.get('/api/accounts').subscribe({ error: () => undefined });
+    http.expectOne('/api/accounts').flush({}, unauthorized);
+    await settle();
+    expect(active).toHaveBeenCalledTimes(1);
   });
 
   it('does not redirect again when already on the login screen', async () => {

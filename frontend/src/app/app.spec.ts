@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './auth.service';
 import { routes } from './app.routes';
+import { SessionClock } from './session-clock';
 import { SESSION_CHANNEL } from './session-sync';
 import { FakeSessionChannel } from './testing/session-channel';
 
@@ -164,6 +165,96 @@ describe('App shell', () => {
       await fixture.whenStable();
       expect(url()).toBe('/');
     });
+  });
+
+  describe('a tab that wakes', () => {
+    const liveStatus = {
+      password_set: true,
+      logged_in: true,
+      idle_seconds_left: 600,
+      session_seconds_left: 40000,
+      idle_limit_seconds: 1800,
+    };
+
+    function setVisibility(state: 'hidden' | 'visible') {
+      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+    afterEach(() => {
+      setVisibility('visible');
+      vi.useRealTimers();
+    });
+
+    it('asks the server how long is left, and takes the answer', () => {
+      render();
+      http.expectOne('/api/health');
+      setVisibility('hidden');
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      setVisibility('visible');
+      http.expectOne('/api/auth/status').flush(liveStatus);
+      expect(TestBed.inject(SessionClock).idleSecondsLeft()).toBe(600);
+    });
+
+    it('goes to the login, remembering the page, when the session ended while it slept', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      await TestBed.inject(Router).navigateByUrl('/recurring');
+      setVisibility('hidden');
+      vi.setSystemTime(Date.now() + 60 * 60_000);
+      setVisibility('visible');
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      await new Promise((resolve) => setTimeout(resolve));
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      await fixture.whenStable();
+      expect(TestBed.inject(AuthService).loggedIn()).toBe(false);
+      expect(TestBed.inject(Router).url).toBe('/login?next=%2Frecurring');
+    });
+
+    it('does not ask after a short look at another tab', () => {
+      render();
+      http.expectOne('/api/health');
+      setVisibility('hidden');
+      vi.setSystemTime(Date.now() + 5_000);
+      setVisibility('visible');
+      http.expectNone('/api/auth/status');
+    });
+
+    it('does not ask while logged out', () => {
+      TestBed.inject(AuthService).expire();
+      render();
+      http.expectOne('/api/health');
+      setVisibility('hidden');
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      setVisibility('visible');
+      http.expectNone('/api/auth/status');
+    });
+  });
+
+  it('starts this tab\'s idle time over when another tab has been active', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const auth = TestBed.inject(AuthService);
+      const clock = TestBed.inject(SessionClock);
+      const status = {
+        password_set: true,
+        logged_in: true,
+        idle_seconds_left: 1800,
+        session_seconds_left: 43200,
+        idle_limit_seconds: 1800,
+      };
+      auth.status.set(status);
+      clock.learn(status);
+      render();
+      http.expectOne('/api/health');
+      vi.setSystemTime(Date.now() + 1500_000);
+      expect(clock.idleSecondsLeft()).toBe(300);
+      channel.receive('active');
+      expect(clock.idleSecondsLeft()).toBeGreaterThan(1700);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('logs out from the sidebar and goes to the login', async () => {

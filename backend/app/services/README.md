@@ -46,7 +46,8 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   or on a job.
 - **Session times.** `auth.status` counts as activity and, for a live session, returns the seconds left before
   the idle limit and before the 12-hour limit. Both are read from the stored session, the values that really
-  end it. A logged-out status has neither field.
+  end it, plus the idle limit itself, which a tab needs to time itself after each request. Login and setup
+  answer with all three at full. A logged-out status has none of them.
 - **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
   overwritten, and a rules run skips rows categorised by hand.
 - **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and

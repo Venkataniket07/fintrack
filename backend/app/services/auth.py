@@ -54,8 +54,9 @@ class LockedOut(AuthError):
 class Status:
     password_set: bool
     logged_in: bool
-    idle_seconds_left: int | None = None  # the two times are set only for a live session
+    idle_seconds_left: int | None = None  # the three times are set only for a live session
     session_seconds_left: int | None = None
+    idle_limit_seconds: int | None = None  # a tab cannot know this from the time left, and needs it after each request
 
 
 def clock() -> datetime:
@@ -148,7 +149,7 @@ def status(conn: Connection, token: str | None) -> Status:
     now = _now()
     idle = config.SESSION_IDLE_SECONDS - int((now - datetime.fromisoformat(s.last_seen_at)).total_seconds())
     total = int((datetime.fromisoformat(s.expires_at) - now).total_seconds())
-    return Status(password_set, True, max(idle, 0), max(total, 0))
+    return Status(password_set, True, max(idle, 0), max(total, 0), config.SESSION_IDLE_SECONDS)
 
 
 def setup(conn: Connection, password: str) -> str:

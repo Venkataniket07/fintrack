@@ -2,6 +2,7 @@ import { HttpErrorResponse, HttpHeaders, provideHttpClient } from '@angular/comm
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthService, authFailure, safeNext } from './auth.service';
+import { SessionClock } from './session-clock';
 import { SESSION_CHANNEL } from './session-sync';
 import { FakeSessionChannel } from './testing/session-channel';
 
@@ -83,6 +84,107 @@ describe('AuthService', () => {
     auth.logout().subscribe({ error: () => undefined });
     http.expectOne('/api/auth/logout').flush('down', { status: 500, statusText: 'Server Error' });
     expect(channel.sent).toEqual([]);
+  });
+});
+
+describe('AuthService session clock', () => {
+  let http: HttpTestingController;
+  let auth: AuthService;
+  let clock: SessionClock;
+  let channel: FakeSessionChannel;
+  const live = {
+    password_set: true,
+    logged_in: true,
+    idle_seconds_left: 1800,
+    session_seconds_left: 43200,
+    idle_limit_seconds: 1800,
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    channel = new FakeSessionChannel();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SESSION_CHANNEL, useValue: channel },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+    clock = TestBed.inject(SessionClock);
+  });
+
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
+
+  it('takes the times from a login, a setup and a status', () => {
+    auth.login('first password').subscribe();
+    http.expectOne('/api/auth/login').flush(live);
+    expect(clock.idleSecondsLeft()).toBe(1800);
+    clock.clear();
+    auth.setup('first password').subscribe();
+    http.expectOne('/api/auth/setup').flush(live);
+    expect(clock.sessionSecondsLeft()).toBe(43200);
+    clock.clear();
+    auth.refresh().subscribe();
+    http.expectOne('/api/auth/status').flush({ ...live, idle_seconds_left: 900 });
+    expect(clock.idleSecondsLeft()).toBe(900);
+  });
+
+  it('forgets the times when the session ends, by logout or by the server', () => {
+    auth.status.set(live);
+    clock.learn(live);
+    auth.expire();
+    expect(clock.idleSecondsLeft()).toBeNull();
+    auth.login('first password').subscribe();
+    http.expectOne('/api/auth/login').flush(live);
+    auth.logout().subscribe();
+    http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+    expect(clock.idleSecondsLeft()).toBeNull();
+  });
+
+  it('starts the idle time over after a request, and tells the other tabs at most twice a minute', () => {
+    auth.status.set(live);
+    clock.learn(live);
+    vi.setSystemTime(Date.now() + 600_000);
+    auth.active();
+    expect(clock.idleSecondsLeft()).toBeGreaterThan(1700);
+    vi.setSystemTime(Date.now() + 10_000);
+    auth.active();
+    vi.setSystemTime(Date.now() + 25_000);
+    auth.active();
+    expect(channel.sent).toEqual(['active', 'active']);
+  });
+
+  it('counts a request only while there is a session', () => {
+    auth.active();
+    expect(channel.sent).toEqual([]);
+    expect(clock.idleSecondsLeft()).toBeNull();
+  });
+
+  it('starts the idle time over when another tab reports a request', () => {
+    auth.status.set(live);
+    clock.learn(live);
+    vi.setSystemTime(Date.now() + 900_000);
+    auth.heardActive();
+    expect(clock.idleSecondsLeft()).toBeGreaterThan(1700);
+    expect(channel.sent).toEqual([]); // passing the news on would bounce it between tabs for ever
+  });
+
+  it('does not let another tab start a clock for a tab that is logged out', () => {
+    auth.heardActive();
+    expect(clock.idleSecondsLeft()).toBeNull();
+  });
+
+  it('never asks the server just because time passes', () => {
+    auth.status.set(live);
+    clock.learn(live);
+    vi.setSystemTime(Date.now() + 43_200_000);
+    expect(clock.idleSecondsLeft()).toBe(0);
+    http.expectNone(() => true);
   });
 });
 

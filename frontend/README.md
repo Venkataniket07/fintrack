@@ -10,7 +10,8 @@ tests. It talks only to the backend's `/api` and makes no other network call (fo
 | `src/app/app.routes.ts` | The routes and the nav list (`NAV`); pages load lazily, all but login and setup behind `authGuard` |
 | `src/app/*.service.ts` | One service per API area (accounts, imports, history, transactions, transfers, recurring, parties, people, report, categories, backup) (HTTP calls, and signals for the state a screen shares) |
 | `src/app/auth.*` | Session state, the guards, and the interceptor that sends the user to the login on a 401 |
-| `src/app/session-sync.ts` | A BroadcastChannel that tells the other tabs of this browser about a login or a logout. The shell listens; a logout ends the tab, a login is checked with the API first |
+| `src/app/session-sync.ts` | A BroadcastChannel that tells the other tabs of this browser about a login, a logout or a request. The shell listens; a logout ends the tab, a login is checked with the API first, a request restarts the idle count |
+| `src/app/session-clock.ts` | When this tab thinks the idle and 12-hour limits are reached, counted from the server's last answer and the requests since. It only counts; no timer ever makes a request, and a tab that was hidden for 30 s or more asks the server when it is shown again |
 | `src/app/models/` | Types that mirror the API responses one-to-one |
 | `src/app/pages/<name>/` | One folder per screen: component, template, styles and spec |
 | `src/app/shared/` | Pieces more than one screen uses: transaction list and detail dialog, link and similar-rows panels, money and date formatting, badge, icon |

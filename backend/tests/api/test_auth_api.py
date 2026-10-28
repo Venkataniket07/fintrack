@@ -18,6 +18,11 @@ from tests.api.conftest import BASE, PASSWORD
 
 OPEN = {"/api/health", "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"}
 OTHER = "another-pass-phrase-2"
+FRESH = {
+    "idle_seconds_left": config.SESSION_IDLE_SECONDS,
+    "session_seconds_left": config.SESSION_MAX_SECONDS,
+    "idle_limit_seconds": config.SESSION_IDLE_SECONDS,
+}
 
 
 class Clock:
@@ -85,7 +90,7 @@ def test_first_run_has_no_password(anon: TestClient) -> None:
 
 def test_setup_sets_the_password_and_logs_in(anon: TestClient) -> None:
     r = anon.post("/api/auth/setup", json={"password": PASSWORD})
-    assert (r.status_code, r.json()) == (200, {"password_set": True, "logged_in": True})
+    assert (r.status_code, r.json()) == (200, {"password_set": True, "logged_in": True, **FRESH})
     cookie = r.headers["set-cookie"].lower()
     assert all(flag in cookie for flag in ("httponly", "samesite=strict", "path=/api"))
     assert "max-age" not in cookie and "expires" not in cookie  # it also ends when the browser closes
@@ -224,6 +229,11 @@ def test_status_says_how_long_the_session_has_left(clock: Clock, client: TestCli
     left = status(client)
     assert (left["idle_seconds_left"], left["session_seconds_left"]) == (config.SESSION_IDLE_SECONDS,
                                                                        config.SESSION_MAX_SECONDS - 61)
+
+
+def test_login_starts_the_clock_and_status_says_the_idle_limit(client: TestClient) -> None:
+    assert login(client).json() == {"password_set": True, "logged_in": True, **FRESH}
+    assert status(client)["idle_limit_seconds"] == config.SESSION_IDLE_SECONDS
 
 
 def test_status_gives_no_times_without_a_live_session(clock: Clock, client: TestClient) -> None:

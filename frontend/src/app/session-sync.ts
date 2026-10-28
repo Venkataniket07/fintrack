@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, InjectionToken, inject } from '@angular/core';
 
-export type SessionEvent = 'login' | 'logout';
+export type SessionEvent = 'login' | 'logout' | 'active';
 
 // The part of BroadcastChannel this app uses, so a test can stand in for the browser.
 export interface SessionChannel {
@@ -22,8 +22,8 @@ export const SESSION_CHANNEL = new InjectionToken<SessionChannel | null>('sessio
   },
 });
 
-// Tells the other tabs of this browser that the shared session was started or ended. The message is only
-// the word: no token or password ever goes on the channel, and a tab asks the API before it believes it.
+// Tells the other tabs of this browser that the shared session was started, ended or used. The message is only
+// the word: no token or password ever goes on the channel, and a tab asks the API before it believes a login.
 @Injectable({ providedIn: 'root' })
 export class SessionSync {
   private readonly channel = inject(SESSION_CHANNEL);
@@ -40,7 +40,7 @@ export class SessionSync {
   listen(handler: (event: SessionEvent) => void) {
     if (!this.channel) return;
     this.channel.onmessage = (e) => {
-      if (e.data === 'login' || e.data === 'logout') handler(e.data);
+      if (e.data === 'login' || e.data === 'logout' || e.data === 'active') handler(e.data);
     };
   }
 }

@@ -17,7 +17,8 @@ describe('SessionSync', () => {
   it('tells the other tabs a login or a logout, and nothing else', () => {
     sync.announce('login');
     sync.announce('logout');
-    expect(channel.sent).toEqual(['login', 'logout']);
+    sync.announce('active');
+    expect(channel.sent).toEqual(['login', 'logout', 'active']);
   });
 
   it('passes on what another tab announces', () => {
@@ -25,7 +26,8 @@ describe('SessionSync', () => {
     sync.listen((e) => heard.push(e));
     channel.receive('logout');
     channel.receive('login');
-    expect(heard).toEqual(['logout', 'login']);
+    channel.receive('active');
+    expect(heard).toEqual(['logout', 'login', 'active']);
   });
 
   it('ignores any other message', () => {

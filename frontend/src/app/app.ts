@@ -1,6 +1,8 @@
+import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   OnInit,
   effect,
   inject,
@@ -13,6 +15,10 @@ import { NAV } from './app.routes';
 import { HealthService } from './health.service';
 import { SessionEvent, SessionSync } from './session-sync';
 import { Icon } from './shared/icon';
+
+// A tab hidden for less than this has not slept; the idle limit is half an hour, so a short look away is not
+// worth a request.
+const WAKE_AFTER_MS = 30_000;
 
 @Component({
   imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
@@ -28,6 +34,8 @@ export class App implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly cats = inject(CategoriesService);
   private readonly router = inject(Router);
+  private readonly doc = inject(DOCUMENT);
+  private hiddenAt: number | null = null;
 
   constructor() {
     // The rules file is checked once a session exists; the answer comes from a route that needs one.
@@ -35,17 +43,46 @@ export class App implements OnInit {
       if (this.auth.loggedIn()) untracked(() => this.cats.loadProblem());
     });
     inject(SessionSync).listen((event) => this.heard(event));
+    const onVisibility = () => this.visibility();
+    this.doc.addEventListener('visibilitychange', onVisibility);
+    inject(DestroyRef).onDestroy(() => this.doc.removeEventListener('visibilitychange', onVisibility));
   }
 
-  // The session is shared by every tab of the browser, so another tab's logout ends this one too. A login is
-  // checked with the API instead of assumed.
+  // Timers in a hidden tab are slowed or stopped, and a sleeping computer stops them, so on waking this tab asks
+  // the server how long is left instead of trusting its own count.
+  private visibility() {
+    if (this.doc.visibilityState === 'hidden') {
+      this.hiddenAt ??= Date.now();
+      return;
+    }
+    const slept = this.hiddenAt !== null && Date.now() - this.hiddenAt >= WAKE_AFTER_MS;
+    this.hiddenAt = null;
+    if (!slept || !this.auth.loggedIn()) return;
+    this.auth.refresh().subscribe({
+      next: (s) => {
+        if (!s.logged_in) this.ended();
+      },
+      error: () => undefined,
+    });
+  }
+
+  private ended() {
+    const here = this.router.url;
+    this.auth.expire();
+    if (!here.startsWith('/login') && !here.startsWith('/setup')) {
+      void this.router.navigate(['/login'], { queryParams: { next: here } });
+    }
+  }
+
+  // The session is shared by every tab of the browser, so another tab's logout ends this one too, and its
+  // requests keep this one's idle time from running out. A login is checked with the API instead of assumed.
   private heard(event: SessionEvent) {
     const here = this.router.url;
     const onLoginPage = here.startsWith('/login') || here.startsWith('/setup');
-    if (event === 'logout') {
-      if (!this.auth.loggedIn()) return;
-      this.auth.expire();
-      if (!onLoginPage) void this.router.navigate(['/login'], { queryParams: { next: here } });
+    if (event === 'active') {
+      this.auth.heardActive();
+    } else if (event === 'logout') {
+      if (this.auth.loggedIn()) this.ended();
     } else if (!this.auth.loggedIn()) {
       this.auth.refresh().subscribe({
         next: (s) => {

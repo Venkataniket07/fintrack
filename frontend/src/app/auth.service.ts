@@ -1,25 +1,34 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
+import { SessionClock } from './session-clock';
 import { SessionSync } from './session-sync';
 
-// Mirrors GET /api/auth/status.
+// Mirrors GET /api/auth/status. The times are there only for a live session.
 export interface AuthStatus {
   password_set: boolean;
   logged_in: boolean;
+  idle_seconds_left?: number;
+  session_seconds_left?: number;
+  idle_limit_seconds?: number;
 }
+
+// Another tab hears of a request at most this often; the server writes activity only once a minute anyway.
+const ANNOUNCE_EVERY_MS = 30_000;
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly sync = inject(SessionSync);
+  private readonly clock = inject(SessionClock);
+  private announcedAt = 0;
 
   // Null until the first answer; the shell shows no navigation until then.
   readonly status = signal<AuthStatus | null>(null);
   readonly loggedIn = computed(() => this.status()?.logged_in === true);
 
   refresh(): Observable<AuthStatus> {
-    return this.http.get<AuthStatus>('/api/auth/status').pipe(tap((s) => this.status.set(s)));
+    return this.http.get<AuthStatus>('/api/auth/status').pipe(tap((s) => this.learn(s)));
   }
 
   setup(password: string): Observable<AuthStatus> {
@@ -37,7 +46,7 @@ export class AuthService {
   logout(): Observable<void> {
     return this.http.post<void>('/api/auth/logout', null).pipe(
       tap(() => {
-        this.status.set({ password_set: true, logged_in: false });
+        this.learn({ password_set: true, logged_in: false });
         this.sync.announce('logout');
       }),
     );
@@ -46,11 +55,32 @@ export class AuthService {
   // The server ended the session (idle or 12 h limit): the next screen is the login.
   expire() {
     this.status.update((s) => (s ? { ...s, logged_in: false } : s));
+    this.clock.clear();
+  }
+
+  // A data request succeeded, which the server counts as activity; the other tabs share the session.
+  active() {
+    if (!this.loggedIn()) return;
+    this.clock.touch();
+    const now = Date.now();
+    if (now - this.announcedAt < ANNOUNCE_EVERY_MS) return;
+    this.announcedAt = now;
+    this.sync.announce('active');
+  }
+
+  // Another tab's request. It is not passed on, or two tabs would hand it back and forth.
+  heardActive() {
+    if (this.loggedIn()) this.clock.touch();
   }
 
   private started(s: AuthStatus) {
-    this.status.set(s);
+    this.learn(s);
     this.sync.announce('login');
+  }
+
+  private learn(s: AuthStatus) {
+    this.status.set(s);
+    this.clock.learn(s);
   }
 }
 
