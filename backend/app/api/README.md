@@ -1,0 +1,40 @@
+# backend/app/api
+
+The HTTP layer: FastAPI routers that read the request, call a function in `services/`, and shape the reply.
+They hold no business rules and write no SQL. Each router is a module with a `router` object; `main.py` includes
+them.
+
+## Structure
+| Module | Purpose |
+|---|---|
+| `deps.py` | `Conn` (one connection per request, closed afterwards) and `require_session` (the session guard) |
+| `auth.py` | Password setup, login, logout, password change; the only router without the guard |
+| `imports.py` | Upload and preview a statement (direct or as a background job), page the held rows, commit |
+| `history.py` | Import history, coverage, the stored original file, undo, deleting the stored original |
+| `accounts.py` | Accounts and the holder-name suggestion |
+| `transactions.py` | Listing, edits, similar rows, rows a manual transfer link could pair |
+| `transfers.py` | Suggested, confirmed and rejected links; the matcher run; manual links |
+| `recurring.py`, `people.py`, `parties.py` | Recurring series; persons; parties and merging |
+| `categories.py`, `reports.py`, `backup.py` | Rules reload and re-run; period totals; CSV, zip and JSON export |
+| `ui.py` | The built Angular app, served from the same port |
+
+## Key flows
+- **Guard.** `main.py` includes every router except `auth` and `ui` with `require_session`, so a route is behind
+  login unless it is `/api/health` or an auth route. A test walks the routes to check this.
+- **Errors.** A service raises its own `*Error`. The router turns it into an `HTTPException`. Where the UI must
+  react, `detail` is `{"code", "message"}` with the status picked from a `_STATUS` table (`imports`, `history`,
+  `transactions`, `transfers`) or from the exception's `status` (`parties`, `recurring`). Other routers
+  (`auth`, `accounts`, `categories`) send the message as a plain string.
+- **Validation errors.** `main.py` replaces FastAPI's 422 body so the request body, which can hold a password, is
+  not echoed back.
+- **Static UI.** `ui.py` has a catch-all route and is included last. An unknown `/api/...` path is a 404, a
+  missing file with an extension is a 404, and any other path returns `index.html` for Angular's router.
+
+## Gotchas
+- **No logic here.** A rule that two routers need belongs in a service.
+- **Session cookie.** It has no `Max-Age`, so the browser drops it on close; the server ends a session on its
+  own limits. A failed password change returns 403, because a 401 would send the UI to the login screen.
+- **Upload size.** `imports.preview_file()` reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly
+  one file is accepted per request.
+- **Importing a service module registers its hooks.** `recurring.py` imports its service for that reason.
+- **Interactive docs** are at `/api/docs`.
