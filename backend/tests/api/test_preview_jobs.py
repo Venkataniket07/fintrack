@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from app import config, parsers
 from app.services import preview, preview_jobs
-from tests.api.conftest import PASSWORD
+from tests.api.conftest import BASE, PASSWORD
 from tests.fixtures.make import PW
 
 PDF = b"%PDF-1.4 stands in for a long statement; the reader is a fake"
@@ -238,6 +238,15 @@ def test_a_job_and_its_preview_carry_the_session_that_started_them(client: TestC
     session = hashlib.sha256(client.cookies[config.SESSION_COOKIE].encode()).hexdigest()
     assert preview_jobs._jobs[job["job_id"]].owner == session
     assert preview.held(job["token"]).owner == session
+
+
+def test_another_browsers_logout_keeps_my_job(client: TestClient, slow: SlowParser) -> None:
+    slow.read_all()
+    job_id = finished(client, upload(client, background="true").json()["job_id"])["job_id"]
+    other = TestClient(client.app, base_url=BASE)
+    assert other.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
+    assert other.post("/api/auth/logout").status_code == 204
+    assert client.get(f"/api/imports/jobs/{job_id}").status_code == 200
 
 
 def test_logging_out_forgets_the_jobs(client: TestClient, slow: SlowParser) -> None:

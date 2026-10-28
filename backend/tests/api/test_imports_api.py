@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from app import config
 from app.repo import accounts, parties
 from app.services import preview
+from tests.api.conftest import BASE, PASSWORD
 from tests.fixtures import statements as s
 from tests.fixtures.make import PW
 
@@ -158,6 +159,29 @@ def test_logout_clears_the_held_previews(client: TestClient, fx: dict[str, bytes
     assert client.post("/api/auth/logout").status_code == 204
     with pytest.raises(preview.PreviewExpired):
         preview.held(token)
+
+
+def second_browser(client: TestClient) -> TestClient:
+    other = TestClient(client.app, base_url=BASE)
+    assert other.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
+    return other
+
+
+def test_another_browsers_logout_keeps_my_preview(client: TestClient, fx: dict[str, bytes]) -> None:
+    token = upload(client, fx).json()["token"]
+    assert second_browser(client).post("/api/auth/logout").status_code == 204
+    assert client.get(f"/api/imports/preview/{token}").status_code == 200
+    assert client.get(f"/api/imports/preview/{token}/rows").status_code == 200
+
+
+def test_a_logout_forgets_only_that_sessions_previews(client: TestClient, fx: dict[str, bytes]) -> None:
+    other = second_browser(client)
+    mine = upload(client, fx).json()["token"]
+    theirs = upload(other, fx).json()["token"]
+    assert other.post("/api/auth/logout").status_code == 204
+    assert preview.held(mine)
+    with pytest.raises(preview.PreviewExpired):
+        preview.held(theirs)
 
 
 def test_a_held_preview_carries_the_session_that_made_it(client: TestClient, fx: dict[str, bytes]) -> None:

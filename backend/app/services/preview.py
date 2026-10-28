@@ -224,9 +224,16 @@ def held(token: str) -> Held:
 
 
 def forget_all() -> None:
-    """On logout. A restart forgets them too, because they live only in memory."""
+    """Every held preview. A restart forgets them too, because they live only in memory."""
     with _lock:
         _held.clear()
+
+
+def forget_session(owner: str) -> None:
+    """On that session's logout: its previews go, other sessions' stay."""
+    with _lock:
+        for token in [t for t, h in _held.items() if h.owner == owner]:
+            del _held[token]
 
 
 def sniff(data: bytes) -> str:

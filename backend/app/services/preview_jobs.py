@@ -68,9 +68,15 @@ def _drop_expired() -> None:
 
 
 def forget_all() -> None:
-    """On logout. A job still reading finishes into nothing: its entry is gone."""
     with _lock:
         _jobs.clear()
+
+
+def forget_session(owner: str) -> None:
+    """On that session's logout. A job still reading finishes into nothing: its entry is gone."""
+    with _lock:
+        for job_id in [j for j, job in _jobs.items() if job.owner == owner]:
+            del _jobs[job_id]
 
 
 def pages_if_long(data: bytes, password: str | None) -> int | None:
