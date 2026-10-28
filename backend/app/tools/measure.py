@@ -14,13 +14,18 @@ from datetime import date
 from pathlib import Path
 
 from ..repo.db import Connection, open_read_only
-from ..repo.measure import Counts, database_counts
+from ..repo.measure import Counts, database_counts, transfer_link_counts
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
 def transfers(conn: Connection) -> Counts:
-    return {}
+    """Share right is confirmed over decided; with nothing decided there is no share to report."""
+    counts = transfer_link_counts(conn)
+    decided = counts["confirmed"] + counts["rejected"]
+    if decided:
+        counts["share_right_pct"] = round(100 * counts["confirmed"] / decided, 1)
+    return counts
 
 
 REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers}
