@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from app.recurring import Row, Series, detect
+from app.recurring import Row, Series, changing_amount_groups, detect, missed_windows
 
 
 def row(i: int, day: str, amount: int = 1_500_000, party: int = 7, direction: str = "debit", account: int = 1) -> Row:
@@ -196,3 +196,62 @@ def test_the_result_does_not_depend_on_the_order_of_the_rows() -> None:
 
 def test_no_rows_no_series() -> None:
     assert detect([]) == []
+
+
+# Bills whose amount changes: a group the detector cannot call a series, for the user to judge.
+def amounts(values: list[int], day: int = 5, start_id: int = 1) -> list[Row]:
+    return [row(start_id + n, f"2026-{n + 1:02d}-{day:02d}", v) for n, v in enumerate(values)]
+
+
+def test_a_bill_that_changes_within_twenty_percent_is_a_group() -> None:
+    rows = amounts([118_000, 130_000, 142_000, 125_000])
+    assert detect(rows) == []
+    [g] = changing_amount_groups(rows)
+    assert (g.account_id, g.party_id, g.direction, g.cadence) == (1, 7, "debit", "monthly")
+    assert g.txn_ids == (1, 2, 3, 4)
+
+
+def test_a_one_off_far_from_the_median_is_left_out_of_the_group() -> None:
+    rows = amounts([118_000, 130_000, 142_000]) + [row(9, "2026-03-20", 500_000)]
+    [g] = changing_amount_groups(rows)
+    assert g.txn_ids == (1, 2, 3)
+
+
+def test_amounts_too_far_apart_are_not_a_group() -> None:
+    assert changing_amount_groups(amounts([100_000, 150_000, 200_000])) == []
+
+
+def test_fewer_than_three_payments_are_not_a_group() -> None:
+    assert changing_amount_groups(amounts([118_000, 130_000])) == []
+
+
+def test_payments_at_irregular_gaps_are_not_a_group() -> None:
+    rows = [row(1, "2026-01-05", 118_000), row(2, "2026-01-20", 130_000), row(3, "2026-01-27", 142_000)]
+    assert changing_amount_groups(rows) == []
+
+
+def test_one_amount_throughout_is_not_a_changing_amount() -> None:
+    assert changing_amount_groups(amounts([130_000, 130_000, 130_000])) == []
+
+
+def test_groups_are_kept_apart_by_account_payee_and_direction() -> None:
+    mixed = amounts([118_000, 130_000]) + [row(3, "2026-03-05", 142_000, account=2)]
+    assert changing_amount_groups(mixed) == []
+
+
+# Where each missed payment could have fallen, to compare with what the statements cover.
+def test_each_missed_fixed_day_payment_has_a_window_of_its_due_day_plus_grace() -> None:
+    got = missed_windows("2026-08-05", "monthly", 5, date(2026, 11, 1))
+    assert got == [(date(2026, 9, 5), date(2026, 9, 10)), (date(2026, 10, 5), date(2026, 10, 10))]
+
+
+def test_a_day_that_varies_could_fall_anywhere_in_its_month() -> None:
+    assert missed_windows("2026-08-12", "monthly", None, date(2026, 10, 10)) == [(date(2026, 9, 1), date(2026, 10, 5))]
+
+
+def test_nothing_missed_gives_no_window() -> None:
+    assert missed_windows("2026-08-05", "monthly", 5, date(2026, 9, 7)) == []
+
+
+def test_a_date_that_is_not_real_gives_no_window() -> None:
+    assert missed_windows("2026-02-31", "monthly", 5, date(2026, 11, 1)) == []

@@ -163,6 +163,53 @@ def timing(last_date: str, cadence: str, due_day: int | None, today: date) -> Ti
         missed += 1
 
 
+def missed_windows(last_date: str, cadence: str, due_day: int | None, today: date) -> list[tuple[date, date]]:
+    """For each payment `timing` counts as missed, the first and last day it could have fallen on, grace
+    included: a fixed day gives its due date onward, a day that varies gives the whole month. Empty when
+    nothing is missed or `last_date` is not a real date."""
+    try:
+        last = date.fromisoformat(last_date)
+    except ValueError:
+        return []
+    out: list[tuple[date, date]] = []
+    while True:
+        due, latest = _expected(last, cadence, due_day, len(out) + 1)
+        end = latest + timedelta(days=GRACE_DAYS)
+        if today <= end:
+            return out
+        out.append((due if latest == due else due.replace(day=1), end))
+
+
+@dataclass(frozen=True)
+class AmountGroup:
+    """Payments to one payee that repeat on a cadence with an amount that changes, and that no series holds."""
+    account_id: int
+    party_id: int
+    direction: str
+    cadence: str
+    txn_ids: tuple[int, ...]  # in date order
+
+
+def changing_amount_groups(rows: list[Row]) -> list[AmountGroup]:
+    """Groups by account, payee and direction whose amounts, within 20% of the median, repeat on a cadence
+    with at least two different amounts. Rows farther from the median are left out. The caller removes rows
+    that are already in a series."""
+    groups: dict[tuple[int, int, str], list[tuple[date, Row]]] = defaultdict(list)
+    for r in rows:
+        if (d := _real(r)) is not None:
+            groups[(r.account_id, r.party_id, r.direction)].append((d, r))
+    found: list[AmountGroup] = []
+    for (account, party, direction), dated in groups.items():
+        median = sorted(r.amount_paise for _, r in dated)[(len(dated) - 1) // 2]
+        near = sorted((p for p in dated if abs(p[1].amount_paise - median) * 5 <= median), key=lambda p: (p[0], p[1].id))
+        if len(near) < MIN_ROWS or len({r.amount_paise for _, r in near}) < 2:
+            continue
+        if (cadence := _cadence([d for d, _ in near])) is not None:
+            found.append(AmountGroup(account, party, direction, cadence, tuple(r.id for _, r in near)))
+    found.sort(key=lambda g: (g.account_id, g.party_id, g.direction))
+    return found
+
+
 def detect(rows: list[Row]) -> list[Series]:
     """The series the rows form, in a fixed order. A row belongs to at most one: its amount picks the group."""
     groups: dict[tuple[int, int, str, int], list[tuple[date, Row]]] = defaultdict(list)

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from ..repo.db import Connection, open_read_only
 from ..repo.measure import Counts, confirmed_pair_counts, database_counts, series_counts, transfer_link_counts
+from ..services import recurring as recurring_service
 from ..services import transfers as transfer_service
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -43,6 +44,10 @@ def recurring(conn: Connection) -> Counts:
     decided = counts["confirmed"] + counts["dismissed"]
     if decided:
         counts["share_wrong_pct"] = round(100 * counts["dismissed"] / decided, 1)
+    check = recurring_service.missed_check(conn)
+    counts["missed_series"] = check.shown
+    counts["false_missed"] = check.unchecked
+    counts["possible_miss_groups"] = len(recurring_service.possible_misses(conn))
     return counts
 
 

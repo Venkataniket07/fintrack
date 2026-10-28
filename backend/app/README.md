@@ -17,7 +17,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `rules_file.py` | The safe loader for hand-edited rules files: the parsed rules, or a `FileProblem` with the line and reason |
 | `dedupe.py` | File hash and the per-account row identity used to skip rows already imported |
 | `transfer_match.py` | Scores debit/credit pairs that may be the user's own transfer; `near_misses` finds pairs that fit every rule but have no evidence |
-| `recurring.py` | Detects repeating payments and their next due date |
+| `recurring.py` | Detects repeating payments and their next due date; finds payees whose bill changes amount; the days a missed payment could have fallen on |
 | `coverage.py` | Which dates an account's statements cover, and the gaps |
 | `storage.py` | Original statement files on disk, one per sha256 |
 | `config.py` | Host, paths, login and import limits (env overrides `FINTRACK_*`) |

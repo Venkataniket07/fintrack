@@ -7,11 +7,12 @@ import logging
 from dataclasses import dataclass
 from datetime import date
 
-from app.recurring import detect, timing
+from app import coverage
+from app.recurring import AmountGroup, Row, changing_amount_groups, detect, missed_windows, timing
 from app.repo import recurring as repo
 from app.repo.db import Connection, transaction
 from app.repo.recurring import Saved, SeriesRow
-from app.services import counterparties, imports
+from app.services import counterparties, history, imports
 
 log = logging.getLogger(__name__)
 
@@ -102,3 +103,33 @@ assert counterparties.after_import in imports.POST_IMPORT_HOOKS
 for _hooks, _hook in ((imports.POST_IMPORT_HOOKS, after_import), (imports.POST_UNDO_HOOKS, after_undo)):
     if _hook not in _hooks:
         _hooks.append(_hook)
+
+
+@dataclass(frozen=True)
+class MissedCheck:
+    shown: int  # series the page shows as missed
+    unchecked: int  # of those, series whose every missed payment fell where no statement covers the dates
+
+
+def missed_check(conn: Connection) -> MissedCheck:
+    """How many "missed" series are really unknown: a payment can only be called missed if a statement covers
+    every day it could have fallen on."""
+    now = today()
+    ranges = {c.account_id: c.ranges for c in history.account_coverage(conn)}
+    shown = unchecked = 0
+    for v in listing(conn):
+        if not v.missed or v.series.last_date is None:
+            continue
+        shown += 1
+        paid = max(v.series.last_date, v.drift_date or "")
+        windows = missed_windows(paid, v.series.cadence, v.series.due_day, now)
+        if all(coverage.uncovered(ranges.get(v.series.account_id, ()), a.isoformat(), b.isoformat()) for a, b in windows):
+            unchecked += 1
+    return MissedCheck(shown, unchecked)
+
+
+def possible_misses(conn: Connection) -> list[AmountGroup]:
+    """Payments to one payee that repeat with an amount that changes and are in no series."""
+    taken = repo.series_txn_ids(conn)
+    rows: list[Row] = [r for r in repo.candidate_rows(conn) if r.id not in taken]
+    return changing_amount_groups(rows)

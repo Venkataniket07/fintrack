@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 
 from app.repo.db import connect, latest_version, open_read_only
+from app.services import recurring as recurring_service
 from app.tools import measure
-from tests.repo.conftest import NOW, add_account, add_link, add_party, add_txn, self_id
+from tests.repo.conftest import NOW, add_account, add_import, add_link, add_party, add_txn, insert, self_id
 
 SECRET = "TEST SECRET NARRATION"
 
@@ -246,7 +247,8 @@ def series(tmp_path: Path) -> Path:
 def test_recurring_counts_the_series_by_decision_and_the_share_wrong(series: Path) -> None:
     conn = open_read_only(str(series))
     try:
-        assert measure.recurring(conn) == {"suggested": 2, "confirmed": 3, "dismissed": 1, "share_wrong_pct": 25.0}
+        got = measure.recurring(conn)
+        assert got.items() >= {"suggested": 2, "confirmed": 3, "dismissed": 1, "share_wrong_pct": 25.0}.items()
     finally:
         conn.close()
 
@@ -254,7 +256,9 @@ def test_recurring_counts_the_series_by_decision_and_the_share_wrong(series: Pat
 def test_the_share_wrong_is_left_out_until_something_is_decided(copy: Path) -> None:
     conn = open_read_only(str(copy))
     try:
-        assert measure.recurring(conn) == {"suggested": 0, "confirmed": 0, "dismissed": 0}
+        got = measure.recurring(conn)
+        assert got.items() >= {"suggested": 0, "confirmed": 0, "dismissed": 0}.items()
+        assert "share_wrong_pct" not in got
     finally:
         conn.close()
 
@@ -266,3 +270,72 @@ def test_the_recurring_counts_are_printed_and_saved(series: Path, tmp_path: Path
     assert "share_wrong_pct: 25.0" in capsys.readouterr().out
     saved = json.loads((out / f"measure-{date.today().isoformat()}.json").read_text(encoding="utf-8"))
     assert saved["recurring"]["dismissed"] == 1
+
+
+def add_paid_series(conn: sqlite3.Connection, account: int, party: int, months: list[str]) -> None:
+    """A confirmed monthly series due on the 5th, with a payment on each of `months` (YYYY-MM)."""
+    sid = insert(conn, "INSERT INTO recurring_series (account_id, party_id, direction, cadence, due_day,"
+                 " expected_amount_paise, status, created_at, decided_at) VALUES (?, ?, 'debit', 'monthly', 5, 100000,"
+                 " 'confirmed', ?, ?)", (account, party, NOW, NOW))
+    for month in months:
+        row = add_txn(conn, account, "debit", 100_000, f"{month}-05", narration=f"BILL {party} {month}")
+        conn.execute('UPDATE "transaction" SET party_id = ? WHERE id = ?', (party, row))
+        conn.execute("INSERT INTO recurring_series_txn (transaction_id, series_id, account_id, direction)"
+                     " VALUES (?, ?, ?, 'debit')", (row, sid, account))
+
+
+def cover(conn: sqlite3.Connection, account: int, first: str, last: str) -> None:
+    imp = add_import(conn, account)
+    conn.execute('UPDATE "import" SET period_from = ?, period_to = ? WHERE id = ?', (first, last, imp))
+
+
+@pytest.fixture
+def missed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """On 20 Sep, three monthly bills due on the 5th. The first account has no statement after August, so its
+    missing September payment is unknown; the second has one through September, so its miss is real; the third
+    is paid. One more payee has a bill that changes each month and is in no series."""
+    monkeypatch.setattr(recurring_service, "today", lambda: date(2026, 9, 20))
+    path = tmp_path / "missed.db"
+    conn = connect(str(path))
+    a, b = add_account(conn), add_account(conn, name="Test Current Two")
+    p1, p2, p3, p4, p5 = (add_party(conn, f"Test Payee {n}") for n in range(1, 6))
+    cover(conn, a, "2026-06-01", "2026-08-31")
+    cover(conn, b, "2026-06-01", "2026-09-30")
+    add_paid_series(conn, a, p1, ["2026-06", "2026-07", "2026-08"])
+    add_paid_series(conn, b, p2, ["2026-06", "2026-07", "2026-08"])
+    add_paid_series(conn, b, p3, ["2026-06", "2026-07", "2026-08", "2026-09"])
+    for month, amount in [("01", 118_000), ("02", 130_000), ("03", 142_000)]:
+        row = add_txn(conn, b, "debit", amount, f"2026-{month}-05", narration=f"ELECTRIC {month}")
+        conn.execute('UPDATE "transaction" SET party_id = ? WHERE id = ?', (p4, row))
+    row = add_txn(conn, b, "debit", 500_000, "2026-02-12", narration="ONE OFF")
+    conn.execute('UPDATE "transaction" SET party_id = ? WHERE id = ?', (p5, row))
+    conn.close()
+    return path
+
+
+def test_a_missed_payment_where_no_statement_covers_the_date_is_a_false_miss(missed: Path) -> None:
+    conn = open_read_only(str(missed))
+    try:
+        got = measure.recurring(conn)
+    finally:
+        conn.close()
+    assert got["missed_series"] == 2 and got["false_missed"] == 1
+
+
+def test_bills_that_change_amount_and_are_in_no_series_are_possible_misses(missed: Path) -> None:
+    conn = open_read_only(str(missed))
+    try:
+        assert measure.recurring(conn)["possible_miss_groups"] == 1
+    finally:
+        conn.close()
+
+
+def test_a_series_with_a_real_miss_and_an_unknown_one_is_not_a_false_miss(missed: Path,
+                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(recurring_service, "today", lambda: date(2026, 10, 20))
+    conn = open_read_only(str(missed))
+    try:
+        got = measure.recurring(conn)
+    finally:
+        conn.close()
+    assert got["missed_series"] == 3 and got["false_missed"] == 2  # the paid bill's October payment has no statement either; the second account still has a real miss

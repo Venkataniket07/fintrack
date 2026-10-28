@@ -15,7 +15,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `counterparties.py` | Finds or makes the party each row's money went to, by alias |
 | `parties.py`, `people.py` | Renaming and merging parties; the persons a row can be given |
 | `transfers.py` | Runs the transfer matcher; the user's confirm, reject, unlink, restore and manual links; `near_misses` lists pairs that meet every rule but have no evidence |
-| `recurring.py` | Runs the detector; the user's confirm and dismiss; due dates, missed payments, drift |
+| `recurring.py` | Runs the detector; the user's confirm and dismiss; due dates, missed payments, drift; which "missed" series no statement can confirm; bills that change amount and are in no series |
 | `transactions.py` | Listing, category/note/person edits, rows that look like one |
 | `categories.py` | Re-runs the rules over stored rows; reloads `categories.yaml` |
 | `accounts.py`, `reports.py`, `backup.py`, `auth.py` | Accounts; the period summary; CSV, zip and JSON export and load; the password and sessions |

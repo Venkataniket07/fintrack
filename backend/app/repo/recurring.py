@@ -55,6 +55,11 @@ def candidate_rows(conn: sqlite3.Connection) -> list[Row]:
     return [Row(*r) for r in rows]
 
 
+def series_txn_ids(conn: sqlite3.Connection) -> set[int]:
+    """Rows in any series, suggested, confirmed or dismissed."""
+    return {r[0] for r in conn.execute("SELECT transaction_id FROM recurring_series_txn")}
+
+
 def decided_keys(conn: sqlite3.Connection) -> set[SeriesKey]:
     """Keys of the series the user confirmed or dismissed: a detector leaves them alone."""
     return {(a, p, d, c, e) for a, p, d, c, e in conn.execute(
