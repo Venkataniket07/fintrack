@@ -4,7 +4,7 @@ A personal finance app for Indian bank statements. It runs on your own computer:
 
 You import statements (spreadsheet first, PDF as a second choice). FinTrack checks each one against its own running balance before anything is saved, then shows your transactions, who you paid, what is a transfer between your own accounts, what repeats every month, and where the money went.
 
-Build plan and findings: [plan.md](plan.md). Parser rules per bank: [docs/format-notes.md](docs/format-notes.md).
+Parser rules for each bank are one profile in [backend/banks](backend/banks/).
 
 ## Set up (once)
 Needs Python 3.12+ and Node 20.19+ (24 works). Use PowerShell in this folder:
