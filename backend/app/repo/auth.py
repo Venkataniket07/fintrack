@@ -5,6 +5,8 @@ format (app.services.auth writes them), so they compare as text."""
 import sqlite3
 from dataclasses import dataclass
 
+from app.repo.db import transaction
+
 _CREDENTIAL = "scrypt_hash, salt, scrypt_n, scrypt_r, scrypt_p, failed_count, locked_until"
 _SESSION = "id, token_hash, created_at, last_seen_at, expires_at"
 
@@ -56,8 +58,7 @@ def create_credential(conn: sqlite3.Connection, h: NewHash, now: str) -> bool:
 def replace_credential(conn: sqlite3.Connection, h: NewHash, now: str, keep_token_hash: str | None) -> bool:
     """New password, failed attempts cleared, and every session but `keep_token_hash` ended (all of
     them when it is None), as one change. False when no password is set."""
-    conn.execute("BEGIN")
-    try:
+    with transaction(conn):
         cur = conn.execute(
             "UPDATE app_auth SET scrypt_hash = ?, salt = ?, scrypt_n = ?, scrypt_r = ?, scrypt_p = ?,"
             " failed_count = 0, locked_until = NULL, changed_at = ? WHERE id = 1",
@@ -67,10 +68,6 @@ def replace_credential(conn: sqlite3.Connection, h: NewHash, now: str, keep_toke
             conn.execute("DELETE FROM session")
         else:
             conn.execute("DELETE FROM session WHERE token_hash <> ?", (keep_token_hash,))
-        conn.execute("COMMIT")
-    except BaseException:
-        conn.execute("ROLLBACK")
-        raise
     return cur.rowcount == 1
 
 
