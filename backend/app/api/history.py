@@ -7,7 +7,7 @@ from app.api.deps import Conn
 from app.services import history as service
 from app.services import undo
 from app.services.history import AccountCoverage, FileDeleted, HistoryError, HistoryItem
-from app.services.undo import UndoResult
+from app.services.undo import UndoPreview, UndoResult
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
 
@@ -46,6 +46,16 @@ def download_file(import_id: int, conn: Conn) -> FileResponse:
         raise _http(e) from None
     return FileResponse(path, media_type=_MIME[record.file_type], filename=record.file_name,
                         content_disposition_type="attachment", headers={"X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/{import_id}/undo-preview", response_model=UndoPreview)
+def undo_preview(import_id: int, conn: Conn) -> UndoPreview:
+    """What undoing this import would drop of your own choices: rows with a category, note or person you set,
+    and transfer pairs you rejected. Changes nothing."""
+    try:
+        return undo.undo_preview(conn, import_id)
+    except HistoryError as e:
+        raise _http(e) from None
 
 
 @router.post("/{import_id}/undo", response_model=UndoResult)

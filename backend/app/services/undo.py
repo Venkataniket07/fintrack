@@ -37,6 +37,27 @@ class UndoResult:
     other_links_removed: int  # suggested and rejected links on removed rows
 
 
+@dataclass(frozen=True)
+class UndoPreview:
+    import_id: int
+    manual_category_rows: int
+    note_rows: int
+    manual_person_rows: int
+    rows_edited: int  # rows with a manual category, a note or a manual person
+    rejected_pairs: int
+
+
+def undo_preview(conn: Connection, import_id: int) -> UndoPreview:
+    """What an undo would drop of the user's own choices. Changes nothing."""
+    record = repo.get_import(conn, import_id)
+    if record is None:
+        raise ImportNotFound("That import does not exist.")
+    if record.status == "undone":
+        raise AlreadyUndone("That import was already undone.")
+    e = repo.own_hand_edits(conn, import_id)
+    return UndoPreview(import_id, e.manual_category_rows, e.note_rows, e.manual_person_rows, e.rows_edited, e.rejected_pairs)
+
+
 def undo(conn: Connection, import_id: int, unlink_transfers: bool = False) -> UndoResult:
     """Undo one import. Refused when a row it would remove is in a confirmed transfer, unless the caller
     passes `unlink_transfers`, which removes those links with the rows. A row a confirmed link keeps through

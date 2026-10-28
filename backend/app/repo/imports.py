@@ -81,6 +81,27 @@ def own_confirmed_links(conn: sqlite3.Connection, import_id: int) -> int:
                         {"i": import_id}).fetchone()[0]
 
 
+@dataclass(frozen=True)
+class HandEdits:
+    manual_category_rows: int
+    note_rows: int
+    manual_person_rows: int
+    rows_edited: int  # rows with at least one of the three
+    rejected_pairs: int  # transfer pairs the user said are not transfers
+
+
+def own_hand_edits(conn: sqlite3.Connection, import_id: int) -> HandEdits:
+    """The user's own choices on the rows only this import carries: an undo removes them with the rows."""
+    p = {"i": import_id}
+    cat, note, person, any_ = conn.execute(
+        f"{_OWN} SELECT coalesce(sum(category_source = 'manual'), 0), coalesce(sum(note IS NOT NULL), 0),"
+        " coalesce(sum(party_source = 'manual'), 0),"
+        " coalesce(sum(category_source = 'manual' OR note IS NOT NULL OR party_source = 'manual'), 0)"
+        ' FROM "transaction" WHERE id IN (SELECT id FROM own)', p).fetchone()
+    rejected = conn.execute(f"{_OWN} SELECT count(*) FROM transfer_link WHERE status = 'rejected' AND {_ON_OWN}", p).fetchone()[0]
+    return HandEdits(cat, note, person, any_, rejected)
+
+
 def undo_import(conn: sqlite3.Connection, import_id: int) -> UndoCounts:
     """Remove what the import added and mark it undone. Run inside a transaction. The rows only this import
     carries go, with every transfer link on them (the caller decides whether a confirmed one may); shared

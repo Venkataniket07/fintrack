@@ -264,3 +264,68 @@ def test_post_undo_needs_the_unlink_flag_for_a_confirmed_link(client: TestClient
 
 def test_the_undo_route_needs_a_session(anon: TestClient) -> None:
     assert anon.post("/api/imports/1/undo").status_code == 401
+
+
+# What an undo would drop of the user's own choices.
+def edit_rows(db: sqlite3.Connection, import_id: int) -> list[int]:
+    return [r[0] for r in db.execute(
+        'SELECT t.id FROM "transaction" t JOIN import_transaction it ON it.transaction_id = t.id'
+        " WHERE it.import_id = ? ORDER BY t.id", (import_id,))]
+
+
+def hand_edit(db: sqlite3.Connection, ids: list[int]) -> None:
+    """Rows 0 and 1 get a manual category, row 1 and 2 a note, row 3 a manual person."""
+    db.execute("UPDATE \"transaction\" SET category_key = 'food', category_source = 'manual' WHERE id IN (?, ?)", ids[0:2])
+    db.execute('UPDATE "transaction" SET note = ? WHERE id IN (?, ?)', ("test note", ids[1], ids[2]))
+    db.execute('UPDATE "transaction" SET party_source = ? WHERE id = ?', ("manual", ids[3]))
+
+
+def test_the_undo_preview_counts_the_hand_edits_it_would_drop(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    acc = make_account(db)
+    r = load(db, fx, "hdfc_statement.xlsx", acc)
+    ids = edit_rows(db, r.import_id)
+    hand_edit(db, ids)
+    link_for(db, acc, "rejected")
+    p = undo.undo_preview(db, r.import_id)
+    assert (p.manual_category_rows, p.note_rows, p.manual_person_rows, p.rows_edited, p.rejected_pairs) == (2, 2, 1, 4, 1)
+
+
+def test_the_undo_preview_is_zero_without_hand_edits(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    acc = make_account(db)
+    r = load(db, fx, "hdfc_statement.xlsx", acc)
+    link_for(db, acc, "suggested")  # a suggestion is not the user's choice
+    p = undo.undo_preview(db, r.import_id)
+    assert (p.manual_category_rows, p.note_rows, p.manual_person_rows, p.rows_edited, p.rejected_pairs) == (0, 0, 0, 0, 0)
+
+
+def test_edits_on_rows_another_import_keeps_are_not_counted(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    acc = make_account(db)
+    sheet = load(db, fx, "hdfc_statement.xlsx", acc)
+    pdf = load(db, fx, "hdfc.pdf", acc)
+    hand_edit(db, edit_rows(db, sheet.import_id))
+    assert undo.undo_preview(db, pdf.import_id).rows_edited == 0  # the PDF removes no row
+    assert undo.undo_preview(db, sheet.import_id).rows_edited == 0  # the PDF still carries them
+
+
+def test_the_undo_preview_refuses_an_unknown_or_undone_import(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    with pytest.raises(HistoryError) as e:
+        undo.undo_preview(db, 99)
+    assert code(e) == "import_not_found"
+    r = load(db, fx, "hdfc_statement.xlsx", make_account(db))
+    undo.undo(db, r.import_id)
+    with pytest.raises(UndoError) as e2:
+        undo.undo_preview(db, r.import_id)
+    assert code(e2) == "already_undone"
+
+
+def test_the_undo_preview_route_returns_the_counts_and_changes_nothing(
+        client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    r = load(db, fx, "hdfc_statement.xlsx", make_account(db))
+    hand_edit(db, edit_rows(db, r.import_id))
+    before = list(db.iterdump())
+    res = client.get(f"/api/imports/{r.import_id}/undo-preview")
+    assert res.status_code == 200
+    assert res.json() == {"import_id": r.import_id, "manual_category_rows": 2, "note_rows": 2, "manual_person_rows": 1,
+                          "rows_edited": 4, "rejected_pairs": 0}
+    assert list(db.iterdump()) == before
+    assert client.get("/api/imports/99/undo-preview").status_code == 404
