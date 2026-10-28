@@ -23,7 +23,7 @@ take a connection and return dataclasses or plain values. They hold no business 
   above its `user_version`. A file with tables but no version, or a newer version than the app knows, is
   refused and left untouched. Foreign keys are on and the journal is WAL. Before a pending migration runs on
   an existing database, `connect()` copies it to `backups/<name>.before-v<N>.<date>_<time>.db` beside the file
-  (SQLite's backup API); if the copy fails the migration does not run.
+  (SQLite's backup API), keeping the newest 3 per database; if the copy fails the migration does not run.
 - **Transactions.** The connection is in autocommit. `transaction(conn)` is all-or-nothing and becomes a
   savepoint when one is already open, so a service can make several repo calls one unit. Never write `BEGIN`
   by hand.

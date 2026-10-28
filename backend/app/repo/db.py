@@ -16,6 +16,7 @@ SCHEMA_VERSION = 1  # the PRAGMA user_version that schema.sql sets; migrations t
 _MIGRATION_NAME = re.compile(r"(\d{3})_[a-z0-9_]+\.sql")
 _SQLITE = "sqlite:///"
 BACKUPS_DIRNAME = "backups"  # beside the database file
+KEEP_BACKUPS = 3
 
 Connection = sqlite3.Connection  # for type hints above the repo layer, which never imports sqlite3
 
@@ -120,6 +121,18 @@ def _back_up_before_migrating(conn: sqlite3.Connection, file: Path, version: int
         if not isinstance(exc, FileExistsError):
             dest.unlink(missing_ok=True)  # a half-written copy would look like a good one
         raise RuntimeError(f"could not back up the database before migrating ({exc}); nothing was changed") from exc
+    _prune_backups(dest.parent, file.stem)
+
+
+def _prune_backups(folder: Path, stem: str) -> None:
+    """Keep the newest KEEP_BACKUPS copies of this database; copies of other databases are left alone."""
+    pattern = re.compile(re.escape(stem) + r"\.before-v(\d+)\.(\d{4}-\d\d-\d\d_\d{6})\.db")
+    found = [(m.group(2), int(m.group(1)), f) for f in folder.iterdir() if (m := pattern.fullmatch(f.name))]
+    for _, _, old in sorted(found)[:-KEEP_BACKUPS]:
+        try:
+            old.unlink()
+        except OSError:
+            pass  # an old copy that cannot be removed is not worth stopping the migration for
 
 
 def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlite3.Connection:

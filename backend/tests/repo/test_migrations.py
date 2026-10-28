@@ -242,3 +242,26 @@ def test_a_failed_copy_stops_the_migration_and_keeps_the_version(tmp_path: Path,
     assert version(raw) == 2
     assert raw.execute("SELECT count(*) FROM step").fetchone()[0] == 0
     raw.close()
+
+
+def test_only_the_last_three_copies_are_kept(tmp_path: Path, folder: Path) -> None:
+    path = str(tmp_path / "k.db")
+    connect(path, migrations_dir=folder).close()
+    for n in range(2, 6):
+        write(folder, f"{n:03d}_step.sql", f"CREATE TABLE step{n} (n INTEGER);")
+        connect(path, migrations_dir=folder).close()
+    assert [c.name.split(".")[1] for c in sorted(copies(tmp_path), key=lambda c: c.name)] == [
+        "before-v3", "before-v4", "before-v5"]  # the copy made before 002 is gone
+
+
+def test_copies_of_another_database_are_not_pruned(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_a.sql", "CREATE TABLE a (n INTEGER);")
+    other = tmp_path / "backups" / "other.before-v2.2026-01-01_000000.db"
+    other.parent.mkdir()
+    other.write_bytes(b"x")
+    path = str(tmp_path / "m.db")
+    connect(path, migrations_dir=folder).close()
+    for n in range(3, 7):
+        write(folder, f"{n:03d}_step.sql", f"CREATE TABLE step{n} (n INTEGER);")
+        connect(path, migrations_dir=folder).close()
+    assert other.exists()

@@ -51,6 +51,8 @@ Open **Backup** in the menu. Nothing there changes your data.
 
 To restore from a zip: stop the app, unzip it, put `fintrack.db` in the project folder as `fintrack_v2.db` and the `uploads` folder back, and start the app again. Do not overwrite a database you want to keep without copying it first.
 
+Before the app changes the structure of your database, it saves a copy in the `backups` folder beside it (`fintrack_v2.before-v3.<date>_<time>.db`; the last 3 are kept). If an update goes wrong, stop the app, copy the newest of those files over `fintrack_v2.db`, and start the app from the version that matches it. If the copy cannot be made, the app does not change the database and says why.
+
 To load a JSON export into a new, empty database (run from `backend/`):
 ```
 ..\.venv\Scripts\python -m app.tools.load_export fintrack-export-YYYY-MM-DD.json [--db PATH]
