@@ -170,16 +170,22 @@ def _score(reasons: Iterable[Reason]) -> int:
     return max(0, min(100, sum(r.points for r in reasons)))
 
 
-def candidate(d: Leg, c: Leg, ident: Identity) -> Match | None:
-    """The pair as a suggestion, or None when it breaks a rule: a debit and a credit, in different accounts,
-    the same amount, within 3 days, not cash or card rows, and with evidence the money is the user's own."""
+def _fits(d: Leg, c: Leg) -> bool:
+    """Every rule but evidence: a debit and a credit, in different accounts, the same amount, within 3 days,
+    not cash or card rows."""
     if d.direction != "debit" or c.direction != "credit" or d.account_id == c.account_id:
-        return None
+        return False
     if d.amount_paise != c.amount_paise or (d.channel in NOT_ACCOUNT_TO_ACCOUNT) or (c.channel in NOT_ACCOUNT_TO_ACCOUNT):
+        return False
+    return _days(d.txn_date, c.txn_date) <= MAX_DAYS
+
+
+def candidate(d: Leg, c: Leg, ident: Identity) -> Match | None:
+    """The pair as a suggestion, or None when it breaks a rule: it must fit (see `_fits`) and have evidence
+    that the money is the user's own."""
+    if not _fits(d, c):
         return None
     gap = _days(d.txn_date, c.txn_date)
-    if gap > MAX_DAYS:
-        return None
     reasons = reasons_for(d, c, ident)
     if not any(r.code in ("own_name", "own_vpa", "own_account") for r in reasons):
         return None
@@ -253,4 +259,19 @@ def find_pairs(debits: Iterable[Leg], credits: Iterable[Leg], ident: Identity,
             used_d.add(m.debit_id)
             used_c.add(m.credit_id)
             out.append(m)
+    return out
+
+
+def near_misses(debits: Iterable[Leg], credits: Iterable[Leg], ident: Identity,
+                rejected: set[tuple[int, int]]) -> list[tuple[Leg, Leg]]:
+    """Pairs that meet every rule except evidence: what the matcher cannot offer and the user may still
+    call a transfer. A pair the user rejected is not one. Every pair is listed, so a row with several
+    partners is in several; ordered by debit id, then credit id."""
+    c_index = _Index(credits)
+    out: list[tuple[Leg, Leg]] = []
+    for d in _Index(debits).legs:
+        for c in c_index.window(d):
+            if (d.id, c.id) not in rejected and _fits(d, c) and candidate(d, c, ident) is None:
+                out.append((d, c))
+    out.sort(key=lambda pair: (pair[0].id, pair[1].id))
     return out

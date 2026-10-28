@@ -18,3 +18,12 @@ def transfer_link_counts(conn: sqlite3.Connection) -> Counts:
     manual = conn.execute("SELECT count(*) FROM transfer_link WHERE source = 'manual' AND status = 'confirmed'")
     return {"suggested": by_status.get("suggested", 0), "confirmed": by_status.get("confirmed", 0),
             "rejected": by_status.get("rejected", 0), "manual_links": manual.fetchone()[0]}
+
+
+def confirmed_pair_counts(conn: sqlite3.Connection) -> Counts:
+    """Two-sided confirmed links, and how many have the same non-blank reference number on both rows."""
+    row = conn.execute(
+        "SELECT count(*), coalesce(sum(nullif(trim(d.ref_no), '') = nullif(trim(c.ref_no), '')), 0)"
+        ' FROM transfer_link l JOIN "transaction" d ON d.id = l.debit_txn_id JOIN "transaction" c ON c.id = l.credit_txn_id'
+        " WHERE l.status = 'confirmed'").fetchone()
+    return {"confirmed_pairs": row[0], "confirmed_shared_ref": row[1]}

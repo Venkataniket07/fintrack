@@ -7,7 +7,8 @@ import pytest
 from app import transfer_match as tm
 from app.narration import Narration
 from app.transfer_match import (
-    Identity, Leg, candidate, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, reasons_for, sweep_reason,
+    Identity, Leg, candidate, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, near_misses, reasons_for,
+    sweep_reason,
 )
 
 ME = Identity(names=frozenset({"test owner name"}), vpas=frozenset({"testowner@testbank"}))
@@ -336,3 +337,34 @@ def test_a_row_that_names_the_user_is_compared_with_every_row_in_its_window(monk
     credits = [leg(i, 2, "credit", "2026-03-11", 100_000, plain) for i in range(20)]
     (m,) = find_pairs(debits, credits, ME, set())
     assert m.debit_id == 1000 and m.credit_id == 0
+
+def test_a_pair_with_no_evidence_is_a_near_miss() -> None:
+    d, c = debit(), credit()
+    assert near_misses([d], [c], ME, set()) == [(d, c)]
+
+
+def test_a_pair_with_evidence_is_not_a_near_miss() -> None:
+    assert near_misses([debit(narration=OWN_NAME_NARR)], [credit()], ME, set()) == []
+
+
+@pytest.mark.parametrize("d, c", [
+    (debit(amount=250_100), credit()),
+    (debit(date="2026-03-14"), credit()),
+    (debit(channel="ATM"), credit()),
+    (debit(), credit(channel="CDM")),
+])
+def test_a_pair_that_breaks_another_rule_is_not_a_near_miss(d: Leg, c: Leg) -> None:
+    assert near_misses([d], [c], ME, set()) == []
+
+
+def test_two_rows_in_one_account_are_not_a_near_miss() -> None:
+    assert near_misses([debit()], [leg(2, 1, "credit")], ME, set()) == []
+
+
+def test_a_pair_you_rejected_is_not_a_near_miss() -> None:
+    assert near_misses([debit()], [credit()], ME, {(1, 2)}) == []
+
+
+def test_a_row_with_several_partners_gives_one_pair_each_in_id_order() -> None:
+    d, c1, c2 = debit(), credit(2), credit(3, date="2026-03-12")
+    assert near_misses([d], [c2, c1], ME, set()) == [(d, c1), (d, c2)]

@@ -15,7 +15,8 @@ from app.repo.transactions import Transaction
 from app.repo.transfers import Link, LinkConflict, NewLink
 from app.services import imports
 from app.transfer_match import (
-    Identity, Leg, Reason, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, reasons_for, sweep_reason,
+    Identity, Leg, Reason, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, near_misses as _near_misses,
+    reasons_for, sweep_reason,
 )
 
 log = logging.getLogger(__name__)
@@ -145,6 +146,18 @@ def run_matcher(conn: Connection) -> MatchResult:
     if new:
         repo.insert_links(conn, new)
     return MatchResult(pairs, sweep_count, len(new) - pairs - sweep_count)
+
+
+def near_misses(conn: Connection) -> list[tuple[Transaction, Transaction]]:
+    """Debit and credit rows in no live link that meet every matching rule but have no evidence of being the
+    user's own money, by debit id then credit id. A pair already rejected is left out."""
+    free = repo.free_rows(conn)
+    rows = {f.txn.id: f.txn for f in free}
+    legs = [_leg(f.txn, f.account_no) for f in free]
+    swept = {leg.id for leg in legs if is_sweep(leg)}
+    debits = [leg for leg in legs if leg.direction == "debit" and leg.id not in swept]
+    credits = [leg for leg in legs if leg.direction == "credit"]
+    return [(rows[d.id], rows[c.id]) for d, c in _near_misses(debits, credits, identity(conn), repo.rejected_pairs(conn))]
 
 
 def _cash_links(conn: Connection, legs: list[Leg]) -> list[NewLink]:

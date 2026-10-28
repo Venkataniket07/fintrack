@@ -14,9 +14,14 @@ from datetime import date
 from pathlib import Path
 
 from ..repo.db import Connection, open_read_only
-from ..repo.measure import Counts, database_counts, transfer_link_counts
+from ..repo.measure import Counts, confirmed_pair_counts, database_counts, transfer_link_counts
+from ..services import transfers as transfer_service
 
 ROOT = Path(__file__).resolve().parents[3]
+
+
+def _same_ref(a: str | None, b: str | None) -> bool:
+    return bool(a and a.strip()) and (a or "").strip() == (b or "").strip()
 
 
 def transfers(conn: Connection) -> Counts:
@@ -25,6 +30,10 @@ def transfers(conn: Connection) -> Counts:
     decided = counts["confirmed"] + counts["rejected"]
     if decided:
         counts["share_right_pct"] = round(100 * counts["confirmed"] / decided, 1)
+    counts.update(confirmed_pair_counts(conn))
+    pairs = transfer_service.near_misses(conn)
+    counts["near_miss_pairs"] = len(pairs)
+    counts["near_miss_shared_ref"] = sum(1 for d, c in pairs if _same_ref(d.ref_no, c.ref_no))
     return counts
 
 

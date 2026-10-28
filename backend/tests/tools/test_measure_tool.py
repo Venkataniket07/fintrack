@@ -9,7 +9,7 @@ import pytest
 
 from app.repo.db import connect, latest_version, open_read_only
 from app.tools import measure
-from tests.repo.conftest import add_account, add_link, add_txn
+from tests.repo.conftest import add_account, add_link, add_txn, self_id
 
 SECRET = "TEST SECRET NARRATION"
 
@@ -122,8 +122,9 @@ def linked(tmp_path: Path) -> Path:
 def test_transfers_counts_what_the_matcher_suggested_and_you_decided(linked: Path) -> None:
     conn = open_read_only(str(linked))
     try:
-        assert measure.transfers(conn) == {"suggested": 1, "confirmed": 3, "rejected": 1,
-                                           "share_right_pct": 75.0, "manual_links": 2}
+        got = measure.transfers(conn)
+        assert got.items() >= {"suggested": 1, "confirmed": 3, "rejected": 1, "share_right_pct": 75.0,
+                               "manual_links": 2}.items()
     finally:
         conn.close()
 
@@ -131,7 +132,9 @@ def test_transfers_counts_what_the_matcher_suggested_and_you_decided(linked: Pat
 def test_the_share_right_is_left_out_until_something_is_decided(copy: Path) -> None:
     conn = open_read_only(str(copy))
     try:
-        assert measure.transfers(conn) == {"suggested": 0, "confirmed": 0, "rejected": 0, "manual_links": 0}
+        got = measure.transfers(conn)
+        assert got.items() >= {"suggested": 0, "confirmed": 0, "rejected": 0, "manual_links": 0}.items()
+        assert "share_right_pct" not in got
     finally:
         conn.close()
 
@@ -144,3 +147,77 @@ def test_the_transfer_counts_are_printed_and_saved(linked: Path, tmp_path: Path,
     assert "confirmed: 3" in shown and "share_right_pct: 75.0" in shown and "manual_links: 2" in shown
     saved = json.loads((out / f"measure-{date.today().isoformat()}.json").read_text(encoding="utf-8"))
     assert saved["transfers"]["rejected"] == 1
+
+
+STRANGER = "IMPS-400000000002-SOMEONE ELSE-TESTBANK-XXXXXXXX0003-TRANSFER"
+OWN_NAME = "IMPS-400000000001-TEST OWNER NAME-TESTBANK-XXXXXXXX0002-TRANSFER"
+
+
+def add_row(conn: sqlite3.Connection, account: int, direction: str, amount: int, date: str, narration: str,
+            ref: str | None) -> int:
+    row = add_txn(conn, account, direction, amount, date, narration=narration)
+    conn.execute('UPDATE "transaction" SET ref_no = ? WHERE id = ?', (ref, row))
+    return row
+
+
+def add_rows(conn: sqlite3.Connection, a: int, b: int, amount: int, narration: str = STRANGER, ref: str | None = None,
+             days_apart: int = 0) -> tuple[int, int]:
+    """A debit in `a` and a credit of the same amount in `b`, `days_apart` later, both with `ref`."""
+    out = add_row(conn, a, "debit", amount, "2026-03-10", narration, ref)
+    into = add_row(conn, b, "credit", amount, f"2026-03-{10 + days_apart}", narration, ref)
+    return out, into
+
+
+@pytest.fixture
+def near(tmp_path: Path) -> Path:
+    """Two near misses (one with a shared reference), one pair that has evidence, a confirmed pair with a
+    shared reference, a confirmed pair without one, and a rejected pair."""
+    path = tmp_path / "near.db"
+    conn = connect(str(path))
+    a, b = add_account(conn), add_account(conn, name="Test Current Two")
+    conn.execute("INSERT INTO party_alias (party_id, kind, value, source) VALUES (?, 'name', 'test owner name', 'manual')",
+                 (self_id(conn),))
+    add_rows(conn, a, b, 1_000, ref="REF001")
+    add_rows(conn, a, b, 2_000, days_apart=2)
+    add_rows(conn, a, b, 3_000, narration=OWN_NAME)
+    out, into = add_rows(conn, a, b, 4_000, ref="REF004")
+    add_link(conn, a, b, 4_000, out, into, "confirmed")
+    out, into = add_rows(conn, a, b, 5_000)
+    add_link(conn, a, b, 5_000, out, into, "confirmed")
+    out, into = add_rows(conn, a, b, 6_000)
+    add_link(conn, a, b, 6_000, out, into, "rejected")
+    conn.close()
+    return path
+
+
+def test_near_misses_are_counted_and_a_pair_with_evidence_is_not(near: Path) -> None:
+    conn = open_read_only(str(near))
+    try:
+        got = measure.transfers(conn)
+    finally:
+        conn.close()
+    assert got["near_miss_pairs"] == 2 and got["near_miss_shared_ref"] == 1
+
+
+def test_confirmed_pairs_that_share_a_reference_number_are_counted(near: Path) -> None:
+    conn = open_read_only(str(near))
+    try:
+        got = measure.transfers(conn)
+    finally:
+        conn.close()
+    assert got["confirmed_pairs"] == 2 and got["confirmed_shared_ref"] == 1
+
+
+def test_a_blank_reference_is_not_shared(tmp_path: Path) -> None:
+    path = tmp_path / "blank.db"
+    conn = connect(str(path))
+    a, b = add_account(conn), add_account(conn, name="Test Current Two")
+    add_rows(conn, a, b, 1_000, ref="")
+    add_rows(conn, a, b, 2_000, ref=None)
+    conn.close()
+    conn = open_read_only(str(path))
+    try:
+        got = measure.transfers(conn)
+    finally:
+        conn.close()
+    assert got["near_miss_pairs"] == 2 and got["near_miss_shared_ref"] == 0
