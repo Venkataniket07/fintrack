@@ -54,6 +54,8 @@ class LockedOut(AuthError):
 class Status:
     password_set: bool
     logged_in: bool
+    idle_seconds_left: int | None = None  # the two times are set only for a live session
+    session_seconds_left: int | None = None
 
 
 def clock() -> datetime:
@@ -137,7 +139,16 @@ def _start_session(conn: Connection) -> str:
 
 
 def status(conn: Connection, token: str | None) -> Status:
-    return Status(auth.get_credential(conn) is not None, session_valid(conn, token))
+    """Asking counts as activity. The times left are read from what is stored, the same values that end the
+    session, so a warning built on them is never early or late."""
+    password_set = auth.get_credential(conn) is not None
+    s = auth.get_session(conn, _token_hash(token)) if session_valid(conn, token) and token else None
+    if s is None:
+        return Status(password_set, False)
+    now = _now()
+    idle = config.SESSION_IDLE_SECONDS - int((now - datetime.fromisoformat(s.last_seen_at)).total_seconds())
+    total = int((datetime.fromisoformat(s.expires_at) - now).total_seconds())
+    return Status(password_set, True, max(idle, 0), max(total, 0))
 
 
 def setup(conn: Connection, password: str) -> str:

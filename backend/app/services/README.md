@@ -44,6 +44,9 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   (its token hash): only that session can read or commit it, another session's token is refused like an unknown
   one, and a logout forgets only its own. A password change forgets those of every session it ends (all but the one that changed it). The PDF password is used for the parse and never kept, on the preview
   or on a job.
+- **Session times.** `auth.status` counts as activity and, for a live session, returns the seconds left before
+  the idle limit and before the 12-hour limit. Both are read from the stored session, the values that really
+  end it. A logged-out status has neither field.
 - **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
   overwritten, and a rules run skips rows categorised by hand.
 - **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and

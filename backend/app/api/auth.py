@@ -13,6 +13,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 class StatusOut(BaseModel):
     password_set: bool
     logged_in: bool
+    idle_seconds_left: int | None = None
+    session_seconds_left: int | None = None
 
 
 class PasswordIn(BaseModel):
@@ -27,7 +29,8 @@ class ChangeIn(BaseModel):
 
 
 def _out(s: Status) -> StatusOut:
-    return StatusOut(password_set=s.password_set, logged_in=s.logged_in)
+    return StatusOut(password_set=s.password_set, logged_in=s.logged_in, idle_seconds_left=s.idle_seconds_left,
+                     session_seconds_left=s.session_seconds_left)
 
 
 def _http(e: AuthError, wrong_status: int = 401) -> HTTPException:
@@ -47,12 +50,12 @@ def _set_cookie(response: Response, token: str) -> None:
     response.set_cookie(config.SESSION_COOKIE, token, httponly=True, samesite="strict", path="/api")
 
 
-@router.get("/status", response_model=StatusOut)
+@router.get("/status", response_model=StatusOut, response_model_exclude_none=True)
 def get_status(request: Request, conn: Conn) -> StatusOut:
     return _out(service.status(conn, request.cookies.get(config.SESSION_COOKIE)))
 
 
-@router.post("/setup", response_model=StatusOut)
+@router.post("/setup", response_model=StatusOut, response_model_exclude_none=True)
 def setup(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
     """First run only: set the app password and log in."""
     try:
@@ -62,7 +65,7 @@ def setup(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
     return StatusOut(password_set=True, logged_in=True)
 
 
-@router.post("/login", response_model=StatusOut)
+@router.post("/login", response_model=StatusOut, response_model_exclude_none=True)
 def login(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
     try:
         _set_cookie(response, service.login(conn, body.password))

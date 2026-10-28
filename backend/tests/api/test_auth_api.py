@@ -5,6 +5,7 @@ import logging
 import re
 import sqlite3
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -48,7 +49,7 @@ def login(c: TestClient, password: str = PASSWORD) -> Response:
     return c.post("/api/auth/login", json={"password": password})
 
 
-def status(c: TestClient) -> dict[str, bool]:
+def status(c: TestClient) -> dict[str, Any]:
     r = c.get("/api/auth/status")
     assert r.status_code == 200
     return r.json()
@@ -209,6 +210,25 @@ def test_a_session_ends_after_the_absolute_limit(clock: Clock, client: TestClien
         assert client.get("/api/accounts").status_code == 200
     clock.advance(20 * 60)
     assert client.get("/api/accounts").status_code == 401
+
+
+def test_status_says_how_long_the_session_has_left(clock: Clock, client: TestClient) -> None:
+    left = status(client)
+    assert (left["idle_seconds_left"], left["session_seconds_left"]) == (config.SESSION_IDLE_SECONDS,
+                                                                       config.SESSION_MAX_SECONDS)
+    clock.advance(30)  # inside the minute, so the session is not touched and both values fall
+    left = status(client)
+    assert (left["idle_seconds_left"], left["session_seconds_left"]) == (config.SESSION_IDLE_SECONDS - 30,
+                                                                       config.SESSION_MAX_SECONDS - 30)
+    clock.advance(31)  # now the request is written as activity: idle starts over, the 12 hours do not
+    left = status(client)
+    assert (left["idle_seconds_left"], left["session_seconds_left"]) == (config.SESSION_IDLE_SECONDS,
+                                                                       config.SESSION_MAX_SECONDS - 61)
+
+
+def test_status_gives_no_times_without_a_live_session(clock: Clock, client: TestClient) -> None:
+    clock.advance(config.SESSION_IDLE_SECONDS + 1)
+    assert status(client) == {"password_set": True, "logged_in": False}
 
 
 def test_last_seen_is_written_at_most_once_a_minute(clock: Clock, client: TestClient,
