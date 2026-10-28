@@ -25,6 +25,9 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 ## Import flow
 1. `parsers.parse_file()`: a PDF goes to `pdf_layout` (the ruled-table reader only if that finds no rows).
    A spreadsheet goes to `sheets.read_statement()`. If no profile matches, the generic reader takes over.
+   When it does but the header text still hits a profile's `detect` patterns, the frame carries
+   `attrs["layout_changed"]` (that bank's name) and the preview warns that the bank's columns have changed.
+   The generic reader names banks exactly as the profiles do (`parsers.BANKS`), so either path finds the same account.
 2. `chain` puts the rows oldest first: newest-first files are reversed, and the rows within a day are
    reordered until the balances chain. `checks` flags any row that still breaks.
 3. `parsers.paise_rows()` gives the exact rows that the services preview, dedupe (`dedupe_key`) and commit.
