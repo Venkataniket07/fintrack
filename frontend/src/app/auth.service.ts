@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
+import { SessionSync } from './session-sync';
 
 // Mirrors GET /api/auth/status.
 export interface AuthStatus {
@@ -11,6 +12,7 @@ export interface AuthStatus {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+  private readonly sync = inject(SessionSync);
 
   // Null until the first answer; the shell shows no navigation until then.
   readonly status = signal<AuthStatus | null>(null);
@@ -23,24 +25,32 @@ export class AuthService {
   setup(password: string): Observable<AuthStatus> {
     return this.http
       .post<AuthStatus>('/api/auth/setup', { password })
-      .pipe(tap((s) => this.status.set(s)));
+      .pipe(tap((s) => this.started(s)));
   }
 
   login(password: string): Observable<AuthStatus> {
     return this.http
       .post<AuthStatus>('/api/auth/login', { password })
-      .pipe(tap((s) => this.status.set(s)));
+      .pipe(tap((s) => this.started(s)));
   }
 
   logout(): Observable<void> {
-    return this.http
-      .post<void>('/api/auth/logout', null)
-      .pipe(tap(() => this.status.set({ password_set: true, logged_in: false })));
+    return this.http.post<void>('/api/auth/logout', null).pipe(
+      tap(() => {
+        this.status.set({ password_set: true, logged_in: false });
+        this.sync.announce('logout');
+      }),
+    );
   }
 
   // The server ended the session (idle or 12 h limit): the next screen is the login.
   expire() {
     this.status.update((s) => (s ? { ...s, logged_in: false } : s));
+  }
+
+  private started(s: AuthStatus) {
+    this.status.set(s);
+    this.sync.announce('login');
   }
 }
 

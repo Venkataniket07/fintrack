@@ -5,14 +5,23 @@ import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './auth.service';
 import { routes } from './app.routes';
+import { SESSION_CHANNEL } from './session-sync';
+import { FakeSessionChannel } from './testing/session-channel';
 
 describe('App shell', () => {
   let http: HttpTestingController;
+  let channel: FakeSessionChannel;
 
   beforeEach(async () => {
+    channel = new FakeSessionChannel();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SESSION_CHANNEL, useValue: channel },
+      ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(AuthService).status.set({ password_set: true, logged_in: true });
@@ -102,6 +111,59 @@ describe('App shell', () => {
     expect(root.querySelector('nav')).toBeNull();
     expect(root.querySelector('main#main')).not.toBeNull();
     http.expectOne('/api/health');
+  });
+
+  describe('another tab', () => {
+    const url = () => TestBed.inject(Router).url;
+
+    it('logging out there logs this tab out and shows the login, remembering the page', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      await TestBed.inject(Router).navigateByUrl('/transfers');
+      channel.receive('logout');
+      await new Promise((resolve) => setTimeout(resolve));
+      // The login route's guard asks the API where things stand; nothing is asked before that.
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      await fixture.whenStable();
+      expect(TestBed.inject(AuthService).loggedIn()).toBe(false);
+      expect(url()).toBe('/login?next=%2Ftransfers');
+    });
+
+    it('logging in there takes this tab, waiting on the login page, to the page it wanted', async () => {
+      TestBed.inject(AuthService).expire();
+      const fixture = render();
+      http.expectOne('/api/health');
+      const nav = TestBed.inject(Router).navigateByUrl('/login?next=%2Fbackup');
+      await new Promise((resolve) => setTimeout(resolve));
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      await nav;
+      channel.receive('login');
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: true });
+      await fixture.whenStable();
+      expect(TestBed.inject(AuthService).loggedIn()).toBe(true);
+      expect(url()).toBe('/backup');
+    });
+
+    it('does not take their word for a login: the API says whether this tab has a session', async () => {
+      TestBed.inject(AuthService).expire();
+      const fixture = render();
+      http.expectOne('/api/health');
+      channel.receive('login');
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      await fixture.whenStable();
+      expect(TestBed.inject(AuthService).loggedIn()).toBe(false);
+    });
+
+    it('leaves a tab alone when the news is no news to it', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      channel.receive('login'); // already logged in here
+      http.expectNone('/api/auth/status');
+      TestBed.inject(AuthService).expire();
+      channel.receive('logout'); // already logged out here
+      await fixture.whenStable();
+      expect(url()).toBe('/');
+    });
   });
 
   it('logs out from the sidebar and goes to the login', async () => {

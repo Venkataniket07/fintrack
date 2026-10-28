@@ -2,13 +2,23 @@ import { HttpErrorResponse, HttpHeaders, provideHttpClient } from '@angular/comm
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AuthService, authFailure, safeNext } from './auth.service';
+import { SESSION_CHANNEL } from './session-sync';
+import { FakeSessionChannel } from './testing/session-channel';
 
 describe('AuthService', () => {
   let http: HttpTestingController;
   let auth: AuthService;
+  let channel: FakeSessionChannel;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    channel = new FakeSessionChannel();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: SESSION_CHANNEL, useValue: channel },
+      ],
+    });
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
   });
@@ -53,6 +63,26 @@ describe('AuthService', () => {
     auth.logout().subscribe();
     http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
     expect(auth.status()).toEqual({ password_set: true, logged_in: false });
+  });
+
+  it('tells the other tabs after a login, a setup and a logout', () => {
+    auth.login('first password').subscribe();
+    http.expectOne('/api/auth/login').flush({ password_set: true, logged_in: true });
+    auth.setup('first password').subscribe();
+    http.expectOne('/api/auth/setup').flush({ password_set: true, logged_in: true });
+    auth.logout().subscribe();
+    http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
+    expect(channel.sent).toEqual(['login', 'login', 'logout']);
+  });
+
+  it('tells no one when a login fails or a logout could not be made', () => {
+    auth.login('nope').subscribe({ error: () => undefined });
+    http
+      .expectOne('/api/auth/login')
+      .flush({ detail: 'Wrong password.' }, { status: 401, statusText: 'Unauthorized' });
+    auth.logout().subscribe({ error: () => undefined });
+    http.expectOne('/api/auth/logout').flush('down', { status: 500, statusText: 'Server Error' });
+    expect(channel.sent).toEqual([]);
   });
 });
 
