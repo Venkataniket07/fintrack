@@ -28,7 +28,6 @@ export interface Account {
   account_no_masked: string | null;
   parent_account_id: number | null;
   snapshot: Snapshot | null;
-  // The name a statement printed, offered as the user's own name until they decide.
   holder_name: string | null;
   holder_name_status: HolderNameStatus | null;
 }
