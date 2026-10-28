@@ -192,7 +192,8 @@ def test_the_password_reaches_the_reader_and_is_kept_nowhere_else(client: TestCl
     started = upload(client, background="true", password=PW)
     assert started.status_code == 202 and PW not in started.text
     done = finished(client, started.json()["job_id"])
-    assert PW not in str(done) and PW not in repr(preview_jobs.get(started.json()["job_id"]))
+    assert PW not in str(done) and PW not in repr(
+        preview_jobs.get(started.json()["job_id"], hashlib.sha256(client.cookies[config.SESSION_COOKIE].encode()).hexdigest()))
     assert slow.passwords == [PW]
 
 
@@ -237,7 +238,7 @@ def test_a_job_and_its_preview_carry_the_session_that_started_them(client: TestC
     job = finished(client, upload(client, background="true").json()["job_id"])
     session = hashlib.sha256(client.cookies[config.SESSION_COOKIE].encode()).hexdigest()
     assert preview_jobs._jobs[job["job_id"]].owner == session
-    assert preview.held(job["token"]).owner == session
+    assert preview.held(job["token"], session).owner == session
 
 
 def test_another_browsers_logout_keeps_my_job(client: TestClient, slow: SlowParser) -> None:
@@ -247,6 +248,15 @@ def test_another_browsers_logout_keeps_my_job(client: TestClient, slow: SlowPars
     assert other.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
     assert other.post("/api/auth/logout").status_code == 204
     assert client.get(f"/api/imports/jobs/{job_id}").status_code == 200
+
+
+def test_another_session_cannot_read_my_job(client: TestClient, slow: SlowParser) -> None:
+    slow.read_all()
+    job_id = finished(client, upload(client, background="true").json()["job_id"])["job_id"]
+    other = TestClient(client.app, base_url=BASE)
+    assert other.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
+    r = other.get(f"/api/imports/jobs/{job_id}")
+    assert r.status_code == 404 and code_of(r) == "job_not_found"  # as for a job that never existed
 
 
 def test_logging_out_forgets_the_jobs(client: TestClient, slow: SlowParser) -> None:

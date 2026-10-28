@@ -136,8 +136,8 @@ def _deposit(conn: Connection, account: Account, bank: str, header: Header, impo
     return deposit.id, created
 
 
-def commit(conn: Connection, req: CommitRequest) -> CommitResult:
-    h = preview.held(req.token)
+def commit(conn: Connection, req: CommitRequest, owner: str | None = None) -> CommitResult:
+    h = preview.held(req.token, owner)
     bank, source, confidence = preview.resolve_bank(h, req.bank)
     if bank is None:
         raise _error("bank_required", "Choose the bank this statement is from.")

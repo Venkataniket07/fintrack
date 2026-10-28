@@ -214,11 +214,13 @@ def _keep(entry: Held) -> None:
         _held[entry.token] = entry
 
 
-def held(token: str) -> Held:
+def held(token: str, owner: str | None = None) -> Held:
+    """The preview under `token`, if `owner` made it. Another session's token is refused exactly like
+    an unknown one."""
     with _lock:
         _drop_expired()
         found = _held.get(token)
-    if found is None:
+    if found is None or found.owner != owner:
         raise PreviewExpired("This preview has expired. Choose the file again.")
     return found
 
@@ -489,9 +491,9 @@ def hold_file(name: str, data: bytes, password: str | None, progress: Callable[[
     return held_.token
 
 
-def get_preview(conn: Connection, token: str, bank: str | None) -> Preview:
+def get_preview(conn: Connection, token: str, bank: str | None, owner: str | None = None) -> Preview:
     """The held preview again, recomputed against the accounts as they are now and an optional bank override."""
-    return _view(conn, held(token), bank)
+    return _view(conn, held(token, owner), bank)
 
 
 @dataclass(frozen=True)
@@ -512,10 +514,10 @@ class RowsPage:
     rows: tuple[PreviewRow, ...]  # oldest first, from `offset`
 
 
-def preview_rows(token: str, offset: int, limit: int, flagged_only: bool) -> RowsPage:
+def preview_rows(token: str, offset: int, limit: int, flagged_only: bool, owner: str | None = None) -> RowsPage:
     """A page of the parsed rows, oldest first, optionally only those with a flag. Reads only the held
     result, so it costs no parse."""
-    entry = held(token)
+    entry = held(token, owner)
     rows = [PreviewRow(entry.file_rows[i], t.txn_date, t.direction, t.amount_paise,
                        t.balance_paise, t.narration, t.ref_no, entry.flags[i])
             for i, t in enumerate(entry.txns) if entry.flags[i] or not flagged_only]

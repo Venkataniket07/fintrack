@@ -38,8 +38,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   `code` that the router maps to an HTTP status. The message is shown to the user, so write it for them and
   keep library text and file content out of it.
 - **Held previews live in memory.** They expire after `PREVIEW_TTL_SECONDS`, are capped by count and total
-  bytes (`app.config`), and are gone after a restart or a logout. The PDF password is used for the parse and
-  never kept, on the preview or on a job.
+  bytes (`app.config`), and are gone after a restart. Each preview and job belongs to the session that made it
+  (its token hash): only that session can read or commit it, another session's token is refused like an unknown
+  one, and a logout forgets only its own. The PDF password is used for the parse and never kept, on the preview
+  or on a job.
 - **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
   overwritten, and a rules run skips rows categorised by hand.
 - **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and

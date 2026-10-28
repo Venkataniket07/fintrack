@@ -137,10 +137,11 @@ def start(name: str, data: bytes, password: str | None, pages: int, owner: str |
     return view
 
 
-def get(job_id: str) -> JobView:
+def get(job_id: str, owner: str | None = None) -> JobView:
+    """A job's progress, if `owner` started it; another session's job is refused like an unknown one."""
     with _lock:
         _drop_expired()
         job = _jobs.get(job_id)
-        if job is None:
+        if job is None or job.owner != owner:
             raise UnknownJob("That job is unknown or has expired. Choose the file again.")
         return _view(job)

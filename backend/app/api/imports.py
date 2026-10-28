@@ -61,11 +61,11 @@ def preview_file(
 
 
 @router.get("/jobs/{job_id}", response_model=jobs.JobView)
-def get_job(job_id: str) -> jobs.JobView:
+def get_job(job_id: str, session: Session) -> jobs.JobView:
     """How far a background read has got. When `status` is `done`, `token` is the held preview: read it at
     `/api/imports/preview/{token}`. When `failed`, `error` has the same `{code, message}` a direct preview gives."""
     try:
-        return jobs.get(job_id)
+        return jobs.get(job_id, session)
     except PreviewError as e:
         raise _http(e.code, str(e)) from None
 
@@ -73,22 +73,23 @@ def get_job(job_id: str) -> jobs.JobView:
 @router.get("/preview/{token}/rows", response_model=RowsPage)
 def get_preview_rows(
     token: str,
+    session: Session,
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     flagged: bool = False,
 ) -> RowsPage:
     """A page of the parsed rows, oldest first; `flagged=true` keeps only rows with a check flag."""
     try:
-        return service.preview_rows(token, offset, limit, flagged)
+        return service.preview_rows(token, offset, limit, flagged, session)
     except PreviewError as e:
         raise _http(e.code, str(e)) from None
 
 
 @router.get("/preview/{token}", response_model=Preview)
-def get_preview(token: str, conn: Conn, bank: str | None = None) -> Preview:
+def get_preview(token: str, conn: Conn, session: Session, bank: str | None = None) -> Preview:
     """The held preview again, matched against the accounts as they are now, optionally for another bank."""
     try:
-        return service.get_preview(conn, token, bank)
+        return service.get_preview(conn, token, bank, session)
     except PreviewError as e:
         raise _http(e.code, str(e)) from None
 
@@ -109,7 +110,7 @@ class CommitBody(BaseModel):
 
 
 @router.post("/commit", response_model=CommitResult)
-def commit_preview(body: CommitBody, conn: Conn) -> CommitResult:
+def commit_preview(body: CommitBody, conn: Conn, session: Session) -> CommitResult:
     """Import a held preview into an account. Refuses a failed balance check unless `accept_breaks`, and
     an account whose number is not the statement's. `expected_rows_new` is the count the user saw: the
     result says `counts_changed` when the real count differs."""
@@ -117,6 +118,6 @@ def commit_preview(body: CommitBody, conn: Conn) -> CommitResult:
     try:
         return commit_service.commit(conn, CommitRequest(
             body.token, body.account_id, new, body.bank, body.accept_breaks, body.expected_rows_new,
-            body.skip_deposit))
+            body.skip_deposit), session)
     except PreviewError as e:
         raise _http(e.code, str(e)) from None

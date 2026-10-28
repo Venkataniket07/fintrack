@@ -161,6 +161,10 @@ def test_logout_clears_the_held_previews(client: TestClient, fx: dict[str, bytes
         preview.held(token)
 
 
+def session_of(client: TestClient) -> str:
+    return hashlib.sha256(client.cookies[config.SESSION_COOKIE].encode()).hexdigest()
+
+
 def second_browser(client: TestClient) -> TestClient:
     other = TestClient(client.app, base_url=BASE)
     assert other.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
@@ -178,15 +182,25 @@ def test_a_logout_forgets_only_that_sessions_previews(client: TestClient, fx: di
     other = second_browser(client)
     mine = upload(client, fx).json()["token"]
     theirs = upload(other, fx).json()["token"]
+    theirs_owner = session_of(other)
     assert other.post("/api/auth/logout").status_code == 204
-    assert preview.held(mine)
+    assert preview.held(mine, session_of(client))
     with pytest.raises(preview.PreviewExpired):
-        preview.held(theirs)
+        preview.held(theirs, theirs_owner)
+
+
+def test_another_session_cannot_read_or_commit_my_preview(client: TestClient, fx: dict[str, bytes]) -> None:
+    token = upload(client, fx).json()["token"]
+    other = second_browser(client)
+    for r in (other.get(f"/api/imports/preview/{token}"), other.get(f"/api/imports/preview/{token}/rows"),
+              other.post("/api/imports/commit", json={"token": token, "new_account": {"kind": "savings", "name": "X"}})):
+        assert r.status_code == 410 and error(r)["code"] == "preview_expired"  # as for a token that never existed
+    assert client.get(f"/api/imports/preview/{token}").status_code == 200
 
 
 def test_a_held_preview_carries_the_session_that_made_it(client: TestClient, fx: dict[str, bytes]) -> None:
     token = upload(client, fx).json()["token"]
-    assert preview.held(token).owner == hashlib.sha256(client.cookies[config.SESSION_COOKIE].encode()).hexdigest()
+    assert preview.held(token, session_of(client)).owner == session_of(client)
 
 
 def test_the_preview_routes_need_a_session(anon: TestClient, fx: dict[str, bytes]) -> None:
