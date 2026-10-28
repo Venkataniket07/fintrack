@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './auth.service';
 import { routes } from './app.routes';
+import { ReloginService } from './relogin';
 import { SessionClock } from './session-clock';
 import { SESSION_CHANNEL } from './session-sync';
 import { FakeSessionChannel } from './testing/session-channel';
@@ -153,6 +154,21 @@ describe('App shell', () => {
       http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
       await fixture.whenStable();
       expect(TestBed.inject(AuthService).loggedIn()).toBe(false);
+    });
+
+    it('closes the login box over the page when the other tab logs out, and the reads fail', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      const answers: boolean[] = [];
+      TestBed.inject(ReloginService).ask().subscribe((ok) => answers.push(ok));
+      TestBed.tick();
+      expect(document.querySelector('app-relogin-dialog')).not.toBeNull();
+      channel.receive('logout');
+      await new Promise((resolve) => setTimeout(resolve));
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      await fixture.whenStable();
+      expect(answers).toEqual([false]);
+      expect(document.querySelector('app-relogin-dialog')).toBeNull();
     });
 
     it('leaves a tab alone when the news is no news to it', async () => {

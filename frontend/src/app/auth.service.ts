@@ -58,6 +58,12 @@ export class AuthService {
     this.clock.clear();
   }
 
+  // The server refused a request for want of a session, but the page stays up while the person logs in again, so
+  // the shell keeps its layout. Only the time count stops: there is nothing left to warn about.
+  lapsed() {
+    this.clock.clear();
+  }
+
   // A data request succeeded, which the server counts as activity; the other tabs share the session.
   active() {
     if (!this.loggedIn()) return;

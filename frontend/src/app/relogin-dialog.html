@@ -1,0 +1,23 @@
+<div class="box">
+  <h2 id="relogin-title">Your session ended</h2>
+  <p>Log in to carry on. This page and anything you typed stay as they are.</p>
+
+  <form (submit)="submit($event)">
+    <div class="field">
+      <label for="relogin-password">Password</label>
+      <input
+        #pw
+        id="relogin-password"
+        type="password"
+        autocomplete="current-password"
+        [attr.aria-describedby]="error() ? 'relogin-error' : null"
+        [attr.aria-invalid]="error() ? 'true' : null"
+      />
+    </div>
+    <p id="relogin-error" class="error" role="alert">{{ error() }}</p>
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="busy() || waiting()">Log in</button>
+      <button type="button" (click)="toLoginPage()">Go to the login page</button>
+    </div>
+  </form>
+</div>

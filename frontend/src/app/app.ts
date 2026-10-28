@@ -13,6 +13,7 @@ import { AuthService, safeNext } from './auth.service';
 import { CategoriesService } from './categories.service';
 import { NAV } from './app.routes';
 import { HealthService } from './health.service';
+import { ReloginService } from './relogin';
 import { SessionEvent, SessionSync } from './session-sync';
 import { SessionWarning } from './session-warning';
 import { Icon } from './shared/icon';
@@ -35,6 +36,7 @@ export class App implements OnInit {
   protected readonly auth = inject(AuthService);
   protected readonly cats = inject(CategoriesService);
   private readonly router = inject(Router);
+  private readonly relogin = inject(ReloginService);
   private readonly doc = inject(DOCUMENT);
   private hiddenAt: number | null = null;
 
@@ -69,6 +71,7 @@ export class App implements OnInit {
 
   protected ended() {
     const here = this.router.url;
+    this.relogin.dismiss(); // its reads fail as they would have; the login page is where this tab goes
     this.auth.expire();
     if (!here.startsWith('/login') && !here.startsWith('/setup')) {
       void this.router.navigate(['/login'], { queryParams: { next: here } });
