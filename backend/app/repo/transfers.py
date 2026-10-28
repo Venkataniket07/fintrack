@@ -185,3 +185,15 @@ def labelled_pairs(conn: sqlite3.Connection, kind: str) -> set[tuple[int, int]]:
 
 def label_count(conn: sqlite3.Connection, kind: str) -> int:
     return conn.execute("SELECT count(*) FROM review_label WHERE kind = ?", (kind,)).fetchone()[0]
+
+
+def insert_label(conn: sqlite3.Connection, kind: str, debit_txn_id: int, credit_txn_id: int, answer: str) -> bool:
+    """Keep the user's answer on a pair. False when the pair already has one, which is then left as it was."""
+    try:
+        conn.execute("INSERT INTO review_label (kind, debit_txn_id, credit_txn_id, answer, created_at)"
+                     " VALUES (?, ?, ?, ?, ?)", (kind, debit_txn_id, credit_txn_id, answer, utc_now()))
+    except sqlite3.IntegrityError as e:
+        if "UNIQUE" in str(e):
+            return False
+        raise
+    return True

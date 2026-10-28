@@ -13,7 +13,8 @@ router = APIRouter(prefix="/api/transfers", tags=["transfers"])
 
 _STATUS = {"transfer_not_found": 404, "transaction_not_found": 404, "account_not_found": 404, "not_suggested": 409,
            "not_confirmed": 409, "not_rejected": 409, "already_linked": 409, "invalid_link": 400, "same_account": 400,
-           "wrong_direction": 400, "amount_mismatch": 400}
+           "wrong_direction": 400, "amount_mismatch": 400, "not_a_near_miss": 404, "already_answered": 409,
+           "invalid_answer": 400}
 MAX_PAGE = 500
 
 
@@ -69,6 +70,31 @@ class ManualIn(BaseModel):
     account_id: int | None = None
 
 
+class MissedPairOut(BaseModel):
+    debit: SideOut
+    credit: SideOut
+    days_apart: int
+
+
+class MissedPageOut(BaseModel):
+    items: list[MissedPairOut]
+    answered: int  # pairs the user has answered, yes or no
+    size: int  # answered plus open pairs never pass this
+
+
+class AnswerIn(BaseModel):
+    """"Skip" is not sent: a skipped pair stays as it was."""
+    model_config = ConfigDict(extra="forbid")
+    debit_transaction_id: int
+    credit_transaction_id: int
+    answer: Literal["yes", "no"]
+
+
+class AnswerOut(BaseModel):
+    link: LinkOut | None  # the link a "yes" made; null for "no"
+    answered: int
+
+
 Marks = dict[int, tuple[int, str]]  # row id -> (link id, status) for rows in a suggested or confirmed link
 
 
@@ -112,6 +138,28 @@ def list_links(
     marks = _marks(conn, page.items)
     return LinkPageOut(items=[_out(v, marks) for v in page.items], total=page.total, counts=page.counts,
                        limit=page.limit, offset=page.offset)
+
+
+@router.get("/possible-misses", response_model=MissedPageOut)
+def possible_misses(conn: Conn) -> MissedPageOut:
+    """Pairs that fit every matching rule but show no sign of being the user's own money, in a fixed order, to
+    ask about. A row is in one pair at most."""
+    page = service.missed_page(conn)
+    ids = [t.id for p in page.items for t in (p.debit.txn, p.credit.txn) if t is not None]
+    marks = service.live_links(conn, ids)
+    return MissedPageOut(
+        items=[MissedPairOut(debit=_side(p.debit, marks), credit=_side(p.credit, marks), days_apart=p.days_apart)
+               for p in page.items], answered=page.answered, size=page.size)
+
+
+@router.post("/possible-misses/answer", response_model=AnswerOut)
+def answer_miss(body: AnswerIn, conn: Conn) -> AnswerOut:
+    """"yes" links the pair by hand and confirms it; "no" hides it for good. Either answer is final."""
+    try:
+        view = service.answer_missed(conn, body.debit_transaction_id, body.credit_transaction_id, body.answer)
+    except TransferError as e:
+        raise _http(e) from None
+    return AnswerOut(link=None if view is None else _one(conn, view), answered=service.answered_count(conn))
 
 
 @router.post("/match", response_model=MatchOut)

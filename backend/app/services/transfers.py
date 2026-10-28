@@ -5,6 +5,7 @@ can be undone: unlink returns a matcher link to its suggestion, restore returns 
 import hashlib
 import logging
 from dataclasses import dataclass
+from datetime import date
 
 from app.narration import parse
 from app.repo import accounts, parties
@@ -77,6 +78,18 @@ class AmountMismatch(TransferError):
     code = "amount_mismatch"
 
 
+class NotANearMiss(TransferError):
+    code = "not_a_near_miss"
+
+
+class AlreadyAnswered(TransferError):
+    code = "already_answered"
+
+
+class InvalidAnswer(TransferError):
+    code = "invalid_answer"
+
+
 @dataclass(frozen=True)
 class MatchResult:
     suggested: int  # two-sided pairs added
@@ -97,6 +110,20 @@ class LinkView:
     debit: Side
     credit: Side
     reasons: tuple[Reason, ...]
+
+
+@dataclass(frozen=True)
+class MissedPair:
+    debit: Side
+    credit: Side
+    days_apart: int
+
+
+@dataclass(frozen=True)
+class MissedPage:
+    items: list[MissedPair]
+    answered: int
+    size: int  # answered and still-open pairs together never pass this
 
 
 @dataclass(frozen=True)
@@ -179,6 +206,36 @@ def missed_sample(conn: Connection, size: int = SAMPLE_SIZE) -> list[tuple[Trans
             used.update((d.id, c.id))
             picked.append((d, c))
     return picked
+
+
+def answered_count(conn: Connection) -> int:
+    return repo.label_count(conn, repo.MISSED_TRANSFER)
+
+
+def missed_page(conn: Connection) -> MissedPage:
+    accts = {a.id: a for a in accounts.list_accounts(conn)}
+    items = [MissedPair(Side(d.account_id, accts[d.account_id].name, d), Side(c.account_id, accts[c.account_id].name, c),
+                        abs((date.fromisoformat(d.txn_date) - date.fromisoformat(c.txn_date)).days))
+             for d, c in missed_sample(conn)]
+    return MissedPage(items, answered_count(conn), SAMPLE_SIZE)
+
+
+def answer_missed(conn: Connection, debit_id: int, credit_id: int, answer: str) -> LinkView | None:
+    """The user's answer on a near-miss pair. "yes": the two rows are one transfer, linked by hand and confirmed
+    at once, and the answer is kept; "no": only the answer is kept, so the pair is never asked about again.
+    Skipping is not an answer and is not stored. One answer per pair, for good: unlinking later does not reopen
+    the question. Nothing else changes."""
+    if answer not in ("yes", "no"):
+        raise InvalidAnswer('The answer must be "yes" or "no".')
+    if (debit_id, credit_id) in repo.labelled_pairs(conn, repo.MISSED_TRANSFER):
+        raise AlreadyAnswered("You have already answered for this pair.")
+    if not any((d.id, c.id) == (debit_id, credit_id) for d, c in near_misses(conn)):
+        raise NotANearMiss("These two rows are not a pair that can be linked.")
+    with transaction(conn):
+        view = link_manually(conn, debit_id, credit_id) if answer == "yes" else None
+        if not repo.insert_label(conn, repo.MISSED_TRANSFER, debit_id, credit_id, answer):
+            raise AlreadyAnswered("You have already answered for this pair.")  # rolls the link back too
+    return view
 
 
 def _cash_links(conn: Connection, legs: list[Leg]) -> list[NewLink]:

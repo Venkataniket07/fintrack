@@ -300,3 +300,83 @@ def test_a_category_change_keeps_the_rows_link_marking(client: TestClient, db: s
     link = suggested(db, pair)
     r = client.patch(f"/api/transactions/{pair.d}", json={"category_key": "cash_withdrawal"})
     assert r.status_code == 200 and r.json()["transfer_link_id"] == link and r.json()["transfer_status"] == "suggested"
+
+
+# Possible misses: near-miss pairs the user is asked about once.
+class Miss:
+    """A debit and a credit that fit every rule but have no evidence of being the user's own money."""
+
+    def __init__(self, db: sqlite3.Connection) -> None:
+        self.sav = add_account(db)
+        self.cur = add_account(db, "current", "Test Current", "indian_bank")
+        self.d = add_txn(db, self.sav, "debit", 1_200_000, "2026-09-08", narration=STRANGER)
+        self.c = add_txn(db, self.cur, "credit", 1_200_000, "2026-09-10", narration=STRANGER)
+
+
+def misses(client: TestClient) -> dict[str, Any]:
+    r = client.get("/api/transfers/possible-misses")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def answer(client: TestClient, miss: Miss, how: str) -> Any:
+    return client.post("/api/transfers/possible-misses/answer",
+                       json={"debit_transaction_id": miss.d, "credit_transaction_id": miss.c, "answer": how})
+
+
+def test_the_possible_misses_routes_need_a_session(anon: TestClient) -> None:
+    assert anon.get("/api/transfers/possible-misses").status_code == 401
+    assert anon.post("/api/transfers/possible-misses/answer", json={}).status_code == 401
+
+
+def test_no_pairs_means_an_empty_list(client: TestClient) -> None:
+    assert misses(client) == {"items": [], "answered": 0, "size": 50}
+
+
+def test_a_pair_is_listed_with_both_sides(client: TestClient, db: sqlite3.Connection) -> None:
+    m = Miss(db)
+    page = misses(client)
+    [item] = page["items"]
+    assert (item["debit"]["account_name"], item["credit"]["account_name"]) == ("Test Savings", "Test Current")
+    assert (item["debit"]["transaction"]["id"], item["credit"]["transaction"]["id"]) == (m.d, m.c)
+    assert item["days_apart"] == 2 and page["answered"] == 0
+
+
+def test_yes_links_the_pair_by_hand_and_it_leaves_the_list(client: TestClient, db: sqlite3.Connection) -> None:
+    m = Miss(db)
+    r = answer(client, m, "yes")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["answered"] == 1 and body["link"]["status"] == "confirmed" and body["link"]["source"] == "manual"
+    assert misses(client)["items"] == [] and misses(client)["answered"] == 1
+
+
+def test_no_links_nothing_and_the_pair_never_comes_back(client: TestClient, db: sqlite3.Connection) -> None:
+    m = Miss(db)
+    r = answer(client, m, "no")
+    assert r.status_code == 200 and r.json() == {"link": None, "answered": 1}
+    assert count(db, "transfer_link") == 0
+    assert misses(client)["items"] == []
+    client.post("/api/transfers/match")
+    assert count(db, "transfer_link") == 0 and misses(client)["items"] == []
+
+
+def test_a_second_answer_is_refused(client: TestClient, db: sqlite3.Connection) -> None:
+    m = Miss(db)
+    assert answer(client, m, "no").status_code == 200
+    r = answer(client, m, "yes")
+    assert r.status_code == 409 and error(r)["code"] == "already_answered"
+    assert count(db, "transfer_link") == 0
+
+
+def test_a_pair_that_is_not_a_near_miss_is_refused(client: TestClient, db: sqlite3.Connection) -> None:
+    m = Miss(db)
+    r = client.post("/api/transfers/possible-misses/answer",
+                    json={"debit_transaction_id": m.c, "credit_transaction_id": m.d, "answer": "yes"})
+    assert r.status_code == 404 and error(r)["code"] == "not_a_near_miss"
+
+
+def test_skip_is_not_an_answer(client: TestClient, db: sqlite3.Connection) -> None:
+    m = Miss(db)
+    assert answer(client, m, "skip").status_code == 422
+    assert len(misses(client)["items"]) == 1 and misses(client)["answered"] == 0
