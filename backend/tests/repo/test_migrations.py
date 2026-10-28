@@ -1,5 +1,6 @@
 """connect() applies backend/migrations/NNN_*.sql after schema.sql (version 1), in order, once each."""
 
+import re
 import sqlite3
 from pathlib import Path
 
@@ -197,3 +198,47 @@ def test_a_list_by_date_is_read_in_index_order_without_a_sort(db: sqlite3.Connec
 def test_a_party_total_is_read_from_the_index_alone(db: sqlite3.Connection) -> None:
     text = plan(db, 'SELECT COUNT(*), SUM(amount_paise) FROM "transaction" WHERE party_id = ? AND direction = ?', 1, "debit")
     assert "COVERING INDEX transaction_party_amount" in text
+
+
+# Backup before migrating
+def copies(tmp_path: Path) -> list[Path]:
+    return sorted((tmp_path / "backups").glob("*.db")) if (tmp_path / "backups").is_dir() else []
+
+
+def test_a_pending_migration_leaves_a_copy_with_the_old_version_and_rows(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_first.sql", "CREATE TABLE step (n INTEGER);")
+    path = str(tmp_path / "b.db")
+    conn = connect(path, migrations_dir=folder)
+    add_account(conn)
+    conn.close()
+    assert copies(tmp_path) == []  # a new database has nothing to protect
+    write(folder, "003_second.sql", "INSERT INTO step VALUES (3);")
+    connect(path, migrations_dir=folder).close()
+    (copy,) = copies(tmp_path)
+    assert re.fullmatch(r"b\.before-v3\.\d{4}-\d\d-\d\d_\d{6}\.db", copy.name)
+    raw = sqlite3.connect(copy)
+    assert version(raw) == 2
+    assert count(raw, "account") == 1
+    raw.close()
+
+
+def test_no_copy_is_made_when_nothing_is_pending(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_first.sql", "CREATE TABLE step (n INTEGER);")
+    path = str(tmp_path / "c.db")
+    connect(path, migrations_dir=folder).close()
+    connect(path, migrations_dir=folder).close()
+    assert copies(tmp_path) == []
+
+
+def test_a_failed_copy_stops_the_migration_and_keeps_the_version(tmp_path: Path, folder: Path) -> None:
+    write(folder, "002_first.sql", "CREATE TABLE step (n INTEGER);")
+    path = str(tmp_path / "x.db")
+    connect(path, migrations_dir=folder).close()
+    (tmp_path / "backups").write_text("not a folder", encoding="utf-8")  # the copy cannot be made
+    write(folder, "003_second.sql", "INSERT INTO step VALUES (3);")
+    with pytest.raises(RuntimeError, match="back up"):
+        connect(path, migrations_dir=folder)
+    raw = sqlite3.connect(path)
+    assert version(raw) == 2
+    assert raw.execute("SELECT count(*) FROM step").fetchone()[0] == 0
+    raw.close()

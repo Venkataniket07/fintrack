@@ -8,12 +8,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from app import config
+from app.repo import backup
 
 SCHEMA = Path(__file__).resolve().parents[2] / "schema.sql"
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 SCHEMA_VERSION = 1  # the PRAGMA user_version that schema.sql sets; migrations take it higher
 _MIGRATION_NAME = re.compile(r"(\d{3})_[a-z0-9_]+\.sql")
 _SQLITE = "sqlite:///"
+BACKUPS_DIRNAME = "backups"  # beside the database file
 
 Connection = sqlite3.Connection  # for type hints above the repo layer, which never imports sqlite3
 
@@ -106,6 +108,20 @@ def _migrate(conn: sqlite3.Connection, steps: list[tuple[int, Path]]) -> None:
             raise
 
 
+def _back_up_before_migrating(conn: sqlite3.Connection, file: Path, version: int) -> None:
+    """Copy the database to backups/<name>.before-v<next>.<date>_<time>.db beside it. A migration that
+    cannot be preceded by a copy is not run: the copy is the only way back."""
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d_%H%M%S")
+    dest = file.parent / BACKUPS_DIRNAME / f"{file.stem}.before-v{version + 1}.{stamp}.db"
+    try:
+        dest.parent.mkdir(exist_ok=True)
+        backup.copy_database(conn, dest)
+    except Exception as exc:
+        if not isinstance(exc, FileExistsError):
+            dest.unlink(missing_ok=True)  # a half-written copy would look like a good one
+        raise RuntimeError(f"could not back up the database before migrating ({exc}); nothing was changed") from exc
+
+
 def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlite3.Connection:
     """Open the database, building it from schema.sql when it is new, then applying any newer
     migrations (backend/migrations/NNN_*.sql; `migrations_dir` is for tests).
@@ -118,7 +134,8 @@ def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlit
     latest = steps[-1][0] if steps else SCHEMA_VERSION
     # check_same_thread=False: FastAPI opens a request's connection, runs the route and closes it on
     # whichever worker threads are free. Each connection serves one request, one step at a time.
-    conn = sqlite3.connect(db_path(url or config.DB_URL), isolation_level=None, check_same_thread=False)
+    path = db_path(url or config.DB_URL)
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     try:
         conn.execute("PRAGMA foreign_keys = ON")
         version = conn.execute("PRAGMA user_version").fetchone()[0]
@@ -129,6 +146,8 @@ def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlit
         conn.execute("PRAGMA journal_mode = WAL")
         if version == 0:
             conn.executescript(SCHEMA.read_text(encoding="utf-8"))  # one transaction, see schema.sql
+        elif version < latest and path != ":memory:":
+            _back_up_before_migrating(conn, Path(path), version)
         _migrate(conn, steps)
     except BaseException:
         conn.close()
