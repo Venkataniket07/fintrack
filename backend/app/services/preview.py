@@ -172,6 +172,7 @@ class Held:
     """What the commit needs. Rows are oldest first."""
     token: str
     created: float
+    owner: str | None  # the session that made it
     file_name: str
     file_type: str
     file_size: int
@@ -319,7 +320,8 @@ def _totals(rows: list[NewTxn], opening: object) -> Totals:
         start, last.balance_paise)
 
 
-def _build(name: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None = None) -> Held:
+def _build(name: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None = None,
+           owner: str | None = None) -> Held:
     if len(data) > config.MAX_UPLOAD_BYTES:
         raise FileTooLarge(f"This file is larger than {config.MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
     file_type = sniff(data)
@@ -345,7 +347,7 @@ def _build(name: str, data: bytes, password: str | None, progress: Callable[[int
     controls = df.attrs.get("controls") or {}
     printed = header.period_from is not None and header.period_to is not None
     return Held(
-        token=secrets.token_urlsafe(16), created=clock(), file_name=_display_name(name), file_type=file_type,
+        token=secrets.token_urlsafe(16), created=clock(), owner=owner, file_name=_display_name(name), file_type=file_type,
         file_size=len(data), file_hash=file_hash(data), data=data, detected_bank=bank or None,
         txns=tuple(file_order), flags=tuple(flags), file_rows=tuple(i + 1 for i in order), header=header,
         footer={k: int(v) for k, v in controls.items()}, totals=_totals(file_order, df.attrs.get("opening_paise")),
@@ -462,18 +464,20 @@ def check_bank(bank: str | None) -> None:
         _canonical_bank(bank)
 
 
-def preview_file(conn: Connection, name: str, data: bytes, password: str | None, bank: str | None) -> Preview:
-    """Parse and check one file and hold the result. Nothing is written to the database or to disk."""
+def preview_file(conn: Connection, name: str, data: bytes, password: str | None, bank: str | None,
+                 owner: str | None = None) -> Preview:
+    """Parse and check one file and hold the result for `owner`. Nothing is written to the database or to disk."""
     check_bank(bank)
-    held_ = _build(name, data, password)
+    held_ = _build(name, data, password, owner=owner)
     _keep(held_)
     return _view(conn, held_, bank)
 
 
-def hold_file(name: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None = None) -> str:
+def hold_file(name: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None = None,
+              owner: str | None = None) -> str:
     """The parse and checks of `preview_file` without the database part, for a background job: the held
     preview's token, to be read with `get_preview`. `progress(done, total)` is called as pages are read."""
-    held_ = _build(name, data, password, progress)
+    held_ = _build(name, data, password, progress, owner)
     _keep(held_)
     return held_.token
 

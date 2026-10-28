@@ -1,6 +1,7 @@
 """/api/imports/preview: upload one statement, read the checked preview, nothing is written.
 All data is invented."""
 
+import hashlib
 import sqlite3
 from dataclasses import replace
 from pathlib import Path
@@ -157,6 +158,11 @@ def test_logout_clears_the_held_previews(client: TestClient, fx: dict[str, bytes
     assert client.post("/api/auth/logout").status_code == 204
     with pytest.raises(preview.PreviewExpired):
         preview.held(token)
+
+
+def test_a_held_preview_carries_the_session_that_made_it(client: TestClient, fx: dict[str, bytes]) -> None:
+    token = upload(client, fx).json()["token"]
+    assert preview.held(token).owner == hashlib.sha256(client.cookies[config.SESSION_COOKIE].encode()).hexdigest()
 
 
 def test_the_preview_routes_need_a_session(anon: TestClient, fx: dict[str, bytes]) -> None:

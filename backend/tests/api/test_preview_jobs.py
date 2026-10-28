@@ -1,6 +1,7 @@
 """A long PDF read in the background: a job id at once, progress while it reads, the held preview when
 it is done. The slow reader is a fake that goes one page at a time when the test lets it. All data is invented."""
 
+import hashlib
 import threading
 import time
 from collections.abc import Iterator
@@ -229,6 +230,14 @@ def test_a_finished_job_is_forgotten_when_the_previews_are(client: TestClient, s
     monkeypatch.setattr(preview, "clock", lambda: now + config.PREVIEW_TTL_SECONDS + 1)
     r = client.get(f"/api/imports/jobs/{job_id}")
     assert r.status_code == 404 and code_of(r) == "job_not_found"
+
+
+def test_a_job_and_its_preview_carry_the_session_that_started_them(client: TestClient, slow: SlowParser) -> None:
+    slow.read_all()
+    job = finished(client, upload(client, background="true").json()["job_id"])
+    session = hashlib.sha256(client.cookies[config.SESSION_COOKIE].encode()).hexdigest()
+    assert preview_jobs._jobs[job["job_id"]].owner == session
+    assert preview.held(job["token"]).owner == session
 
 
 def test_logging_out_forgets_the_jobs(client: TestClient, slow: SlowParser) -> None:

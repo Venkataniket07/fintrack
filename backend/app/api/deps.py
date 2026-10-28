@@ -20,6 +20,17 @@ def get_conn() -> Iterator[Connection]:
 Conn = Annotated[Connection, Depends(get_conn)]
 
 
+def session_key(request: Request) -> str:
+    """Who is asking, for state held in memory per session. Only for routes behind `require_session`."""
+    token = request.cookies.get(config.SESSION_COOKIE)
+    if token is None:
+        raise HTTPException(status_code=401, detail="Log in to continue.")
+    return auth.session_key(token)
+
+
+Session = Annotated[str, Depends(session_key)]
+
+
 def require_session(request: Request, conn: Conn) -> None:
     """Router-level guard: every /api route except health and the login routes needs a live session."""
     if not auth.session_valid(conn, request.cookies.get(config.SESSION_COOKIE)):

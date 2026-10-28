@@ -49,6 +49,7 @@ class JobView:
 class _Job:
     job_id: str
     pages_total: int
+    owner: str | None  # the session that started it
     pages_done: int = 0
     status: str = RUNNING
     token: str | None = None
@@ -99,7 +100,7 @@ def _failure(e: BaseException) -> JobFailure:
     return JobFailure("unreadable", "This file could not be read as a bank statement.")
 
 
-def _read(job_id: str, name: str, data: bytes, password: str | None) -> None:
+def _read(job_id: str, name: str, data: bytes, password: str | None, owner: str | None) -> None:
     def progress(done: int, total: int) -> None:
         with _lock:
             if (job := _jobs.get(job_id)) is not None:
@@ -108,7 +109,7 @@ def _read(job_id: str, name: str, data: bytes, password: str | None) -> None:
     token: str | None = None
     error: JobFailure | None = None
     try:
-        token = preview.hold_file(name, data, password, progress)
+        token = preview.hold_file(name, data, password, progress, owner)
     except Exception as e:  # nothing may escape the thread unreported: the job would stay "running" for ever
         error = _failure(e)
     with _lock:
@@ -117,16 +118,16 @@ def _read(job_id: str, name: str, data: bytes, password: str | None) -> None:
             job.token, job.error, job.finished = token, error, preview.clock()
 
 
-def start(name: str, data: bytes, password: str | None, pages: int) -> JobView:
-    """Begin reading `data` (a PDF of `pages` pages) and return at once."""
+def start(name: str, data: bytes, password: str | None, pages: int, owner: str | None = None) -> JobView:
+    """Begin reading `data` (a PDF of `pages` pages) for `owner` and return at once."""
     with _lock:
         _drop_expired()
         if sum(1 for j in _jobs.values() if j.status == RUNNING) >= config.PREVIEW_MAX_JOBS:
             raise Busy("Other statements are still being read. Wait for one to finish, then try again.")
-        job = _Job(secrets.token_urlsafe(12), pages)
+        job = _Job(secrets.token_urlsafe(12), pages, owner)
         _jobs[job.job_id] = job
         view = _view(job)
-    threading.Thread(target=_read, args=(job.job_id, name, data, password), daemon=True).start()
+    threading.Thread(target=_read, args=(job.job_id, name, data, password, owner), daemon=True).start()
     return view
 
 

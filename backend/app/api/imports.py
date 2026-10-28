@@ -4,7 +4,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Response, Uploa
 from pydantic import BaseModel, Field
 
 from app import config
-from app.api.deps import Conn
+from app.api.deps import Conn, Session
 from app.parsers import PasswordRequired
 from app.services import imports as commit_service
 from app.services import preview as service
@@ -32,6 +32,7 @@ def _http(code: str, message: str) -> HTTPException:
 @router.post("/preview", response_model=Preview | jobs.JobView)
 def preview_file(
     conn: Conn,
+    session: Session,
     response: Response,
     file: Annotated[list[UploadFile], File()],
     password: Annotated[str | None, Form()] = None,
@@ -51,8 +52,8 @@ def preview_file(
         if background and (pages := jobs.pages_if_long(data, password or None)) is not None:
             service.check_bank(bank)
             response.status_code = 202
-            return jobs.start(file[0].filename or "", data, password or None, pages)
-        return service.preview_file(conn, file[0].filename or "", data, password or None, bank)
+            return jobs.start(file[0].filename or "", data, password or None, pages, session)
+        return service.preview_file(conn, file[0].filename or "", data, password or None, bank, session)
     except PasswordRequired:
         raise _http("password_required", "This PDF is password protected, or the password is wrong.") from None
     except PreviewError as e:
