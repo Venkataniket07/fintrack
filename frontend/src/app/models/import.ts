@@ -97,6 +97,7 @@ export interface Preview {
   rows_new: number | null; // null while the account is not decided
   rows_duplicate: number | null;
   already_imported: ImportRef | null;
+  layout_changed: string | null;
 }
 
 // The body of POST /api/imports/commit.

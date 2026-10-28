@@ -83,6 +83,13 @@
     }
     @default {
       @if (preview(); as p) {
+        @if (p.layout_changed; as bank) {
+          <p class="warn layout-warning" role="status">
+            This looks like an {{ bank }} statement, but its columns don't match the
+            {{ bank }} layout. Check the rows before importing.
+          </p>
+        }
+
         @if (p.already_imported; as again) {
           <p class="warn" role="status">
             This exact file was already imported on {{ again.created_at.slice(0, 10) | isoDate }}.

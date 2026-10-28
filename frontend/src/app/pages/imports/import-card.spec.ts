@@ -355,6 +355,32 @@ describe('ImportCard', () => {
     expect(root().querySelectorAll('table.breaks tbody tr').length).toBe(25);
   });
 
+  describe('a bank whose layout has changed', () => {
+    it('says which bank and asks for a check of the rows', () => {
+      ready({ layout_changed: 'HDFC' });
+      const note = root().querySelector('.layout-warning');
+      expect(note?.getAttribute('role')).toBe('status');
+      expect(note?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        "This looks like an HDFC statement, but its columns don't match the HDFC layout. Check the rows before importing.",
+      );
+    });
+
+    it('shows nothing for a file a profile read', () => {
+      ready({ layout_changed: null });
+      expect(root().querySelector('.layout-warning')).toBeNull();
+    });
+
+    it('does not stop the import', () => {
+      ready({ layout_changed: 'HDFC' });
+      expect(button('Import')!.disabled).toBe(false);
+    });
+
+    it('can show together with the already-imported note', () => {
+      ready({ layout_changed: 'SBI', already_imported: { id: 3, account_id: 1, created_at: '2026-10-20T08:15:00Z' } });
+      expect(root().querySelectorAll('.warn').length).toBe(2);
+    });
+  });
+
   describe('a file already imported', () => {
     const again = { already_imported: { id: 3, account_id: 1, created_at: '2026-10-20T08:15:00Z' } };
 

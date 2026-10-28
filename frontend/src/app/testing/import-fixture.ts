@@ -32,6 +32,7 @@ export function preview(over: Partial<Preview> = {}): Preview {
     rows_new: 10,
     rows_duplicate: 2,
     already_imported: null,
+    layout_changed: null,
     ...over,
   };
 }
