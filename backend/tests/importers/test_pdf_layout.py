@@ -1,4 +1,4 @@
-"""PDF statements read by column position (F1, F2, F3, F7, F11, F13 to F18), on invented layouts.
+"""PDF statements read by column position, on invented layouts.
 
 The three layouts differ the way the real ones do: HDFC amounts are right-aligned and its narrations
 wrap mid-word (also across a page break), Indian Bank amounts are left-aligned behind `INR`, and SBI
@@ -28,7 +28,6 @@ def failed_checks(df: pd.DataFrame) -> list[str]:
     return [c["name"] for c in df.attrs["checks"] if not c["ok"]]
 
 
-# ---- HDFC: right-aligned amounts, mid-word wrap, page header and footer notes ----
 def test_hdfc_pdf_rows_exact_in_paise(fx, hdfc_rows):
     df, bank = parse(fx, "hdfc.pdf")
     assert bank == "HDFC"
@@ -48,7 +47,7 @@ def test_hdfc_pdf_keeps_same_day_duplicates(fx):
 
 
 def test_hdfc_pdf_page_header_and_footer_stay_out_of_narrations(fx, hdfc_rows):
-    """F2, F13: header block, footer notes and the summary never reach a narration."""
+    """Header block, footer notes and the summary never reach a narration."""
     df, _ = parse(fx, "hdfc.pdf")
     for junk in ("Page No", "Registered Office", "earmarked", "HDFC BANK LIMITED", "STATEMENT SUMMARY", "Cust ID"):
         assert not df.description.str.contains(junk, case=False).any(), junk
@@ -56,7 +55,7 @@ def test_hdfc_pdf_page_header_and_footer_stay_out_of_narrations(fx, hdfc_rows):
 
 
 def test_hdfc_pdf_wrapped_narration_joined_without_separator(fx, hdfc_rows):
-    """F14: a VPA split across lines, and a narration continued on the next page, come back whole."""
+    """A VPA split across lines, and a narration continued on the next page, come back whole."""
     df, _ = parse(fx, "hdfc.pdf")
     vpa = df[df.description.str.contains("SWIGGY@YBL")]
     assert len(vpa) == 1
@@ -66,7 +65,7 @@ def test_hdfc_pdf_wrapped_narration_joined_without_separator(fx, hdfc_rows):
 
 
 def test_hdfc_pdf_reference_read_by_position(fx, hdfc_rows):
-    """F22: the 16-digit reference sits in its own column, not inside the narration or the dates."""
+    """The 16-digit reference sits in its own column, not inside the narration or the dates."""
     df, _ = parse(fx, "hdfc.pdf")
     assert df.ref_no.tolist() == [r.ref for r in hdfc_rows]
 
@@ -77,10 +76,9 @@ def test_locked_hdfc_pdf_reads_like_the_plain_one(fx, hdfc_rows):
     assert got(df) == expected(hdfc_rows)
 
 
-# ---- Indian Bank: left-aligned `INR x` amounts, `-` for an empty side, amount inside a narration ----
 def test_indian_pdf_rows_exact_in_paise(fx, indian_rows):
     df, bank = parse(fx, "indian_bank.pdf")
-    assert bank == "Indian Bank"  # F7, F18: counterparty IFSCs in narrations do not decide the bank
+    assert bank == "Indian Bank"  # counterparty IFSCs in narrations do not decide the bank
     assert got(df) == expected(indian_rows)
     assert df.debit_paise.tolist() == [r.dr for r in indian_rows]
     assert df.credit_paise.tolist() == [r.cr for r in indian_rows]
@@ -89,7 +87,7 @@ def test_indian_pdf_rows_exact_in_paise(fx, indian_rows):
 
 
 def test_indian_pdf_amount_inside_narration_is_not_a_column(fx):
-    """F1: 'Txn Amt. 1,00,000.00 Charges' must not become a credit next to the debit."""
+    """'Txn Amt. 1,00,000.00 Charges' must not become a credit next to the debit."""
     df, _ = parse(fx, "indian_bank.pdf")
     row = df[df.description.str.contains("Txn Amt")].iloc[0]
     assert (row.debit_paise, row.credit_paise) == (10_000_000, 0)
@@ -98,7 +96,7 @@ def test_indian_pdf_amount_inside_narration_is_not_a_column(fx):
 
 
 def test_indian_pdf_narrations_carry_no_column_text(fx, indian_rows):
-    """F3: no `INR` or `-` from the amount columns, and no page header text."""
+    """No `INR` or `-` from the amount columns, and no page header text."""
     df, _ = parse(fx, "indian_bank.pdf")
     assert not df.description.str.contains(r"\bINR\b").any()
     assert not df.description.str.contains(r"Transaction Details|Page \d", case=False).any()
@@ -112,7 +110,6 @@ def test_indian_pdf_reference_from_description(fx):
     assert df.ref_no.isna().sum() == 5  # cash deposit, NEFT, NACH, interest and ATM carry none
 
 
-# ---- SBI: centred amounts, no column header text, `-` in the cheque, debit and credit cells ----
 def test_sbi_pdf_rows_exact_in_paise(fx, sbi_rows):
     df, bank = parse(fx, "sbi.pdf")
     assert bank == "SBI"
@@ -124,7 +121,7 @@ def test_sbi_pdf_rows_exact_in_paise(fx, sbi_rows):
 
 
 def test_sbi_pdf_first_row_side_comes_from_its_column(fx, sbi_rows):
-    """F16: the first row is a credit, and nothing before it says so but its position."""
+    """The first row is a credit, and nothing before it says so but its position."""
     df, _ = parse(fx, "sbi.pdf")
     assert (df.debit_paise[0], df.credit_paise[0]) == (0, sbi_rows[0].cr)
 
@@ -138,7 +135,6 @@ def test_sbi_pdf_narration_starts_with_the_line_above_the_date(fx, sbi_rows):
     assert df.description[8] == "INTEREST CREDIT"
 
 
-# ---- Union Bank: Tran Id before the remarks, one amount column whose side is a `(Dr)`/`(Cr)` suffix ----
 def test_union_pdf_rows_exact_in_paise(fx, union_rows):
     df, bank = parse(fx, "union_bank.pdf")
     assert bank == "Union Bank"
@@ -181,7 +177,6 @@ def test_a_suffix_that_contradicts_the_balance_fails_the_continuity_check():
     assert not st.ok
 
 
-# ---- Bank of Baroda: serial number before the date, description centred on the line of figures ----
 def test_bob_pdf_rows_exact_in_paise(fx, bob_rows):
     df, bank = parse(fx, "bob.pdf")
     assert bank == "Bank of Baroda"
@@ -223,7 +218,6 @@ def test_a_line_before_the_first_amount_is_not_a_serial_number_row():
     assert st is None
 
 
-# ---- statements with one side only: the side comes from the balance, the first row from the opening balance ----
 @pytest.mark.parametrize("side", ["debit", "credit"])
 def test_one_sided_statement_uses_balance_movement(side):
     rows = s.hdfc_rows()
@@ -236,7 +230,6 @@ def test_one_sided_statement_uses_balance_movement(side):
     assert failed_checks(df) == []
 
 
-# ---- geometry cases built from words, for what the generated PDFs do not reach ----
 def word(text: str, x0: float, top: float, size: float = 8.0) -> pdf_layout.Word:
     return pdf_layout.Word(text, x0, x0 + 4.4 * len(text), top, size)
 
@@ -275,10 +268,9 @@ def test_label_above_the_first_row_of_a_page_is_not_page_furniture():
     assert [r["description"] for r in st.rows] == ["DEP TFR IMPS/42"] * 4
 
 
-# ---- failure modes ----
 @pytest.mark.parametrize("pw", [None, "wrong"])
 def test_locked_pdf_missing_or_wrong_password(fx, pw):
-    """F17: pdfplumber wraps the password error; the caller still gets PasswordRequired."""
+    """pdfplumber wraps the password error; the caller still gets PasswordRequired."""
     with pytest.raises(parsers.PasswordRequired):
         parse(fx, "hdfc_locked.pdf", pw)
 

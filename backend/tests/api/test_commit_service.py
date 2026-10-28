@@ -1,4 +1,4 @@
-"""Commit service (task 5.5): turn a held preview into an import. Invented data throughout."""
+"""Commit service: turn a held preview into an import. Invented data throughout."""
 
 import hashlib
 import sqlite3
@@ -40,8 +40,6 @@ def go(db: sqlite3.Connection, token: str, account_id: int | None = None, new_ac
 def code(exc: pytest.ExceptionInfo[CommitError]) -> str:
     return exc.value.code
 
-
-# --- a commit stores what the preview showed ---
 
 def test_committing_a_preview_gives_the_counts_it_showed(db: sqlite3.Connection, fx: dict[str, bytes], isolated: Path) -> None:
     acc = make_account(db)
@@ -115,8 +113,6 @@ def test_rows_added_between_preview_and_commit_change_the_counts(db: sqlite3.Con
     assert (r.rows_new, r.rows_duplicate, r.counts_changed) == (p.rows - 3, 3, True)
 
 
-# --- the account ---
-
 def test_a_new_account_is_created_from_the_confirmed_proposal(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     p = run(db, fx, "hdfc_statement.xlsx")
     assert p.account.proposal is not None
@@ -167,8 +163,7 @@ def test_a_statement_without_a_bank_needs_one(db: sqlite3.Connection) -> None:
     assert go(db, token, account_id=acc, bank="HDFC").rows == 1
 
 
-# --- refusals: each writes nothing ---
-
+# Each refusal writes nothing.
 def refused(db: sqlite3.Connection, token: str, expected: str, uploads: Path, account_id: int | None = None,
             new_account: NewAccountRequest | None = None, bank: str | None = None) -> None:
     before = list(db.iterdump())
@@ -243,8 +238,6 @@ def test_an_unknown_bank_override_is_refused(db: sqlite3.Connection, fx: dict[st
     refused(db, run(db, fx, "hdfc_statement.xlsx").token, "unknown_bank", isolated, account_id=acc, bank="Nowhere Bank")
 
 
-# --- the balance gate ---
-
 def broken(db: sqlite3.Connection, hdfc_rows: list[s.Row]) -> preview.Preview:
     rows = list(hdfc_rows)
     rows[3] = replace(rows[3], bal=rows[3].bal + 100)
@@ -272,8 +265,6 @@ def test_accepting_breaks_on_a_clean_statement_records_nothing(db: sqlite3.Conne
     r = go(db, run(db, fx, "hdfc_statement.xlsx").token, account_id=acc, accept_breaks=True)
     assert (r.balance_check, r.breaks_accepted) == ("pass", False)
 
-
-# --- the file ---
 
 def test_no_orphan_file_after_a_failed_commit(db: sqlite3.Connection, fx: dict[str, bytes], isolated: Path,
                                               monkeypatch: pytest.MonkeyPatch) -> None:
@@ -327,8 +318,6 @@ def test_the_password_is_never_stored(db: sqlite3.Connection, fx: dict[str, byte
     assert r.rows > 0 and PW not in "\n".join(db.iterdump())
     assert (isolated / p.file_hash).read_bytes() == fx["hdfc_locked.pdf"]  # stored as uploaded, still encrypted
 
-
-# --- snapshots and the SBI deposit ---
 
 def test_the_footer_closing_balance_becomes_a_snapshot(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = make_account(db)
@@ -393,8 +382,6 @@ def test_a_new_savings_account_and_its_deposit_are_created_together(db: sqlite3.
     assert dep is not None and dep.parent_account_id == r.account_id
 
 
-# --- hooks ---
-
 def test_post_import_hooks_run_after_the_commit(db: sqlite3.Connection, fx: dict[str, bytes],
                                                 monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[tuple[int, int]] = []
@@ -414,8 +401,6 @@ def test_hooks_do_not_run_for_a_refused_commit(db: sqlite3.Connection, fx: dict[
         go(db, run(db, fx, "hdfc_statement.xlsx").token)
     assert seen == []
 
-
-# --- the number the statement prints ---
 
 def test_a_statement_number_is_saved_on_an_account_that_has_none(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = make_account(db, number=None)

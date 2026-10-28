@@ -1,4 +1,4 @@
-"""Which dates an account's statements cover, and where they do not (task 5.6). Pure; invented data."""
+"""Which dates an account's statements cover, and where they do not. Pure; invented data."""
 
 import random
 
@@ -63,8 +63,6 @@ def test_a_statement_inside_another_changes_nothing() -> None:
     assert ranges(c) == [("2026-01-01", "2027-01-31")] and c.gaps == () and c.jumps == ()
 
 
-# --- balances at the seams ---
-
 def test_a_closing_balance_that_is_not_the_next_opening_is_a_jump() -> None:
     c = build([span(1, "2026-07-01", "2026-07-31", 100, 5_000), span(2, "2026-08-01", "2026-08-31", 7_000, 9_000)])
     assert len(c.jumps) == 1
@@ -124,8 +122,6 @@ def test_the_balance_seam_is_taken_from_the_statement_that_ends_last() -> None:
                span(3, "2026-07-01", "2026-07-31", 4_000, 6_000)])
     assert c.jumps == () and ranges(c) == [("2026-01-01", "2026-07-31")]
 
-
-# --- uncovered: the dates of a period that no range covers (task 9.1) ---
 
 def rng(start: str, end: str) -> Range:
     return Range(start, end)

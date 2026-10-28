@@ -51,8 +51,6 @@ def test_unknown_party_kind_is_refused(db: sqlite3.Connection) -> None:
         parties.create_party(db, "company", "Test Company One")
 
 
-# --- aliases ---
-
 def test_alias_round_trip_and_lookup(db: sqlite3.Connection) -> None:
     p = parties.create_party(db, "merchant", "Test Merchant One")
     a = parties.add_alias(db, p.id, "vpa", "testmerchant1@okbank", "auto")

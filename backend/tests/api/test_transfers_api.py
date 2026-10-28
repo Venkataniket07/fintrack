@@ -1,4 +1,4 @@
-"""/api/transfers (task 8.2): list with reasons, match, confirm, reject, unlink, restore, manual links. Invented data."""
+"""/api/transfers: list with reasons, match, confirm, reject, unlink, restore, manual links. Invented data."""
 
 import sqlite3
 from typing import Any
@@ -46,16 +46,12 @@ def post(client: TestClient, path: str, **body: object) -> Any:
     return client.post(f"/api/transfers{path}", json=body or None)
 
 
-# --- guards ---
-
 def test_every_route_needs_a_session(anon: TestClient) -> None:
     assert anon.get("/api/transfers").status_code == 401
     assert anon.post("/api/transfers/match").status_code == 401
     assert anon.post("/api/transfers/1/confirm").status_code == 401
     assert anon.post("/api/transfers", json={}).status_code == 401
 
-
-# --- list ---
 
 def test_an_empty_database_lists_nothing(client: TestClient) -> None:
     assert listing(client) == {"items": [], "total": 0, "counts": {"suggested": 0, "confirmed": 0, "rejected": 0},
@@ -124,8 +120,6 @@ def test_bad_list_parameters_are_refused(client: TestClient) -> None:
     assert client.get("/api/transfers", params={"limit": 501}).status_code == 422
 
 
-# --- match ---
-
 def test_match_suggests_and_reports_the_counts(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
     own_name(db)
     r = post(client, "/match")
@@ -133,8 +127,6 @@ def test_match_suggests_and_reports_the_counts(client: TestClient, db: sqlite3.C
     assert post(client, "/match").json() == {"suggested": 0, "sweeps": 0, "cash": 0}
     assert listing(client)["total"] == 1
 
-
-# --- confirm and reject ---
 
 def test_confirm_makes_a_suggestion_confirmed(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
     link = suggested(db, pair)
@@ -162,8 +154,6 @@ def test_an_unknown_link_is_404(client: TestClient, action: str) -> None:
     r = post(client, f"/999/{action}")
     assert r.status_code == 404 and error(r)["code"] == "transfer_not_found"
 
-
-# --- unlink and restore ---
 
 def test_unlinking_a_matcher_link_makes_it_a_suggestion_again(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
     link = suggested(db, pair, "confirmed")
@@ -203,8 +193,6 @@ def test_restore_is_refused_when_a_row_is_linked_elsewhere(client: TestClient, d
     assert r.status_code == 409 and error(r)["code"] == "already_linked"
     assert listing(client, "rejected")["total"] == 1
 
-
-# --- manual links ---
 
 def test_a_manual_link_between_two_rows_is_confirmed_at_once(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
     r = post(client, "", transaction_id=pair.d, other_transaction_id=pair.c)
@@ -294,8 +282,6 @@ def test_unknown_fields_are_refused(client: TestClient, pair: Pair) -> None:
     r = client.post("/api/transfers", json={"transaction_id": pair.d, "account_id": pair.cur, "status": "suggested"})
     assert r.status_code == 422
 
-
-# --- the transactions list marks linked rows ---
 
 def test_the_transactions_list_shows_each_rows_live_link(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
     free = add_txn(db, pair.sav, "debit", 111, "2026-03-01")

@@ -1,17 +1,17 @@
-"""Narration cleanup (task 2.2): channel, cleaned counterparty name and alias keys. Invented narrations
+"""Narration cleanup: channel, cleaned counterparty name and alias keys. Invented narrations
 in the layouts of docs/format-notes.md."""
 
 import pytest
 
 from app.narration import Narration, parse
 
-# One counterparty as each bank and format writes it (F4). Each must give one cleaned name.
+# One counterparty as each bank and format writes it. Each must give one cleaned name.
 SENDER = [
     "UBIN0000001/TEST SENDER ONE/XXXXX11111/sender1@axl/UPI/426100000001/Rent share",  # Indian Bank PDF
-    "UBIN0000001/TEST SENDER ONE/XXXXX11111/sender1@axl/UPI/426100000002/Rent share/Remark:JULY",  # + I13 remark
-    "INR UBIN0000001/TEST SENDER ONE INR/XXXXX11111/sender1@axl/UPI/426100000003/Gift",  # F3 stray INR
+    "UBIN0000001/TEST SENDER ONE/XXXXX11111/sender1@axl/UPI/426100000002/Rent share/Remark:JULY",  # + remark
+    "INR UBIN0000001/TEST SENDER ONE INR/XXXXX11111/sender1@axl/UPI/426100000003/Gift",  # stray INR
     "UBIN0000001TEST SENDER ONE/XXXXX11111/sender1@axl/UPI/426100000004/Gift",  # IFSC glued to the name
-    "Txn Amt. 5,000.00 Charges. .00 /NEFT/UBIN/UBINN0000009 9876543210/TEST SENDER ONE//Gift",  # I4, I14
+    "Txn Amt. 5,000.00 Charges. .00 /NEFT/UBIN/UBINN0000009 9876543210/TEST SENDER ONE//Gift",  # amount text inside the narration
     "UPI-TEST SENDER ONE-SENDER1@AXL-UBIN0000001-428157026997-PAYMENT",  # HDFC
     "UPI-TEST SENDER ONE-9876543210-SENDER1@AXL-UBIN0000001-428157026998-PAYMENT",  # HDFC, with a phone
     "IMPS-428200000002-TEST SENDER ONE-UBIN-XXXXXXX1111-GIFT",  # HDFC

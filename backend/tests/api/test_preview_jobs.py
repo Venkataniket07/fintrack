@@ -1,4 +1,4 @@
-"""A long PDF read in the background (task 13.5): a job id at once, progress while it reads, the held preview when
+"""A long PDF read in the background: a job id at once, progress while it reads, the held preview when
 it is done. The slow reader is a fake that goes one page at a time when the test lets it. All data is invented."""
 
 import threading
@@ -98,8 +98,6 @@ def code_of(r: Any) -> str:
     return r.json()["detail"]["code"]
 
 
-# --- the job ---
-
 def test_a_long_pdf_asked_for_in_the_background_returns_a_job_and_then_its_progress(
         client: TestClient, slow: SlowParser) -> None:
     r = upload(client, background="true")
@@ -160,8 +158,6 @@ def test_a_pdf_over_the_page_limit_is_refused_as_usual(client: TestClient, slow:
     assert r.status_code == 413 and code_of(r) == "too_many_pages"
 
 
-# --- failures ---
-
 def test_a_failed_read_says_so_in_fixed_words_and_never_quotes_the_library(client: TestClient, slow: SlowParser) -> None:
     slow.fail = ValueError("NARRATION SECRET 12345")
     slow.read_all()
@@ -205,8 +201,6 @@ def test_an_unknown_bank_is_refused_before_a_job_starts(client: TestClient, slow
     assert slow.calls == 0
 
 
-# --- many jobs, old jobs, other people ---
-
 def test_only_a_few_reads_run_at_once(client: TestClient, slow: SlowParser) -> None:
     ids = [upload(client, background="true").json()["job_id"] for _ in range(config.PREVIEW_MAX_JOBS)]
     r = upload(client, background="true")
@@ -244,8 +238,6 @@ def test_logging_out_forgets_the_jobs(client: TestClient, slow: SlowParser) -> N
     assert client.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
     assert client.get(f"/api/imports/jobs/{job_id}").status_code == 404
 
-
-# --- a real PDF, no fake ---
 
 def test_a_real_pdf_is_read_in_the_background_and_gives_the_same_preview(
         client: TestClient, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:

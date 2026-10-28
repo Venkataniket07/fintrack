@@ -1,4 +1,4 @@
-"""Which way a statement's rows run, found from the running balance (task 13.3). Invented data."""
+"""Which way a statement's rows run, found from the running balance. Invented data."""
 
 from collections.abc import Sequence
 

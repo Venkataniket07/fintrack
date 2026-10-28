@@ -20,8 +20,6 @@ def new(sav: int, cur: int, d: int | None, c: int | None, amount: int = 50000, s
     return NewLink(amount, sav, d, cur, c, status, source, score)
 
 
-# --- free rows ---
-
 def test_free_rows_leave_out_rows_in_a_live_link(db: sqlite3.Connection) -> None:
     sav, cur, d, c = pair(db)
     free = add_txn(db, sav, "debit", 777, "2026-01-06")
@@ -41,8 +39,6 @@ def test_free_rows_carry_the_accounts_number(db: sqlite3.Connection) -> None:
     row = next(f for f in repo.free_rows(db) if f.txn.id == d)
     assert row.account_no == "XXXXXXXXXX0001" and row.txn.account_id == sav
 
-
-# --- rejected memory ---
 
 def test_rejected_pairs_and_sweeps_are_remembered(db: sqlite3.Connection) -> None:
     sav, cur, d, c = pair(db)
@@ -75,8 +71,6 @@ def test_cash_accounts_are_listed_in_id_order(db: sqlite3.Connection) -> None:
     two = add_account(db, "cash", "Test Cash Two", None)
     assert repo.cash_accounts(db) == [one, two]
 
-
-# --- insert ---
 
 def test_insert_links_writes_all(db: sqlite3.Connection) -> None:
     sav, cur, d, c = pair(db)
@@ -120,8 +114,6 @@ def test_a_confirmed_link_stores_the_time_it_was_decided(db: sqlite3.Connection)
     assert link is not None and link.decided_at is not None and link.score is None
 
 
-# --- deciding ---
-
 def test_set_status_moves_a_link_only_from_the_expected_status(db: sqlite3.Connection) -> None:
     sav, cur, d, c = pair(db)
     (i,) = repo.insert_links(db, [new(sav, cur, d, c)])
@@ -152,8 +144,6 @@ def test_delete_removes_only_the_named_link(db: sqlite3.Connection) -> None:
     assert repo.delete_link(db, i) is True and repo.delete_link(db, i) is False
     assert count(db, "transfer_link") == 0
 
-
-# --- listing ---
 
 def test_list_links_filters_by_status_newest_first_and_pages(db: sqlite3.Connection) -> None:
     sav, cur = add_account(db), add_account(db, "current", "Test Current", "indian_bank")

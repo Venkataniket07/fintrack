@@ -11,8 +11,6 @@ def two_accounts(db: sqlite3.Connection) -> tuple[int, int]:
     return add_account(db), add_account(db, "current", "Test Current", "indian_bank")
 
 
-# --- two-sided links ---
-
 def test_two_sided_link_accepted(db: sqlite3.Connection) -> None:
     sav, cur = two_accounts(db)
     d, c = add_txn(db, sav, "debit", 50000), add_txn(db, cur, "credit", 50000, "2026-01-08")  # 3 days apart
@@ -90,8 +88,7 @@ def test_score_is_integer_0_to_100(db: sqlite3.Connection, score: object) -> Non
                    (sav, d, cur, score, NOW))
 
 
-# --- one live link per row ---
-
+# One live link per row.
 @pytest.mark.parametrize("first", ["suggested", "confirmed"])
 def test_row_in_at_most_one_live_link(db: sqlite3.Connection, first: str) -> None:
     sav, cur = two_accounts(db)
@@ -124,8 +121,6 @@ def test_live_link_rows_cannot_be_deleted(db: sqlite3.Connection) -> None:
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         db.execute("DELETE FROM account WHERE id = ?", (cur,))
 
-
-# --- one-sided links: SBI auto sweep (MOD) and cash ---
 
 def test_sweep_out_links_savings_debit_to_the_deposit_account(db: sqlite3.Connection) -> None:
     sav = add_account(db, "savings", "Test SBI Savings", "sbi")
@@ -170,8 +165,6 @@ def test_cash_withdrawal_links_to_cash_account(db: sqlite3.Connection) -> None:
     atm = add_txn(db, sav, "debit", 200000, narration="ATM WDL")
     add_link(db, sav, cash, 200000, atm, None)
 
-
-# --- recurring series ---
 
 def add_series(conn: sqlite3.Connection, account: int, party: int, direction: str = "debit",
                amount: object = 49900, cadence: str = "monthly", status: str = "suggested",

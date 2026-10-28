@@ -1,4 +1,4 @@
-"""Re-running the rule engine over stored rows (task 2.3): manual choices survive, channels are set.
+"""Re-running the rule engine over stored rows: manual choices survive, channels are set.
 All data is invented."""
 
 import sqlite3

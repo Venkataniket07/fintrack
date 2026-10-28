@@ -1,4 +1,4 @@
-"""Undo an import (task 5.7): service and route. Invented data."""
+"""Undo an import: service and route. Invented data."""
 
 import sqlite3
 from pathlib import Path
@@ -41,8 +41,6 @@ def link_for(db: sqlite3.Connection, acc: int, status: str) -> tuple[int, int]:
 def code(exc: pytest.ExceptionInfo[HistoryError]) -> str:
     return exc.value.code
 
-
-# --- the plain case ---
 
 def test_undo_removes_the_rows_and_marks_the_import(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = make_account(db)
@@ -106,8 +104,7 @@ def test_an_import_cannot_be_undone_twice(db: sqlite3.Connection, fx: dict[str, 
     assert code(e) == "already_undone" and list(db.iterdump()) == before
 
 
-# --- case 1: rows shared with another import are kept ---
-
+# Rows shared with another import are kept.
 def test_rows_shared_with_another_import_are_kept(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = make_account(db)
     sheet = load(db, fx, "hdfc_statement.xlsx", acc)
@@ -131,8 +128,7 @@ def test_the_first_import_can_be_undone_while_a_later_one_still_carries_its_rows
     assert db.execute("SELECT count(*) FROM import_transaction WHERE import_id = ?", (sheet.import_id,)).fetchone()[0] == 0
 
 
-# --- case 2: blocked while a row is in a confirmed link ---
-
+# Undo is blocked while a row is in a confirmed link.
 def test_a_confirmed_link_blocks_the_undo(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = make_account(db)
     r = load(db, fx, "hdfc_statement.xlsx", acc)
@@ -164,8 +160,7 @@ def test_a_confirmed_link_on_a_shared_row_does_not_block(db: sqlite3.Connection,
     assert count(db, "transfer_link") == 1
 
 
-# --- case 3: unlink and undo ---
-
+# Unlink the confirmed links, then undo.
 def test_unlink_and_undo_removes_the_confirmed_link(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = make_account(db)
     r = load(db, fx, "hdfc_statement.xlsx", acc)
@@ -200,8 +195,6 @@ def test_a_one_sided_confirmed_link_is_removed_too(db: sqlite3.Connection, fx: d
     assert undo.undo(db, r.import_id, unlink_transfers=True).confirmed_links_removed == 1
 
 
-# --- hooks ---
-
 def test_the_post_undo_hooks_run_once_after_the_undo(db: sqlite3.Connection, fx: dict[str, bytes],
                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[tuple[int, str | None, int]] = []
@@ -228,8 +221,6 @@ def test_an_error_in_a_hook_is_not_hidden_and_the_undo_stays(db: sqlite3.Connect
     rec = get_import(db, r.import_id)
     assert rec is not None and rec.status == "undone"
 
-
-# --- the route ---
 
 def api_import(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], name: str, acc: int) -> dict[str, int]:
     token = client.post("/api/imports/preview", files={"file": (name, fx[name])}).json()["token"]

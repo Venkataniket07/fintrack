@@ -1,4 +1,4 @@
-"""categories.yaml and its loader (task 2.1). The error cases use invented category files."""
+"""categories.yaml and its loader. The error cases use invented category files."""
 
 import re
 from pathlib import Path
@@ -28,7 +28,7 @@ def test_shipped_file_loads() -> None:
 
 
 def test_shipped_spend_exclusions() -> None:
-    """User decisions (2026-10-22): own money moving is never spend."""
+    """Own money moving is never spend."""
     cats = load_categories()
     excluded = {c.key for c in cats.items if c.exclude_from_spend}
     assert excluded == {"cash_withdrawal", "cash_deposit", "auto_sweep", "credit_card_payment", "self_transfer",
@@ -36,7 +36,7 @@ def test_shipped_spend_exclusions() -> None:
 
 
 def test_self_transfer_is_a_hand_chosen_transfer_category() -> None:
-    """User (2026-10-26): a category for rows that move own money between own accounts. No rule sets it."""
+    """A category for rows that move own money between own accounts. No rule sets it."""
     cats = {c.key: c for c in load_categories().items}
     c = cats["self_transfer"]
     assert (c.label, c.kind, c.keywords, c.channels) == ("Self transfer", "transfer", (), ())
@@ -101,7 +101,7 @@ def test_a_category_without_keywords_or_channels_is_chosen_by_hand_only() -> Non
 
 
 def test_shipped_everyday_categories_for_payments_to_people() -> None:
-    """User (2026-10-26, phase 9R): a payment to a person is categorised by what it was for."""
+    """A payment to a person is categorised by what it was for."""
     cats = {c.key: c for c in load_categories().items}
     for key in ("personal_care", "professional_services", "home_services", "gifts_donations"):
         assert cats[key].kind == "expense", key

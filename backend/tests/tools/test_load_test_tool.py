@@ -1,5 +1,5 @@
-"""The load-test command (task 13.4) at a tiny size: the generated data is sound, nothing outside its folder is
-touched, and every measurement is made. The 500,000-row run is by hand (see plan/phases/13-hardening.md)."""
+"""The load-test command at a tiny size: the generated data is sound, nothing outside its folder is
+touched, and every measurement is made. The 500,000-row run is by hand."""
 
 from pathlib import Path
 

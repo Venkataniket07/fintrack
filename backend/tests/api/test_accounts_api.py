@@ -1,4 +1,4 @@
-"""/api/accounts (task 3.1): list with the latest snapshot, create, edit, and the own-name alias that is
+"""/api/accounts: list with the latest snapshot, create, edit, and the own-name alias that is
 saved only when the user confirms it. All data is invented."""
 
 import sqlite3
@@ -26,8 +26,6 @@ def suggest(db: sqlite3.Connection, account_id: int, name: str = "Test User One"
 def own_alias(db: sqlite3.Connection, name: str = "Test User One") -> parties.Party | None:
     return parties.find_party_by_alias(db, "name", name)
 
-
-# --- list and create ---
 
 def test_empty_list(client: TestClient) -> None:
     r = client.get("/api/accounts")
@@ -81,8 +79,6 @@ def test_parent_rules(client: TestClient) -> None:
     assert len(client.get("/api/accounts").json()) == 2
 
 
-# --- snapshots ---
-
 def test_list_shows_the_latest_snapshot_in_paise(client: TestClient, db: sqlite3.Connection) -> None:
     sav = create(client, bank="sbi")
     mod = create(client, kind="deposit", name="Test MOD", bank="sbi", parent_account_id=sav["id"])
@@ -100,8 +96,6 @@ def test_list_shows_the_latest_snapshot_in_paise(client: TestClient, db: sqlite3
     assert got[sav["id"]]["snapshot"] == {"snapshot_date": "2026-05-31", "balance_paise": -150, "source": "manual"}
     assert got[empty["id"]]["snapshot"] is None
 
-
-# --- edit ---
 
 def test_patch_changes_only_the_fields_sent(client: TestClient) -> None:
     a = create(client, account_no_masked="XXXX0001")
@@ -135,8 +129,7 @@ def test_patch_unknown_account(client: TestClient) -> None:
     assert client.patch("/api/accounts/9999", json={"name": "Test Nobody"}).status_code == 404
 
 
-# --- own-name alias: saved only on confirm ---
-
+# The own-name alias is saved only on confirm.
 def test_suggestion_is_listed_but_not_saved(client: TestClient, db: sqlite3.Connection) -> None:
     a = create(client)
     suggest(db, a["id"])

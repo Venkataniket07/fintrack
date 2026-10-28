@@ -1,4 +1,4 @@
-"""Alias resolution (task 10.1): one party per counterparty, whatever the narration format. Invented data."""
+"""Alias resolution: one party per counterparty, whatever the narration format. Invented data."""
 
 import logging
 import sqlite3
@@ -15,7 +15,7 @@ from tests.api.test_commit_service import go
 from tests.api.test_preview_service import make_account, run
 from tests.repo.conftest import add_account, add_import, add_txn, attach, count
 
-# One counterparty as three formats write it (F4): a VPA row, an IMPS row with a masked number, a NEFT row.
+# One counterparty as three formats write it: a VPA row, an IMPS row with a masked number, a NEFT row.
 UPI = "UPI-TEST SENDER ONE-SENDER1@AXL-UBIN0000001-428157026997-PAYMENT"
 UPI_AGAIN = "UPI-TEST SENDER ONE INR-SENDER1@AXL-UBIN0000001-428157026998-GIFT"
 UPI_RENAMED = "UPI-TESTSENDER-SENDER1@AXL-UBIN0000001-428157026999-GIFT"  # same VPA, another name
@@ -49,8 +49,6 @@ def groups(db: sqlite3.Connection) -> set[frozenset[int]]:
         by.setdefault(pid, set()).add(tid)
     return {frozenset(v) for v in by.values()}
 
-
-# --- one counterparty, one party ---
 
 @pytest.mark.parametrize("order", [(UPI, IMPS, NEFT, SBI), (NEFT, SBI, IMPS, UPI), (IMPS, UPI, SBI, NEFT)])
 def test_one_counterparty_is_one_party_across_formats_whatever_the_order(db: sqlite3.Connection, order: tuple[str, ...]) -> None:
@@ -123,8 +121,6 @@ def test_rows_that_name_no_counterparty_get_no_party(db: sqlite3.Connection) -> 
     assert party_of(db, t) == (None, None) and r.rows == 0 and count(db, "party") == 1
 
 
-# --- the user's own rows and the user's own choices ---
-
 def test_rows_in_the_users_own_name_get_the_self_party_and_the_self_aliases_do_not_grow(db: sqlite3.Connection) -> None:
     me = parties.get_self_party(db)
     parties.add_alias(db, me.id, "name", "Test Owner Name", "manual")
@@ -155,8 +151,6 @@ def test_a_second_run_changes_nothing(db: sqlite3.Connection) -> None:
     assert db.execute('SELECT id, party_id, party_source FROM "transaction" ORDER BY id').fetchall() == snapshot
     assert count(db, "party") == n_parties
 
-
-# --- after an import ---
 
 def test_resolving_an_import_touches_only_its_rows(db: sqlite3.Connection) -> None:
     acc = add_account(db)
@@ -235,8 +229,6 @@ def test_a_failure_part_way_leaves_no_half_resolved_import(db: sqlite3.Connectio
     assert db.execute('SELECT count(*) FROM "transaction" WHERE party_id IS NOT NULL').fetchone()[0] == 0
     assert count(db, "party") == 1 and count(db, "party_alias") == 0
 
-
-# --- similar rows match on the party ---
 
 def test_similar_rows_include_the_counterpart_in_other_formats(db: sqlite3.Connection) -> None:
     upi, imps, neft, stranger = rows(db, UPI, IMPS, NEFT, OTHER_PERSON)

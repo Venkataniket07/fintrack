@@ -1,5 +1,5 @@
-"""The rule engine (task 2.3) against the shipped categories.yaml. Narrations are the synthetic fixture
-rows (tests/fixtures/README.md) plus invented F5 cases."""
+"""The rule engine against the shipped categories.yaml. Narrations are the synthetic fixture
+rows (tests/fixtures/README.md) plus invented cases."""
 
 import pytest
 
@@ -26,7 +26,7 @@ FIXTURE_ROWS = [
     ("ATW-000123-TEST BRANCH ATM CASH WITHDRAWAL", "debit", "cash_withdrawal"),
     ("ACH D- BAJAJ FINANCE LTD-EMI 001", "debit", "loan_emi"),
     ("UPI-ZOMATO-ZOMATO@HDFCBANK-HDFC0000001-428157026991-ORDER", "debit", "food_dining"),
-    ("IMPS-428200000001-TEST USER ONE-INDB-XXXXXXX1234-SELF TRANSFER", "debit", None),  # transfers: phase 7
+    ("IMPS-428200000001-TEST USER ONE-INDB-XXXXXXX1234-SELF TRANSFER", "debit", None),  # no rule sets a transfer
     ("UPI-AMAZON PAY-AMAZONPAY@APL-UTIB0000001-428157026992-ORDER", "debit", "shopping"),
     ("INT.PD:01-04-2026 TO 30-06-2026", "credit", "interest"),
     ("UPI-BIGBASKET-BIGBASKET@ICICI-ICIC0000001-428157026993-GROCERY", "debit", "groceries"),
@@ -56,7 +56,7 @@ FIXTURE_ROWS = [
     ("SWEEP TFR DR   00000001 TO 00001 TESTBR", "debit", "auto_sweep"),
     ("DEBIT   ATMCard AMC  123456*7890", "debit", "bank_charges"),
     ("INTEREST CREDIT", "credit", "interest"),
-    # everyday purposes (phase 9R): matched on the counterparty only, never on the note
+    # everyday purposes: matched on the counterparty only, never on the note
     ("UPI-TEST UNISEX SALON-SALON1@OKTEST-TEST0000001-428157027001-HAIRCUT", "debit", "personal_care"),
     ("UPI-URBAN COMPANY-URBANCOMPANY@YBL-YESB0YBLUPI-428157027002-SERVICE", "debit", "home_services"),
     ("UPI-GIVEINDIA-GIVEINDIA@YBL-YESB0YBLUPI-428157027003-GIFT", "debit", "gifts_donations"),
@@ -70,7 +70,7 @@ def test_fixture_rows(cats: Categories, text: str, direction: str, expected: str
     assert key(cats, text, direction) == expected
 
 
-# F5: each miscategorization the old categoriser made, as a passing test.
+# Cases the categoriser once got wrong, each as a passing test.
 @pytest.mark.parametrize("text, direction, expected", [
     # notes are free text: "RENT" or "EMI" in a note makes nothing rent or a loan
     ("UPI-TEST LANDLORD-LANDLORD1@OKAXIS-UTIB0000001-428157027010-RENT", "debit", None),
@@ -81,7 +81,7 @@ def test_fixture_rows(cats: Categories, text: str, direction: str, expected: str
     # cash deposits are cash moving in, not income
     ("CASH DEP/TESTBRANCH/Deposit by SELF", "credit", "cash_deposit"),
     ("CSH DEP (CDM)   CDM0000001TESTBR", "credit", "cash_deposit"),
-    # an amount inside the narration is text: "Charges" there is not a bank charge (F1, I4)
+    # an amount inside the narration is text: "Charges" there is not a bank charge
     ("Txn Amt. 3,35,350.00 Charges. 5.90 /NEFT/ABCD/TESTN0000002 9876543210/Test Person//Fund Transfer", "debit",
      None),
     # a column header that leaked into a row is not a transaction of any kind

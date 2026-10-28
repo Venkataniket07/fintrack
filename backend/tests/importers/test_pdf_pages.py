@@ -1,4 +1,4 @@
-"""Counting a PDF's pages and reporting progress while it is read (task 13.5). Invented PDFs."""
+"""Counting a PDF's pages and reporting progress while it is read. Invented PDFs."""
 
 import pytest
 

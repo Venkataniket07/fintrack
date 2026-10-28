@@ -146,7 +146,6 @@ def bob_rows():
     return _build(BOB_OPENING, items)
 
 
-# ---------- formatting ----------
 def fmt(p):  # 1,234,567.89
     return f"{p / 100:,.2f}"
 
@@ -169,7 +168,6 @@ def wrap(s, n):
     return [s[i:i + n] for i in range(0, len(s), n)] or [""]
 
 
-# ---------- HDFC: xlsx / csv ----------
 HDFC_HEAD = ["Date", "Narration", "Chq./Ref.No.", "Value Dt", "Withdrawal Amt.", "Deposit Amt.", "Closing Balance"]
 
 
@@ -195,7 +193,6 @@ def hdfc_xlsx(rows, descending=False):
     return buf.getvalue()
 
 
-# ---------- shapes that stress the reader (task 13.3) ----------
 EDGE_OPENING = 1_000_000
 
 
@@ -255,7 +252,6 @@ def hdfc_csv(rows):
     return buf.getvalue().encode()
 
 
-# ---------- spreadsheets in the layouts the banks really export ----------
 def _save(wb):
     buf = io.BytesIO()
     wb.save(buf)
@@ -370,7 +366,6 @@ def sbi_statement_xlsx(rows):
     return _save(wb)
 
 
-# ---------- PDFs (reportlab) ----------
 def _canvas(password):
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas

@@ -1,4 +1,4 @@
-"""Rarer layouts (task 13.3): newest-first files whose days run the other way, a file of one day, rows that
+"""Rarer layouts: newest-first files whose days run the other way, a file of one day, rows that
 agree on date, amount and balance, narrations continued on their own rows, and a notice under the data.
 Every file is invented; none is a real statement."""
 import io
@@ -25,8 +25,6 @@ def statement(data: bytes) -> sheets.Statement:
 def chain(st: sheets.Statement) -> dict:
     return next(c for c in st.checks if c["name"] == "balance chain")
 
-
-# --- descending statements ---
 
 @pytest.mark.parametrize("name", SAME_DAY)
 def test_every_way_of_listing_the_same_rows_reads_the_same_and_chains(fx, name):
@@ -67,8 +65,6 @@ def test_a_wrong_balance_in_one_day_does_not_make_the_other_days_break():
     assert len(chain(st)["rows"]) <= 2
 
 
-# --- same-day rows ---
-
 def test_rows_that_agree_on_date_amount_and_balance_are_all_read(fx):
     df, _ = parsers.parse_file("hdfc_same_day.xlsx", fx["hdfc_same_day.xlsx"])
     key = [(r.txn_date, r.debit_paise, r.credit_paise, r.balance_paise) for r in df.itertuples()]
@@ -84,8 +80,6 @@ def test_rows_without_any_balance_are_read_and_the_check_does_not_run():
     df = st.frame()
     assert checks.balance_breaks(df) == []
 
-
-# --- narrations continued on their own rows ---
 
 def test_a_narration_continued_over_several_rows_is_joined_and_the_amounts_stay_in_their_columns(fx):
     st = statement(fx["hdfc_wrapped.xlsx"])
@@ -149,8 +143,7 @@ def test_a_continuation_of_a_row_that_could_not_be_read_is_not_given_to_another_
     assert all("ROW ONE" not in r["description"] for r in st.rows)
 
 
-# --- the same, in PDF (best effort for every bank, so only the rows and the chain are pinned) ---
-
+# In PDF the layouts are best effort for every bank, so only the rows and the chain are pinned.
 PDFS = [("hdfc", s.hdfc_pdf, s.hdfc_rows), ("indian", s.indian_pdf, s.indian_rows), ("sbi", s.sbi_pdf, s.sbi_rows),
         ("union", s.union_pdf, s.union_rows), ("bob", s.bob_pdf, s.bob_rows)]
 

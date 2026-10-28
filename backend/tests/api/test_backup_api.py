@@ -1,4 +1,4 @@
-"""The CSV export and the full backup (task 13.1): the service, then the downloads. Invented data."""
+"""The CSV export and the full backup: the service, then the downloads. Invented data."""
 
 import csv
 import io
@@ -58,8 +58,6 @@ def sql_total(db: sqlite3.Connection, direction: str) -> int:
 def scratch_files(tmp_path: Path) -> list[Path]:
     return list((tmp_path / "scratch").iterdir())
 
-
-# --- the CSV ---
 
 def test_an_empty_database_exports_the_header_only(db: sqlite3.Connection, tmp_path: Path) -> None:
     out = tmp_path / "t.csv"
@@ -151,8 +149,6 @@ def test_a_narration_with_commas_quotes_and_newlines_stays_in_one_cell(db: sqlit
     assert read_csv(out)[1][0]["Narration"] == narration
 
 
-# --- the backup zip ---
-
 def zip_names(path: Path) -> list[str]:
     with zipfile.ZipFile(path) as z:
         return sorted(z.namelist())
@@ -238,8 +234,6 @@ def test_a_backup_never_overwrites_a_file(db: sqlite3.Connection, tmp_path: Path
         backup.write_backup(db, out)
     assert out.read_bytes() == b"keep me"
 
-
-# --- the downloads ---
 
 def test_both_downloads_need_a_session(anon: TestClient) -> None:
     assert anon.get("/api/backup/transactions.csv").status_code == 401

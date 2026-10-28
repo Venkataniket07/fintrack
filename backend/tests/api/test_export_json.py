@@ -1,4 +1,4 @@
-"""The JSON export and its load into an empty database (task 13.2). All data is invented."""
+"""The JSON export and its load into an empty database. All data is invented."""
 
 import json
 import re
@@ -94,8 +94,6 @@ def untouched(conn: sqlite3.Connection) -> bool:
     return repo.is_blank(conn) and count(conn, "party") == 1
 
 
-# --- the export ---
-
 def test_every_table_is_either_exported_or_left_out_on_purpose(db: sqlite3.Connection) -> None:
     """A migration that adds a table fails here until it is added to one list or the other."""
     assert set(repo.table_names(db)) == set(repo.EXPORT_TABLES) | set(repo.NOT_EXPORTED)
@@ -151,8 +149,6 @@ def test_an_export_never_overwrites_a_file_and_a_failure_leaves_none(db: sqlite3
         service.write_json(db, tmp_path / "partial.json")
     assert not (tmp_path / "partial.json").exists()
 
-
-# --- the load ---
 
 def test_a_round_trip_gives_identical_rows_and_links(db: sqlite3.Connection, target: sqlite3.Connection,
                                                      tmp_path: Path) -> None:
@@ -276,8 +272,6 @@ def test_a_file_that_cannot_be_read_is_refused(target: sqlite3.Connection, tmp_p
     with pytest.raises(service.ExportError):
         service.load_json(target, tmp_path / "missing.json")
 
-
-# --- the download ---
 
 def test_the_download_needs_a_session(anon: TestClient) -> None:
     assert anon.get("/api/backup/export.json").status_code == 401

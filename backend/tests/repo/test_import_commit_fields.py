@@ -1,4 +1,4 @@
-"""What an import now records (task 5.5): period, size, accepted breaks, row flags and categories, and one
+"""What an import now records: period, size, accepted breaks, row flags and categories, and one
 transaction around several repo calls. All data is invented."""
 
 import sqlite3

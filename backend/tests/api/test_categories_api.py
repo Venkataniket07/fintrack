@@ -1,4 +1,4 @@
-"""GET /api/categories and POST /api/categories/reload (task 2.4). All data is invented."""
+"""GET /api/categories and POST /api/categories/reload. All data is invented."""
 
 import sqlite3
 from pathlib import Path

@@ -61,8 +61,7 @@ def test_the_full_account_number_is_never_kept(fx):
     assert h.account_no_masked is not None and h.account_no_masked.count("X") == 10
 
 
-# --- a field that is not there is None, never a guess ---
-
+# A field that is not there is None, never a guess.
 def test_a_number_masked_to_the_end_is_not_a_number(fx):
     assert edited(fx, "hdfc_statement.xlsx", E15="Account No :xxxxxxxxxxxxxx SAVINGS").account_no_masked is None
 
@@ -110,8 +109,6 @@ def test_a_bank_with_no_header_rules_reads_nothing():
     assert read_header([["MR TEST USER ONE", "Account No : 50100000000001"]], HeaderSpec()) == Header()
 
 
-# --- the profiles' header block ---
-
 def test_every_bank_profile_has_header_rules():
     for p in sheets.load_profiles():
         assert p.header.holder and p.header.account_no, p.name
@@ -129,8 +126,6 @@ def test_a_bad_header_block_fails_when_profiles_load():
     with pytest.raises(ValueError, match="capture group"):
         parse_spec({"period": ["From (.+)"]}, "t.yaml")  # a period needs two
 
-
-# --- PDF: a wrapped value ---
 
 def line(top: float, *pieces: tuple[str, float, float]) -> Line:
     return Line(0, top, [Word(t, x0, x1, top, 8) for t, x0, x1 in pieces])

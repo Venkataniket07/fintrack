@@ -1,4 +1,4 @@
-"""repo.imports: the import history, and the figures coverage is built from (task 5.6). Invented data."""
+"""repo.imports: the import history, and the figures coverage is built from. Invented data."""
 
 import hashlib
 import sqlite3
@@ -54,8 +54,6 @@ def test_an_undone_import_stays_in_the_history(db: sqlite3.Connection) -> None:
     assert got is not None and got.status == "undone"
 
 
-# --- marking the stored file deleted ---
-
 def test_marking_deleted_covers_every_import_with_that_hash(db: sqlite3.Connection) -> None:
     a = account(db)
     one, two = make(db, a, "same", file_size=10), make(db, a, "same", file_size=10)
@@ -85,8 +83,6 @@ def test_marking_deleted_leaves_the_rows(db: sqlite3.Connection) -> None:
     imports.mark_file_deleted(db, hashlib.sha256(b"same").hexdigest())
     assert len(transactions.list_transactions(db, a)) == 2
 
-
-# --- what coverage is built from ---
 
 def stmt(db: sqlite3.Connection, acc: int, seed: str, start: str, end: str, rows: list[transactions.NewTxn],
          footer: tuple[int, int] | None = None) -> int:

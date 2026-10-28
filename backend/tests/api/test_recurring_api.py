@@ -1,4 +1,4 @@
-"""GET /api/recurring and the confirm and dismiss actions (task 11.2): series states, due dates, missed payments,
+"""GET /api/recurring and the confirm and dismiss actions: series states, due dates, missed payments,
 drift, and new rows joining a confirmed series. All data is invented."""
 
 import importlib
@@ -76,8 +76,6 @@ def test_needs_a_session(anon: TestClient) -> None:
     assert anon.post("/api/recurring/1/dismiss").status_code == 401
 
 
-# --- state changes ---
-
 def test_confirming_a_suggestion_sets_the_status_and_the_time(client: TestClient, db: sqlite3.Connection) -> None:
     sid = suggested(db, add_account(db), add_party(db, "Test Loan Company"))
     assert status_of(db, sid) == ("suggested", None)
@@ -138,8 +136,6 @@ def test_an_unknown_series_is_a_404(client: TestClient) -> None:
     refused(client.post("/api/recurring/999/dismiss"), 404, "unknown_series")
 
 
-# --- the list ---
-
 def test_a_series_is_listed_with_its_names_rows_and_dates(client: TestClient, db: sqlite3.Connection) -> None:
     acct = add_account(db, name="Test Savings One")
     loan = add_party(db, "Test Loan Company")
@@ -165,8 +161,6 @@ def test_the_list_filters_by_status_and_puts_suggestions_first(client: TestClien
 def test_an_empty_list(client: TestClient) -> None:
     assert ok(client.get("/api/recurring")) == {"items": []}
 
-
-# --- due dates and missed payments ---
 
 def test_a_payment_not_yet_due_is_not_missed(client: TestClient, db: sqlite3.Connection,
                                              monkeypatch: pytest.MonkeyPatch) -> None:
@@ -225,8 +219,6 @@ def test_a_series_that_lost_all_its_rows_stays_confirmed_with_no_dates(client: T
     assert (s["first_date"], s["last_date"], s["next_due"], s["missed"]) == (None, None, None, 0)
 
 
-# --- drift ---
-
 def test_a_new_amount_after_the_last_payment_shows_as_drift(client: TestClient, db: sqlite3.Connection) -> None:
     acct, landlord = add_account(db), add_party(db, "Test Landlord")
     sid = confirmed(client, db, acct, landlord, ("2026-01-03", "2026-02-03", "2026-03-03"), 5_000_000)
@@ -281,8 +273,6 @@ def test_a_row_in_a_confirmed_transfer_is_not_drift(client: TestClient, db: sqli
     add_link(db, acct, dep, 5_500_000, debit_txn=moved, status="confirmed")
     assert one(client, sid)["drift_paise"] is None
 
-
-# --- rows that arrive later ---
 
 def test_a_new_row_of_a_confirmed_series_joins_it(client: TestClient, db: sqlite3.Connection) -> None:
     acct, loan = add_account(db), add_party(db, "Test Loan Company")
@@ -361,8 +351,6 @@ def test_a_row_that_two_confirmed_series_could_take_joins_neither(client: TestCl
     service.run_detector(db)
     assert new not in occurrences(db, first) and new not in occurrences(db, second)
 
-
-# --- wiring ---
 
 def test_the_api_makes_the_detector_hooks_live() -> None:
     importlib.import_module("app.main")

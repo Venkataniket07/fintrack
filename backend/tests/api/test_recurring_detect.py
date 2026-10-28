@@ -1,4 +1,4 @@
-"""The recurring detector as a service: suggesting, re-running, and leaving the user's decisions alone (task 11.1).
+"""The recurring detector as a service: suggesting, re-running, and leaving the user's decisions alone.
 Invented data."""
 
 import logging
@@ -35,8 +35,6 @@ def occurrences(db: sqlite3.Connection, series_id: int) -> list[int]:
 def decide(db: sqlite3.Connection, status: str) -> None:
     db.execute("UPDATE recurring_series SET status = ?, decided_at = ?", (status, NOW))
 
-
-# --- suggesting ---
 
 def test_an_emi_is_suggested_with_its_rows_and_never_confirmed(db: sqlite3.Connection) -> None:
     acct, loan = add_account(db), add_party(db, "Test Loan Company")
@@ -110,8 +108,6 @@ def test_a_credit_series_is_suggested_with_its_due_day(db: sqlite3.Connection) -
     assert series(db) == [("suggested", "monthly", 1, 5_000_000, "credit")]
 
 
-# --- the user's decisions stand ---
-
 @pytest.mark.parametrize("status", ["confirmed", "dismissed"])
 def test_a_decided_series_is_not_suggested_again(db: sqlite3.Connection, status: str) -> None:
     acct, loan = add_account(db), add_party(db, "Test Loan Company")
@@ -151,8 +147,6 @@ def test_a_decision_is_not_touched_while_suggestions_refresh(db: sqlite3.Connect
     service.run_detector(db)
     assert [s[0] for s in series(db)] == ["confirmed", "suggested"]
 
-
-# --- hooks ---
 
 def test_the_detector_hooks_run_after_the_counterparty_hook() -> None:
     hooks = imports.POST_IMPORT_HOOKS

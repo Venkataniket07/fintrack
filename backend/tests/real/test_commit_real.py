@@ -16,7 +16,7 @@ DATA = Path(__file__).resolve().parents[3] / "test-data"
 
 pytestmark = pytest.mark.real
 
-# F19: rows in each spreadsheet, and the golden file that holds them
+# Rows in each spreadsheet, and the golden file that holds them
 SHEETS = {"HDFC Bank.xls": 256, "Indian Bank.xlsx": 19, "SBI Bank.xlsx": 15}
 
 

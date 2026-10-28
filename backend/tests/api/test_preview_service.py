@@ -33,8 +33,7 @@ def clean_store() -> None:
     preview.forget_all()
 
 
-# --- content sniffing (F20): the extension is never trusted ---
-
+# The extension is never trusted.
 def test_sniff_by_content(fx: dict[str, bytes]) -> None:
     assert preview.sniff(fx["hdfc.pdf"]) == "pdf"
     assert preview.sniff(fx["hdfc_statement.xlsx"]) == "xlsx"
@@ -57,8 +56,6 @@ def test_the_file_name_is_only_a_name(db: sqlite3.Connection, fx: dict[str, byte
     p = preview.preview_file(db, "C:\\Users\\someone\\..\\stmt.xlsx", fx["hdfc_statement.xlsx"], None, None)
     assert p.file_name == "stmt.xlsx"
 
-
-# --- what the preview reports ---
 
 def test_spreadsheet_preview(db: sqlite3.Connection, fx: dict[str, bytes], hdfc_rows: list[s.Row]) -> None:
     p = run(db, fx, "hdfc_statement.xlsx")
@@ -109,8 +106,6 @@ def test_pdf_preview_matches_its_spreadsheet(db: sqlite3.Connection, fx: dict[st
     assert pdf.totals == xl.totals and pdf.balance.status == "pass"
 
 
-# --- the balance gate ---
-
 def test_a_balance_break_is_reported_with_its_row(db: sqlite3.Connection, hdfc_rows: list[s.Row]) -> None:
     rows = list(hdfc_rows)
     rows[3] = replace(rows[3], bal=rows[3].bal + 100)
@@ -143,8 +138,6 @@ def test_a_footer_mismatch_alone_fails_the_check_with_a_count(db: sqlite3.Connec
     assert p.balance.problem_count == 1  # a failed check always counts at least one (schema: fail needs breaks > 0)
 
 
-# --- passwords ---
-
 def test_a_locked_pdf_needs_its_password(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     with pytest.raises(parsers.PasswordRequired):
         run(db, fx, "hdfc_locked.pdf")
@@ -159,8 +152,6 @@ def test_the_password_unlocks_and_is_not_kept(db: sqlite3.Connection, fx: dict[s
     assert PW not in repr(held) and PW not in repr(p)
     assert held.data == fx["hdfc_locked.pdf"]  # kept as uploaded, for the file store
 
-
-# --- limits ---
 
 def test_a_file_over_the_size_limit_is_refused_before_parsing(db: sqlite3.Connection, fx: dict[str, bytes],
                                                               monkeypatch: pytest.MonkeyPatch) -> None:
@@ -202,8 +193,6 @@ def test_a_file_with_no_transactions_is_refused(db: sqlite3.Connection) -> None:
     assert e.value.code in {"no_transactions", "unreadable"}
 
 
-# --- it writes nothing ---
-
 def test_preview_leaves_the_database_and_uploads_alone(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     make_account(db)
     before_db = list(db.iterdump())
@@ -214,8 +203,6 @@ def test_preview_leaves_the_database_and_uploads_alone(db: sqlite3.Connection, f
     assert list(db.iterdump()) == before_db
     assert (sorted(UPLOADS.rglob("*")) if UPLOADS.exists() else None) == before_files
 
-
-# --- the account ---
 
 def test_no_account_proposes_a_new_one(db: sqlite3.Connection, fx: dict[str, bytes], hdfc_rows: list[s.Row]) -> None:
     p = run(db, fx, "hdfc_statement.xlsx")
@@ -316,8 +303,6 @@ def _new_import(account_id: int, p: preview.Preview) -> transactions.NewImport:
                                   file_name=p.file_name, file_hash=p.file_hash, file_type=p.file_type)
 
 
-# --- SBI auto sweep (MOD) ---
-
 def test_a_mod_balance_proposes_a_deposit_account(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     p = run(db, fx, "sbi_statement.xlsx")
     d = p.deposit
@@ -352,8 +337,6 @@ def test_a_statement_without_a_mod_balance_has_no_deposit(db: sqlite3.Connection
     assert run(db, fx, "hdfc_statement.xlsx").deposit is None
 
 
-# --- the bank, and the user's override ---
-
 CSV_NO_BANK = b"Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance\n01/07/2026,TEST PAYMENT ONE,100.00,,900.00\n"
 
 
@@ -380,8 +363,6 @@ def test_the_override_can_change_a_detected_bank(db: sqlite3.Connection, fx: dic
     assert (p.bank, p.bank_source) == ("SBI", "user")
     assert preview.held(p.token).detected_bank == "HDFC"
 
-
-# --- the token ---
 
 def test_a_preview_can_be_read_again_with_another_bank(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     p = run(db, fx, "hdfc_statement.xlsx")
@@ -434,8 +415,6 @@ def test_a_file_alone_over_the_total_cap_is_still_held(db: sqlite3.Connection, f
     p = run(db, fx, "hdfc_statement.xlsx")
     assert preview.held(p.token).token == p.token
 
-
-# --- the parsed rows, a page at a time ---
 
 def test_rows_come_back_oldest_first_with_exact_paise(db: sqlite3.Connection, fx: dict[str, bytes],
                                                       hdfc_rows: list[s.Row]) -> None:

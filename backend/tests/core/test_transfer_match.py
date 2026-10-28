@@ -1,4 +1,4 @@
-"""Transfer matching (task 8.1): scoring, the evidence rule, one-to-one pairing and the SBI sweep. Invented data."""
+"""Transfer matching: scoring, the evidence rule, one-to-one pairing and the SBI sweep. Invented data."""
 
 from datetime import date, timedelta
 
@@ -31,8 +31,7 @@ def credit(i: int = 2, date: str = "2026-03-10", amount: int = 250_000, narratio
     return leg(i, 2, "credit", date, amount, narration, channel, number)
 
 
-# --- the evidence rule: own name, own VPA or the other account's number ---
-
+# The evidence rule: own name, own VPA or the other account's number.
 def test_amount_and_date_alone_are_not_enough() -> None:
     assert candidate(debit(), credit(), ME) is None
 
@@ -77,8 +76,6 @@ def test_a_different_account_number_is_not_evidence() -> None:
     assert candidate(debit(), credit(number="XXXXXXXXXX0009"), NOBODY) is None
 
 
-# --- hard rules ---
-
 def test_the_amount_must_be_equal() -> None:
     assert candidate(debit(narration=OWN_NAME_NARR), credit(amount=250_001), ME) is None
 
@@ -104,8 +101,6 @@ def test_cash_and_card_channels_never_pair_account_to_account() -> None:
         assert candidate(debit(narration=OWN_NAME_NARR, channel=ch), credit(), ME) is None
         assert candidate(debit(narration=OWN_NAME_NARR), credit(channel=ch), ME) is None
 
-
-# --- score ---
 
 def test_a_closer_date_scores_higher() -> None:
     scores = [candidate(debit(narration=OWN_NAME_NARR), credit(date=d), ME) for d in
@@ -142,8 +137,6 @@ def test_reasons_for_a_manual_pair_without_evidence_are_still_listed() -> None:
     rs = reasons_for(debit(), credit(date="2026-03-20"), ME)
     assert [r.code for r in rs][:1] == ["amount"] and any(r.code == "date" for r in rs)
 
-
-# --- one to one ---
 
 def test_each_row_is_used_once() -> None:
     d = [debit(1, narration=OWN_NAME_NARR), leg(3, 1, "debit", narration=OWN_NAME_NARR)]
@@ -198,8 +191,6 @@ def test_pairing_is_the_same_whatever_the_input_order() -> None:
     assert a == b == {(1, 2), (3, 4)}
 
 
-# --- SBI auto sweep (MOD) ---
-
 SWEEP = "SWEEP TFR DR   00000001 TO 00001 TESTBR"
 
 
@@ -226,8 +217,6 @@ def test_a_sweep_reason_has_text_and_no_amount() -> None:
     r = sweep_reason()
     assert r.code == "sweep" and r.text and not any(ch.isdigit() for ch in r.text)
 
-
-# --- cash: ATM withdrawals out, CDM and counter deposits in ---
 
 def test_an_atm_debit_is_cash_out() -> None:
     assert is_cash_out(leg(1, 1, "debit", narration="ATM WDL 400000000001 TESTBR", channel="ATM"))
@@ -265,8 +254,7 @@ def test_atm_and_cdm_rows_still_never_pair_bank_to_bank() -> None:
     assert candidate(debit(), credit(narration=OWN_NAME_NARR, channel="CDM"), ME) is None
 
 
-# --- scale: only rows inside the 3-day window are compared, and a narration is read once ---
-
+# Only rows inside the 3-day window are compared, and a narration is read once.
 def test_only_rows_in_the_date_window_are_compared(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = 0
     real = tm.candidate

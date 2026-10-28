@@ -38,8 +38,6 @@ def links(db: sqlite3.Connection) -> set[tuple[int, int]]:
     return {(r[0], r[1]) for r in db.execute("SELECT import_id, transaction_id FROM import_transaction")}
 
 
-# --- a first import ---
-
 def test_import_round_trip(db: sqlite3.Connection) -> None:
     a = account(db)
     res = transactions.insert_import(db, imp(a), STATEMENT)
@@ -75,8 +73,6 @@ def test_empty_import_is_recorded(db: sqlite3.Connection) -> None:
     assert count(db, "import") == 1 and count(db, "transaction") == 0
 
 
-# --- dedupe ---
-
 def test_reimporting_the_same_file_adds_no_rows(db: sqlite3.Connection) -> None:
     a = account(db)
     first = transactions.insert_import(db, imp(a), STATEMENT)
@@ -91,7 +87,7 @@ def test_pdf_and_spreadsheet_of_one_period_share_rows(db: sqlite3.Connection) ->
     a = account(db)
     sheet = transactions.insert_import(db, imp(a, "xlsx", "sheet"), STATEMENT)
     pdf_rows = [row(r.txn_date, r.direction, r.amount_paise, r.balance_paise, r.narration.lower() + " page 1", None)
-                for r in STATEMENT]  # F23: another wording and no reference, same identity
+                for r in STATEMENT]  # another wording and no reference, same identity
     pdf = transactions.insert_import(db, imp(a, "pdf", "pdf"), pdf_rows)
     assert (pdf.rows_new, pdf.rows_duplicate) == (0, 3)
     assert count(db, "transaction") == 3
@@ -140,8 +136,6 @@ def test_a_different_balance_is_a_different_row(db: sqlite3.Connection) -> None:
     assert transactions.insert_import(db, imp(a, seed="b"), [row(balance=80000)]).rows_new == 1
 
 
-# --- order, validation, atomicity ---
-
 def test_rows_must_come_oldest_first(db: sqlite3.Connection) -> None:
     a = account(db)
     with pytest.raises(ValueError, match="oldest first"):
@@ -181,8 +175,6 @@ def test_list_transactions_is_per_account_in_date_order(db: sqlite3.Connection) 
     assert transactions.list_transactions(db, two) == []
     assert [t.txn_date for t in transactions.list_transactions(db, one)] == ["2026-01-05", "2026-01-06", "2026-01-07"]
 
-
-# --- reading and categorising by hand (tasks 7.1, 7.2) ---
 
 def stored_ids(db: sqlite3.Connection, a: int) -> list[int]:
     return [t.id for t in transactions.list_transactions(db, a)]

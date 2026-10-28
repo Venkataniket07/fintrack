@@ -1,4 +1,4 @@
-"""schema.sql: the import and transaction columns added when the schema was frozen (task 5.1)."""
+"""schema.sql: the import and transaction columns added when the schema was frozen."""
 
 import sqlite3
 
@@ -31,8 +31,6 @@ def test_new_columns_default_to_unset(db: sqlite3.Connection, imp: int) -> None:
     assert row == (None, None, None, None, 0)
 
 
-# --- file_size, file_deleted_at ---
-
 def test_file_size_is_a_whole_number_of_bytes(db: sqlite3.Connection, imp: int) -> None:
     update(db, imp, "file_size = 48213")
     update(db, imp, "file_size = 0")
@@ -45,8 +43,6 @@ def test_file_deleted_at_is_a_timestamp(db: sqlite3.Connection, imp: int) -> Non
     refused(db, imp, "file_deleted_at = 'yesterday'")
 
 
-# --- period ---
-
 def test_period_is_both_dates_or_neither_and_in_order(db: sqlite3.Connection, imp: int) -> None:
     update(db, imp, "period_from = '2026-01-01', period_to = '2026-01-31'")
     update(db, imp, "period_from = '2026-01-31', period_to = '2026-01-31'")
@@ -55,8 +51,6 @@ def test_period_is_both_dates_or_neither_and_in_order(db: sqlite3.Connection, im
     refused(db, imp, "period_from = '2026-02-01', period_to = '2026-01-31'")
     refused(db, imp, "period_from = '01/01/2026', period_to = '2026-01-31'")
 
-
-# --- breaks_accepted ---
 
 def test_breaks_are_accepted_only_on_a_failed_check(db: sqlite3.Connection, imp: int) -> None:
     refused(db, imp, "breaks_accepted = 1")  # the check passed: nothing to accept
@@ -68,8 +62,6 @@ def test_breaks_accepted_is_zero_or_one(db: sqlite3.Connection, imp: int) -> Non
     for bad in ("2", "-1", "NULL", "'one'", "1.5"):
         refused(db, imp, f"{FAIL}, breaks_accepted = {bad}")
 
-
-# --- transaction.flags ---
 
 def flags(db: sqlite3.Connection, txn: int, value: str | None) -> None:
     db.execute('UPDATE "transaction" SET flags = ? WHERE id = ?', (value, txn))

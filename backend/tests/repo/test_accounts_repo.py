@@ -80,8 +80,6 @@ def test_unknown_kind_and_owner_are_refused(db: sqlite3.Connection) -> None:
     assert count(db, "account") == 0
 
 
-# --- holder name (the own-name alias the user may confirm) ---
-
 def holder(db: sqlite3.Connection, account_id: int) -> tuple[str | None, str | None]:
     a = accounts.get_account(db, account_id)
     assert a is not None
@@ -162,8 +160,6 @@ def test_second_account_with_the_same_name_confirms_to_the_same_alias(db: sqlite
     assert len(parties.list_aliases(db, parties.get_self_party(db).id)) == 1
 
 
-# --- snapshots ---
-
 def test_snapshot_round_trip_and_timestamp(db: sqlite3.Connection) -> None:
     a = make(db, "deposit", "Test SBI MOD")
     assert accounts.add_snapshot(db, a.id, "2026-03-31", 2500000, "manual") is True
@@ -229,8 +225,6 @@ def test_snapshot_source_and_import_must_agree(db: sqlite3.Connection) -> None:
         accounts.add_snapshot(db, 9999, "2026-03-31", 100, "manual")
     assert count(db, "account_snapshot") == 0
 
-
-# --- the number a statement prints, for an account that has none ---
 
 def test_a_missing_account_number_is_filled_in(db: sqlite3.Connection) -> None:
     a = accounts.create_account(db, parties.get_self_party(db).id, "savings", "Test", "HDFC").id

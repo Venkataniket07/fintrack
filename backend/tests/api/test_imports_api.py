@@ -1,4 +1,4 @@
-"""/api/imports/preview (task 5.3): upload one statement, read the checked preview, nothing is written.
+"""/api/imports/preview: upload one statement, read the checked preview, nothing is written.
 All data is invented."""
 
 import sqlite3
@@ -164,8 +164,6 @@ def test_the_preview_routes_need_a_session(anon: TestClient, fx: dict[str, bytes
     assert anon.get("/api/imports/preview/x").status_code == 401
     assert anon.get("/api/imports/preview/x/rows").status_code == 401
 
-
-# --- POST /api/imports/commit (task 5.5) ---
 
 @pytest.fixture
 def uploads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:

@@ -57,7 +57,7 @@ def undo(conn: sqlite3.Connection, imp: int) -> None:
 def import_row(conn: sqlite3.Connection, imp: int, account: int, row: dict[str, object]) -> tuple[int, bool]:
     """Store one parsed row (paise columns) the way the import service will: (transaction id, is new)."""
     dr, cr = row["debit_paise"], row["credit_paise"]
-    assert isinstance(dr, int) and isinstance(cr, int) and bool(dr) != bool(cr)  # F1: one side only
+    assert isinstance(dr, int) and isinstance(cr, int) and bool(dr) != bool(cr)  # one side only
     params = {"account_id": account, "txn_date": row["txn_date"], "direction": "debit" if dr else "credit",
               "amount_paise": dr or cr, "balance_paise": row.get("balance_paise"), "narration": row["description"],
               "ref_no": row.get("ref_no"), "dedupe_key": dedupe_key(row, account), "created_at": NOW}
@@ -74,8 +74,6 @@ PDF = {"txn_date": "2026-01-05", "description": "UPI-TEST MERCHANT ONE-testmerch
        "debit": 620.5, "credit": 0.0, "balance": 9000.1, "debit_paise": 62050, "credit_paise": 0,
        "balance_paise": 900010, "ref_no": "600000000001"}
 
-
-# --- direction and amount ---
 
 @pytest.mark.parametrize("direction", ["both", "DEBIT", "", None])
 def test_direction_rejected(db: sqlite3.Connection, direction: str | None) -> None:
@@ -144,8 +142,6 @@ def test_manual_category_is_distinguishable_from_rule(db: sqlite3.Connection) ->
     assert got == [("food",), ("other",)]
 
 
-# --- dedupe key ---
-
 def test_identical_dedupe_key_rejected_in_one_account(db: sqlite3.Connection) -> None:
     a = add_account(db)
     add_txn(db, a, dedupe="a" * 40)
@@ -204,8 +200,6 @@ def test_null_balance_rows_differ_by_narration(db: sqlite3.Connection) -> None:
     assert new
 
 
-# --- import ---
-
 def import_params(**over: object) -> dict[str, object]:
     base: dict[str, object] = {
         "account_id": None, "bank": "hdfc", "bank_source": "detected", "bank_confidence": 90,
@@ -259,8 +253,6 @@ def test_import_rules(db: sqlite3.Connection, over: dict[str, object]) -> None:
         add_import_row(db, **({"account_id": a} | over))
 
 
-# --- foreign keys ---
-
 def test_orphans_rejected(db: sqlite3.Connection) -> None:
     a = add_account(db)
     t = add_txn(db, a)
@@ -302,8 +294,6 @@ def test_import_with_rows_cannot_be_hard_deleted(db: sqlite3.Connection) -> None
     undo(db, imp)
     db.execute('DELETE FROM "import" WHERE id = ?', (imp,))  # an undone import has nothing left
 
-
-# --- undo keeps shared rows ---
 
 def setup_shared(db: sqlite3.Connection) -> tuple[int, int, int, int, int, int]:
     """Savings imported as xlsx and pdf: `shared` in both, one row only in each. `shared` is the

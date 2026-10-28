@@ -1,4 +1,4 @@
-"""When a series is next due and how many payments it has missed (task 11.2). Pure; invented dates."""
+"""When a series is next due and how many payments it has missed. Pure; invented dates."""
 
 from datetime import date
 
@@ -14,8 +14,6 @@ def d(text: str) -> date:
 def test_the_grace_is_five_days() -> None:
     assert GRACE_DAYS == 5
 
-
-# --- fixed-day debits ---
 
 @pytest.mark.parametrize("today, next_due, missed", [
     ("2026-03-20", "2026-04-05", 0),  # not due yet
@@ -68,8 +66,6 @@ def test_quarterly_and_half_yearly_steps() -> None:
     assert timing("2026-01-10", "half_yearly", 10, d("2026-06-01")) == Timing("2026-07-10", 0)
 
 
-# --- a day that varies: due any day of the period ---
-
 @pytest.mark.parametrize("today, next_due, missed", [
     ("2026-04-20", "2026-04-03", 0),  # inside April: it may still come
     ("2026-05-05", "2026-04-03", 0),  # April's end plus the grace
@@ -92,14 +88,10 @@ def test_a_yearly_premium() -> None:
     assert timing("2025-06-15", "yearly", None, d("2026-07-10")) == Timing("2027-06-15", 1)
 
 
-# --- weekly ---
-
 def test_a_weekly_series_is_a_week_on() -> None:
     assert timing("2026-03-02", "weekly", None, d("2026-03-12")) == Timing("2026-03-09", 0)
     assert timing("2026-03-02", "weekly", None, d("2026-03-20")) == Timing("2026-03-16", 1)
 
-
-# --- edges ---
 
 def test_a_payment_dated_after_today_is_not_missed() -> None:
     assert timing("2026-05-05", "monthly", 5, d("2026-04-01")) == Timing("2026-06-05", 0)

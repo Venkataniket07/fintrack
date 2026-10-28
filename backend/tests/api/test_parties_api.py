@@ -1,4 +1,4 @@
-"""GET /api/parties, PATCH /api/parties/{id}, POST /api/parties/{id}/merge (task 10.2). All data is invented."""
+"""GET /api/parties, PATCH /api/parties/{id}, POST /api/parties/{id}/merge. All data is invented."""
 
 import sqlite3
 from typing import Any
@@ -47,8 +47,6 @@ def test_needs_a_session(anon: TestClient) -> None:
     assert anon.post("/api/parties/1/merge", json={"into": 2}).status_code == 401
 
 
-# --- list ---
-
 def test_parties_are_listed_by_name_with_rows_and_totals(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
     zed = add_party(db, "zed Test", "merchant")
@@ -73,8 +71,6 @@ def test_the_list_can_be_limited_to_one_kind(client: TestClient, db: sqlite3.Con
         "Test Merchant One"]
     assert client.get("/api/parties", params={"kind": "bogus"}).status_code == 422
 
-
-# --- rename ---
 
 def test_rename_trims_and_keeps_everything_else(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
@@ -115,8 +111,6 @@ def test_a_person_may_change_the_case_of_their_own_name_and_a_merchant_may_share
     assert ok(client.patch(f"/api/parties/{amy}", json={"name": "Amy Test"}))["name"] == "Amy Test"
     assert ok(client.patch(f"/api/parties/{shop}", json={"name": "Amy Test"}))["name"] == "Amy Test"
 
-
-# --- merge ---
 
 def test_merge_moves_rows_and_aliases_and_removes_the_source(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)

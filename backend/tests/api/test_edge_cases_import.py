@@ -1,4 +1,4 @@
-"""Rarer layouts through preview and commit (task 13.3): newest-first files, rows of a day listed the other
+"""Rarer layouts through preview and commit: newest-first files, rows of a day listed the other
 way, and the same rows imported again in another order. Invented data throughout."""
 
 import sqlite3

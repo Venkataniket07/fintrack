@@ -1,4 +1,4 @@
-"""A note and a person on a row, and the person applied to similar rows (task R.3). All data is invented."""
+"""A note and a person on a row, and the person applied to similar rows. All data is invented."""
 
 import sqlite3
 from pathlib import Path
@@ -48,8 +48,6 @@ def row(client: TestClient, tid: int) -> dict[str, Any]:
 def person(db: sqlite3.Connection, name: str = "Test Friend One") -> int:
     return add_party(db, name, "person")
 
-
-# --- note ---
 
 def test_a_row_has_no_note_at_first(client: TestClient, db: sqlite3.Connection) -> None:
     tid = add_txn(db, add_account(db), narration=FRIEND)
@@ -106,8 +104,6 @@ def test_a_category_reload_keeps_notes_and_persons(client: TestClient, db: sqlit
     assert (t["note"], t["person_id"]) == ("Dinner", pid)
 
 
-# --- person ---
-
 def test_a_person_is_set_and_named_on_the_row(client: TestClient, db: sqlite3.Connection) -> None:
     tid = add_txn(db, add_account(db), narration=FRIEND)
     pid = person(db)
@@ -151,8 +147,6 @@ def test_a_refused_field_writes_nothing_else(client: TestClient, db: sqlite3.Con
     assert row(client, tid)["note"] is None
 
 
-# --- description ---
-
 def test_description_is_the_counterparty_name_without_a_person(client: TestClient, db: sqlite3.Connection) -> None:
     tid = add_txn(db, add_account(db), narration=FRIEND)
     assert row(client, tid)["description"] == "Test Friend One"
@@ -163,8 +157,6 @@ def test_description_falls_back_to_the_cleaned_narration(client: TestClient, db:
     d = row(client, tid)["description"]
     assert d and "TEST BRANCH" in d.upper()
 
-
-# --- similar rows for a person ---
 
 def test_similar_for_a_person_lists_the_same_vpa(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)

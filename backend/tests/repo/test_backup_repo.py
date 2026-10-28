@@ -1,4 +1,4 @@
-"""Reading everything for a backup or an export (task 13.1): rows with their names, the database copy,
+"""Reading everything for a backup or an export: rows with their names, the database copy,
 and the stored-file list. All data is invented."""
 
 import sqlite3
@@ -76,8 +76,6 @@ def test_the_transfer_column_follows_the_live_link_only(db: sqlite3.Connection) 
                      "OUT THREE": "suggested"}
 
 
-# --- the database copy ---
-
 def test_the_copy_holds_every_row_and_passes_the_integrity_check(db: sqlite3.Connection, tmp_path: Path) -> None:
     imp(db, account(db, "Test Savings"), [NewTxn("2026-01-05", "debit", 100, 900, "UPI-TEST ONE", None)])
     dest = tmp_path / "copy.db"
@@ -118,8 +116,6 @@ def test_an_existing_file_is_never_overwritten(db: sqlite3.Connection, tmp_path:
     assert dest.read_bytes() == b"keep me"
 
 
-# --- which files the database expects ---
-
 def test_stored_hashes_are_the_files_not_deleted_by_the_user(db: sqlite3.Connection) -> None:
     a = account(db, "Test Savings")
     imp(db, a, [NewTxn("2026-01-05", "debit", 100, 900, "ONE", None)], "a")
@@ -131,8 +127,6 @@ def test_stored_hashes_are_the_files_not_deleted_by_the_user(db: sqlite3.Connect
 
     assert backup.stored_hashes(db) == ["a" * 64, "b" * 64]  # an undone import keeps its file
 
-
-# --- the JSON export's building blocks ---
 
 def test_a_new_database_is_blank_until_it_holds_data(db: sqlite3.Connection) -> None:
     assert backup.is_blank(db)

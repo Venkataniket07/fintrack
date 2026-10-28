@@ -138,8 +138,6 @@ def test_a_fresh_database_equals_schema_plus_all_migrations(tmp_path: Path, fold
     by_hand.close()
 
 
-# --- the real migrations ---
-
 def test_002_adds_note_and_party_source_to_a_version_1_database_with_rows(tmp_path: Path) -> None:
     path = str(tmp_path / "v1.db")
     conn = connect(path, migrations_dir=tmp_path / "none")  # schema.sql only: a database from before 9R

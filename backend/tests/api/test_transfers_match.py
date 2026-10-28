@@ -1,4 +1,4 @@
-"""The transfer matcher as a service and as an import/undo hook (task 8.1). Invented data."""
+"""The transfer matcher as a service and as an import/undo hook. Invented data."""
 
 import logging
 import sqlite3
@@ -31,8 +31,6 @@ def two(db: sqlite3.Connection) -> tuple[int, int]:
 def statuses(db: sqlite3.Connection) -> list[tuple[str, str]]:
     return [(r[0], r[1]) for r in db.execute("SELECT status, source FROM transfer_link ORDER BY id")]
 
-
-# --- suggesting ---
 
 def test_nothing_is_suggested_before_the_user_confirms_their_name(db: sqlite3.Connection) -> None:
     sav, cur = two(db)
@@ -122,8 +120,6 @@ def test_cash_rows_are_left_alone(db: sqlite3.Connection) -> None:
     assert service.run_matcher(db) == service.MatchResult(0, 0)
 
 
-# --- the SBI sweep ---
-
 def sbi(db: sqlite3.Connection) -> tuple[int, int]:
     sav = add_account(db, "savings", "Test SBI Savings", "sbi")
     return sav, add_account(db, "deposit", "Test SBI MOD", "sbi", parent=sav)
@@ -168,8 +164,7 @@ def test_a_sweep_on_a_non_sbi_account_with_no_deposit_is_ignored(db: sqlite3.Con
     assert service.run_matcher(db) == service.MatchResult(0, 0)
 
 
-# --- cash: ATM withdrawals and cash deposits against the cash account ---
-
+# Cash: ATM withdrawals and cash deposits against the cash account.
 ATM = "ATM WDL 400000000001 TESTBR"
 CDM = "CSH DEP (CDM) 400000000002 TESTBR"
 COUNTER = "CASH DEP 400000000003 TESTBR"
@@ -297,8 +292,6 @@ def test_a_cash_account_does_not_change_a_pair_or_sweep(db: sqlite3.Connection) 
     add_txn(db, cur, "credit", 250000, "2026-03-10", narration=STRANGER)
     assert service.run_matcher(db) == service.MatchResult(1, 0, 0)
 
-
-# --- the import and undo hooks ---
 
 @pytest.fixture
 def hooked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

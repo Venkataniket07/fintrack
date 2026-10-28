@@ -1,4 +1,4 @@
-"""/api/auth and the session guard on every other route (task 4.1). All data is invented."""
+"""/api/auth and the session guard on every other route. All data is invented."""
 
 import hashlib
 import logging
@@ -77,8 +77,6 @@ def api_routes() -> list[tuple[str, str]]:
     return [(m.upper(), p) for p, ops in paths.items() for m in ops]
 
 
-# --- setup, login, logout ---
-
 def test_first_run_has_no_password(anon: TestClient) -> None:
     assert status(anon) == {"password_set": False, "logged_in": False}
     assert login(anon).status_code == 409
@@ -139,8 +137,6 @@ def test_a_made_up_cookie_is_refused() -> None:
     assert with_cookie("not-a-session").get("/api/accounts").status_code == 401
 
 
-# --- the guard and the Host check ---
-
 def test_every_api_route_needs_a_session(anon: TestClient) -> None:
     guarded = [(m, p) for m, p in api_routes() if p not in OPEN]
     assert ("POST", "/api/auth/password") in guarded and ("GET", "/api/accounts") in guarded
@@ -160,8 +156,6 @@ def test_a_foreign_host_is_refused() -> None:
     assert TestClient(app, base_url="http://evil.example").get("/api/health").status_code == 400
     assert TestClient(app, base_url="http://localhost:4300").get("/api/health").status_code == 200
 
-
-# --- failed logins ---
 
 def test_the_wait_doubles_up_to_the_cap() -> None:
     assert [auth.lock_seconds(n) for n in (0, 4, 5, 6, 7, 9, 10, 50)] == [0, 0, 30, 60, 120, 480, 900, 900]
@@ -199,8 +193,6 @@ def test_the_wait_survives_a_restart(db: sqlite3.Connection) -> None:
         assert login(restarted).status_code == 429
 
 
-# --- session expiry ---
-
 def test_an_idle_session_expires(clock: Clock, client: TestClient) -> None:
     clock.advance(29 * 60)
     assert client.get("/api/accounts").status_code == 200
@@ -233,8 +225,6 @@ def test_last_seen_is_written_at_most_once_a_minute(clock: Clock, client: TestCl
     assert seen() == "2026-01-01T09:01:01+00:00"
 
 
-# --- password change ---
-
 def test_change_needs_the_current_password(client: TestClient, db: sqlite3.Connection) -> None:
     r = client.post("/api/auth/password", json={"current": OTHER, "new": "third-pass-phrase"})
     assert r.status_code == 403  # not 401: the UI sends a 401 to the login screen
@@ -254,8 +244,6 @@ def test_change_ends_the_other_sessions(client: TestClient) -> None:
     assert login(new_client()).status_code == 401
     assert login(new_client(), OTHER).status_code == 200
 
-
-# --- the password stays secret ---
 
 def test_the_password_is_never_returned_logged_or_stored(anon: TestClient, db: sqlite3.Connection,
                                                          caplog: pytest.LogCaptureFixture) -> None:

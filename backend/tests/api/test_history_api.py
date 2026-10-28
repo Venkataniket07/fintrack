@@ -1,4 +1,4 @@
-"""Import history, statement coverage, the stored file and its deletion (task 5.6). Invented data."""
+"""Import history, statement coverage, the stored file and its deletion. Invented data."""
 
 import sqlite3
 from dataclasses import replace
@@ -44,8 +44,6 @@ def import_file(client: TestClient, fx: dict[str, bytes], account_id: int, name:
 def stored(uploads: Path) -> list[str]:
     return sorted(p.name for p in uploads.iterdir()) if uploads.exists() else []
 
-
-# --- GET /api/imports ---
 
 def test_the_history_starts_empty(client: TestClient) -> None:
     r = client.get("/api/imports")
@@ -101,8 +99,6 @@ def test_an_import_from_before_files_were_kept(client: TestClient, db: sqlite3.C
     assert (item["file_stored"], item["file_size"], item["period_from"], item["period_to"]) == (False, None, None, None)
 
 
-# --- GET /api/imports/{id}/file ---
-
 def test_the_stored_file_downloads_as_an_attachment(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = savings(db)
     for name, mime in [("hdfc_statement.xlsx", XLSX), ("hdfc.pdf", "application/pdf")]:
@@ -140,8 +136,6 @@ def test_download_of_an_old_import_is_a_410(client: TestClient, db: sqlite3.Conn
                                      [NewTxn("2026-01-05", "debit", 100, 900, "UPI-TEST ONE", None)])
     assert client.get(f"/api/imports/{imp.import_id}/file").status_code == 410
 
-
-# --- DELETE /api/imports/{id}/file ---
 
 def test_deleting_needs_confirmation(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], isolated: Path) -> None:
     done = import_file(client, fx, savings(db))
@@ -207,8 +201,6 @@ def test_deleting_an_old_import_deletes_nothing(client: TestClient, db: sqlite3.
     assert client.delete(f"/api/imports/{old.import_id}/file?confirm=true").status_code == 410
     assert len(stored(isolated)) == 1
 
-
-# --- GET /api/imports/coverage ---
 
 def stmt(db: sqlite3.Connection, acc: int, seed: str, start: str, end: str, rows: list[NewTxn]) -> int:
     imp = NewImport(acc, "HDFC", "detected", 90, f"{seed}.xlsx", (seed * 64)[:64], "xlsx", period_from=start,
@@ -290,8 +282,6 @@ def test_a_committed_statement_is_covered_for_its_printed_period(client: TestCli
     assert [(r["period_from"], r["period_to"]) for r in c["ranges"]] == [("2026-07-01", "2026-09-30")]
     assert c["gaps"] == [] and c["jumps"] == [] and c["imports"] == 2
 
-
-# --- the session ---
 
 def test_the_history_routes_need_a_session(anon: TestClient) -> None:
     assert anon.get("/api/imports").status_code == 401

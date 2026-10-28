@@ -60,7 +60,7 @@ def test_newer_schema_is_refused_and_left_alone(tmp_path: Path) -> None:
 
 
 def test_unversioned_database_with_tables_is_refused(tmp_path: Path) -> None:
-    # e.g. ref_test.db from the old app: never add v2 tables to it
+    # a file from another app: never add tables to it
     path = tmp_path / "old.db"
     raw = sqlite3.connect(path)
     raw.execute("CREATE TABLE transactions (id INTEGER PRIMARY KEY)")

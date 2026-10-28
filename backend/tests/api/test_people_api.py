@@ -1,4 +1,4 @@
-"""GET and POST /api/people: the persons a row can be given (task R.3). All data is invented."""
+"""GET and POST /api/people: the persons a row can be given. All data is invented."""
 
 import sqlite3
 from typing import Any

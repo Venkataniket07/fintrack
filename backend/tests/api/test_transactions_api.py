@@ -1,4 +1,4 @@
-"""GET /api/transactions and PATCH /api/transactions/{id} (task 7.1). All data is invented."""
+"""GET /api/transactions and PATCH /api/transactions/{id}. All data is invented."""
 
 import sqlite3
 from pathlib import Path
@@ -49,8 +49,6 @@ def error(r: Any) -> dict[str, str]:
     assert isinstance(r.json()["detail"], dict), r.text
     return r.json()["detail"]
 
-
-# --- GET /api/transactions ---
 
 def test_needs_a_session(anon: TestClient) -> None:
     assert anon.get("/api/transactions").status_code == 401
@@ -169,8 +167,6 @@ def test_paging_limits_are_enforced(client: TestClient, params: dict[str, int]) 
     assert client.get("/api/transactions", params=params).status_code == 422
 
 
-# --- PATCH /api/transactions/{id} ---
-
 def test_patch_sets_the_category_by_hand(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
     t = put(db, acc, narration=SWIGGY, category="food", source="rule")
@@ -229,8 +225,6 @@ def test_a_manual_edit_survives_a_category_reload(client: TestClient, db: sqlite
                       (t,)).fetchone() == ("refund", "manual")
     assert client.get("/api/transactions").json()["items"][0]["category_source"] == "manual"
 
-
-# --- transfer filter and link candidates (task 8.3) ---
 
 def linked(db: sqlite3.Connection, status: str, amount: int = 5000, date: str = "2026-01-05") -> tuple[int, int, int]:
     """(debit row, credit row, link) in two new accounts."""

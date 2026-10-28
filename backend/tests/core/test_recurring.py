@@ -1,4 +1,4 @@
-"""Recurring-series detection (task 11.1): cadence, expected amount and due day from rows. Invented data."""
+"""Recurring-series detection: cadence, expected amount and due day from rows. Invented data."""
 
 from datetime import date, timedelta
 
@@ -28,8 +28,6 @@ def only(rows: list[Row]) -> Series:
 H1_2026 = [(2026, m) for m in range(1, 7)]
 
 
-# --- fixed-day debits: EMI, SIP, subscription ---
-
 def test_an_emi_on_one_day_is_monthly_with_that_due_day() -> None:
     s = only(monthly(5, H1_2026))
     assert (s.cadence, s.due_day, s.expected_amount_paise) == ("monthly", 5, 1_500_000)
@@ -52,8 +50,7 @@ def moved(rows: list[Row], index: int, day: str) -> list[Row]:
     return rows
 
 
-# --- a bank holiday or weekend moves a payment to a later working day ---
-
+# A bank holiday or weekend moves a payment to a later working day.
 def test_a_payment_moved_by_a_weekend_keeps_the_due_day() -> None:
     s = only(moved(monthly(5, H1_2026), 3, "2026-04-06"))  # 5 April 2026 is a Sunday
     assert (s.cadence, s.due_day) == ("monthly", 5)
@@ -91,8 +88,6 @@ def test_a_month_end_payment_moved_into_the_next_month_keeps_its_due_day() -> No
     assert (s.cadence, s.due_day) == ("monthly", 31)
 
 
-# --- once per period, the day varies: rent, insurance ---
-
 def test_rent_paid_on_different_days_is_monthly_with_no_due_day() -> None:
     days = ["2026-01-02", "2026-02-09", "2026-03-04", "2026-04-11"]
     s = only([row(i + 1, d, 2_500_000) for i, d in enumerate(days)])
@@ -125,8 +120,6 @@ def test_weekly_needs_four_rows_and_has_no_due_day() -> None:
     assert (s.cadence, s.due_day) == ("weekly", None)
     assert detect(weekly[:3]) == []
 
-
-# --- what is not a series ---
 
 def test_two_rows_a_month_apart_are_not_a_series() -> None:
     assert detect(monthly(5, [(2026, 1), (2026, 2)])) == []
@@ -168,8 +161,6 @@ def test_a_row_with_a_date_that_is_not_real_is_skipped() -> None:
     rows = monthly(5, H1_2026[:3]) + [row(9, "2026-13-45")]
     assert only(rows).txn_ids == (1, 2, 3)
 
-
-# --- grouping ---
 
 def test_each_party_account_and_direction_is_its_own_group() -> None:
     a = monthly(5, H1_2026[:3])

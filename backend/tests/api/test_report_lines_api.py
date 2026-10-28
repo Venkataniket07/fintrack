@@ -1,4 +1,4 @@
-"""The rows behind each line of the period summary can be listed (task R.5): `GET /api/transactions` with the
+"""The rows behind each line of the period summary can be listed: `GET /api/transactions` with the
 line's category (or uncategorised), side and `transfer=not_confirmed`, or `transfer=confirmed` for the confirmed
 transfers line, gives exactly the line's rows. Invented data."""
 

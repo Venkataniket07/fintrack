@@ -1,4 +1,4 @@
-"""GET /api/reports/summary (task 9.1): totals by kind, what is excluded, what is pending, coverage. Invented data."""
+"""GET /api/reports/summary: totals by kind, what is excluded, what is pending, coverage. Invented data."""
 
 import sqlite3
 from datetime import date
@@ -47,8 +47,6 @@ def test_every_route_needs_a_session(anon: TestClient) -> None:
     assert anon.get("/api/reports/summary").status_code == 401
 
 
-# --- the period ---
-
 def test_the_default_period_is_this_month_to_date(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
     row(db, acc, "debit", 100, "2026-09-30", "groceries")
@@ -95,8 +93,6 @@ def test_a_range_of_a_year_minus_a_day_is_accepted_and_a_year_is_not(client: Tes
 def test_a_malformed_date_is_refused(client: TestClient) -> None:
     assert client.get("/api/reports/summary", params={"date_from": "5/10/2026", "date_to": "2026-10-06"}).status_code == 422
 
-
-# --- the three totals ---
 
 def test_expense_income_and_investment_are_separate_totals(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
@@ -190,8 +186,6 @@ def test_every_row_of_the_period_is_in_exactly_one_line(client: TestClient, db: 
     assert sum(ln["count"] for ln in body["excluded"]["lines"]) == body["excluded"]["count"]
 
 
-# --- excluded ---
-
 def test_exclude_from_spend_categories_are_shown_as_excluded(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
     row(db, acc, "debit", 40000, category="cash_withdrawal")
@@ -259,8 +253,6 @@ def test_rejected_links_exclude_nothing(client: TestClient, db: sqlite3.Connecti
     assert body["excluded"]["count"] == 0 and body["pending"]["count"] == 0
 
 
-# --- pending ---
-
 def test_suggested_links_in_the_period_are_pending_but_still_in_the_totals(client: TestClient,
                                                                          db: sqlite3.Connection) -> None:
     a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")
@@ -280,8 +272,6 @@ def test_a_suggestion_counts_when_either_leg_is_in_the_period(client: TestClient
     assert summary(client)["pending"] == {"count": 1, "amount_paise": 1000}
     assert summary(client, date_from="2026-08-01", date_to="2026-08-31")["pending"] == {"count": 0, "amount_paise": 0}
 
-
-# --- coverage ---
 
 def test_no_imports_means_no_data(client: TestClient, db: sqlite3.Connection) -> None:
     add_account(db)

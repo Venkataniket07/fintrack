@@ -1,4 +1,4 @@
-"""The statement file store (task 5.4): one file per sha256 under the uploads directory.
+"""The statement file store: one file per sha256 under the uploads directory.
 All data is invented."""
 
 import hashlib
@@ -105,8 +105,6 @@ def test_other_files_in_the_directory_are_left_alone(uploads: Path) -> None:
     assert (uploads / "notes.txt").read_text() == "keep"
 
 
-# --- leftovers of a write that was cut short ---
-
 PART = f"{HASH}.0a1b2c3d.part"
 
 
@@ -129,8 +127,6 @@ def test_sweep_of_a_clean_directory_removes_nothing(uploads: Path) -> None:
     storage.put(DATA)
     assert storage.sweep_partial() == 0 and storage.exists(HASH)
 
-
-# --- listing, for a backup ---
 
 def test_names_lists_the_stored_files_only(uploads: Path) -> None:
     assert storage.names() == []  # no directory yet

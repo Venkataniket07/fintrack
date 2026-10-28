@@ -22,8 +22,6 @@ def columns(conn: sqlite3.Connection, table: str) -> list[tuple[str, str]]:
     return [(r[1], r[2]) for r in conn.execute(f'PRAGMA table_info("{table}")')]
 
 
-# --- structure and portability ---
-
 def test_all_tables_exist_and_every_migration_is_applied(db: sqlite3.Connection) -> None:
     assert tables(db) == TABLES
     assert db.execute("PRAGMA user_version").fetchone()[0] == latest_version()
@@ -61,8 +59,6 @@ def test_schema_applied_twice_is_harmless(db: sqlite3.Connection) -> None:
     assert db.execute("PRAGMA user_version").fetchone()[0] == 1
 
 
-# --- party ---
-
 def test_exactly_one_self_party_is_seeded(db: sqlite3.Connection) -> None:
     assert db.execute("SELECT kind, name FROM party").fetchall() == [("self", "Self")]
 
@@ -90,8 +86,6 @@ def test_party_with_an_account_cannot_be_deleted(db: sqlite3.Connection) -> None
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         db.execute("DELETE FROM party WHERE id = ?", (self_id(db),))
 
-
-# --- party_alias ---
 
 def add_alias(conn: sqlite3.Connection, party: int, kind: str, value: str) -> None:
     conn.execute("INSERT INTO party_alias (party_id, kind, value, source) VALUES (?, ?, ?, 'auto')",
@@ -121,8 +115,6 @@ def test_aliases_go_with_their_party(db: sqlite3.Connection) -> None:
     db.execute("DELETE FROM party WHERE id = ?", (p,))
     assert count(db, "party_alias") == 0
 
-
-# --- account ---
 
 @pytest.mark.parametrize("kind", ["savings", "current", "deposit", "cash", "credit_card"])
 def test_account_kinds_accepted(db: sqlite3.Connection, kind: str) -> None:
@@ -173,8 +165,6 @@ def test_holder_name_and_status_go_together(db: sqlite3.Connection) -> None:
         db.execute("UPDATE account SET holder_name = '  ', holder_name_status = 'suggested' WHERE id = ?", (a,))
 
 
-# --- account_snapshot ---
-
 def add_snapshot(conn: sqlite3.Connection, account: int, balance: object, date: str = "2026-03-31",
                  source: str = "statement_header", imp: int | None = None) -> None:
     conn.execute(
@@ -223,8 +213,6 @@ def test_snapshot_has_no_link_to_transactions(db: sqlite3.Connection) -> None:
     targets = {r[2] for r in db.execute("PRAGMA foreign_key_list(account_snapshot)")}
     assert targets == {"account", "import"}
 
-
-# --- app_auth and session (task 4.1) ---
 
 def add_auth(conn: sqlite3.Connection, row_id: int = 1, failed: object = 0) -> None:
     conn.execute(

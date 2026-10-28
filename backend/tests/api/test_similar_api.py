@@ -1,4 +1,4 @@
-"""GET /api/transactions/{id}/similar and POST .../similar/apply (task 7.2). All data is invented."""
+"""GET /api/transactions/{id}/similar and POST .../similar/apply. All data is invented."""
 
 import sqlite3
 from pathlib import Path
@@ -42,8 +42,6 @@ def similar_ids(client: TestClient, txn_id: int) -> set[int]:
 def state(db: sqlite3.Connection) -> dict[int, tuple[str | None, str]]:
     return {r[0]: (r[1], r[2]) for r in db.execute('SELECT id, category_key, category_source FROM "transaction"')}
 
-
-# --- GET similar ---
 
 def test_needs_a_session(anon: TestClient) -> None:
     assert anon.get("/api/transactions/1/similar").status_code == 401
@@ -132,8 +130,6 @@ def test_underscore_and_percent_in_a_vpa_are_literal(client: TestClient, db: sql
     put(db, acc, "2026-01-06", narration="UPI-TEST TWO-TESTXONE@YBL-YESB0YBLUPI-428157026990-A")  # "_" is not a wildcard
     assert similar(client, src)["count"] == 0
 
-
-# --- POST similar/apply ---
 
 def test_apply_sets_the_confirmed_rows_by_hand_and_nothing_else(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
