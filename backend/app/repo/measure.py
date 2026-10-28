@@ -20,6 +20,18 @@ def transfer_link_counts(conn: sqlite3.Connection) -> Counts:
             "rejected": by_status.get("rejected", 0), "manual_links": manual.fetchone()[0]}
 
 
+def missed_transfer_counts(conn: sqlite3.Connection) -> Counts:
+    """The transfers the matcher did not find: confirmed hand-made links, plus every "yes" answer. A yes made a
+    hand-made link, so it is counted once, and still counts if the user unlinked it later."""
+    yes = conn.execute("SELECT count(*) FROM review_label WHERE kind = 'missed_transfer' AND answer = 'yes'")
+    new = conn.execute(
+        "SELECT count(*) FROM review_label r WHERE r.kind = 'missed_transfer' AND r.answer = 'yes' AND NOT EXISTS ("
+        " SELECT 1 FROM transfer_link l WHERE l.source = 'manual' AND l.status = 'confirmed'"
+        " AND l.debit_txn_id = r.debit_txn_id AND l.credit_txn_id = r.credit_txn_id)")
+    manual = conn.execute("SELECT count(*) FROM transfer_link WHERE source = 'manual' AND status = 'confirmed'")
+    return {"yes_answers": yes.fetchone()[0], "missed_transfers": manual.fetchone()[0] + new.fetchone()[0]}
+
+
 def confirmed_pair_counts(conn: sqlite3.Connection) -> Counts:
     """Two-sided confirmed links, and how many have the same non-blank reference number on both rows."""
     row = conn.execute(

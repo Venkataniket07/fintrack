@@ -14,7 +14,8 @@ from datetime import date
 from pathlib import Path
 
 from ..repo.db import Connection, open_read_only
-from ..repo.measure import Counts, confirmed_pair_counts, database_counts, series_counts, transfer_link_counts
+from ..repo.measure import (Counts, confirmed_pair_counts, database_counts, missed_transfer_counts, series_counts,
+                            transfer_link_counts)
 from ..services import recurring as recurring_service
 from ..services import transfers as transfer_service
 
@@ -26,11 +27,16 @@ def _same_ref(a: str | None, b: str | None) -> bool:
 
 
 def transfers(conn: Connection) -> Counts:
-    """Share right is confirmed over decided; with nothing decided there is no share to report."""
+    """Share right is confirmed over decided. Share found is the matcher's confirmed links over those plus every
+    transfer it missed. With nothing to compare there is no share to report."""
     counts = transfer_link_counts(conn)
     decided = counts["confirmed"] + counts["rejected"]
     if decided:
         counts["share_right_pct"] = round(100 * counts["confirmed"] / decided, 1)
+    counts.update(missed_transfer_counts(conn))
+    known = counts["confirmed"] + counts["missed_transfers"]
+    if known:
+        counts["found_share_pct"] = round(100 * counts["confirmed"] / known, 1)
     counts.update(confirmed_pair_counts(conn))
     pairs = transfer_service.near_misses(conn)
     counts["near_miss_pairs"] = len(pairs)

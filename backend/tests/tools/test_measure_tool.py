@@ -150,6 +150,70 @@ def test_the_transfer_counts_are_printed_and_saved(linked: Path, tmp_path: Path,
     assert saved["transfers"]["rejected"] == 1
 
 
+def test_the_share_found_is_matcher_links_over_those_plus_every_miss(linked: Path) -> None:
+    conn = open_read_only(str(linked))
+    try:
+        got = measure.transfers(conn)
+    finally:
+        conn.close()
+    assert got["missed_transfers"] == 2 and got["yes_answers"] == 0 and got["found_share_pct"] == 60.0
+
+
+def add_answer(conn: sqlite3.Connection, debit: int, credit: int, answer: str) -> None:
+    conn.execute("INSERT INTO review_label (kind, debit_txn_id, credit_txn_id, answer, created_at)"
+                 " VALUES ('missed_transfer', ?, ?, ?, ?)", (debit, credit, answer, NOW))
+
+
+@pytest.fixture
+def answered(tmp_path: Path) -> Path:
+    """Matcher: 3 confirmed. By hand: 2 confirmed. Yes answers: 2 that made a manual link, 1 whose link is gone.
+    One no answer."""
+    path = tmp_path / "answered.db"
+    conn = connect(str(path))
+    a, b = add_account(conn), add_account(conn, name="Test Current Two")
+    for amount, source in [(1_000, "matcher"), (2_000, "matcher"), (3_000, "matcher"), (4_000, "manual"),
+                           (5_000, "manual")]:
+        add_pair(conn, a, b, amount, "confirmed", source)
+    for amount, answer, link in [(6_000, "yes", "manual"), (7_000, "yes", "manual"), (8_000, "yes", None),
+                                 (9_000, "no", None)]:
+        out = add_txn(conn, a, "debit", amount, narration=f"OUT {amount}")
+        into = add_txn(conn, b, "credit", amount, narration=f"IN {amount}")
+        if link:
+            conn.execute("UPDATE transfer_link SET source = ? WHERE id = ?",
+                         (link, add_link(conn, a, b, amount, out, into, "confirmed")))
+        add_answer(conn, out, into, answer)
+    conn.close()
+    return path
+
+
+def test_a_yes_answer_counts_as_a_miss_once_whether_or_not_its_link_is_still_there(answered: Path) -> None:
+    conn = open_read_only(str(answered))
+    try:
+        got = measure.transfers(conn)
+    finally:
+        conn.close()
+    assert got["yes_answers"] == 3 and got["manual_links"] == 4
+    assert got["missed_transfers"] == 5 and got["found_share_pct"] == 37.5
+
+
+def test_the_share_found_is_left_out_until_there_is_something_to_compare(copy: Path) -> None:
+    conn = open_read_only(str(copy))
+    try:
+        got = measure.transfers(conn)
+    finally:
+        conn.close()
+    assert got["missed_transfers"] == 0 and "found_share_pct" not in got
+
+
+def test_the_share_found_is_printed_and_saved(answered: Path, tmp_path: Path,
+                                              capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "out"
+    assert measure.main(["transfers", "--db", str(answered), "--out", str(out)]) == 0
+    assert "found_share_pct: 37.5" in capsys.readouterr().out
+    saved = json.loads((out / f"measure-{date.today().isoformat()}.json").read_text(encoding="utf-8"))
+    assert saved["transfers"]["missed_transfers"] == 5
+
+
 STRANGER = "IMPS-400000000002-SOMEONE ELSE-TESTBANK-XXXXXXXX0003-TRANSFER"
 OWN_NAME = "IMPS-400000000001-TEST OWNER NAME-TESTBANK-XXXXXXXX0002-TRANSFER"
 
