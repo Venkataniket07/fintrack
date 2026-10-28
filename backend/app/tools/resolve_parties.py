@@ -1,4 +1,4 @@
-"""Give every row imported before counterparty resolution (task 10.1) its party. Counts only are printed.
+"""Give every row imported before counterparty resolution its party. Counts only are printed.
 
     python -m app.tools.resolve_parties [--db PATH] [--dry-run]
 

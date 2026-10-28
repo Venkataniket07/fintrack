@@ -1,4 +1,4 @@
-"""Time FinTrack on a large synthetic database (task 13.4). Invented data only.
+"""Time FinTrack on a large synthetic database. Invented data only.
 
     python -m app.tools.load_test [--accounts 10] [--rows 50000] [--export] [--load] [--keep]
 

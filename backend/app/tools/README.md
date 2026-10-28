@@ -1,0 +1,29 @@
+# backend/app/tools
+
+Command-line tools for the person running FinTrack, started with `python -m app.tools.<name>` from `backend/`
+(the root README shows each with its options). They call the same `repo/` and `services/` code as the app, and
+none of them starts the server.
+
+## Structure
+| Tool | Purpose |
+|---|---|
+| `load_export.py` | Fill an empty database from the JSON export (`GET /api/backup/export.json`) |
+| `reset_password.py` | Set a new app password when the old one is forgotten |
+| `resolve_parties.py` | Give rows imported before counterparty resolution their party; `--dry-run` rolls back |
+| `review.py` | Parse one statement and write an HTML report to compare with the original; `--export-golden` writes a golden file |
+| `reimport.py` | Load every statement in a folder into a scratch database to check a parser change |
+| `load_test.py` | Time the screens' reads on a large synthetic database (about 15 minutes at the default 500,000 rows) |
+
+## Gotchas
+- **Counts only.** The tools that read real statements or a real database print aggregates, never file names,
+  narrations or amounts.
+- **Which database.** `load_export`, `reset_password` and `resolve_parties` use the app's own database
+  (`FINTRACK_DB_URL`) unless `--db` is given. `reset_password` and `resolve_parties` report a missing database
+  instead of creating one; `load_export` creates it and loads only into an empty one, all or nothing.
+- **Scratch databases.** `reimport` refuses an existing file and `load_test` builds in a new temporary folder
+  (removed afterwards unless `--keep`). Neither touches the app's database or uploads.
+- **Passwords** are never taken on the command line by `reset_password` (asked twice, not echoed), so they stay
+  out of shell history.
+- **`review` and `reimport`** write under `review/` and read `test-data/`; both are git-ignored. A statement that
+  fails its balance check is still loaded by `reimport`, shown as "fail", which the import flow would block.
+- **`load_test` uses invented data only.**

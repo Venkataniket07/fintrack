@@ -1,4 +1,4 @@
-"""Fill an empty database from a JSON export (task 13.2). Counts only are printed.
+"""Fill an empty database from a JSON export. Counts only are printed.
 
     python -m app.tools.load_export EXPORT.json [--db PATH]
 
