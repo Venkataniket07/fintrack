@@ -265,3 +265,57 @@ def test_copies_of_another_database_are_not_pruned(tmp_path: Path, folder: Path)
         write(folder, f"{n:03d}_step.sql", f"CREATE TABLE step{n} (n INTEGER);")
         connect(path, migrations_dir=folder).close()
     assert other.exists()
+
+
+def test_004_adds_review_label_to_a_version_3_database_after_making_a_copy(tmp_path: Path, folder: Path) -> None:
+    for name in ("002_transaction_note_and_person.sql", "003_query_indexes.sql"):
+        write(folder, name, (MIGRATIONS / name).read_text(encoding="utf-8"))
+    path = str(tmp_path / "v3.db")
+    conn = connect(path, migrations_dir=folder)  # a database from before the review answers
+    assert version(conn) == 3
+    add_txn(conn, add_account(conn))
+    conn.close()
+
+    conn = connect(path)
+    assert version(conn) >= 4
+    assert count(conn, "transaction") == 1 and count(conn, "review_label") == 0
+    conn.close()
+    (copy,) = copies(tmp_path)
+    assert ".before-v4." in copy.name
+    raw = sqlite3.connect(copy)
+    assert version(raw) == 3
+    assert "review_label" not in {r[0] for r in raw.execute("SELECT name FROM sqlite_master")}
+    raw.close()
+
+
+def two_rows(db: sqlite3.Connection) -> tuple[int, int]:
+    a, b = add_account(db), add_account(db, name="Test Current Two")
+    return add_txn(db, a, "debit", 1_000), add_txn(db, b, "credit", 1_000)
+
+
+def label(db: sqlite3.Connection, debit: int, credit: int, answer: str = "yes", kind: str = "missed_transfer") -> None:
+    db.execute("INSERT INTO review_label (kind, debit_txn_id, credit_txn_id, answer, created_at)"
+               " VALUES (?, ?, ?, ?, '2026-01-01T00:00:00+00:00')", (kind, debit, credit, answer))
+
+
+def test_a_review_label_holds_one_answer_per_pair(db: sqlite3.Connection) -> None:
+    d, c = two_rows(db)
+    label(db, d, c, "no")
+    with pytest.raises(sqlite3.IntegrityError):
+        label(db, d, c, "yes")
+
+
+@pytest.mark.parametrize("answer, kind", [("skip", "missed_transfer"), ("", "missed_transfer"), ("yes", "")])
+def test_a_review_label_needs_a_known_answer_and_a_kind(db: sqlite3.Connection, answer: str, kind: str) -> None:
+    d, c = two_rows(db)
+    with pytest.raises(sqlite3.IntegrityError):
+        label(db, d, c, answer, kind)
+
+
+def test_a_review_label_points_at_real_rows_and_goes_with_them(db: sqlite3.Connection) -> None:
+    d, c = two_rows(db)
+    with pytest.raises(sqlite3.IntegrityError):
+        label(db, d, c + 999)
+    label(db, d, c)
+    db.execute('DELETE FROM "transaction" WHERE id = ?', (c,))
+    assert count(db, "review_label") == 0

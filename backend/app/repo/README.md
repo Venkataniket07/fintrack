@@ -37,8 +37,10 @@ take a connection and return dataclasses or plain values. They hold no business 
 
 ## Data dependencies
 Tables: `party`, `party_alias`, `account`, `import`, `transaction`, `import_transaction`, `transfer_link`,
-`recurring_series`, `recurring_series_txn`, `account_snapshot`, `app_auth`, `session`. `backup.EXPORT_TABLES`
-lists those the JSON export carries, each after the tables it points to; the password and sessions are left out.
+`recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `app_auth`, `session`.
+`review_label` holds the user's yes/no answers on pairs the app asked about (an answer key for measuring), one per
+pair and kind, and goes with its rows when an import is undone. `backup.EXPORT_TABLES` lists those the JSON export
+carries, each after the tables it points to; the password and sessions are left out.
 
 ## Gotchas
 - **Manual choices win.** Category and party carry a `*_source`; bulk writes refuse to change a row set by
