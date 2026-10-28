@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS "import" (
 CREATE INDEX IF NOT EXISTS import_file_hash ON "import" (file_hash);
 
 -- One statement row. Amount is positive paise plus a direction, so a row with both a debit and
--- a credit (F1 phantom credit) cannot be stored.
+-- a credit cannot be stored.
 CREATE TABLE IF NOT EXISTS "transaction" (
     id               INTEGER PRIMARY KEY,
     account_id       INTEGER NOT NULL REFERENCES account (id) ON DELETE RESTRICT,
@@ -223,7 +223,7 @@ CREATE TABLE IF NOT EXISTS account_snapshot (
     UNIQUE (account_id, snapshot_date, source)
 );
 
--- The one app password (task 4.1): a single row, written by setup. Only the scrypt hash, its salt
+-- The one app password: a single row, written by setup. Only the scrypt hash, its salt
 -- and its cost are stored (hex), never the password. The failed-login count and the wait it set
 -- are kept here so a restart does not reset them.
 CREATE TABLE IF NOT EXISTS app_auth (
@@ -249,7 +249,7 @@ CREATE TABLE IF NOT EXISTS session (
     expires_at    TEXT NOT NULL CHECK (expires_at LIKE '____-__-__T__:__:__%')
 );
 
--- The one self party. Its name is set from the statement holder in phase 3.
+-- The one self party. Its name is set from the statement holder.
 INSERT INTO party (kind, name) VALUES ('self', 'Self') ON CONFLICT DO NOTHING;
 
 PRAGMA user_version = 1;

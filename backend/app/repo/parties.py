@@ -56,8 +56,6 @@ def rename_party(conn: sqlite3.Connection, party_id: int, name: str) -> Party | 
     return get_party(conn, party_id)
 
 
-# --- aliases ---
-
 def normalise_alias(kind: str, value: str) -> str:
     """Canonical text for an alias, so one identity is one row: VPAs lower-case, masked account
     numbers upper-case, names lower-case with single spaces."""
@@ -102,8 +100,6 @@ def list_aliases(conn: sqlite3.Connection, party_id: int) -> list[Alias]:
     return [_alias(r) for r in rows]
 
 
-# --- persons a row can be given (task R.3) ---
-
 @dataclass(frozen=True)
 class Person:
     id: int
@@ -126,8 +122,6 @@ def find_person_by_name(conn: sqlite3.Connection, name: str) -> Person | None:
         " WHERE p.kind = 'person' AND lower(p.name) = lower(?) ORDER BY p.id", (name,)).fetchone()
     return None if r is None else Person(*r)
 
-
-# --- listing, merging ---
 
 @dataclass(frozen=True)
 class PartyStat:

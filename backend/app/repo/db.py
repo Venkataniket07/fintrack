@@ -112,7 +112,7 @@ def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlit
 
     Autocommit (isolation_level=None): repo functions open their own BEGIN, so no write is left in
     an implicit transaction. A newer schema, or an unversioned database that already has tables
-    (such as the old app's ref_test.db), is refused and left untouched.
+    is refused and left untouched.
     """
     steps = migrations(MIGRATIONS if migrations_dir is None else migrations_dir)  # before any file is touched
     latest = steps[-1][0] if steps else SCHEMA_VERSION

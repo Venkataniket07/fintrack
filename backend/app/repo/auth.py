@@ -89,8 +89,6 @@ def clear_failures(conn: sqlite3.Connection) -> None:
     conn.execute("UPDATE app_auth SET failed_count = 0, locked_until = NULL WHERE id = 1")
 
 
-# --- sessions ---
-
 def create_session(conn: sqlite3.Connection, token_hash: str, now: str, expires_at: str) -> None:
     conn.execute("INSERT INTO session (token_hash, created_at, last_seen_at, expires_at) VALUES (?, ?, ?, ?)",
                  (token_hash, now, now, expires_at))

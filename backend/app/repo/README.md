@@ -1,0 +1,55 @@
+# backend/app/repo
+
+All SQL lives here, so another database could replace SQLite by changing only this package. Repo functions
+take a connection and return dataclasses or plain values. They hold no business rules and never import
+`services/` or `api/`. The schema is `backend/schema.sql`; changes after it are `backend/migrations/NNN_*.sql`.
+
+## Structure
+| Module | Purpose |
+|---|---|
+| `db.py` | The one place a connection is opened: `connect()`, `transaction()`, migrations, value checks (`require_paise`, `utc_now`) |
+| `transactions.py` | Writing an import and its rows (deduplicated per account); filtered reads; category, note and party edits |
+| `imports.py` | Import history, undo, and the opening and closing figures coverage is built from |
+| `transfers.py` | Transfer links: the rows a matcher may pair, writing links, deciding them |
+| `recurring.py` | Rows a detector may read, writing suggested series, deciding series |
+| `parties.py` | Parties (self, people, merchants, institutions) and their aliases; merging |
+| `accounts.py` | Accounts, the holder-name suggestion, balance snapshots |
+| `reports.py` | Read-only sums for the dashboard |
+| `auth.py` | The one password row and login sessions (hashes only) |
+| `backup.py` | Everything read for the CSV, full backup and JSON export; the load into an empty database |
+
+## Key flows
+- **Opening the database.** `connect()` builds a new file from `schema.sql`, then applies each migration
+  above its `user_version`. A file with tables but no version, or a newer version than the app knows, is
+  refused and left untouched. Foreign keys are on and the journal is WAL.
+- **Transactions.** The connection is in autocommit. `transaction(conn)` is all-or-nothing and becomes a
+  savepoint when one is already open, so a service can make several repo calls one unit. Never write `BEGIN`
+  by hand.
+- **Importing.** `insert_import()` records the import and its rows in one transaction. A row's identity is
+  its dedupe key, with an occurrence counter, so a repeated payment is kept and a re-import maps onto the same
+  keys. `import_transaction` says which imports carry which rows.
+- **Undo.** `undo_import()` deletes the rows only that import carries and the transfer links on them, keeps rows
+  another import also carries, and removes its snapshots. The import record and its stored file stay. It must
+  run inside a transaction. The caller checks `own_confirmed_links()` first and decides whether a confirmed
+  link may go.
+
+## Data dependencies
+Tables: `party`, `party_alias`, `account`, `import`, `transaction`, `import_transaction`, `transfer_link`,
+`recurring_series`, `recurring_series_txn`, `account_snapshot`, `app_auth`, `session`. `backup.EXPORT_TABLES`
+lists those the JSON export carries, each after the tables it points to; the password and sessions are left out.
+
+## Gotchas
+- **Manual choices win.** Category and party carry a `*_source`; bulk writes refuse to change a row set by
+  hand (`StaleRows`), and rule runs skip those rows.
+- **Nothing here confirms anything.** Transfer links and recurring series are written as suggestions; the
+  caller says which status to set.
+- **Portability.** Only INTEGER and TEXT columns; money is integer paise, dates are ISO text. Integer columns
+  carry `CHECK (typeof(x) = 'integer')` because SQLite would otherwise store `12.5` silently. Use
+  `ON CONFLICT DO NOTHING`, not `INSERT OR IGNORE`.
+- **Quote `"transaction"` and `"import"`:** they are SQL keywords.
+- **Timestamps** have no database default; the repo writes `utc_now()` (ISO 8601, UTC).
+- **Variable limit.** Queries over many ids go in chunks of 500, well under SQLite's limit.
+- **Perf.** The first and last row of each import are found with `MIN`/`MAX` in one pass, not window functions,
+  which took seconds at 500,000 rows.
+- **Migrations** are named `NNN_name.sql`, numbered without a gap, and hold no `BEGIN` or `COMMIT`: `connect()`
+  wraps each file and its `user_version` in one transaction. Never edit one that has shipped.

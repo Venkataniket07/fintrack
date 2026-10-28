@@ -1,5 +1,5 @@
 """Reading everything for a backup or an export: every row with its names, a copy of the database, and
-the stored files it expects; and (task 13.2) every table whole for the JSON export, and the load of that
+the stored files it expects; and every table whole for the JSON export, and the load of that
 export into an empty database. Only `load_rows` and `clear_seed` write."""
 
 import sqlite3
@@ -64,8 +64,6 @@ def stored_hashes(conn: sqlite3.Connection) -> list[str]:
     rows = conn.execute('SELECT DISTINCT file_hash FROM "import" WHERE file_deleted_at IS NULL ORDER BY file_hash')
     return [r[0] for r in rows]
 
-
-# --- the JSON export (task 13.2) ---
 
 # Every table the export carries, each after the tables it points to, so a load can fill them in this order.
 EXPORT_TABLES = ("party", "party_alias", "account", "import", "transaction", "import_transaction",

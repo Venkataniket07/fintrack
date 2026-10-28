@@ -83,8 +83,6 @@ def update_account(conn: sqlite3.Connection, account_id: int, name: str, account
     return get_account(conn, account_id)
 
 
-# --- holder name: the own-name alias the user may confirm ---
-
 def suggest_holder_name(conn: sqlite3.Connection, account_id: int, name: str) -> bool:
     """Offer the holder name a statement printed. Only the account's first offer is kept: it returns
     False when the account already has a name (suggested, confirmed or rejected) or does not exist."""
@@ -123,8 +121,6 @@ def _decide(conn: sqlite3.Connection, account_id: int, status: str) -> Account |
         raise
     return get_account(conn, account_id)
 
-
-# --- snapshots ---
 
 def add_snapshot(conn: sqlite3.Connection, account_id: int, snapshot_date: str, balance_paise: int, source: str,
                  import_id: int | None = None) -> bool:
