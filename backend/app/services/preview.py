@@ -1,6 +1,6 @@
 """Preview of one statement file: parse it, run the checks and match it to an account. Writes nothing.
 
-The parsed rows are held in memory under a random token (limits in app.config) so the commit (task 5.5)
+The parsed rows are held in memory under a random token (limits in app.config) so the commit
 can store exactly what the user saw. The PDF password is used for the parse and never kept. The held
 entry keeps the file bytes, because the commit stores the original file.
 """
@@ -70,8 +70,6 @@ class UnknownBank(PreviewError):
 class PreviewExpired(PreviewError):
     code = "preview_expired"
 
-
-# --- what the preview reports ---
 
 @dataclass(frozen=True)
 class RowBreak:
@@ -191,8 +189,6 @@ class Held:
     period_to: str
 
 
-# --- the held previews ---
-
 def clock() -> float:
     """Tests replace this."""
     return time.monotonic()
@@ -232,10 +228,8 @@ def forget_all() -> None:
         _held.clear()
 
 
-# --- reading the file ---
-
 def sniff(data: bytes) -> str:
-    """pdf, xlsx, xls or csv, from the content (F20): the extension is never trusted."""
+    """pdf, xlsx, xls or csv, from the content: the extension is never trusted."""
     if b"%PDF-" in data[:1024]:
         return "pdf"
     if data[:4] == b"PK\x03\x04":
@@ -359,8 +353,6 @@ def _build(name: str, data: bytes, password: str | None, progress: Callable[[int
         period_from=header.period_from if printed and header.period_from else file_order[0].txn_date,
         period_to=header.period_to if printed and header.period_to else file_order[-1].txn_date)
 
-
-# --- bank and account ---
 
 def known_banks() -> tuple[str, ...]:
     names = {p.name for p in sheets.load_profiles()} | {n for _, n in parsers.BANKS}

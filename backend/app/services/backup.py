@@ -1,4 +1,4 @@
-"""The CSV export and the full backup (task 13.1), and the JSON export and its load (task 13.2). Writers
+"""The CSV export and the full backup, and the JSON export and its load. Writers
 take a file the caller names and never overwrite one. Amounts are plain rupees built from integer paise, so
 the CSV adds up to the database; the JSON keeps paise and every id as they are stored."""
 

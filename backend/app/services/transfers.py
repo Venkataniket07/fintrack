@@ -1,4 +1,4 @@
-"""Transfers between the user's own accounts (tasks 8.1, 8.2): the matcher, and the user's decisions on what it
+"""Transfers between the user's own accounts: the matcher, and the user's decisions on what it
 suggests. The matcher only suggests. Confirming, rejecting and linking by hand are the user's actions, and each
 can be undone: unlink returns a matcher link to its suggestion, restore returns a rejected one."""
 
@@ -105,8 +105,6 @@ class LinkPage:
     offset: int
 
 
-# --- the matcher ---
-
 def identity(conn: Connection) -> Identity:
     """The user's confirmed names and VPAs. A holder name a statement printed but the user has not
     confirmed is not evidence."""
@@ -192,8 +190,6 @@ for _hooks, _hook in ((imports.POST_IMPORT_HOOKS, after_import), (imports.POST_U
         _hooks.append(_hook)
 
 
-# --- reading links ---
-
 def _side(conn: Connection, names: dict[int, Account], account_id: int, txn_id: int | None) -> Side:
     txn = None if txn_id is None else txn_repo.get_transaction(conn, txn_id)
     return Side(account_id, names[account_id].name, txn)
@@ -241,8 +237,6 @@ def live_links(conn: Connection, txn_ids: list[int]) -> dict[int, tuple[int, str
     """For rows in a suggested or confirmed link: (link id, status). Lets a transaction list mark its rows."""
     return repo.live_links(conn, txn_ids)
 
-
-# --- the user's decisions ---
 
 def _require(conn: Connection, link_id: int) -> Link:
     link = repo.get_link(conn, link_id)

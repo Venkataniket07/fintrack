@@ -1,4 +1,4 @@
-"""The import history, statement coverage and the stored original files (task 5.6)."""
+"""The import history, statement coverage and the stored original files."""
 
 from dataclasses import dataclass
 from pathlib import Path

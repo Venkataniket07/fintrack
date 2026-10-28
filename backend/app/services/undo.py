@@ -1,4 +1,4 @@
-"""Undo an import (task 5.7): its rows, unless another import carries them, and its snapshots go; the
+"""Undo an import: its rows, unless another import carries them, and its snapshots go; the
 record, marked undone, and the stored file stay."""
 
 from dataclasses import dataclass

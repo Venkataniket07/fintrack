@@ -1,7 +1,7 @@
-"""The period summary (task 9.1): income, investment and expense by category, what the totals leave out, and
+"""The period summary: income, investment and expense by category, what the totals leave out, and
 what is pending or not covered by a statement.
 
-Rules (plan/decisions.md "Dashboard"): a row belongs to the period by its transaction date. A row in a confirmed
+Rules: a row belongs to the period by its transaction date. A row in a confirmed
 transfer link, or in a category marked exclude_from_spend, is shown as excluded and is in no total. Investment is
 its own total, split into money put in (debits) and taken out (credits), and never counts as income or expense.
 Other credits are income, other debits expense; a refund is a credit in the refund category, so it is an income

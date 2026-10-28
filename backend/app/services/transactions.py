@@ -1,5 +1,5 @@
-"""Listing rows, categorising them by hand and finding the rows that look like one (tasks 7.1, 7.2), and the
-user's note and person on a row (task R.3)."""
+"""Listing rows, categorising them by hand and finding the rows that look like one, and the
+user's note and person on a row."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass

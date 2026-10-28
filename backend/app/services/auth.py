@@ -1,4 +1,4 @@
-"""The one app password and login sessions (task 4.1). Limits are in app.config. The password and the
+"""The one app password and login sessions. Limits are in app.config. The password and the
 session token are never stored, logged or returned; only their hashes reach the database."""
 
 import hashlib

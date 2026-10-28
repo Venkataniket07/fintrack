@@ -1,4 +1,4 @@
-"""Counterparty resolution (task 10.1): the party a row's money went to or came from, found by alias.
+"""Counterparty resolution: the party a row's money went to or came from, found by alias.
 
 A row's narration gives up to three identities, in trust order: the UPI VPA, the other party's masked account
 number, the cleaned name (app/narration.py). The party is the one that owns the first of them; a row that none
@@ -7,9 +7,9 @@ rows is one party. The party changes no total; it only says who the row was with
 
 Two cautions keep the resolver from joining people it cannot tell apart:
 - A VPA settles it. A row with a VPA never joins a party that already has a different VPA through its name or
-  account number: one name behind two handles stays two parties, and the user merges them (10.2).
+  account number: one name behind two handles stays two parties, and the user merges them.
 - The user's own party is found but never grown. Its aliases are the matcher's evidence of what is the user's own
-  money (8.1), so only the user adds to them.
+  money, so only the user adds to them.
 
 A row's party is only ever filled where nobody set one (`party_source` NULL): a manual choice, even "nobody",
 is never replaced, and a row is resolved once.
@@ -29,7 +29,7 @@ from app.services import imports
 
 log = logging.getLogger(__name__)
 
-NEW_PARTY_KIND = "merchant"  # a statement cannot tell a person from a shop; the user says which (10.2, 10.3)
+NEW_PARTY_KIND = "merchant"  # a statement cannot tell a person from a shop; the user says which
 
 
 @dataclass(frozen=True)

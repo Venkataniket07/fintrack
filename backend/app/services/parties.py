@@ -1,4 +1,4 @@
-"""Renaming and merging parties (task 10.2). A merge is how a missed match is fixed: the source's aliases and rows
+"""Renaming and merging parties. A merge is how a missed match is fixed: the source's aliases and rows
 go to the target, so later imports of any of its identities land there too. It cannot be undone."""
 
 from app.repo import parties

@@ -1,4 +1,4 @@
-"""Recurring series (tasks 11.1 and 11.2): the detector run over the stored rows, and the user's decisions on what
+"""Recurring series: the detector run over the stored rows, and the user's decisions on what
 it finds. The detector only suggests. A series the user confirmed or dismissed is never suggested again, nor is any
 row that is in one; a confirmed series takes the new rows that fit it. Due dates, missed payments and drift are
 worked out when asked, from the rows, and stored nowhere."""

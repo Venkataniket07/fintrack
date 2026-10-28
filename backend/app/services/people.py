@@ -1,4 +1,4 @@
-"""The persons a row can be given (task R.3). A person says who money went to or came from; the category still
+"""The persons a row can be given. A person says who money went to or came from; the category still
 says what it was for, so a person changes no total."""
 
 from app.repo import parties

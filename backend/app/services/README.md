@@ -1,0 +1,49 @@
+# backend/app/services
+
+Business rules over `repo/` and the core modules. A service opens no HTTP concerns and writes no SQL; the
+routers in `api/` call it, and it calls `repo/`. Several repo writes that must succeed together are wrapped in
+`repo.db.transaction()` here.
+
+## Structure
+| Module | Purpose |
+|---|---|
+| `preview.py` | Parse one file, run the checks, match an account. Writes nothing; holds the parsed rows under a token |
+| `preview_jobs.py` | Reads a long PDF in a background thread; the caller polls for progress |
+| `imports.py` | `commit()` a held preview in one transaction; runs the post-import hooks |
+| `undo.py` | Undo an import: its rows, unless another import carries them, and its snapshots |
+| `history.py` | Import history, statement coverage, the stored original files |
+| `counterparties.py` | Finds or makes the party each row's money went to, by alias |
+| `parties.py`, `people.py` | Renaming and merging parties; the persons a row can be given |
+| `transfers.py` | Runs the transfer matcher; the user's confirm, reject, unlink, restore and manual links |
+| `recurring.py` | Runs the detector; the user's confirm and dismiss; due dates, missed payments, drift |
+| `transactions.py` | Listing, category/note/person edits, rows that look like one |
+| `categories.py` | Re-runs the rules over stored rows; reloads `categories.yaml` |
+| `accounts.py`, `reports.py`, `backup.py`, `auth.py` | Accounts; the period summary; CSV, zip and JSON export and load; the password and sessions |
+
+## Key flows
+- **Import.** `preview_file()` (or `preview_jobs` for a long PDF) returns a `Preview` and holds the parsed rows
+  in memory under a random token. `imports.commit()` stores exactly those rows, so what is saved is what the
+  user saw. It stores the file, writes the import, rows, snapshots and account in one transaction, then runs
+  `POST_IMPORT_HOOKS`.
+- **Hooks.** Counterparty resolution, the transfer matcher and the recurring detector register themselves on
+  `imports.POST_IMPORT_HOOKS` (and the last two on `POST_UNDO_HOOKS`) when their module is imported. The order
+  is the import order, and `recurring` asserts that the counterparty hook is already there, because a series
+  needs each row's party. A hook that fails is logged and never hides the import that triggered it (the
+  post-undo hooks are not wrapped: an exception from one does not reverse the undo).
+- **Undo.** `undo()` removes the rows only that import carries and their transfer links. A confirmed transfer
+  link refuses the undo unless the caller passes `unlink_transfers`.
+
+## Gotchas
+- **Errors.** Each module raises its own `*Error` subclasses. Where the UI must react, the exception has a
+  `code` that the router maps to an HTTP status. The message is shown to the user, so write it for them and
+  keep library text and file content out of it.
+- **Held previews live in memory.** They expire after `PREVIEW_TTL_SECONDS`, are capped by count and total
+  bytes (`app.config`), and are gone after a restart or a logout. The PDF password is used for the parse and
+  never kept, on the preview or on a job.
+- **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
+  overwritten, and a rules run skips rows categorised by hand.
+- **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and
+  deletes the source.
+- **A person changes no total.** The category still says what a payment was for; the person says who.
+- **Totals.** Rows in a confirmed transfer or in a category marked `exclude_from_spend` are shown as excluded
+  and are in no total. Investment is its own total and never counts as income or expense.

@@ -1,4 +1,4 @@
-"""Read a long PDF in the background (task 13.5). A request for a PDF of more than `BACKGROUND_PDF_PAGES` pages
+"""Read a long PDF in the background. A request for a PDF of more than `BACKGROUND_PDF_PAGES` pages
 that asks for it gets a job id at once; the page reads, parse and checks run in a thread, and the caller polls
 the job for its progress. A finished job names the held preview, which is then read like any other (`get_preview`).
 

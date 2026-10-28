@@ -1,4 +1,4 @@
-"""Commit a held preview (task 5.5): store the file, then write the import, its rows, the balance snapshots
+"""Commit a held preview: store the file, then write the import, its rows, the balance snapshots
 and the account in one transaction. Everything the user decided is in the request; the parsed rows come
 from the held preview, so what is stored is what the preview showed."""
 
@@ -15,9 +15,9 @@ from app.repo.transactions import NewImport, NewTxn
 from app.services import preview
 from app.services.preview import Held, PreviewError
 
-# Run after a commit, with the connection and the new import's id. The matcher (8.1) is the first entry.
+# Run after a commit, with the connection and the new import's id.
 POST_IMPORT_HOOKS: list[Callable[[Connection, int], None]] = []
-# Run after an undo (services/undo.py), with the connection and the undone import's id. Also empty until 8.1.
+# Run after an undo (services/undo.py), with the connection and the undone import's id.
 POST_UNDO_HOOKS: list[Callable[[Connection, int], None]] = []
 
 _DEPOSIT_PARENTS = ("savings", "current")  # what a MOD deposit can be swept from
