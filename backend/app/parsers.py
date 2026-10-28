@@ -27,9 +27,9 @@ ALIASES = {
 
 BANKS = [
     (r"hdfc", "HDFC"), (r"state bank|\bsbi\b", "SBI"), (r"icici", "ICICI"), (r"\baxis\b", "Axis"),
-    (r"kotak", "Kotak"), (r"punjab national|\bpnb\b", "PNB"), (r"bank of baroda", "BoB"),
+    (r"kotak", "Kotak"), (r"punjab national|\bpnb\b", "PNB"), (r"bank of baroda", "Bank of Baroda"),
     (r"canara", "Canara"), (r"idfc", "IDFC First"), (r"yes bank", "Yes Bank"),
-    (r"union bank", "Union Bank"), (r"indusind", "IndusInd"),
+    (r"union bank", "Union Bank"), (r"indian bank", "Indian Bank"), (r"indusind", "IndusInd"),
 ]
 
 DATE_PAT = r"\d{1,2}[/\-. ](?:\d{1,2}|[A-Za-z]{3,9})[/\-. ]\d{2,4}"

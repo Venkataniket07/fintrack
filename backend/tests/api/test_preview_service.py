@@ -462,3 +462,19 @@ def test_forget_all_clears_every_preview(db: sqlite3.Connection, fx: dict[str, b
     preview.forget_all()
     with pytest.raises(preview.PreviewExpired):
         preview.held(p.token)
+
+
+def test_a_bank_of_baroda_file_read_by_the_fallback_matches_its_account(db: sqlite3.Connection) -> None:
+    acc = make_account(db, bank="Bank of Baroda", number=None)  # as a profile-read statement created it
+    lines = ["Bank of Baroda", "Date,Narration,Withdrawal Amt.,Deposit Amt.,Closing Balance",
+             "01/07/2026,TEST PAYMENT ONE,100.00,,900.00"]
+    p = preview.preview_file(db, "baroda.csv", "\n".join(lines).encode(), None, None)
+    assert (p.bank, p.bank_source) == ("Bank of Baroda", "detected")
+    assert [c.account_id for c in p.account.candidates] == [acc]
+
+
+def test_the_bank_list_names_each_bank_once(db: sqlite3.Connection) -> None:
+    banks = preview.known_banks()
+    assert "Bank of Baroda" in banks and "Indian Bank" in banks and "BoB" not in banks
+    assert len({b.casefold() for b in banks}) == len(banks)
+
