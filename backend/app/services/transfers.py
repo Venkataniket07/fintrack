@@ -2,6 +2,7 @@
 suggests. The matcher only suggests. Confirming, rejecting and linking by hand are the user's actions, and each
 can be undone: unlink returns a matcher link to its suggestion, restore returns a rejected one."""
 
+import hashlib
 import logging
 from dataclasses import dataclass
 
@@ -23,6 +24,7 @@ log = logging.getLogger(__name__)
 
 SWEEP_SCORE = 90  # a `SWEEP TFR DR` row and the account's only deposit: the narration says it outright
 CASH_SCORE = 70  # the rail says cash moved; that it is the user's own cash account is the one assumption
+SAMPLE_SIZE = 50  # pairs the user is asked about in all; enough to pick a direction, about 15 minutes
 CASH_FROM_KINDS = ("savings", "current")  # a card cash advance is borrowing, not own money moving
 
 
@@ -158,6 +160,25 @@ def near_misses(conn: Connection) -> list[tuple[Transaction, Transaction]]:
     debits = [leg for leg in legs if leg.direction == "debit" and leg.id not in swept]
     credits = [leg for leg in legs if leg.direction == "credit"]
     return [(rows[d.id], rows[c.id]) for d, c in _near_misses(debits, credits, identity(conn), repo.rejected_pairs(conn))]
+
+
+def missed_sample(conn: Connection, size: int = SAMPLE_SIZE) -> list[tuple[Transaction, Transaction]]:
+    """The near-miss pairs the user is asked about, so that answered and still-open pairs together make `size`.
+    Pairs come in a fixed order that follows neither date nor id (a hash of the two ids), so the same data
+    always gives the same questions and the sample does not lean to old or new rows. A row is in one pair at
+    most, taken in that order. A pair already answered is left out."""
+    answered = repo.labelled_pairs(conn, repo.MISSED_TRANSFER)
+    ordered = sorted((p for p in near_misses(conn) if (p[0].id, p[1].id) not in answered),
+                     key=lambda p: hashlib.sha1(f"{p[0].id}:{p[1].id}".encode()).hexdigest())
+    used: set[int] = set()
+    picked: list[tuple[Transaction, Transaction]] = []
+    for d, c in ordered:
+        if len(picked) >= size - len(answered):
+            break
+        if d.id not in used and c.id not in used:
+            used.update((d.id, c.id))
+            picked.append((d, c))
+    return picked
 
 
 def _cash_links(conn: Connection, legs: list[Leg]) -> list[NewLink]:

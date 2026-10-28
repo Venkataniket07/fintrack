@@ -14,6 +14,7 @@ _T = ", ".join(f"t.{c.strip()}" for c in _TXN.split(","))
 _LIVE = "status IN ('suggested', 'confirmed')"
 _CHUNK = 500  # ids per query, well under SQLite's variable limit
 STATUSES = ("suggested", "confirmed", "rejected")
+MISSED_TRANSFER = "missed_transfer"  # review_label.kind of a near-miss pair the user was asked about
 
 
 class LinkConflict(Exception):
@@ -174,3 +175,13 @@ def live_links(conn: sqlite3.Connection, txn_ids: Sequence[int]) -> dict[int, tu
                 if t in part:
                     out[t] = (link_id, status)
     return out
+
+
+def labelled_pairs(conn: sqlite3.Connection, kind: str) -> set[tuple[int, int]]:
+    """(debit id, credit id) of every pair the user has answered, yes or no."""
+    return {(d, c) for d, c in conn.execute(
+        "SELECT debit_txn_id, credit_txn_id FROM review_label WHERE kind = ?", (kind,))}
+
+
+def label_count(conn: sqlite3.Connection, kind: str) -> int:
+    return conn.execute("SELECT count(*) FROM review_label WHERE kind = ?", (kind,)).fetchone()[0]
