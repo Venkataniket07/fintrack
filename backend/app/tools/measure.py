@@ -1,0 +1,70 @@
+"""Count how good the suggestions are on a copy of the database. Counts only are printed and saved.
+
+    python -m app.tools.measure {transfers} --db COPY [--out DIR]
+
+The file is opened read-only, so nothing in it can change, and a database from an older app version is
+refused instead of migrated. --db is required: copy the database first and measure the copy. The counts are
+also saved to <project>/review/measure-<date>.json (git-ignored); a second report on the same day is added to
+that file, so before and after can be compared.
+"""
+import argparse
+import json
+from collections.abc import Callable, Sequence
+from datetime import date
+from pathlib import Path
+
+from ..repo.db import Connection, open_read_only
+from ..repo.measure import Counts, database_counts
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def transfers(conn: Connection) -> Counts:
+    return {}
+
+
+REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers}
+
+
+def save(report: dict[str, Counts], folder: Path) -> Path:
+    """Add `report` to today's file in `folder`. Only numbers may be saved."""
+    for section, counts in report.items():
+        for name, value in counts.items():
+            if type(value) not in (int, float):
+                raise TypeError(f"counts only: {section}.{name} is not a number")
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / f"measure-{date.today().isoformat()}.json"
+    try:
+        saved = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = {}
+    target.write_text(json.dumps({**saved, **report}, indent=1), encoding="utf-8")
+    return target
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
+    ap.add_argument("report", choices=sorted(REPORTS))
+    ap.add_argument("--db", required=True, help="a copy of the database file")
+    ap.add_argument("--out", default=str(ROOT / "review"), help="folder for the saved counts")
+    a = ap.parse_args(argv)
+    path = Path(a.db)
+    if not path.is_file():
+        print(f"No database at {path}. Nothing was measured.")
+        return 1
+    conn = open_read_only(str(path))
+    try:
+        report = {"database": database_counts(conn), a.report: REPORTS[a.report](conn)}
+    finally:
+        conn.close()
+    target = save(report, Path(a.out))
+    for section, counts in report.items():
+        print(section)
+        for name, value in counts.items():
+            print(f"  {name}: {value}")
+    print(f"saved to {target}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

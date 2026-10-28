@@ -135,6 +135,23 @@ def _prune_backups(folder: Path, stem: str) -> None:
             pass  # an old copy that cannot be removed is not worth stopping the migration for
 
 
+def open_read_only(path: str) -> sqlite3.Connection:
+    """Open an existing database that cannot be written through this connection. It never migrates, so a
+    database from an older app version is refused; open it in the app first."""
+    conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True, isolation_level=None)
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        latest = latest_version()
+        if version != latest:
+            raise RuntimeError(f"database schema {version} is not this app's ({latest}); "
+                               "open it in the app once so it is migrated, then try again")
+        conn.execute("PRAGMA query_only = ON")
+    except BaseException:
+        conn.close()
+        raise
+    return conn
+
+
 def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlite3.Connection:
     """Open the database, building it from schema.sql when it is new, then applying any newer
     migrations (backend/migrations/NNN_*.sql; `migrations_dir` is for tests).

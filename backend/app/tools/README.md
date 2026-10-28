@@ -12,6 +12,7 @@ none of them starts the server.
 | `resolve_parties.py` | Give rows imported before counterparty resolution their party; `--dry-run` rolls back |
 | `review.py` | Parse one statement and write an HTML report to compare with the original; `--export-golden` writes a golden file |
 | `reimport.py` | Load every statement in a folder into a scratch database to check a parser change |
+| `measure.py` | Counts from a copy of the database (read-only) to judge the suggestions before and after a change |
 | `load_test.py` | Time the screens' reads on a large synthetic database (about 15 minutes at the default 500,000 rows) |
 
 ## Gotchas
@@ -20,6 +21,9 @@ none of them starts the server.
 - **Which database.** `load_export`, `reset_password` and `resolve_parties` use the app's own database
   (`FINTRACK_DB_URL`) unless `--db` is given. `reset_password` and `resolve_parties` report a missing database
   instead of creating one; `load_export` creates it and loads only into an empty one, all or nothing.
+- **`measure` never writes to the database.** It needs `--db` (no default, so it cannot hit the live file by
+  mistake), opens it with `repo.db.open_read_only` and refuses a schema older than the app's. `save()` accepts
+  numbers only, so a name or narration cannot reach the printed or saved report.
 - **Scratch databases.** `reimport` refuses an existing file and `load_test` builds in a new temporary folder
   (removed afterwards unless `--keep`). Neither touches the app's database or uploads.
 - **Passwords** are never taken on the command line by `reset_password` (asked twice, not echoed), so they stay

@@ -71,11 +71,13 @@ It asks twice for a new password (nothing is shown as you type), ends every logi
 ..\.venv\Scripts\python -m app.tools.review "..\test-data\HDFC.pdf" [--password PW] [--export-golden]
 ..\.venv\Scripts\python -m app.tools.resolve_parties [--dry-run]
 ..\.venv\Scripts\python -m app.tools.reimport [folder] [--db PATH]
+..\.venv\Scripts\python -m app.tools.measure transfers --db COPY
 ..\.venv\Scripts\python -m app.tools.load_test [--accounts 10] [--rows 50000] [--export] [--load]
 ```
 - **review:** reads a statement the way the importer does and writes `review/<name>.html` to compare with the original. It takes spreadsheets and PDFs; for a spreadsheet it also compares the footer totals the bank prints with the parsed rows. `--export-golden` writes a draft to `test-data/golden/`; correct it by hand, and `test-real` then holds the parser to it.
 - **resolve_parties:** gives rows imported before the People page their payee. `--dry-run` shows what it would change and writes nothing. Run it on a copy first; new imports do this themselves.
 - **reimport:** loads every statement in a folder into a scratch database under `review/`, to check a parser change. It refuses an existing file and never touches your database.
+- **measure:** counts how well the suggestions do on a **copy** of your database (`--db` is required). It opens the file read-only, prints counts only and saves them to `review/measure-<date>.json`, so you can compare before and after a change. A database from an older app version is refused: open it in the app once first.
 - **load_test:** builds a scratch database of invented rows (default 500,000) in a temporary folder and times the import and the screens. It never touches your database or uploads.
 
 ## Tests
