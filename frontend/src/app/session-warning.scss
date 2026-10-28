@@ -1,0 +1,53 @@
+// The shell lays its children out in a grid; the warning floats above it and must not take a cell.
+:host {
+  display: contents;
+}
+
+.warning {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--ft-raised);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+
+  app-icon {
+    color: var(--ft-accent);
+  }
+}
+
+p {
+  margin: 6px 0 12px;
+  color: var(--ft-text-2);
+}
+
+.left {
+  color: var(--ft-text);
+  font-family: var(--ft-font-mono);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .warning {
+    animation: rise 250ms ease-out;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+  }
+}

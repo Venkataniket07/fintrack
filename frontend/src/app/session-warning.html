@@ -1,0 +1,29 @@
+@if (mode(); as m) {
+  <div class="warning" role="alertdialog" aria-labelledby="session-warning-title">
+    <h3 id="session-warning-title">
+      <app-icon name="alert" />
+      {{ m === 'idle' ? 'Still there?' : 'Save your work' }}
+    </h3>
+    @if (m === 'idle') {
+      <p>
+        You'll be logged out in <b class="left" aria-hidden="true">{{ left() }}</b> because nothing
+        happened for a while.
+      </p>
+      <div class="actions">
+        <button type="button" class="primary" [disabled]="staying()" (click)="stay()">
+          Stay logged in
+        </button>
+        <button type="button" (click)="logoutNow.emit()">Log out now</button>
+      </div>
+    } @else {
+      <p>
+        This session reaches its 12-hour limit in <b class="left" aria-hidden="true">{{ left() }}</b
+        >. Staying active does not extend it.
+      </p>
+      <div class="actions">
+        <button type="button" class="primary" (click)="putAway()">OK</button>
+      </div>
+    }
+  </div>
+}
+<div class="sr-only" aria-live="polite">{{ spoken() }}</div>

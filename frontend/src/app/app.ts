@@ -14,6 +14,7 @@ import { CategoriesService } from './categories.service';
 import { NAV } from './app.routes';
 import { HealthService } from './health.service';
 import { SessionEvent, SessionSync } from './session-sync';
+import { SessionWarning } from './session-warning';
 import { Icon } from './shared/icon';
 
 // A tab hidden for less than this has not slept; the idle limit is half an hour, so a short look away is not
@@ -21,7 +22,7 @@ import { Icon } from './shared/icon';
 const WAKE_AFTER_MS = 30_000;
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, SessionWarning],
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.bare]': '!auth.loggedIn()' },
@@ -66,7 +67,7 @@ export class App implements OnInit {
     });
   }
 
-  private ended() {
+  protected ended() {
     const here = this.router.url;
     this.auth.expire();
     if (!here.startsWith('/login') && !here.startsWith('/setup')) {

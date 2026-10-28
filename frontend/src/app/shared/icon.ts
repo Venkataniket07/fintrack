@@ -14,6 +14,7 @@ const PATHS = {
   lock:'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   note: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h4',
+  alert: 'M12 3l10 18H2z M12 10v5 M12 18v.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

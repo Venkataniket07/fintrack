@@ -30,6 +30,8 @@
       <span class="line sub" aria-live="polite">API: {{ health.status() }}</span>
     </button>
   </aside>
+
+  <app-session-warning (logoutNow)="logout()" (expired)="ended()" />
 }
 
 <main id="main" tabindex="-1">
