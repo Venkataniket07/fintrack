@@ -1,0 +1,41 @@
+# FinTrack known businesses. Read by app/entities.py when the app starts; restart the app to apply an edit.
+# A payment to a business under any of its UPI IDs gets one payee, the business, for imports from then on.
+# Payees made earlier are never merged by this file.
+#
+# Each entry:
+#   key           lower_case id, stored on the payee (never change it once imports used it)
+#   name          the payee's name
+#   type          merchant, institution or exam_body
+#   vpa_patterns  the part of the UPI ID before "@", with * for any run of letters: zomato* matches
+#                 zomato.order@bank. At least 4 letters each, so a pattern cannot catch a person.
+#   keywords      whole words (or phrases) of the payee name on the statement
+#   aliases       other names of the business, matched against the whole payee name
+# Tried in that order (patterns, then aliases, then keywords); within one, the first entry wins. A pattern,
+# keyword or alias may belong to one business only. A mistake anywhere sets the whole file aside with a warning.
+
+entities:
+  - key: zomato
+    name: Zomato
+    type: merchant
+    vpa_patterns: [zomato*, eternal*]
+    keywords: [zomato]
+    aliases: [eternal limited]
+
+  - key: swiggy
+    name: Swiggy
+    type: merchant
+    vpa_patterns: [swiggy*]
+    keywords: [swiggy]
+
+  - key: bookmyshow
+    name: BookMyShow
+    type: merchant
+    vpa_patterns: [bookmyshow*]
+    keywords: [bookmyshow, book my show]
+
+  - key: ibps
+    name: IBPS
+    type: exam_body
+    vpa_patterns: [ibps*]
+    keywords: [ibps]
+    aliases: [institute of banking personnel selection]

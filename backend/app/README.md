@@ -14,6 +14,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `money.py` | Cell text to integer paise via `Decimal`; Indian and plain formatting |
 | `narration.py` | Channel, cleaned counterparty name, VPA and account number from a narration |
 | `categorize.py` | Loads `backend/categories.yaml` and assigns a category per row |
+| `entities.py` | Loads `backend/entities.yaml`, the hand-edited list of known businesses, and checks every entry |
 | `rules_file.py` | The safe loader for hand-edited rules files: the parsed rules, or a `FileProblem` with the line and reason |
 | `dedupe.py` | File hash and the per-account row identity used to skip rows already imported |
 | `transfer_match.py` | Scores debit/credit pairs that may be the user's own transfer; `near_misses` finds pairs that fit every rule but have no evidence |
@@ -41,6 +42,11 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   the app: at startup it is set aside, logged, and no rules run (new rows stay uncategorised, manual categories are
   kept) until it is fixed and reloaded; `GET /api/categories/problem` says why and the shell shows it on every
   page. `POST /api/categories/reload` replaces the rules only when the new file is valid.
+- `backend/entities.yaml`: known businesses (`key`, `name`, `type`, `vpa_patterns`, `keywords`, `aliases`; the file's
+  header explains each). Read once at startup through the same safe loader: a mistake sets the whole list aside, logs
+  the line, and the app runs without it (rows resolve by their own clues). Restart the app to apply an edit. Each
+  `vpa_patterns` entry (wildcards for the part before "@") needs at least 4 letters, and a pattern, keyword or alias
+  may belong to one business only.
 
 ## Gotchas
 - Money never passes through float on the profile and column-position paths. Floats appear only in the

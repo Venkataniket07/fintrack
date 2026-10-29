@@ -25,6 +25,7 @@ from app.api import (
 )
 from app.api.deps import require_session
 from app.categorize import active_categories
+from app.entities import active_entities
 from app.repo.db import connect
 
 
@@ -32,6 +33,7 @@ from app.repo.db import connect
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     connect().close()  # build or check the database before serving, so a bad DB fails at startup
     active_categories()  # and a bad categories.yaml
+    active_entities()  # and a bad entities.yaml
     storage.sweep_partial()  # temp files of a write that a crash cut short
     yield
 
