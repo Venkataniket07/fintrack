@@ -65,7 +65,7 @@ categories:
   - key: dividend
     label: Dividend
     kind: income
-    keywords: [dividend, div]
+    keywords: [dividend, div, achcr]
   - key: refund
     label: Refund
     kind: income

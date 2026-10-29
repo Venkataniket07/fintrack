@@ -148,3 +148,15 @@ categories:
   - {key: professional_services, label: Professional services, kind: expense}
 """)
     assert categorize(parse("UPI-PROFESSIONAL SERVICES-PRO@OKTEST-TEST0000001-1-FEES"), "debit", cats) == (None, "none")
+
+
+@pytest.mark.parametrize("text, direction, expected", [
+    ("ACH C- TEST COMPANY LTD-FINAL DIV 001", "credit", "dividend"),
+    ("ACH C- TEST COMPANY LTD-0000123", "credit", "dividend"),
+    ("ACH C-TEST COMPANY LTD", "credit", "dividend"),
+    ("ACHCr/TEST COMPANY LTD/000123", "credit", "dividend"),
+    ("ACH D- TEST COMPANY LTD-0000123", "debit", None),  # the debit side is not income
+    ("NEFT CR-ACME0000001-TEST COMPANY LTD-TEST USER ONE-NOTE", "credit", None),
+])
+def test_an_ach_credit_is_a_dividend(cats: Categories, text: str, direction: str, expected: str | None) -> None:
+    assert key(cats, text, direction) == expected
