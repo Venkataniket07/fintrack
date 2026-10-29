@@ -64,7 +64,7 @@ The password cannot be recovered, but it can be replaced from the machine that h
 ```
 ..\.venv\Scripts\python -m app.tools.reset_password [--db PATH]
 ```
-It asks twice for a new password (nothing is shown as you type), ends every login and clears any lockout. Accounts, imports and transactions are not touched. The password is never taken on the command line, so it does not end up in your shell history.
+It asks twice for a new password (nothing is shown as you type), ends every login and clears any lockout. Accounts, imports and transactions are not touched. The password is never taken on the command line, so it does not end up in your shell history. The login page lists the same steps under "Forgot your password?".
 
 ## Other tools (run from `backend/`, all print counts only)
 ```

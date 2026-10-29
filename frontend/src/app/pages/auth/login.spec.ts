@@ -122,4 +122,56 @@ describe('Login page', () => {
     await harness.fixture.whenStable();
     expect(router.url).toBe('/');
   });
+
+  describe('Forgot your password?', () => {
+    const fold = () => root().querySelector<HTMLDetailsElement>('details.fold')!;
+    const summary = () => fold().querySelector('summary')!;
+    const words = () => fold().textContent?.replace(/\s+/g, ' ') ?? '';
+
+    it('is a closed fold whose first child is its summary, so Tab reaches it and Enter or Space opens it', async () => {
+      await open();
+      expect(fold().open).toBe(false);
+      expect(fold().firstElementChild).toBe(summary());
+      expect(summary().textContent?.trim()).toBe('Forgot your password?');
+      expect(summary().hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('opens when the summary is activated, which is what Enter and Space do on it', async () => {
+      await open();
+      summary().click();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(fold().open).toBe(true);
+    });
+
+    it('comes after the form, so Tab reaches the password and the button first', async () => {
+      await open();
+      const form = root().querySelector('form')!;
+      expect(form.compareDocumentPosition(fold()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('gives the reset steps in order, ending with logging in again', async () => {
+      await open();
+      const steps = [...fold().querySelectorAll('ol > li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
+      expect(steps.length).toBe(5);
+      expect(steps[0]).toContain('Stop the app');
+      expect(steps[1]).toContain('backend folder');
+      expect(steps[2]).toContain('run');
+      expect(steps[3]).toContain('twice');
+      expect(steps[3]).toContain('nothing shows as you type');
+      expect(steps[4]).toContain('Start the app');
+    });
+
+    it('shows the command exactly as the README gives it', async () => {
+      await open();
+      expect(fold().querySelector('code')?.textContent?.trim()).toBe(
+        '..\\.venv\\Scripts\\python -m app.tools.reset_password',
+      );
+    });
+
+    it('says what is kept and what ends', async () => {
+      await open();
+      expect(words()).toContain('Your accounts, imports and transactions are not touched');
+      expect(words()).toContain('Every login ends');
+    });
+  });
 });

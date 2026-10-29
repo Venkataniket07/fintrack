@@ -77,3 +77,30 @@ label {
   }
 }
 
+.help {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+
+  ol {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding-left: 20px;
+    color: var(--ft-text-2);
+  }
+
+  code {
+    display: block;
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--ft-raised);
+    color: var(--ft-text);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}
+

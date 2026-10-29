@@ -18,4 +18,22 @@
     <p id="login-error" class="error" role="alert">{{ error() }}</p>
     <button type="submit" class="primary" [disabled]="busy() || waiting()">Log in</button>
   </form>
+
+  <details class="fold">
+    <summary>Forgot your password?</summary>
+    <div class="help">
+      <p>The password cannot be looked up, but you can set a new one from the computer that holds the database.</p>
+      <ol>
+        <li>Stop the app.</li>
+        <li>Open a terminal in the project's backend folder.</li>
+        <li>
+          In that folder, run:
+          <code>..\.venv\Scripts\python -m app.tools.reset_password</code>
+        </li>
+        <li>Type the new password twice; nothing shows as you type.</li>
+        <li>Start the app and log in with the new password.</li>
+      </ol>
+      <p>Your accounts, imports and transactions are not touched. Every login ends.</p>
+    </div>
+  </details>
 </div>
