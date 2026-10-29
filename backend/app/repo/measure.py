@@ -45,3 +45,20 @@ def series_counts(conn: sqlite3.Connection) -> Counts:
     """Recurring series by decision. The detector makes every series, so there is no source to split on."""
     by_status = dict(conn.execute("SELECT status, count(*) FROM recurring_series GROUP BY status"))
     return {status: by_status.get(status, 0) for status in ("suggested", "confirmed", "dismissed")}
+
+
+def hand_set_counts(conn: sqlite3.Connection) -> Counts:
+    """Rows whose party the user chose by hand (a person, or nobody), and the series held under a person."""
+    person = conn.execute('SELECT count(*) FROM "transaction" t JOIN party p ON p.id = t.party_id'
+                          " WHERE t.party_source = 'manual' AND p.kind = 'person'").fetchone()[0]
+    nobody = conn.execute('SELECT count(*) FROM "transaction"'
+                          " WHERE party_source = 'manual' AND party_id IS NULL").fetchone()[0]
+    series = conn.execute("SELECT count(*) FROM recurring_series s JOIN party p ON p.id = s.party_id"
+                          " WHERE p.kind = 'person'").fetchone()[0]
+    return {"hand_set_persons": person, "hand_set_nobody": nobody, "series_under_a_person": series}
+
+
+def payee_rows(conn: sqlite3.Connection, account_id: int, party_id: int, direction: str, amount_paise: int) -> int:
+    """Rows of this account, direction and amount that still name `party_id`."""
+    return conn.execute('SELECT count(*) FROM "transaction" WHERE account_id = ? AND party_id = ? AND direction = ?'
+                        " AND amount_paise = ?", (account_id, party_id, direction, amount_paise)).fetchone()[0]

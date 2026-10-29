@@ -403,3 +403,67 @@ def test_a_series_with_a_real_miss_and_an_unknown_one_is_not_a_false_miss(missed
     finally:
         conn.close()
     assert got["missed_series"] == 3 and got["false_missed"] == 2  # the paid bill's October payment has no statement either; the second account still has a real miss
+
+
+PAT = "UPI-TEST PAT ONE-PAT.ONE@OKTEST-TEST0000001-612345678901-RENT"
+
+
+@pytest.fixture
+def hand_set(tmp_path: Path) -> Path:
+    """One payee paid 500 each month: 3 rows still name the payee and 2 were given to a person by hand, so the
+    payee's payments split in two. A third person row has an amount of its own, and one row was set to nobody.
+    A series is held under the person."""
+    path = tmp_path / "hand_set.db"
+    conn = connect(str(path))
+    account = add_account(conn)
+    payee, pat = add_party(conn, "Test Payee"), add_party(conn, "Test Pat", "person")
+    conn.execute("INSERT INTO party_alias (party_id, kind, value, source) VALUES (?, 'vpa', 'pat.one@oktest', 'auto')",
+                 (payee,))
+    for month, amount, party, source in [("01", 50_000, payee, "auto"), ("02", 50_000, payee, "auto"),
+                                         ("03", 50_000, payee, "auto"), ("04", 50_000, pat, "manual"),
+                                         ("05", 50_000, pat, "manual"), ("06", 70_000, pat, "manual"),
+                                         ("07", 30_000, None, "manual")]:
+        row = add_txn(conn, account, "debit", amount, f"2026-{month}-05", narration=PAT)
+        conn.execute('UPDATE "transaction" SET party_id = ?, party_source = ? WHERE id = ?', (party, source, row))
+    add_series(conn, account, pat, 50_000, "confirmed")
+    add_series(conn, account, payee, 50_000, "suggested")
+    conn.close()
+    return path
+
+
+def test_recurring_counts_the_rows_a_person_was_chosen_for_and_the_series_it_splits(hand_set: Path) -> None:
+    conn = open_read_only(str(hand_set))
+    try:
+        got = measure.recurring(conn)
+    finally:
+        conn.close()
+    assert got.items() >= {"hand_set_persons": 3, "hand_set_nobody": 1, "series_under_a_person": 1,
+                           "series_split_by_person": 1}.items()
+
+
+def test_a_person_chosen_for_every_payment_of_an_amount_splits_nothing(tmp_path: Path) -> None:
+    path = tmp_path / "whole.db"
+    conn = connect(str(path))
+    account = add_account(conn)
+    payee, pat = add_party(conn, "Test Payee"), add_party(conn, "Test Pat", "person")
+    conn.execute("INSERT INTO party_alias (party_id, kind, value, source) VALUES (?, 'vpa', 'pat.one@oktest', 'auto')",
+                 (payee,))
+    for month in ("01", "02"):
+        row = add_txn(conn, account, "debit", 50_000, f"2026-{month}-05", narration=PAT)
+        conn.execute("UPDATE \"transaction\" SET party_id = ?, party_source = 'manual' WHERE id = ?", (pat, row))
+    conn.close()
+    conn = open_read_only(str(path))
+    try:
+        got = measure.recurring(conn)
+    finally:
+        conn.close()
+    assert got["hand_set_persons"] == 2 and got["series_split_by_person"] == 0
+
+
+def test_the_person_counts_are_numbers_only(hand_set: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "out"
+    assert measure.main(["recurring", "--db", str(hand_set), "--out", str(out)]) == 0
+    shown = capsys.readouterr().out
+    saved = (out / f"measure-{date.today().isoformat()}.json").read_text(encoding="utf-8")
+    for text in (shown, saved):
+        assert "PAT" not in text and "Test Pat" not in text and "Test Payee" not in text

@@ -343,6 +343,14 @@ def set_manual_party_many(conn: sqlite3.Connection, txn_ids: Sequence[int], part
     return changed
 
 
+def hand_set_person_rows(conn: sqlite3.Connection) -> list[Transaction]:
+    """Rows whose party the user chose and that is a person, oldest id first."""
+    cols = ", ".join(f"t.{c.strip()}" for c in _TXN.split(","))
+    rows = conn.execute(f'SELECT {cols} FROM "transaction" t JOIN party p ON p.id = t.party_id'
+                        " WHERE t.party_source = 'manual' AND p.kind = 'person' ORDER BY t.id")
+    return [_txn(r) for r in rows]
+
+
 def rows_without_party(conn: sqlite3.Connection, import_id: int | None = None) -> list[Transaction]:
     """Rows nobody has set a party on (neither the resolver nor the user), oldest id first; only the rows
     `import_id` carries when given. Ordered by id so a one-off pass and a fresh import see rows alike."""

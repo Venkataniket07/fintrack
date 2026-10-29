@@ -14,8 +14,11 @@ from datetime import date
 from pathlib import Path
 
 from ..repo.db import Connection, open_read_only
-from ..repo.measure import (Counts, confirmed_pair_counts, database_counts, missed_transfer_counts, series_counts,
-                            transfer_link_counts)
+from ..narration import parse
+from ..repo.measure import (Counts, confirmed_pair_counts, database_counts, hand_set_counts, missed_transfer_counts,
+                            payee_rows, series_counts, transfer_link_counts)
+from ..repo.transactions import hand_set_person_rows
+from ..services import counterparties
 from ..services import recurring as recurring_service
 from ..services import transfers as transfer_service
 
@@ -44,9 +47,23 @@ def transfers(conn: Connection) -> Counts:
     return counts
 
 
+def series_split_by_person(conn: Connection) -> int:
+    """Payments to one payee (same account, direction and amount) that a person chosen by hand divides: some rows
+    were given to the person and others still name the payee, so they form two groups instead of one."""
+    groups: set[tuple[int, int, str, int]] = set()
+    for t in hand_set_person_rows(conn):
+        payee = counterparties.find(conn, parse(t.narration))
+        if payee is not None:
+            groups.add((t.account_id, payee.id, t.direction, t.amount_paise))
+    return sum(1 for g in groups if payee_rows(conn, *g))
+
+
 def recurring(conn: Connection) -> Counts:
-    """Share wrong is dismissed over decided; with nothing decided there is no share to report."""
+    """Share wrong is dismissed over decided; with nothing decided there is no share to report. The person counts
+    are what a move of the person to its own field has to keep."""
     counts = series_counts(conn)
+    counts.update(hand_set_counts(conn))
+    counts["series_split_by_person"] = series_split_by_person(conn)
     decided = counts["confirmed"] + counts["dismissed"]
     if decided:
         counts["share_wrong_pct"] = round(100 * counts["dismissed"] / decided, 1)
