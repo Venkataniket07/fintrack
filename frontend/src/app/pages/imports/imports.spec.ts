@@ -107,6 +107,12 @@ describe('Imports page', () => {
       expect(text()).toContain('Balance check passed');
     });
 
+    it('says the session ended when a file could not be read for want of one', () => {
+      choose('one.xlsx');
+      flush(previewReq(), { detail: 'Log in first.' }, 401);
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('session ended before this file was read');
+    });
+
     it('says the API is not reachable instead of failing quietly', () => {
       choose('one.xlsx');
       previewReq().error(new ProgressEvent('error'));
@@ -241,6 +247,45 @@ describe('Imports page', () => {
       );
       expect(root().querySelector('[role="alert"]')?.textContent).toContain('That account is at SBI');
       expect(button('Import')!.disabled).toBe(false);
+    });
+
+    describe('when the session ended under Import', () => {
+      const refuse = () => flush(http.expectOne('/api/imports/commit'), { detail: 'Log in first.' }, 401);
+
+      it('says Not saved with a Retry, keeps the file ready and sends nothing by itself', () => {
+        button('Import')!.click();
+        refuse();
+        expect(root().querySelector('[role="alert"]')?.textContent).toContain('Not saved');
+        expect(button('Retry')).toBeDefined();
+        expect(button('Import')!.disabled).toBe(false);
+        http.expectNone('/api/imports/commit');
+      });
+
+      it('sends the same decision once more on Retry, and only once', () => {
+        button('Import')!.click();
+        const first = http.expectOne('/api/imports/commit');
+        const body = first.request.body;
+        flush(first, { detail: 'Log in first.' }, 401);
+        button('Retry')!.click();
+        fixture.detectChanges();
+        expect(button('Retry')).toBeUndefined();
+        const again = http.expectOne('/api/imports/commit');
+        expect(again.request.body).toEqual(body);
+        flush(again, commitResult({ rows_new: 10, rows_duplicate: 2 }));
+        http.expectOne('/api/accounts').flush([account({ id: 1, name: 'Test Savings' })]);
+        fixture.detectChanges();
+        expect(text()).toContain('Imported 10 new rows into Test Savings');
+      });
+
+      it('offers no Retry when the refusal has a reason of its own', () => {
+        button('Import')!.click();
+        flush(
+          http.expectOne('/api/imports/commit'),
+          { detail: { code: 'bank_mismatch', message: 'That account is at SBI, this statement is from HDFC.' } },
+          409,
+        );
+        expect(button('Retry')).toBeUndefined();
+      });
     });
 
     it('turns an expired preview into a file to choose again', () => {

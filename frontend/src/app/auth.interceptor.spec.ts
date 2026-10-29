@@ -74,6 +74,17 @@ describe('authInterceptor', () => {
       });
     }
 
+    it('tells the person in the box that a change was not saved, but not for a read', () => {
+      client.get('/api/accounts').subscribe({ error: () => undefined });
+      http.expectOne('/api/accounts').flush({}, unauthorized);
+      TestBed.tick();
+      expect(box()?.textContent).not.toContain('not saved');
+      client.patch('/api/accounts/1', {}).subscribe({ error: () => undefined });
+      http.expectOne('/api/accounts/1').flush({}, unauthorized);
+      TestBed.tick();
+      expect(box()?.textContent).toContain('A change was not saved');
+    });
+
     it('never sends the change again, not even after a good login', async () => {
       client.patch('/api/accounts/1', { note: 'x' }).subscribe({ error: () => undefined });
       http.expectOne('/api/accounts/1').flush({}, unauthorized);

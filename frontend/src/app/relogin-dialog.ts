@@ -1,15 +1,21 @@
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   ElementRef,
+  Signal,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { AuthService, authFailure } from './auth.service';
+
+// What the service tells the box.
+export interface ReloginData {
+  writesRefused: Signal<number>;
+}
 
 @Component({
   selector: 'app-relogin-dialog',
@@ -21,6 +27,7 @@ export class ReloginDialog {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  protected readonly data = inject<ReloginData>(DIALOG_DATA);
   private readonly pw = viewChild.required<ElementRef<HTMLInputElement>>('pw');
   private timer: ReturnType<typeof setTimeout> | undefined;
 

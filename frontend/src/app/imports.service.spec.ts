@@ -96,6 +96,12 @@ describe('ImportsService', () => {
       });
     });
 
+    it('names a refusal for want of a session, whatever the body says', () => {
+      const f = importFailure(fail({ detail: 'Log in first.' }, 401));
+      expect(f.code).toBe('not_signed_in');
+      expect(f.message).toContain('Not saved');
+    });
+
     it('says the API is not reachable when there was no response', () => {
       const f = importFailure(fail(null, 0));
       expect(f.code).toBe('unreachable');

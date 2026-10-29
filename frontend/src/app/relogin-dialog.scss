@@ -33,6 +33,13 @@ label {
   font-weight: 500;
 }
 
+.note {
+  padding: 10px 12px;
+  border: 1px solid var(--ft-border);
+  border-radius: 6px;
+  background: var(--ft-raised);
+}
+
 .error {
   color: var(--ft-expense);
 

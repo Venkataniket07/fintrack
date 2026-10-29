@@ -47,6 +47,7 @@ export class ImportCard {
   readonly unlock = output<string>(); // the password for an encrypted PDF; used once, never kept
   readonly bankChosen = output<string>();
   readonly confirm = output<CommitChoice>();
+  readonly retry = output<void>(); // send the refused decision once more
   readonly dismiss = output<void>();
 
   protected readonly kinds = STATEMENT_KINDS;

@@ -1,6 +1,12 @@
 <div class="box">
   <h2 id="relogin-title">Your session ended</h2>
   <p>Log in to carry on. This page and anything you typed stay as they are.</p>
+  @if (data.writesRefused() > 0) {
+    <p class="note">
+      A change was not saved. Your text is still on the page. Press Retry on the page after you log in;
+      nothing is sent again by itself, so nothing is saved twice.
+    </p>
+  }
 
   <form (submit)="submit($event)">
     <div class="field">

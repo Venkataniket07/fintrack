@@ -42,7 +42,12 @@
     }
   </ul>
   @if (problem()) {
-  <p class="error" role="alert">{{ problem() }}</p>
+  <p class="error" role="alert">
+    {{ problem() }}
+    @if (retryable()) {
+    · <button type="button" class="link" [disabled]="busy()" (click)="send()">Retry</button>
+    }
+  </p>
   }
   <div class="actions">
     <button type="button" class="apply primary" [disabled]="busy() || picked().size === 0" (click)="send()">

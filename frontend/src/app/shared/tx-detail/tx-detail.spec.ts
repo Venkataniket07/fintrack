@@ -843,4 +843,148 @@ describe('TxDetail', () => {
       expect(d().querySelector('h2')?.textContent).toContain('Test Shop Two');
     });
   });
+
+  describe('when the session ended under a save', () => {
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+    const refuse = (url: string) => {
+      http.expectOne(url).flush({ detail: 'Log in first.' }, unauthorized);
+      tick();
+    };
+
+    it('keeps the typed note, says Not saved with a Retry, and sends nothing by itself', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      buttonIn(d(), 'Save note')!.click();
+      refuse('/api/transactions/1');
+      expect(alert()).toContain('Not saved');
+      expect(buttonIn(d(), 'Retry')).toBeDefined();
+      expect(noteBox().value).toBe('Test note text');
+      expect(changed).not.toHaveBeenCalled();
+      http.expectNone('/api/transactions/1');
+    });
+
+    it('sends the note once more on Retry, and only once', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      buttonIn(d(), 'Save note')!.click();
+      refuse('/api/transactions/1');
+      buttonIn(d(), 'Retry')!.click();
+      tick();
+      const again = http.expectOne('/api/transactions/1');
+      expect(again.request.method).toBe('PATCH');
+      expect(again.request.body).toEqual({ note: 'Test note text' });
+      expect(buttonIn(d(), 'Retry')).toBeUndefined();
+      again.flush(txn({ id: 1, note: 'Test note text' }));
+      tick();
+      expect(notice()).toContain('Note saved.');
+      expect(d().querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('offers Retry again when the second try is also refused', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      buttonIn(d(), 'Save note')!.click();
+      refuse('/api/transactions/1');
+      buttonIn(d(), 'Retry')!.click();
+      tick();
+      refuse('/api/transactions/1');
+      expect(alert()).toContain('Not saved');
+      expect(buttonIn(d(), 'Retry')).toBeDefined();
+    });
+
+    it('offers no Retry for a refusal that has a reason of its own', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      buttonIn(d(), 'Save note')!.click();
+      http
+        .expectOne('/api/transactions/1')
+        .flush(
+          { detail: { code: 'note_too_long', message: 'A note can have at most 500 characters.' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      tick();
+      expect(buttonIn(d(), 'Retry')).toBeUndefined();
+    });
+
+    it('retries a category with the same choice, once', () => {
+      open();
+      changeCategory().click();
+      tick();
+      choose(categoryList()!, 'food');
+      refuse('/api/transactions/1');
+      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Not saved');
+      expect(categoryList()).not.toBeNull();
+      buttonIn(d(), 'Retry')!.click();
+      tick();
+      const again = http.expectOne('/api/transactions/1');
+      expect(again.request.body).toEqual({ category_key: 'food' });
+      again.flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
+      http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
+      tick();
+      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Set by you');
+    });
+
+    it('retries a person with the same choice, once', () => {
+      open();
+      changePerson().click();
+      tick();
+      choose(personList()!, '2');
+      refuse('/api/transactions/1');
+      expect(flat(d().querySelector('[aria-labelledby="d-person"]'))).toContain('Not saved');
+      buttonIn(d(), 'Retry')!.click();
+      tick();
+      const again = http.expectOne('/api/transactions/1');
+      expect(again.request.body).toEqual({ person_id: 2 });
+      again.flush(txn({ id: 1, person_id: 2, person_name: 'Test Person Two' }));
+      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+    });
+
+    it('retries applying to the ticked similar rows, sending exactly those, once', () => {
+      const others = [
+        txn({ id: 10, txn_date: '2026-02-01', narration: 'UPI-TEST SHOP TWO-TESTSHOP@YBL-1-A' }),
+        txn({ id: 11, txn_date: '2026-01-15', narration: 'UPI-TESTSHOP PRIVATE-TESTSHOP@YBL-2-B', account_id: 2 }),
+      ];
+      open();
+      changeCategory().click();
+      tick();
+      choose(categoryList()!, 'food');
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
+      http.expectOne('/api/transactions/1/similar').flush(similarRows(others));
+      tick();
+      checks()[0].click();
+      tick();
+      applyButton().click();
+      refuse('/api/transactions/1/similar/apply');
+      expect(flat(panel()!.querySelector('[role="alert"]'))).toContain('Not saved');
+      expect(checks().length).toBe(2);
+      expect(checks()[0].checked).toBe(false);
+      [...panel()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
+      tick();
+      const again = http.expectOne('/api/transactions/1/similar/apply');
+      expect(again.request.body).toEqual({ category_key: 'food', transaction_ids: [11] });
+      again.flush({ changed: 1 });
+      tick();
+      expect(panel()).toBeNull();
+      expect(reload).toHaveBeenCalled();
+    });
+
+    it('retries removing a link, once', () => {
+      open();
+      TestBed.inject(AccountsService).accounts.update((l) => [...l, account({ id: 3, kind: 'deposit', bank: 'SBI', name: 'Test Deposit' })]);
+      button('Link to my account')!.click();
+      tick();
+      choose(d().querySelector<HTMLSelectElement>('#link-account')!, '3');
+      buttonIn(d(), 'Link')!.click();
+      http.expectOne('/api/transfers').flush(link({ id: 7, status: 'confirmed', source: 'manual', score: null, reasons: [] }));
+      tick();
+      button('Undo')!.click();
+      refuse('/api/transfers/7/unlink');
+      expect(alert()).toContain('Not saved');
+      buttonIn(d(), 'Retry')!.click();
+      tick();
+      http.expectOne('/api/transfers/7/unlink').flush(null);
+      tick();
+      expect(notice()).toContain('Link removed.');
+    });
+  });
 });

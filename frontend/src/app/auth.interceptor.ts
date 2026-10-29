@@ -26,6 +26,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         const onLoginPage = here.startsWith('/login') || here.startsWith('/setup');
         if (!onLoginPage) {
           auth.lapsed();
+          if (req.method !== 'GET') relogin.writeRefused();
           const loggedIn = relogin.ask();
           if (req.method === 'GET') {
             return loggedIn.pipe(switchMap((ok) => (ok ? next(req) : throwError(() => e))));

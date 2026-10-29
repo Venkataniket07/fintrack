@@ -149,4 +149,17 @@ describe('SimilarPanel', () => {
     expect(checks().length).toBe(2);
     expect(checks().every((c) => c.checked)).toBe(true);
   });
+
+  it('shows Retry beside a problem only when told the save can be tried again, and sends the ticked rows', () => {
+    create('category');
+    fixture.componentRef.setInput('problem', 'Not saved');
+    fixture.detectChanges();
+    expect(button('Retry')).toBeUndefined();
+    fixture.componentRef.setInput('retryable', true);
+    fixture.detectChanges();
+    checks()[0].click();
+    fixture.detectChanges();
+    button('Retry').click();
+    expect(applied).toEqual([[11, 12]]);
+  });
 });

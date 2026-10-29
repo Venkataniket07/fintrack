@@ -54,6 +54,26 @@ describe('ReloginService and its box', () => {
     expect(box()?.querySelector('label')?.getAttribute('for')).toBe(field().id);
   });
 
+  it('says nothing about unsaved changes when only reads were refused', () => {
+    expect(box()?.textContent).not.toContain('not saved');
+  });
+
+  it('says a change was not saved, and that nothing is sent again by itself, once a write was refused', () => {
+    relogin.writeRefused();
+    TestBed.tick();
+    expect(box()?.textContent).toContain('A change was not saved');
+    expect(box()?.textContent).toContain('Press Retry on the page after you log in');
+  });
+
+  it('forgets the refused writes once the box is answered', async () => {
+    relogin.writeRefused();
+    relogin.dismiss();
+    await settle();
+    relogin.ask().subscribe();
+    TestBed.tick();
+    expect(box()?.textContent).not.toContain('not saved');
+  });
+
   it('puts the cursor in the password field', async () => {
     await settle();
     TestBed.tick();

@@ -15,6 +15,7 @@ function entry(over: Partial<Entry> = {}): Entry {
     preview: preview(),
     message: '',
     result: null,
+    notSaved: null,
     ...over,
   };
 }

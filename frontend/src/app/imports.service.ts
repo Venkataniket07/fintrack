@@ -70,6 +70,7 @@ export function importFailure(e: HttpErrorResponse): ImportFailure {
   if (e.status === 0) {
     return { code: 'unreachable', message: 'Could not reach the local API. Check that it is running, then try again.' };
   }
+  if (e.status === 401) return { code: 'not_signed_in', message: 'Not saved. Log in, then try again.' };
   const detail = (e.error as { detail?: unknown } | null)?.detail;
   if (detail && typeof detail === 'object' && 'code' in detail && 'message' in detail) {
     const { code, message } = detail as ImportFailure;

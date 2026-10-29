@@ -41,6 +41,7 @@
         (unlock)="read(e.id, $event)"
         (bankChosen)="chooseBank(e.id, $event)"
         (confirm)="commit(e.id, $event)"
+        (retry)="retry(e.id)"
         (dismiss)="remove(e.id)"
       />
     }

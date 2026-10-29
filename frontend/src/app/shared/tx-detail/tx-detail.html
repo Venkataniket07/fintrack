@@ -68,13 +68,16 @@
       }
     </select>
     @if (categoryProblem()) {
-    <p class="error" role="alert">{{ categoryProblem() }}</p>
+    <p class="error" role="alert">
+      {{ categoryProblem() }}
+      @if (unsaved() === 'category') { · <button type="button" class="link" (click)="retry()">Retry</button> }
+    </p>
     }
     }
     @if (offer(); as o) {
     @if (o.kind === 'category') {
     <app-similar-panel kind="category" [heading]="offerHeading(o)" [similar]="o.similar" [problem]="offerProblem()"
-      [busy]="applying()" (apply)="apply($event)" (dismiss)="dismissOffer()" />
+      [busy]="applying()" [retryable]="unsaved() === 'similar'" (apply)="apply($event)" (dismiss)="dismissOffer()" />
     }
     }
   </section>
@@ -125,13 +128,16 @@
     }
     }
     @if (personProblem()) {
-    <p class="error" role="alert">{{ personProblem() }}</p>
+    <p class="error" role="alert">
+      {{ personProblem() }}
+      @if (unsaved() === 'person') { · <button type="button" class="link" (click)="retry()">Retry</button> }
+    </p>
     }
     }
     @if (offer(); as o) {
     @if (o.kind === 'person') {
     <app-similar-panel kind="person" [heading]="offerHeading(o)" [similar]="o.similar" [problem]="offerProblem()"
-      [busy]="applying()" (apply)="apply($event)" (dismiss)="dismissOffer()" />
+      [busy]="applying()" [retryable]="unsaved() === 'similar'" (apply)="apply($event)" (dismiss)="dismissOffer()" />
     }
     }
   </section>
@@ -153,7 +159,10 @@
       <span class="sub count" [class.over]="draft().length >= noteMax">{{ draft().length }} / {{ noteMax }}</span>
     </div>
     @if (noteProblem()) {
-    <p class="error" role="alert">{{ noteProblem() }}</p>
+    <p class="error" role="alert">
+      {{ noteProblem() }}
+      @if (unsaved() === 'note') { · <button type="button" class="link" (click)="retry()">Retry</button> }
+    </p>
     }
   </section>
 
@@ -183,7 +192,10 @@
     </div>
     }
     @if (undoProblem()) {
-    <p class="error" role="alert">{{ undoProblem() }}</p>
+    <p class="error" role="alert">
+      {{ undoProblem() }}
+      @if (unsaved() === 'undo') { · <button type="button" class="link" (click)="retry()">Retry</button> }
+    </p>
     }
   </section>
 </div>

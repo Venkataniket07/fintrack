@@ -1,5 +1,5 @@
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, ReplaySubject, take } from 'rxjs';
 import { ReloginDialog } from './relogin-dialog';
 
@@ -10,6 +10,12 @@ export class ReloginService {
   private readonly dialog = inject(Dialog);
   private ref: DialogRef<boolean> | null = null;
   private answer: ReplaySubject<boolean> | null = null;
+  private readonly refused = signal(0);
+
+  // A change the session refused is not sent again; the box says so, and the page offers its own Retry.
+  writeRefused() {
+    this.refused.update((n) => n + 1);
+  }
 
   // Reads that fail together share one box and hear the same answer.
   ask(): Observable<boolean> {
@@ -21,11 +27,13 @@ export class ReloginService {
         backdropClass: 'ft-dialog-backdrop',
         ariaLabelledBy: 'relogin-title',
         autoFocus: '#relogin-password',
+        data: { writesRefused: this.refused.asReadonly() },
         disableClose: true, // answered with a button; Escape must not drop the reads waiting behind it
       });
       this.ref.closed.subscribe((ok) => {
         this.ref = null;
         this.answer = null;
+        this.refused.set(0);
         answer.next(ok === true);
         answer.complete();
       });

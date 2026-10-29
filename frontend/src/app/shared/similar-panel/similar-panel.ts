@@ -31,6 +31,7 @@ export class SimilarPanel {
   readonly kind = input.required<'category' | 'person'>();
   readonly problem = input(''); // why the last apply failed
   readonly busy = input(false);
+  readonly retryable = input(false); // the last apply was refused for want of a session and can be sent once more
   readonly apply = output<number[]>(); // the ticked rows, in the order listed
   readonly dismiss = output<void>();
 

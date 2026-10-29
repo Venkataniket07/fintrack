@@ -12,6 +12,7 @@ import {
   linkedSignal,
   signal,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
@@ -30,6 +31,9 @@ import { FLAG_TEXT, markText } from '../row-text';
 import { SimilarPanel } from '../similar-panel/similar-panel';
 
 export const NOTE_MAX = 500;
+
+// Where a save was refused for want of a session; that part shows Retry.
+type Part = 'category' | 'person' | 'note' | 'similar' | 'undo';
 
 // What TxList hands the dialog: the row, and how to tell the list that something changed.
 export interface TxDetailData {
@@ -76,6 +80,9 @@ export class TxDetail {
     this.row().direction === 'debit' ? -this.row().amount_paise : this.row().amount_paise,
   );
   protected readonly notice = signal(''); // announced after a save
+  // The part whose save the ended session refused, and how to send it once more. Nothing sends it by itself.
+  protected readonly unsaved = signal<Part | null>(null);
+  private again: (() => void) | null = null;
 
   protected readonly editingCategory = signal(false);
   protected readonly savingCategory = signal(false);
@@ -130,6 +137,25 @@ export class TxDetail {
     });
   }
 
+  // A refusal for want of a session keeps what was chosen or typed and offers Retry; any other has its own reason.
+  private failed(part: Part, err: HttpErrorResponse, problem: WritableSignal<string>, again: () => void) {
+    const failure = importFailure(err);
+    if (failure.code === 'not_signed_in') {
+      problem.set('Not saved');
+      this.unsaved.set(part);
+      this.again = again;
+    } else {
+      problem.set(failure.message);
+    }
+  }
+
+  protected retry() {
+    const again = this.again;
+    this.again = null;
+    this.unsaved.set(null);
+    again?.();
+  }
+
   private clearMessages() {
     this.notice.set('');
     this.undoLink.set(null);
@@ -160,10 +186,15 @@ export class TxDetail {
   // The list is a plain select: picking an entry is the decision, so it is saved at once.
   protected chooseCategory(e: Event) {
     const key = (e.target as HTMLSelectElement).value;
-    if (!key || this.savingCategory()) return;
+    if (key) this.saveCategory(key);
+  }
+
+  private saveCategory(key: string) {
+    if (this.savingCategory()) return;
     const t = this.row();
     this.savingCategory.set(true);
     this.categoryProblem.set('');
+    this.unsaved.set(null);
     this.svc.setCategory(t.id, key).subscribe({
       next: (row) => {
         this.savingCategory.set(false);
@@ -177,7 +208,7 @@ export class TxDetail {
       },
       error: (err: HttpErrorResponse) => {
         this.savingCategory.set(false);
-        this.categoryProblem.set(importFailure(err).message);
+        this.failed('category', err, this.categoryProblem, () => this.saveCategory(key));
       },
     });
   }
@@ -213,6 +244,7 @@ export class TxDetail {
     if (!name || this.savingPerson()) return;
     this.savingPerson.set(true);
     this.personProblem.set('');
+    this.unsaved.set(null);
     this.people.add(name).subscribe({
       next: (p) => {
         this.savingPerson.set(false);
@@ -221,7 +253,7 @@ export class TxDetail {
       },
       error: (err: HttpErrorResponse) => {
         this.savingPerson.set(false);
-        this.personProblem.set(importFailure(err).message);
+        this.failed('person', err, this.personProblem, () => this.addPerson());
       },
     });
   }
@@ -231,6 +263,7 @@ export class TxDetail {
     const t = this.row();
     this.savingPerson.set(true);
     this.personProblem.set('');
+    this.unsaved.set(null);
     this.svc.setPerson(t.id, id).subscribe({
       next: (row) => {
         this.savingPerson.set(false);
@@ -248,7 +281,7 @@ export class TxDetail {
       },
       error: (err: HttpErrorResponse) => {
         this.savingPerson.set(false);
-        this.personProblem.set(importFailure(err).message);
+        this.failed('person', err, this.personProblem, () => this.savePerson(id));
       },
     });
   }
@@ -270,6 +303,7 @@ export class TxDetail {
   private sendNote(note: string | null) {
     this.savingNote.set(true);
     this.noteProblem.set('');
+    this.unsaved.set(null);
     this.svc.setNote(this.row().id, note).subscribe({
       next: (row) => {
         this.savingNote.set(false);
@@ -279,7 +313,7 @@ export class TxDetail {
       },
       error: (err: HttpErrorResponse) => {
         this.savingNote.set(false);
-        this.noteProblem.set(importFailure(err).message);
+        this.failed('note', err, this.noteProblem, () => this.sendNote(note));
       },
     });
   }
@@ -310,6 +344,7 @@ export class TxDetail {
     if (!o || this.applying()) return;
     this.applying.set(true);
     this.offerProblem.set('');
+    this.unsaved.set(null);
     const sent =
       o.kind === 'category'
         ? this.svc.applySimilar(this.row().id, o.key, ids)
@@ -325,9 +360,8 @@ export class TxDetail {
       },
       error: (e: HttpErrorResponse) => {
         this.applying.set(false);
-        const failure = importFailure(e);
-        this.offerProblem.set(failure.message);
-        if (failure.code === 'rows_changed') this.refreshOffer(o);
+        this.failed('similar', e, this.offerProblem, () => this.apply(ids));
+        if (importFailure(e).code === 'rows_changed') this.refreshOffer(o);
       },
     });
   }
@@ -385,6 +419,7 @@ export class TxDetail {
     const id = this.undoLink();
     if (id === null) return;
     this.clearMessages();
+    this.unsaved.set(null);
     this.transfers.unlink(id).subscribe({
       next: () => {
         const held = this.svc.items().filter((t) => t.transfer_link_id === id);
@@ -395,8 +430,9 @@ export class TxDetail {
         this.notice.set('Link removed.');
       },
       error: (e: HttpErrorResponse) => {
-        this.undoProblem.set(importFailure(e).message);
-        this.data.reload();
+        this.failed('undo', e, this.undoProblem, () => this.undoLast());
+        if (this.unsaved() === 'undo') this.undoLink.set(id);
+        else this.data.reload();
       },
     });
   }

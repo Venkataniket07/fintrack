@@ -18,6 +18,7 @@ export interface Entry {
   preview: Preview | null;
   message: string; // why it failed, or why the last attempt was refused
   result: CommitResult | null;
+  notSaved: CommitChoice | null; // the decision the ended session refused; Retry sends it once more
 }
 
 // What the user decided for one file; the page adds the token and the bank.

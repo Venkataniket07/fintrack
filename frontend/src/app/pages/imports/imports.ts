@@ -3,11 +3,19 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { ImportsService, importFailure } from '../../imports.service';
+import { ImportFailure } from '../../models/import';
 import { EmptyState } from '../../shared/empty-state';
 import { CommitChoice, Entry } from './entry';
 import { ImportCard } from './import-card';
 
 const MAX_FILES = 20;
+
+// Reading a file saves nothing, so a refused read says what happened rather than "Not saved".
+function readFailure(failure: ImportFailure): string {
+  return failure.code === 'not_signed_in'
+    ? 'Your session ended before this file was read. Log in, remove it and choose it again.'
+    : failure.message;
+}
 
 // Choose statements, read and check each one, then import the ones the user confirms. Files are read one
 // at a time; nothing is saved until Import is pressed on a file.
@@ -46,7 +54,7 @@ export class Imports implements OnInit {
     this.entries.update((list) => [
       ...list,
       ...taken.map(
-        (file): Entry => ({ id: this.nextId++, file, status: 'waiting', preview: null, message: '', result: null }),
+        (file): Entry => ({ id: this.nextId++, file, status: 'waiting', preview: null, message: '', result: null, notSaved: null }),
       ),
     ]);
     this.next();
@@ -82,7 +90,7 @@ export class Imports implements OnInit {
         if (failure.code === 'password_required') {
           this.patch(id, { status: 'password', message: password ? 'That password did not work.' : '' });
         } else {
-          this.patch(id, { status: 'failed', message: failure.message });
+          this.patch(id, { status: 'failed', message: readFailure(failure) });
         }
         this.next();
       },
@@ -94,7 +102,8 @@ export class Imports implements OnInit {
     if (!token) return;
     this.api.refresh(token, bank).subscribe({
       next: (preview) => this.patch(id, { preview, message: '' }),
-      error: (e: HttpErrorResponse) => this.patch(id, { status: 'failed', message: importFailure(e).message }),
+      error: (e: HttpErrorResponse) =>
+        this.patch(id, { status: 'failed', message: readFailure(importFailure(e)) }),
     });
   }
 
@@ -102,7 +111,7 @@ export class Imports implements OnInit {
     const entry = this.find(id);
     const preview = entry?.preview;
     if (!entry || !preview || entry.status !== 'ready') return;
-    this.patch(id, { status: 'saving', message: '' });
+    this.patch(id, { status: 'saving', message: '', notSaved: null });
     this.api.commit({ token: preview.token, bank: preview.bank ?? undefined, ...choice }).subscribe({
       next: (result) => {
         this.patch(id, { status: 'done', result });
@@ -113,11 +122,18 @@ export class Imports implements OnInit {
         const failure = importFailure(e);
         if (failure.code === 'preview_expired') {
           this.patch(id, { status: 'failed', message: failure.message });
+        } else if (failure.code === 'not_signed_in') {
+          this.patch(id, { status: 'ready', message: 'Not saved', notSaved: choice });
         } else {
           this.patch(id, { status: 'ready', message: failure.message });
         }
       },
     });
+  }
+
+  protected retry(id: number) {
+    const choice = this.find(id)?.notSaved;
+    if (choice) this.commit(id, choice);
   }
 
   protected remove(id: number) {

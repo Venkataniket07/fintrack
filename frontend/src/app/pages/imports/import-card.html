@@ -342,7 +342,12 @@
         }
 
         @if (entry().message) {
-          <p class="error" role="alert">{{ entry().message }}</p>
+          <p class="error" role="alert">
+            {{ entry().message }}
+            @if (entry().notSaved) {
+              · <button type="button" class="link" (click)="retry.emit()">Retry</button>
+            }
+          </p>
         }
 
         <div class="actions">
