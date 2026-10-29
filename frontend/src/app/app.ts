@@ -18,8 +18,7 @@ import { SessionEvent, SessionSync } from './session-sync';
 import { SessionWarning } from './session-warning';
 import { Icon } from './shared/icon';
 
-// A tab hidden for less than this has not slept; the idle limit is half an hour, so a short look away is not
-// worth a request.
+// A tab hidden for less than this has not slept; a short look away is not worth a request.
 const WAKE_AFTER_MS = 30_000;
 
 @Component({
