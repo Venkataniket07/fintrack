@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.entities import Entities, Entity, Match, business_key, match_entity
+from app.entities import ENTITIES_FILE, Entities, Entity, Match, business_key, match_entity, read_entities
 from app.narration import parse
 
 SHOP = Entity("shopone", "Shop One", "merchant", ("shopone*", "shop.one*"), ("shop one",), ("shop one private limited",))
@@ -100,3 +100,15 @@ def test_a_row_of_no_business_has_no_key(narration: str) -> None:
 
 def test_an_empty_list_matches_nothing() -> None:
     assert key(upi("SHOPONE", "shopone@testbank"), Entities(())) is None
+
+
+@pytest.mark.parametrize("name, expected", [
+    ("HDFC ERGO", "hdfc_ergo"), ("HDFC ERGO GENERAL INSURANCE COMPANY", "hdfc_ergo"), ("HDFC ErgoGeneral InsuranceCo", "hdfc_ergo"), ("HDFC ERGO GIC LTD", "hdfc_ergo"),
+    ("ICICI LOMBARD", "icici_lombard"), ("ICICI LOMBARD GENERAL INSURANCE", "icici_lombard"),
+    ("TATA AIA LIFE INSURANCE COMPANY", "tata_aia"), ("TATA AIALife InsuranceCompan", "tata_aia"),
+    ("TATA AIA", "tata_aia"), ("TATA MOTORS", None), ("HDFC BANK", None), ("ICICI BANK", None),
+])
+def test_the_shipped_list_knows_the_insurers_by_the_name_a_statement_prints(name: str, expected: str | None) -> None:
+    known = read_entities(ENTITIES_FILE)
+    assert isinstance(known, Entities)
+    assert key(f"UPI-{name}-9000000007@TESTBANK-TEST0000001-612345678901-NOTE", known) == expected

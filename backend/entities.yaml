@@ -39,3 +39,24 @@ entities:
     vpa_patterns: [ibps*]
     keywords: [ibps]
     aliases: [institute of banking personnel selection]
+
+  - key: hdfc_ergo
+    name: HDFC ERGO
+    type: institution
+    vpa_patterns: [hdfcergo*]
+    keywords: [hdfc ergo, hdfc ergogeneral]
+    aliases: [hdfc ergo general insurance company, hdfc ergogeneral insuranceco]
+
+  - key: icici_lombard
+    name: ICICI Lombard
+    type: institution
+    vpa_patterns: [icicilombard*]
+    keywords: [icici lombard]
+    aliases: [icici lombard general insurance company]
+
+  - key: tata_aia
+    name: TATA AIA Life Insurance
+    type: institution
+    vpa_patterns: [tataaia*]
+    keywords: [tata aia, tata aialife]
+    aliases: [tata aia life insurance company, tata aialife insurancecompan]
