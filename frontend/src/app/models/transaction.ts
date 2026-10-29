@@ -25,7 +25,9 @@ export interface Transaction {
   transfer_link_id: number | null;
   transfer_status: TransferMark | null;
   note: string | null; // the user's own text, 1 to 500 characters
-  person_id: number | null; // set only when the row's party is a person
+  payee_id: number | null; // who the narration names, found by the app
+  payee_name: string | null;
+  person_id: number | null; // who the user says the money went to or came from, apart from the payee
   person_name: string | null;
   description: string; // the short line for lists: the person, else the counterparty, else the cleaned narration
 }

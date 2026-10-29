@@ -365,6 +365,28 @@ describe('TxDetail', () => {
     });
   });
 
+  describe('payee', () => {
+    const payeeBlock = () => flat(d().querySelector('[aria-labelledby="d-payee"]'));
+
+    it('names the payee the app found, apart from the person', () => {
+      open(txn({ payee_id: 5, payee_name: 'Test Payee One', person_id: 1, person_name: 'Test Person One' }));
+      expect(payeeBlock()).toContain('Test Payee One');
+      expect(payeeBlock()).not.toContain('Test Person One');
+      expect(flat(d().querySelector('[aria-labelledby="d-person"]'))).toContain('Test Person One');
+    });
+
+    it('keeps the payee when the row has no person', () => {
+      open(txn({ payee_id: 5, payee_name: 'Test Payee One' }));
+      expect(payeeBlock()).toContain('Test Payee One');
+      expect(flat(d().querySelector('[aria-labelledby="d-person"]'))).toContain('No person');
+    });
+
+    it('says when no payee was found', () => {
+      open();
+      expect(payeeBlock()).toContain('No payee found');
+    });
+  });
+
   describe('person', () => {
     const personBlock = () => flat(d().querySelector('[aria-labelledby="d-person"]'));
 

@@ -82,6 +82,18 @@
     }
   </section>
 
+  <section class="block" aria-labelledby="d-payee">
+    <h3 id="d-payee">Payee</h3>
+    <p class="line">
+      @if (row().payee_name; as name) {
+      <span class="who-name">{{ name }}</span>
+      <span class="sub">Found from the narration</span>
+      } @else {
+      <span class="sub">No payee found</span>
+      }
+    </p>
+  </section>
+
   <section class="block" aria-labelledby="d-person">
     <h3 id="d-person">Person</h3>
     <p class="hint">Who the money went to or came from. It does not change any total.</p>
