@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.repo.db import MIGRATIONS, SCHEMA, connect
-from tests.repo.conftest import add_account, add_txn, count
+from tests.repo.conftest import add_account, add_party, add_txn, count
 
 
 def version(conn: sqlite3.Connection) -> int:
@@ -368,3 +368,51 @@ def test_a_review_label_points_at_real_rows_and_goes_with_them(db: sqlite3.Conne
     label(db, d, c)
     db.execute('DELETE FROM "transaction" WHERE id = ?', (c,))
     assert count(db, "review_label") == 0
+
+
+def test_007_adds_the_person_columns_to_a_version_6_database_with_rows_after_making_a_copy(
+    tmp_path: Path, folder: Path
+) -> None:
+    for name in ("002_transaction_note_and_person.sql", "003_query_indexes.sql", "004_review_label.sql",
+                 "005_app_setting.sql", "006_recovery_code.sql"):
+        write(folder, name, (MIGRATIONS / name).read_text(encoding="utf-8"))
+    path = str(tmp_path / "v6.db")
+    conn = connect(path, migrations_dir=folder)  # a database from before a person was its own field
+    assert version(conn) == 6
+    payee, pat = add_party(conn), add_party(conn, "Test Pat", "person")
+    tid = add_txn(conn, add_account(conn))
+    conn.execute('UPDATE "transaction" SET party_id = ?, party_source = \'manual\' WHERE id = ?', (pat, tid))
+    conn.close()
+
+    conn = connect(path)
+    assert version(conn) >= 7
+    assert count(conn, "transaction") == 1
+    row = conn.execute('SELECT party_id, party_source, person_id, person_source FROM "transaction"').fetchone()
+    assert tuple(row) == (pat, "manual", None, None)  # nothing is moved by the columns alone
+    assert "transaction_person" in {r[1] for r in conn.execute('PRAGMA index_list("transaction")')}
+    assert payee != pat
+    conn.close()
+    (copy,) = copies(tmp_path)
+    assert ".before-v7." in copy.name
+    raw = sqlite3.connect(copy)
+    assert version(raw) == 6
+    assert "person_id" not in {r[1] for r in raw.execute('PRAGMA table_info("transaction")')}
+    raw.close()
+
+
+def test_a_person_needs_a_source_and_a_source_is_manual_or_link(db: sqlite3.Connection) -> None:
+    tid = add_txn(db, add_account(db))
+    pat = add_party(db, "Test Pat", "person")
+    for person, source in [(pat, "manual"), (pat, "link"), (None, "manual"), (None, None)]:
+        db.execute('UPDATE "transaction" SET person_id = ?, person_source = ? WHERE id = ?', (person, source, tid))
+    for person, source in [(pat, None), (pat, "auto"), (None, "rule")]:
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute('UPDATE "transaction" SET person_id = ?, person_source = ? WHERE id = ?', (person, source, tid))
+
+
+def test_removing_a_party_clears_the_person_it_was_but_keeps_the_choice(db: sqlite3.Connection) -> None:
+    tid = add_txn(db, add_account(db))
+    pat = add_party(db, "Test Pat", "person")
+    db.execute('UPDATE "transaction" SET person_id = ?, person_source = \'manual\' WHERE id = ?', (pat, tid))
+    db.execute("DELETE FROM party WHERE id = ?", (pat,))
+    assert tuple(db.execute('SELECT person_id, person_source FROM "transaction"').fetchone()) == (None, "manual")
