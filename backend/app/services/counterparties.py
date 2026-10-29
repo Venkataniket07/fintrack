@@ -11,6 +11,10 @@ Two cautions keep the resolver from joining people it cannot tell apart:
 - The user's own party is found but never grown. Its aliases are the matcher's evidence of what is the user's own
   money, so only the user adds to them.
 
+A row no known payee owns, whose narration is one of the known businesses (backend/entities.yaml), gets that
+business's payee, made on first use and kept in `party.entity_key`: one business is one payee however many UPI IDs
+it pays from. A UPI ID some payee already owns stays with it, so payees made earlier are never merged by this.
+
 A row's payee is only ever filled where nobody set one (`party_source` NULL), and a row is resolved once. A payee
 that is a person (a payee the user merged into one) also gives the row that person, as a link, unless the user
 chose a person for the row already; a choice of nobody is never replaced.
@@ -20,6 +24,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.entities import active_entities, match_entity
 from app.narration import Narration, parse
 from app.repo import parties
 from app.repo import transactions as repo
@@ -31,6 +36,7 @@ from app.services import imports
 log = logging.getLogger(__name__)
 
 NEW_PARTY_KIND = "merchant"  # a statement cannot tell a person from a shop; the user says which
+_BUSINESS_KIND = {"merchant": "merchant", "institution": "institution", "exam_body": "institution"}
 
 
 @dataclass(frozen=True)
@@ -42,6 +48,19 @@ class Resolved:
 def find(conn: Connection, n: Narration) -> Party | None:
     """The party that owns the narration's strongest known alias; None when no alias is known. Writes nothing."""
     return parties.find_for_narration(conn, n)
+
+
+def _business_party(conn: Connection, n: Narration) -> tuple[Party | None, bool]:
+    """The payee of the known business the narration belongs to, made if it is the first row of that business, and
+    whether it was made. (None, False) when the narration is no known business."""
+    match = match_entity(n, active_entities())
+    if match is None:
+        return None, False
+    entity = match.entity
+    found = parties.find_party_by_entity_key(conn, entity.key)
+    if found is not None:
+        return found, False
+    return parties.create_party(conn, _BUSINESS_KIND[entity.type], entity.name, entity.key), True
 
 
 def _attach(conn: Connection, party: Party, keys: Sequence[tuple[str, str]]) -> None:
@@ -67,8 +86,10 @@ def resolve_rows(conn: Connection, rows: Sequence[Transaction]) -> Resolved:
                 continue
             party = find(conn, n)
             if party is None:
-                party = parties.create_party(conn, NEW_PARTY_KIND, n.name or keys[0][1])
-                created += 1
+                party, made = _business_party(conn, n)
+                if party is None:
+                    party, made = parties.create_party(conn, NEW_PARTY_KIND, n.name or keys[0][1]), True
+                created += made
             _attach(conn, party, keys)
             given += repo.set_auto_party(conn, t.id, party.id)
             if party.kind == "person":

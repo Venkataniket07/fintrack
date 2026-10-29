@@ -40,11 +40,16 @@ def get_self_party(conn: sqlite3.Connection) -> Party:
     return party
 
 
-def create_party(conn: sqlite3.Connection, kind: str, name: str) -> Party:
+def create_party(conn: sqlite3.Connection, kind: str, name: str, entity_key: str | None = None) -> Party:
     name = clean_name(name)
-    cur = conn.execute("INSERT INTO party (kind, name) VALUES (?, ?)", (kind, name))
+    cur = conn.execute("INSERT INTO party (kind, name, entity_key) VALUES (?, ?, ?)", (kind, name, entity_key))
     assert cur.lastrowid is not None
     return Party(cur.lastrowid, kind, name)
+
+
+def find_party_by_entity_key(conn: sqlite3.Connection, entity_key: str) -> Party | None:
+    """The payee that stands for a known business."""
+    return _party(conn.execute("SELECT id, kind, name FROM party WHERE entity_key = ?", (entity_key,)).fetchone())
 
 
 def get_party(conn: sqlite3.Connection, party_id: int) -> Party | None:

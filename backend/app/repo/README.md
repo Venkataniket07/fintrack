@@ -29,6 +29,7 @@ take a connection and return dataclasses or plain values. They hold no business 
   A migration with a data move in `moves.py` runs it after the file in the same transaction, so a failed move
   leaves the old version. Migration 007 gives a row a payee (`party_id`) and a person (`person_id`) apart:
   the move puts each person you chose by hand in `person_id` and finds the payee again from the narration.
+  Migration 008 adds `party.entity_key` (unique when set), the key of the known business a payee stands for.
 - **Transactions.** The connection is in autocommit. `transaction(conn)` is all-or-nothing and becomes a
   savepoint when one is already open, so a service can make several repo calls one unit. Never write `BEGIN`
   by hand.

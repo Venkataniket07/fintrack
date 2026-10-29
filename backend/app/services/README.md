@@ -12,7 +12,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `imports.py` | `commit()` a held preview in one transaction; runs the post-import hooks |
 | `undo.py` | Undo an import: its rows, unless another import carries them, and its snapshots |
 | `history.py` | Import history, statement coverage, the stored original files |
-| `counterparties.py` | Finds or makes the party each row's money went to, by alias |
+| `counterparties.py` | Finds or makes the party each row's money went to, by alias; one payee per known business |
 | `parties.py`, `people.py` | Renaming and merging parties; the persons a row can be given |
 | `transfers.py` | Runs the transfer matcher; the user's confirm, reject, unlink, restore and manual links; `near_misses` lists pairs that meet every rule but have no evidence; `missed_sample` picks the (at most 50, same-day only) the user is asked about; `answer_missed`: yes links the pair by hand, no hides it, each answer final |
 | `recurring.py` | Runs the detector; the user's confirm and dismiss; due dates, missed payments, drift; which "missed" series no statement can confirm; bills that change amount and are in no series |
@@ -65,6 +65,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   overwritten, and a rules run skips rows categorised by hand.
 - **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and
   deletes the source.
+- **A known business is one payee.** A row that no payee owns by alias, and whose narration matches an entry of
+  `backend/entities.yaml`, gets that business's payee (`party.entity_key`), made on the first such row. A UPI ID
+  that a payee already owns stays with it, so payees made before the list are not merged; that is a suggestion for
+  you to confirm, not something import does. A broken list is set aside and rows resolve by their own clues.
 - **A person changes no total.** The category still says what a payment was for; the person says who.
 - **Payee and person are two fields.** A row's payee (`party_id`) is who the narration names, found by the
   resolver and never set by hand; its person (`person_id`, `person_source` manual or link) is the user's.

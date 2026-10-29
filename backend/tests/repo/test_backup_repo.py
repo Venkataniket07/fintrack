@@ -135,7 +135,7 @@ def test_a_new_database_is_blank_until_it_holds_data(db: sqlite3.Connection) -> 
 
 
 def test_columns_are_read_from_the_database_and_only_for_exported_tables(db: sqlite3.Connection) -> None:
-    assert backup.table_columns(db, "party") == ["id", "kind", "name"]
+    assert backup.table_columns(db, "party") == ["id", "kind", "name", "entity_key"]  # the last from migration 008
     assert {"note", "party_source"} <= set(backup.table_columns(db, "transaction"))  # added by migration 002
     with pytest.raises(ValueError, match="not an exported table"):
         backup.table_columns(db, "app_auth")
