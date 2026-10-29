@@ -1,0 +1,42 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+}
+
+p {
+  margin: 0;
+}
+
+.quiet {
+  color: var(--ft-text-2);
+}
+
+.status {
+  font-weight: 600;
+}
+
+.risk {
+  color: var(--ft-expense);
+}
+
+// The code is read off the screen onto paper, so it is large and the groups stay on one line.
+.code {
+  padding: 12px;
+  border: 1px solid var(--ft-border);
+  border-radius: 8px;
+  background: var(--ft-raised);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}

@@ -28,6 +28,7 @@ describe('Settings page', () => {
     TestBed.inject(AuthService).status.set({ password_set: true, logged_in: true });
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/settings', Settings);
+    http.expectOne('/api/settings/recovery').flush({ on: false, created_at: null });
     http.expectOne('/api/settings/session').flush({
       idle_seconds: 600,
       max_seconds: 43200,
@@ -78,9 +79,9 @@ describe('Settings page', () => {
     expect(root().textContent).toContain('Other logins end; this one stays');
   });
 
-  it('has the password section first and the session limits after it, each a labelled section', () => {
+  it('has the password section first, then the recovery code and the session limits, each a labelled section', () => {
     const titles = [...root().querySelectorAll('section[aria-labelledby] h2')].map((h) => h.textContent?.trim());
-    expect(titles).toEqual(['Password', 'Session']);
+    expect(titles).toEqual(['Password', 'Recovery code · optional', 'Session']);
     for (const s of root().querySelectorAll('section[aria-labelledby]')) {
       const id = s.getAttribute('aria-labelledby') ?? '';
       expect(s.querySelector(`#${id}`)).not.toBeNull();

@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { SessionLimits } from './models/settings';
+import { RecoveryState, SessionLimits } from './models/settings';
 import { SettingsService } from './settings.service';
 
 const LIMITS: SessionLimits = {
@@ -44,5 +44,33 @@ describe('SettingsService', () => {
     expect(req.request.body).toEqual({ idle_seconds: 300, max_seconds: 7200 });
     req.flush({ ...LIMITS, idle_seconds: 300, max_seconds: 7200 });
     expect(got).toEqual({ ...LIMITS, idle_seconds: 300, max_seconds: 7200 });
+  });
+
+  it('reads whether the recovery code is on, and since when', () => {
+    let got: RecoveryState | null = null;
+    service.recovery().subscribe((r) => (got = r));
+    const req = http.expectOne('/api/settings/recovery');
+    expect(req.request.method).toBe('GET');
+    req.flush({ on: true, created_at: '2026-10-29T10:00:00+00:00' });
+    expect(got).toEqual({ on: true, created_at: '2026-10-29T10:00:00+00:00' });
+  });
+
+  it('turns the recovery code on with the password and gets the code back', () => {
+    let code = '';
+    service.turnOnRecovery('the password').subscribe((c) => (code = c));
+    const req = http.expectOne('/api/settings/recovery');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ password: 'the password' });
+    req.flush({ code: 'ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2' });
+    expect(code).toBe('ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2');
+  });
+
+  it('turns the recovery code off without a password', () => {
+    let done = false;
+    service.turnOffRecovery().subscribe(() => (done = true));
+    const req = http.expectOne('/api/settings/recovery');
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
   });
 });

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
-import { SessionLimits } from './models/settings';
+import { Observable, map } from 'rxjs';
+import { RecoveryState, SessionLimits } from './models/settings';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
@@ -17,5 +17,18 @@ export class SettingsService {
       idle_seconds: idleSeconds,
       max_seconds: maxSeconds,
     });
+  }
+
+  recovery(): Observable<RecoveryState> {
+    return this.http.get<RecoveryState>('/api/settings/recovery');
+  }
+
+  // The only time the code exists in the clear: the caller shows it and keeps no copy.
+  turnOnRecovery(password: string): Observable<string> {
+    return this.http.post<{ code: string }>('/api/settings/recovery', { password }).pipe(map((r) => r.code));
+  }
+
+  turnOffRecovery(): Observable<void> {
+    return this.http.delete<void>('/api/settings/recovery');
   }
 }

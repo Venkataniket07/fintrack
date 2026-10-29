@@ -1,0 +1,61 @@
+@if (state(); as s) {
+  @if (code()) {
+    <p class="status">On</p>
+    <p class="quiet">This code is shown once. Write it down or print it, and keep it offline.</p>
+    <p id="recovery-code" class="code">{{ code() }}</p>
+    <div class="actions">
+      <button type="button" class="primary" (click)="stored()">I have stored it</button>
+    </div>
+  } @else if (s.on) {
+    <p class="status">On</p>
+    <p class="quiet">
+      @if (s.created_at) {
+        Made on {{ madeOn(s.created_at) }}.
+      }
+      It cannot be shown again. Turn it off if it is lost or has been seen.
+    </p>
+    <p class="error" role="alert" [hidden]="!error()">
+      {{ error() }}
+      @if (unsaved()) {
+        · <button type="button" class="link" (click)="retry()">Retry</button>
+      }
+    </p>
+    <div class="actions">
+      <button type="button" [disabled]="busy()" (click)="turnOff()">Turn off</button>
+    </div>
+  } @else {
+    <p class="status">Off</p>
+    <p class="quiet">
+      A one-time code that can replace your password on the login page. It is off unless you turn it
+      on.
+    </p>
+    <p class="risk">
+      Anyone who finds it can take over your data. Store it offline. Using it ends every login and
+      uses the code up.
+    </p>
+    <form novalidate (submit)="submit($event)">
+      <div class="field">
+        <label for="recovery-password">Current password</label>
+        <input #password id="recovery-password" type="password" autocomplete="current-password" />
+      </div>
+      <p class="error" role="alert" [hidden]="!error()">
+        {{ error() }}
+        @if (unsaved()) {
+          · <button type="button" class="link" (click)="retry()">Retry</button>
+        }
+      </p>
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="busy() || waiting()">
+          Turn on and show code
+        </button>
+      </div>
+    </form>
+  }
+} @else if (loadFailed()) {
+  <p class="error" role="alert">
+    Could not read the recovery code setting. Check that the local API is running. ·
+    <button type="button" class="link" (click)="load()">Retry</button>
+  </p>
+} @else {
+  <p class="quiet">Loading…</p>
+}

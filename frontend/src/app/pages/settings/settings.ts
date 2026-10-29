@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { AuthService, authFailure } from '../../auth.service';
+import { RecoveryCodeForm } from './recovery-code';
 import { SessionLimitsForm } from './session-limits';
 
 const MIN_LENGTH = 8;
@@ -16,7 +17,7 @@ const MAX_LENGTH = 256;
 
 @Component({
   selector: 'app-settings',
-  imports: [SessionLimitsForm],
+  imports: [RecoveryCodeForm, SessionLimitsForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './settings.scss',
   templateUrl: './settings.html',
