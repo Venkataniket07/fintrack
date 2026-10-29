@@ -16,7 +16,8 @@ from app.main import app
 from app.services import auth
 from tests.api.conftest import BASE, PASSWORD
 
-OPEN = {"/api/health", "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout"}
+OPEN = {"/api/health", "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout",
+        "/api/auth/recovery/use"}
 OTHER = "another-pass-phrase-2"
 FRESH = {
     "idle_seconds_left": config.SESSION_IDLE_SECONDS,

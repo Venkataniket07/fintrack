@@ -97,3 +97,11 @@ def test_changing_the_password_leaves_the_recovery_code_alone(two_sessions: sqli
     auth.set_recovery(two_sessions, CODE, NOW)
     auth.replace_credential(two_sessions, NEW, LATER, keep_token_hash=MINE)
     assert recovery(two_sessions) == ("e" * 64, "f" * 32, 16384, 8, 1, NOW)
+
+
+def test_the_stored_recovery_hash_can_be_read_back_whole(two_sessions: sqlite3.Connection) -> None:
+    assert auth.get_recovery(two_sessions) is None
+    auth.set_recovery(two_sessions, CODE, NOW)
+    assert auth.get_recovery(two_sessions) == CODE
+    auth.clear_recovery(two_sessions)
+    assert auth.get_recovery(two_sessions) is None

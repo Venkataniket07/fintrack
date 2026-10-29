@@ -87,6 +87,13 @@ def clear_recovery(conn: sqlite3.Connection) -> None:
         " recovery_scrypt_r = NULL, recovery_scrypt_p = NULL, recovery_created_at = NULL WHERE id = 1")
 
 
+def get_recovery(conn: sqlite3.Connection) -> NewHash | None:
+    """The stored hash of the recovery code, None while it is off."""
+    row = conn.execute("SELECT recovery_hash, recovery_salt, recovery_scrypt_n, recovery_scrypt_r, recovery_scrypt_p"
+                       " FROM app_auth WHERE id = 1").fetchone()
+    return None if row is None or row[0] is None else NewHash(*row)
+
+
 def recovery_created_at(conn: sqlite3.Connection) -> str | None:
     """When the recovery code was made; None while it is off."""
     row = conn.execute("SELECT recovery_created_at FROM app_auth WHERE id = 1").fetchone()

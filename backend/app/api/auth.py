@@ -26,6 +26,12 @@ class PasswordIn(BaseModel):
     password: str
 
 
+class UseRecoveryIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str
+    new: str
+
+
 class ChangeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current: str
@@ -92,6 +98,18 @@ def login(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
     except AuthError as e:
         raise _http(e) from None
     return _fresh(conn)
+
+
+@router.post("/recovery/use", status_code=204)
+def use_recovery(body: UseRecoveryIn, conn: Conn) -> Response:
+    """For someone who cannot log in, so it has no session. Ends every session; log in with the new password."""
+    try:
+        service.use_recovery(conn, body.code, body.new)
+    except AuthError as e:
+        raise _http(e) from None
+    preview.forget_all()
+    preview_jobs.forget_all()
+    return Response(status_code=204)
 
 
 @router.post("/logout", status_code=204)

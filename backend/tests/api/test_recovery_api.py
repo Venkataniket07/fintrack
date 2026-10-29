@@ -117,3 +117,126 @@ def test_the_password_and_the_code_are_not_logged_or_echoed(client: TestClient, 
     assert bad.status_code == 422 and OTHER not in bad.text
     assert OTHER not in wrong.text and PASSWORD not in wrong.text
     assert OTHER not in caplog.text and PASSWORD not in caplog.text and code not in caplog.text
+
+
+USE = "/api/auth/recovery/use"
+NEW = "brand-new-pass-phrase-3"
+
+
+def use(c: TestClient, code: str, new: str = NEW):
+    return c.post(USE, json={"code": code, "new": new})
+
+
+def password_works(password: str) -> bool:
+    return new_client().post("/api/auth/login", json={"password": password}).status_code == 200
+
+
+@pytest.fixture
+def code(client: TestClient) -> str:
+    return turn_on(client).json()["code"]
+
+
+def test_a_right_code_sets_the_new_password_and_ends_every_session(client: TestClient, code: str) -> None:
+    other = new_client()
+    assert other.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
+    r = use(new_client(), code)
+    assert r.status_code == 204 and "set-cookie" not in r.headers  # the person logs in with the new password
+    assert client.get("/api/accounts").status_code == 401 and other.get("/api/accounts").status_code == 401
+    assert not password_works(PASSWORD) and password_works(NEW)
+
+
+def test_it_needs_no_login(anon: TestClient, client: TestClient, code: str) -> None:
+    assert use(anon, code).status_code == 204
+
+
+def test_a_code_works_once_only(client: TestClient, code: str, db: sqlite3.Connection) -> None:
+    assert use(new_client(), code).status_code == 204
+    assert stored(db) is None
+    again = use(new_client(), code, "yet-another-pass-phrase")
+    assert again.status_code == 401 and again.json()["detail"].startswith("Wrong recovery code")
+    assert not password_works("yet-another-pass-phrase") and password_works(NEW)
+
+
+@pytest.mark.parametrize("spell", [str.lower, lambda c: c.replace("-", ""), lambda c: c.replace("-", " "),
+                                   lambda c: f"  {c}  "])
+def test_the_code_is_read_as_it_is_copied_from_paper(client: TestClient, code: str, spell) -> None:
+    assert use(new_client(), spell(code)).status_code == 204
+
+
+def test_a_wrong_code_counts_as_a_failed_login_and_changes_nothing(client: TestClient, code: str,
+                                                                   db: sqlite3.Connection) -> None:
+    r = use(new_client(), "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA")
+    assert r.status_code == 401  # on the login side of the app, a 401 is a wrong secret
+    assert r.json()["detail"] == "Wrong recovery code, or none is turned on."
+    assert failures(db) == 1 and stored(db) is not None
+    assert password_works(PASSWORD)
+    assert use(new_client(), "short").status_code == 401
+    assert use(new_client(), code).status_code == 204  # the real one still works, and clears the count
+    assert failures(db) == 0
+
+
+def test_with_no_code_turned_on_every_try_is_wrong_and_counted(client: TestClient, db: sqlite3.Connection) -> None:
+    r = use(new_client(), "ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2")
+    assert (r.status_code, r.json()["detail"]) == (401, "Wrong recovery code, or none is turned on.")
+    assert failures(db) == 1 and password_works(PASSWORD)
+
+
+def test_a_bad_new_password_costs_no_attempt_and_leaves_the_code_unused(client: TestClient, code: str,
+                                                                        db: sqlite3.Connection) -> None:
+    r = use(new_client(), code, "short")
+    assert r.status_code == 400 and "8 to 256 characters" in r.json()["detail"]
+    assert failures(db) == 0 and stored(db) is not None
+    assert use(new_client(), code).status_code == 204
+
+
+def test_before_a_password_is_set_there_is_nothing_to_recover(anon: TestClient) -> None:
+    assert use(anon, "ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2").status_code == 409
+
+
+@pytest.mark.usefixtures("clock")
+def test_wrong_codes_and_wrong_passwords_share_one_lockout(client: TestClient, code: str, clock: Clock) -> None:
+    for _ in range(config.LOGIN_FAILURES_BEFORE_WAIT - 1):
+        use(new_client(), "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA")
+    r = use(new_client(), "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA")
+    assert (r.status_code, r.headers["retry-after"]) == (401, str(config.LOGIN_WAIT_FIRST_SECONDS))
+    r = use(new_client(), code)  # the right code is not checked during the wait
+    assert (r.status_code, r.headers["retry-after"]) == (429, str(config.LOGIN_WAIT_FIRST_SECONDS))
+    assert new_client().post("/api/auth/login", json={"password": PASSWORD}).status_code == 429
+    clock.advance(config.LOGIN_WAIT_FIRST_SECONDS)
+    assert use(new_client(), code).status_code == 204
+    assert password_works(NEW)  # the new password is not behind the old wait
+
+
+@pytest.mark.usefixtures("clock")
+def test_wrong_passwords_lock_the_code_too(client: TestClient, code: str) -> None:
+    for _ in range(config.LOGIN_FAILURES_BEFORE_WAIT):
+        new_client().post("/api/auth/login", json={"password": OTHER})
+    assert use(new_client(), code).status_code == 429
+
+
+def test_everything_held_for_the_ended_sessions_is_forgotten(client: TestClient, code: str,
+                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import preview, preview_jobs
+
+    gone: list[str] = []
+    monkeypatch.setattr(preview, "forget_all", lambda: gone.append("previews"))
+    monkeypatch.setattr(preview_jobs, "forget_all", lambda: gone.append("jobs"))
+    use(new_client(), "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA")
+    assert gone == []
+    use(new_client(), code)
+    assert sorted(gone) == ["jobs", "previews"]
+
+
+def test_the_code_and_the_new_password_are_not_echoed_or_logged(client: TestClient, code: str,
+                                                                db: sqlite3.Connection,
+                                                                caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    plain = code.replace("-", "")
+    responses = [new_client().post(USE, json={"code": code, "new": NEW, "extra": 1}), use(new_client(), "X" * 25),
+                 use(new_client(), code, "short"), use(new_client(), code)]
+    assert [r.status_code for r in responses] == [422, 401, 400, 204]
+    for r in responses:
+        seen = r.text + str(r.headers)
+        assert code not in seen and plain not in seen and NEW not in seen
+    assert NEW not in caplog.text and code not in caplog.text and plain not in caplog.text
+    assert NEW not in "\n".join(db.iterdump())

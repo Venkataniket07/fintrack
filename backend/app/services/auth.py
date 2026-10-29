@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import math
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -50,12 +51,19 @@ class BadLimits(AuthError):
 
 
 class WrongPassword(AuthError):
+    what = "Wrong password."
+
     def __init__(self, wait_seconds: int) -> None:
-        msg = "Wrong password."
+        msg = self.what
         if wait_seconds:
             msg += f" Too many attempts: try again in {_wait_text(wait_seconds)}."
         super().__init__(msg)
         self.wait_seconds = wait_seconds  # 0 when this failure did not start a wait
+
+
+class WrongCode(WrongPassword):
+    # Also the answer when no code is turned on, so a guess cannot tell whether there is one to find.
+    what = "Wrong recovery code, or none is turned on."
 
 
 class LockedOut(AuthError):
@@ -165,22 +173,42 @@ def _credential(conn: Connection) -> Credential:
     return cred
 
 
-def _verify(conn: Connection, password: str) -> None:
-    """Check the password, counting a failure. While a wait is running nothing is checked."""
+def _matches(secret: str, h: NewHash | None) -> bool:
+    if h is None:
+        _scrypt(secret, bytes(16), SCRYPT_N, SCRYPT_R, SCRYPT_P)  # takes as long as a real check, so timing does not say
+        return False
+    got = _scrypt(secret, bytes.fromhex(h.salt), h.scrypt_n, h.scrypt_r, h.scrypt_p)
+    return hmac.compare_digest(got, bytes.fromhex(h.scrypt_hash))
+
+
+def _attempt(conn: Connection, right: Callable[[Credential], bool], wrong: type[WrongPassword]) -> None:
+    """Counts a failure unless `right`. A password and a recovery code share the count and the wait, so a code
+    is no way round the lockout. While a wait is running nothing is checked."""
     cred, now = _credential(conn), _now()
     if cred.locked_until is not None:
         left = math.ceil((datetime.fromisoformat(cred.locked_until) - now).total_seconds())
         if left > 0:
             raise LockedOut(left)
-    got = _scrypt(password, bytes.fromhex(cred.salt), cred.scrypt_n, cred.scrypt_r, cred.scrypt_p)
-    if hmac.compare_digest(got, bytes.fromhex(cred.scrypt_hash)):
+    if right(cred):
         if cred.failed_count or cred.locked_until:
             auth.clear_failures(conn)
         return
     wait = lock_seconds(auth.add_failure(conn))
     if wait:
         auth.set_lock(conn, _iso(now + timedelta(seconds=wait)))
-    raise WrongPassword(wait)
+    raise wrong(wait)
+
+
+def _verify(conn: Connection, password: str) -> None:
+    """Check the password, counting a failure."""
+    _attempt(conn, lambda cred: _matches(password, NewHash(cred.scrypt_hash, cred.salt, cred.scrypt_n,
+                                                           cred.scrypt_r, cred.scrypt_p)), WrongPassword)
+
+
+def _canonical_code(text: str) -> str:
+    """What was typed or pasted, as the hashed form: the dashes and spaces are for reading, and case is not
+    significant."""
+    return "".join(text.split()).replace("-", "").upper()
 
 
 def _start_session(conn: Connection) -> str:
@@ -249,6 +277,17 @@ def turn_on_recovery(conn: Connection, password: str) -> str:
     auth.set_recovery(conn, _hash(code), _iso(_now()))
     size = _CODE_GROUP_SIZE
     return "-".join(code[i:i + size] for i in range(0, len(code), size))
+
+
+def use_recovery(conn: Connection, code: str, new: str) -> None:
+    """Sets a new password with the recovery code, for someone who cannot log in. A wrong code counts like a wrong
+    password. A right one is used up and ends every session, this one included: there is none, the person logs in
+    with the new password. A bad new password costs no attempt and leaves the code unused."""
+    h = _new_hash(new)
+    _attempt(conn, lambda _: _matches(_canonical_code(code), auth.get_recovery(conn)), WrongCode)
+    with transaction(conn):
+        auth.replace_credential(conn, h, _iso(_now()), keep_token_hash=None)
+        auth.clear_recovery(conn)
 
 
 def turn_off_recovery(conn: Connection) -> None:

@@ -56,6 +56,11 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   the login lockout), makes 25 characters from a 32-character alphabet without I, O, 0 and 1 (125 bits), keeps
   only their scrypt hash with its own salt and costs, and returns the code once in five groups of five. Doing it
   again replaces the code; `turn_off_recovery` deletes the hash. A password change leaves the code as it is.
+  `use_recovery(code, new)` is for someone who cannot log in: it reads the code as typed (case, dashes and spaces do
+  not matter) and counts a wrong one in the same failure count and wait as a wrong password, so a code is no way
+  round the lockout. A right code sets the new password, ends every session, and is used up, as one change; no
+  session starts, the person logs in with the new password. The answer for a wrong code is the same when no code is
+  turned on, and takes as long, so a guess cannot tell whether there is one. A bad new password costs no attempt.
 - **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
   overwritten, and a rules run skips rows categorised by hand.
 - **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and
