@@ -12,6 +12,7 @@ export const NAV: readonly { path: string; label: string; icon: IconName }[] = [
   { path: 'recurring', label: 'Recurring', icon: 'recurring' },
   { path: 'imports', label: 'Import', icon: 'upload' },
   { path: 'backup', label: 'Backup', icon: 'download' },
+  { path: 'settings', label: 'Settings', icon: 'lock' },
 ];
 
 export const routes: Routes = [
@@ -32,6 +33,7 @@ export const routes: Routes = [
       { path: 'imports/history', title: 'Import history', loadComponent: () => import('./pages/history/history').then((m) => m.ImportHistory) },
       { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports/imports').then((m) => m.Imports) },
       { path: 'backup', title: 'Backup', loadComponent: () => import('./pages/backup/backup').then((m) => m.Backup) },
+      { path: 'settings', title: 'Settings', loadComponent: () => import('./pages/settings/settings').then((m) => m.Settings) },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

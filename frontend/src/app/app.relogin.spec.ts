@@ -26,6 +26,7 @@ const PAGES = [
   ['/imports', 'Import'],
   ['/imports/history', 'Import history'],
   ['/backup', 'Backup'],
+  ['/settings', 'Settings'],
 ] as const;
 
 describe('Every page with the login box up', () => {
@@ -77,7 +78,7 @@ describe('Every page with the login box up', () => {
       expect(document.querySelector('app-relogin-dialog')).not.toBeNull();
       expect(TestBed.inject(AuthService).loggedIn()).toBe(true);
       expect(root.classList.contains('bare')).toBe(false);
-      expect(root.querySelectorAll('nav a').length).toBe(8);
+      expect(root.querySelectorAll('nav a').length).toBe(9);
       expect(root.querySelector('button.logout')).not.toBeNull();
       expect(root.querySelector('main#main router-outlet + *')).toBe(page);
 

@@ -35,13 +35,13 @@ describe('App shell', () => {
     return fixture;
   }
 
-  it('renders all eight nav links in a labelled nav', () => {
+  it('renders all nine nav links in a labelled nav', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('nav')?.getAttribute('aria-label')).toBe('Main');
     const links = [...root.querySelectorAll('nav a')];
     expect(links.map((a) => a.textContent?.trim())).toEqual([
-      'Dashboard', 'Transactions', 'People & payees', 'Accounts', 'Transfers', 'Recurring', 'Import', 'Backup',
+      'Dashboard', 'Transactions', 'People & payees', 'Accounts', 'Transfers', 'Recurring', 'Import', 'Backup', 'Settings',
     ]);
     http.expectOne('/api/health');
   });

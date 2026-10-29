@@ -76,6 +76,28 @@ describe('AuthService', () => {
     expect(channel.sent).toEqual(['login', 'login', 'logout']);
   });
 
+  it('sends the current and the new password in the body of a change, and stays logged in', () => {
+    auth.status.set({ password_set: true, logged_in: true });
+    let done = false;
+    auth.changePassword('old one here', 'new one here').subscribe(() => (done = true));
+    const req = http.expectOne('/api/auth/password');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ current: 'old one here', new: 'new one here' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
+    expect(auth.loggedIn()).toBe(true);
+    expect(channel.sent).toEqual([]);
+  });
+
+  it('stays logged in after a wrong current password', () => {
+    auth.status.set({ password_set: true, logged_in: true });
+    auth.changePassword('nope', 'new one here').subscribe({ error: () => undefined });
+    http
+      .expectOne('/api/auth/password')
+      .flush({ detail: 'Wrong password.' }, { status: 403, statusText: 'Forbidden' });
+    expect(auth.loggedIn()).toBe(true);
+  });
+
   it('tells no one when a login fails or a logout could not be made', () => {
     auth.login('nope').subscribe({ error: () => undefined });
     http

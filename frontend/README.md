@@ -15,7 +15,7 @@ tests. It talks only to the backend's `/api` and makes no other network call (fo
 | `src/app/session-warning.ts` | The notice that floats above the shell: "Still there?" two minutes before the idle logout, "Save your work" ten minutes before the 12-hour limit. A screen reader hears it at 2:00, 1:00 and 0:10 only. "Stay logged in" is the one request it makes |
 | `src/app/relogin.ts`, `relogin-dialog.*` | The login box over the page: one box for reads that fail together, answered by a login or by "Go to the login page". Another tab's logout closes it |
 | `src/app/models/` | Types that mirror the API responses one-to-one |
-| `src/app/pages/<name>/` | One folder per screen: component, template, styles and spec |
+| `src/app/pages/<name>/` | One folder per screen: component, template, styles and spec. `pages/settings` changes the password (`POST /api/auth/password`): a 403 is a wrong current password and keeps you logged in; a 401 there is the session ending, so it opens the login box like any write |
 | `src/app/shared/` | Pieces more than one screen uses: transaction list and detail dialog, link and similar-rows panels, money and date formatting, badge, icon |
 | `src/app/testing/` | Fixtures that build API responses for specs |
 | `src/styles.scss`, `src/styles/_controls.scss` | The colour tokens (hex values only here) and the controls every page shares |

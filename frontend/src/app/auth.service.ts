@@ -43,6 +43,11 @@ export class AuthService {
       .pipe(tap((s) => this.started(s)));
   }
 
+  // Other sessions end on the server; this one stays, so the status and the other tabs are left as they are.
+  changePassword(current: string, newPassword: string): Observable<void> {
+    return this.http.post<void>('/api/auth/password', { current, new: newPassword });
+  }
+
   logout(): Observable<void> {
     return this.http.post<void>('/api/auth/logout', null).pipe(
       tap(() => {

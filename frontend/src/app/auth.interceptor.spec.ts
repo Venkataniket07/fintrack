@@ -133,6 +133,30 @@ describe('authInterceptor', () => {
       expect(box()).toBeNull();
       expect(router.url).toBe('/login');
     });
+
+    it('treats a 401 from the password change as the session ending, not as a wrong password', async () => {
+      let failed: number | null = null;
+      client
+        .post('/api/auth/password', { current: 'a', new: 'b' })
+        .subscribe({ error: (e: { status: number }) => (failed = e.status) });
+      http.expectOne('/api/auth/password').flush({ detail: 'Log in first.' }, unauthorized);
+      TestBed.tick();
+      expect(box()?.textContent).toContain('A change was not saved');
+      login('right one');
+      http.expectOne('/api/auth/login').flush({ password_set: true, logged_in: true });
+      await settle();
+      http.expectNone('/api/auth/password');
+      expect(failed).toBe(401);
+    });
+
+    it('leaves a 403 from the password change alone: a wrong current password is not a lapse', async () => {
+      client.post('/api/auth/password', { current: 'a', new: 'b' }).subscribe({ error: () => undefined });
+      http.expectOne('/api/auth/password').flush({ detail: 'Wrong password.' }, { status: 403, statusText: 'Forbidden' });
+      TestBed.tick();
+      await settle();
+      expect(box()).toBeNull();
+      expect(auth.loggedIn()).toBe(true);
+    });
   });
 
   it('leaves a 401 from /api/auth/* to the login form', async () => {
