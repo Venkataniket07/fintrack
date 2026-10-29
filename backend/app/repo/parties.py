@@ -125,11 +125,22 @@ def list_aliases(conn: sqlite3.Connection, party_id: int) -> list[Alias]:
 _SUM = "COALESCE(SUM(amount_paise), 0)"
 _DEBIT, _CREDIT = " AND t.direction = 'debit'", " AND t.direction = 'credit'"
 
+# The rows given to each person, grouped once; a row whose payee is that person is already counted as payee.
+_AS_PERSON = (
+    "(SELECT person_id AS pid, COUNT(*) AS n,"
+    " COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_paise END), 0) AS debit,"
+    " COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount_paise END), 0) AS credit"
+    ' FROM "transaction" WHERE person_id IS NOT NULL AND party_id IS NOT person_id GROUP BY person_id)')
+
+
+def _as_payee(agg: str = "COUNT(*)", extra: str = "") -> str:
+    return f'(SELECT {agg} FROM "transaction" t WHERE t.party_id = p.id{extra})'
+
 
 def _rows_of(agg: str = "COUNT(*)", extra: str = "") -> str:
     """A SQL term, for the party `p`, over the rows that name it as payee plus those given to it as person; a row
     with both counts once. Two lookups on their own indexes rather than one OR."""
-    return (f'((SELECT {agg} FROM "transaction" t WHERE t.party_id = p.id{extra})'
+    return (f'({_as_payee(agg, extra)}'
             f' + (SELECT {agg} FROM "transaction" t WHERE t.person_id = p.id AND t.party_id IS NOT p.id{extra}))')
 
 
@@ -143,7 +154,8 @@ class Person:
 def list_people(conn: sqlite3.Connection) -> list[Person]:
     """Every party of kind person, by name (any case), with how many rows name it."""
     rows = conn.execute(
-        f"SELECT p.id, p.name, {_rows_of()} FROM party p WHERE p.kind = 'person' ORDER BY lower(p.name), p.id")
+        f"SELECT p.id, p.name, {_as_payee()} + COALESCE(pr.n, 0) FROM party p"
+        f" LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE p.kind = 'person' ORDER BY lower(p.name), p.id")
     return [Person(*r) for r in rows]
 
 
@@ -170,10 +182,10 @@ def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int
     """Parties by name (any case) with their row counts and raw debit and credit totals, optionally of one kind
     or just one party. A row counts for its payee and for its person, once each, however they were set."""
     rows = conn.execute(
-        f"SELECT p.id, p.kind, p.name, {_rows_of()},"
-        f" {_rows_of(_SUM, _DEBIT)}, {_rows_of(_SUM, _CREDIT)},"
+        f"SELECT p.id, p.kind, p.name, {_as_payee()} + COALESCE(pr.n, 0),"
+        f" {_as_payee(_SUM, _DEBIT)} + COALESCE(pr.debit, 0), {_as_payee(_SUM, _CREDIT)} + COALESCE(pr.credit, 0),"
         " (SELECT COUNT(*) FROM party_alias a WHERE a.party_id = p.id)"
-        " FROM party p WHERE (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?) ORDER BY lower(p.name), p.id",
+        f" FROM party p LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?) ORDER BY lower(p.name), p.id",
         (kind, kind, party_id, party_id))
     return [PartyStat(*r) for r in rows]
 
