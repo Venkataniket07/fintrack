@@ -239,6 +239,41 @@ def test_failed_count_is_a_count(db: sqlite3.Connection, failed: object) -> None
         add_auth(db, failed=failed)
 
 
+def set_recovery(conn: sqlite3.Connection, **over: object) -> None:
+    values: dict[str, object] = {"recovery_hash": "d" * 64, "recovery_salt": "e" * 32, "recovery_scrypt_n": 16384,
+                                 "recovery_scrypt_r": 8, "recovery_scrypt_p": 1, "recovery_created_at": NOW}
+    values.update(over)
+    conn.execute(f"UPDATE app_auth SET {', '.join(f'{k} = ?' for k in values)} WHERE id = 1", tuple(values.values()))
+
+
+def test_the_recovery_code_is_off_until_turned_on_and_can_be_turned_off(db: sqlite3.Connection) -> None:
+    add_auth(db)
+    assert db.execute("SELECT recovery_hash, recovery_created_at FROM app_auth").fetchone() == (None, None)
+    set_recovery(db)
+    assert db.execute("SELECT recovery_hash FROM app_auth").fetchone() == ("d" * 64,)
+    set_recovery(db, recovery_hash=None, recovery_salt=None, recovery_scrypt_n=None, recovery_scrypt_r=None,
+                 recovery_scrypt_p=None, recovery_created_at=None)
+    assert db.execute("SELECT recovery_hash FROM app_auth").fetchone() == (None,)
+
+
+@pytest.mark.parametrize("field", ["recovery_hash", "recovery_salt", "recovery_scrypt_n", "recovery_scrypt_r",
+                                   "recovery_scrypt_p", "recovery_created_at"])
+def test_a_recovery_code_is_all_stored_or_not_at_all(db: sqlite3.Connection, field: str) -> None:
+    add_auth(db)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        set_recovery(db, **{field: None})
+
+
+@pytest.mark.parametrize("over", [{"recovery_hash": "d" * 63}, {"recovery_salt": "e" * 31},
+                                  {"recovery_scrypt_n": 1}, {"recovery_scrypt_n": "big"}, {"recovery_scrypt_r": 0},
+                                  {"recovery_scrypt_p": 0}, {"recovery_created_at": "yesterday"}])
+def test_a_recovery_code_has_a_full_hash_a_full_salt_and_real_costs(db: sqlite3.Connection,
+                                                                    over: dict[str, object]) -> None:
+    add_auth(db)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK"):
+        set_recovery(db, **over)
+
+
 def test_session_token_hash_is_unique_and_full_length(db: sqlite3.Connection) -> None:
     add_session(db)
     with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):

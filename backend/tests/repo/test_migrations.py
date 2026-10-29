@@ -309,6 +309,34 @@ def test_005_adds_app_setting_to_a_version_4_database_after_making_a_copy(tmp_pa
     raw.close()
 
 
+def test_006_adds_the_recovery_columns_to_a_version_5_database_with_a_password_after_making_a_copy(
+    tmp_path: Path, folder: Path
+) -> None:
+    for name in ("002_transaction_note_and_person.sql", "003_query_indexes.sql", "004_review_label.sql",
+                 "005_app_setting.sql"):
+        write(folder, name, (MIGRATIONS / name).read_text(encoding="utf-8"))
+    path = str(tmp_path / "v5.db")
+    conn = connect(path, migrations_dir=folder)  # a database from before the recovery code existed
+    assert version(conn) == 5
+    conn.execute("INSERT INTO app_auth (id, scrypt_hash, salt, scrypt_n, scrypt_r, scrypt_p, failed_count, created_at,"
+                 " changed_at) VALUES (1, ?, ?, 16384, 8, 1, 3, '2026-01-01T00:00:00+00:00',"
+                 " '2026-01-01T00:00:00+00:00')", ("a" * 64, "b" * 32))
+    conn.close()
+
+    conn = connect(path)
+    assert version(conn) >= 6
+    row = conn.execute("SELECT scrypt_hash, failed_count, recovery_hash, recovery_salt, recovery_scrypt_n,"
+                       " recovery_scrypt_r, recovery_scrypt_p, recovery_created_at FROM app_auth").fetchone()
+    assert tuple(row) == ("a" * 64, 3, None, None, None, None, None, None)  # the password is kept, recovery is off
+    conn.close()
+    (copy,) = copies(tmp_path)
+    assert ".before-v6." in copy.name
+    raw = sqlite3.connect(copy)
+    assert version(raw) == 5
+    assert "recovery_hash" not in {r[1] for r in raw.execute("PRAGMA table_info(app_auth)")}
+    raw.close()
+
+
 def two_rows(db: sqlite3.Connection) -> tuple[int, int]:
     a, b = add_account(db), add_account(db, name="Test Current Two")
     return add_txn(db, a, "debit", 1_000), add_txn(db, b, "credit", 1_000)
