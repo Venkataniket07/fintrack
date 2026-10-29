@@ -8,6 +8,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 | Module | Purpose |
 |---|---|
 | `db.py` | The one place a connection is opened: `connect()`, `transaction()`, migrations, value checks (`require_paise`, `utc_now`) |
+| `moves.py` | Data moves that run with a migration, in its transaction (`AFTER[7]`: the person field) |
 | `transactions.py` | Writing an import and its rows (deduplicated per account); filtered reads; category, note and party edits |
 | `imports.py` | Import history, undo, and the opening and closing figures coverage is built from |
 | `transfers.py` | Transfer links: the rows a matcher may pair, writing links, deciding them |
@@ -25,6 +26,9 @@ take a connection and return dataclasses or plain values. They hold no business 
   refused and left untouched. Foreign keys are on and the journal is WAL. Before a pending migration runs on
   an existing database, `connect()` copies it to `backups/<name>.before-v<N>.<date>_<time>.db` beside the file
   (SQLite's backup API), keeping the newest 3 per database; if the copy fails the migration does not run.
+  A migration with a data move in `moves.py` runs it after the file in the same transaction, so a failed move
+  leaves the old version. Migration 007 gives a row a payee (`party_id`) and a person (`person_id`) apart:
+  the move puts each person you chose by hand in `person_id` and finds the payee again from the narration.
 - **Transactions.** The connection is in autocommit. `transaction(conn)` is all-or-nothing and becomes a
   savepoint when one is already open, so a service can make several repo calls one unit. Never write `BEGIN`
   by hand.

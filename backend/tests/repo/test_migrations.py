@@ -379,18 +379,17 @@ def test_007_adds_the_person_columns_to_a_version_6_database_with_rows_after_mak
     path = str(tmp_path / "v6.db")
     conn = connect(path, migrations_dir=folder)  # a database from before a person was its own field
     assert version(conn) == 6
-    payee, pat = add_party(conn), add_party(conn, "Test Pat", "person")
+    payee = add_party(conn)
     tid = add_txn(conn, add_account(conn))
-    conn.execute('UPDATE "transaction" SET party_id = ?, party_source = \'manual\' WHERE id = ?', (pat, tid))
+    conn.execute('UPDATE "transaction" SET party_id = ?, party_source = \'auto\' WHERE id = ?', (payee, tid))
     conn.close()
 
     conn = connect(path)
     assert version(conn) >= 7
     assert count(conn, "transaction") == 1
     row = conn.execute('SELECT party_id, party_source, person_id, person_source FROM "transaction"').fetchone()
-    assert tuple(row) == (pat, "manual", None, None)  # nothing is moved by the columns alone
+    assert tuple(row) == (payee, "auto", None, None)  # a row nobody chose a person for is as it was
     assert "transaction_person" in {r[1] for r in conn.execute('PRAGMA index_list("transaction")')}
-    assert payee != pat
     conn.close()
     (copy,) = copies(tmp_path)
     assert ".before-v7." in copy.name

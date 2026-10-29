@@ -96,13 +96,19 @@ def latest_version() -> int:
 
 def _migrate(conn: sqlite3.Connection, steps: list[tuple[int, Path]]) -> None:
     """Apply each step above the database's version: one transaction per file, which also sets the
-    version, so a failure leaves that file entirely unapplied. Files hold no BEGIN or COMMIT."""
+    version, so a failure leaves that file entirely unapplied. Files hold no BEGIN or COMMIT. A step
+    with a data move (repo/moves.py) runs it after the file, inside the same transaction."""
+    from app.repo import moves  # moves reads the repo, which imports this module
+
     for number, path in steps:
         if number <= conn.execute("PRAGMA user_version").fetchone()[0]:
             continue
         try:
-            body = path.read_text(encoding="utf-8")
-            conn.executescript("\n".join(["BEGIN;", body, f"PRAGMA user_version = {number};", "COMMIT;"]))
+            conn.executescript("BEGIN;\n" + path.read_text(encoding="utf-8"))
+            if (move := moves.AFTER.get(number)) is not None:
+                move(conn)
+            conn.execute(f"PRAGMA user_version = {number}")
+            conn.execute("COMMIT")
         except BaseException:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")

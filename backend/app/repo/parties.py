@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from app.narration import Narration
 from app.repo.db import clean_name
 
 
@@ -92,6 +93,27 @@ def find_party_by_alias(conn: sqlite3.Connection, kind: str, value: str) -> Part
     return _party(conn.execute(
         "SELECT p.id, p.kind, p.name FROM party_alias a JOIN party p ON p.id = a.party_id"
         " WHERE a.kind = ? AND a.value = ?", (kind, normalise_alias(kind, value))).fetchone())
+
+
+def narration_keys(n: Narration) -> list[tuple[str, str]]:
+    """The alias (kind, value) pairs a narration carries, strongest first."""
+    found = (("vpa", n.vpa), ("account_no", n.account_no), ("name", n.name))
+    return [(kind, value) for kind, value in found if value]
+
+
+def find_for_narration(conn: sqlite3.Connection, n: Narration) -> Party | None:
+    """The party that owns the narration's strongest known alias; None when no alias is known. Writes nothing.
+    A row with a VPA never joins a party through its name or account number when that party already has a
+    different VPA."""
+    vpa = normalise_alias("vpa", n.vpa) if n.vpa else None
+    for kind, value in narration_keys(n):
+        party = find_party_by_alias(conn, kind, value)
+        if party is None:
+            continue
+        if vpa and kind != "vpa" and any(a.kind == "vpa" and a.value != vpa for a in list_aliases(conn, party.id)):
+            continue  # same name or account number, but already known by another handle
+        return party
+    return None
 
 
 def list_aliases(conn: sqlite3.Connection, party_id: int) -> list[Alias]:

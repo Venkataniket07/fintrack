@@ -38,24 +38,9 @@ class Resolved:
     created: int  # parties made for them
 
 
-def _keys(n: Narration) -> list[tuple[str, str]]:
-    """The alias (kind, value) pairs a narration carries, strongest first."""
-    found = (("vpa", n.vpa), ("account_no", n.account_no), ("name", n.name))
-    return [(kind, value) for kind, value in found if value]
-
-
 def find(conn: Connection, n: Narration) -> Party | None:
     """The party that owns the narration's strongest known alias; None when no alias is known. Writes nothing."""
-    vpa = parties.normalise_alias("vpa", n.vpa) if n.vpa else None
-    for kind, value in _keys(n):
-        party = parties.find_party_by_alias(conn, kind, value)
-        if party is None:
-            continue
-        if vpa and kind != "vpa" and any(
-                a.kind == "vpa" and a.value != vpa for a in parties.list_aliases(conn, party.id)):
-            continue  # same name or account number, but already known by another handle
-        return party
-    return None
+    return parties.find_for_narration(conn, n)
 
 
 def _attach(conn: Connection, party: Party, keys: Sequence[tuple[str, str]]) -> None:
@@ -76,7 +61,7 @@ def resolve_rows(conn: Connection, rows: Sequence[Transaction]) -> Resolved:
     with transaction(conn):
         for t in rows:
             n = parse(t.narration)
-            keys = _keys(n)
+            keys = parties.narration_keys(n)
             if not keys:
                 continue
             party = find(conn, n)
