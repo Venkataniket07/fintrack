@@ -17,7 +17,7 @@ UI_DIR = Path(os.environ.get("FINTRACK_UI_DIR", Path(__file__).resolve().parents
 
 # Login limits. The cookie is HttpOnly, SameSite=Strict, Path=/api.
 SESSION_COOKIE = "fintrack_session"
-SESSION_IDLE_SECONDS = 30 * 60
+SESSION_IDLE_SECONDS = 10 * 60
 SESSION_MAX_SECONDS = 12 * 60 * 60
 LOGIN_FAILURES_BEFORE_WAIT = 5
 LOGIN_WAIT_FIRST_SECONDS = 30  # doubles with each further failure

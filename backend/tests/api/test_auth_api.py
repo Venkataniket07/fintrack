@@ -200,20 +200,22 @@ def test_the_wait_survives_a_restart(db: sqlite3.Connection) -> None:
 
 
 def test_an_idle_session_expires(clock: Clock, client: TestClient) -> None:
-    clock.advance(29 * 60)
+    almost = config.SESSION_IDLE_SECONDS - 60
+    clock.advance(almost)
     assert client.get("/api/accounts").status_code == 200
-    clock.advance(29 * 60)  # 29 min since the last request, 58 since login
+    clock.advance(almost)  # a minute short of the limit since the last request, nearly twice that since login
     assert client.get("/api/accounts").status_code == 200
-    clock.advance(31 * 60)
+    clock.advance(config.SESSION_IDLE_SECONDS + 60)
     assert client.get("/api/accounts").status_code == 401
     assert status(client)["logged_in"] is False
 
 
 def test_a_session_ends_after_the_absolute_limit(clock: Clock, client: TestClient) -> None:
-    for _ in range(35):  # a request every 20 min keeps it from idling out, up to 11 h 40 min
-        clock.advance(20 * 60)
+    step = config.SESSION_IDLE_SECONDS - 60  # a request this often keeps it from idling out
+    for _ in range(config.SESSION_MAX_SECONDS // step - 1):
+        clock.advance(step)
         assert client.get("/api/accounts").status_code == 200
-    clock.advance(20 * 60)
+    clock.advance(step)
     assert client.get("/api/accounts").status_code == 401
 
 
