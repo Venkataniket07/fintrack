@@ -89,6 +89,18 @@ describe('AuthService', () => {
     expect(channel.sent).toEqual([]);
   });
 
+  it('sets a new password with a recovery code and starts no session', () => {
+    let done = false;
+    auth.useRecoveryCode('ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2', 'new one here').subscribe(() => (done = true));
+    const req = http.expectOne('/api/auth/recovery/use');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ code: 'ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2', new: 'new one here' });
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
+    expect(auth.loggedIn()).toBe(false);
+    expect(channel.sent).toEqual([]);
+  });
+
   it('stays logged in after a wrong current password', () => {
     auth.status.set({ password_set: true, logged_in: true });
     auth.changePassword('nope', 'new one here').subscribe({ error: () => undefined });

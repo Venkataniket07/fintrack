@@ -48,6 +48,11 @@ export class AuthService {
     return this.http.post<void>('/api/auth/password', { current, new: newPassword });
   }
 
+  // For someone who cannot log in, so it starts no session: they log in with the new password.
+  useRecoveryCode(code: string, newPassword: string): Observable<void> {
+    return this.http.post<void>('/api/auth/recovery/use', { code, new: newPassword });
+  }
+
   logout(): Observable<void> {
     return this.http.post<void>('/api/auth/logout', null).pipe(
       tap(() => {

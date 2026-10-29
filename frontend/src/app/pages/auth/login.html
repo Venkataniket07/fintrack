@@ -1,39 +1,81 @@
 <div class="card">
   <div class="brand"><span class="mark" aria-hidden="true">&#8377;</span><span>FinTrack</span></div>
-  <h1>Log in</h1>
-  <p>Enter the app password. It protects this app on this computer.</p>
+  @if (recovering()) {
+    <h1>Use a recovery code</h1>
+    <p>
+      Enter the code you saved when you turned it on in Settings, and choose a new password. The code works once, and
+      every login ends.
+    </p>
 
-  <form (submit)="submit($event)">
-    <div class="field">
-      <label for="password">Password</label>
-      <input
-        #pw
-        id="password"
-        type="password"
-        autocomplete="current-password"
-        [attr.aria-describedby]="error() ? 'login-error' : null"
-        [attr.aria-invalid]="error() ? 'true' : null"
-      />
-    </div>
-    <p id="login-error" class="error" role="alert">{{ error() }}</p>
-    <button type="submit" class="primary" [disabled]="busy() || waiting()">Log in</button>
-  </form>
+    <form novalidate (submit)="recover($event)">
+      <div class="field">
+        <label for="recovery-code">Recovery code</label>
+        <input
+          #code
+          id="recovery-code"
+          type="text"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          aria-describedby="recovery-rule"
+        />
+        <span id="recovery-rule" class="hint">25 letters and digits. Capitals, dashes and spaces do not matter.</span>
+      </div>
+      <div class="field">
+        <label for="recovery-new">New password</label>
+        <input #first id="recovery-new" type="password" autocomplete="new-password" aria-describedby="recovery-new-rule" />
+        <span id="recovery-new-rule" class="hint">8 to 256 characters.</span>
+      </div>
+      <div class="field">
+        <label for="recovery-new-again">New password again</label>
+        <input #second id="recovery-new-again" type="password" autocomplete="new-password" />
+      </div>
+      <p id="recovery-error" class="error" role="alert">{{ error() }}</p>
+      <button type="submit" class="primary" [disabled]="busy() || waiting()">Set new password</button>
+      <button type="button" class="link" (click)="showLogin()">Back to log in</button>
+    </form>
+  } @else {
+    <h1>Log in</h1>
+    <p>Enter the app password. It protects this app on this computer.</p>
 
-  <details class="fold">
-    <summary>Forgot your password?</summary>
-    <div class="help">
-      <p>The password cannot be looked up, but you can set a new one from the computer that holds the database.</p>
-      <ol>
-        <li>Stop the app.</li>
-        <li>Open a terminal in the project's backend folder.</li>
-        <li>
-          In that folder, run:
-          <code>..\.venv\Scripts\python -m app.tools.reset_password</code>
-        </li>
-        <li>Type the new password twice; nothing shows as you type.</li>
-        <li>Start the app and log in with the new password.</li>
-      </ol>
-      <p>Your accounts, imports and transactions are not touched. Every login ends.</p>
-    </div>
-  </details>
+    @if (recovered()) {
+      <p class="notice" role="status">Password changed. Every login has ended. Log in with the new password.</p>
+    }
+
+    <form (submit)="submit($event)">
+      <div class="field">
+        <label for="password">Password</label>
+        <input
+          #pw
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          [attr.aria-describedby]="error() ? 'login-error' : null"
+          [attr.aria-invalid]="error() ? 'true' : null"
+        />
+      </div>
+      <p id="login-error" class="error" role="alert">{{ error() }}</p>
+      <button type="submit" class="primary" [disabled]="busy() || waiting()">Log in</button>
+    </form>
+
+    <details class="fold">
+      <summary>Forgot your password?</summary>
+      <div class="help">
+        <p>The password cannot be looked up, but you can set a new one from the computer that holds the database.</p>
+        <ol>
+          <li>Stop the app.</li>
+          <li>Open a terminal in the project's backend folder.</li>
+          <li>
+            In that folder, run:
+            <code>..\.venv\Scripts\python -m app.tools.reset_password</code>
+          </li>
+          <li>Type the new password twice; nothing shows as you type.</li>
+          <li>Start the app and log in with the new password.</li>
+        </ol>
+        <p>Your accounts, imports and transactions are not touched. Every login ends.</p>
+        <p><strong>Have a recovery code?</strong> Only if you turned one on in Settings.</p>
+        <div><button type="button" (click)="showRecovery()">Use a recovery code</button></div>
+      </div>
+    </details>
+  }
 </div>

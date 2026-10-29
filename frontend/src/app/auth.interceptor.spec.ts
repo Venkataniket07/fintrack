@@ -167,6 +167,14 @@ describe('authInterceptor', () => {
     expect(auth.loggedIn()).toBe(true);
   });
 
+  it('leaves a 401 from a recovery code to the form, since it means a wrong code', async () => {
+    client.post('/api/auth/recovery/use', { code: 'x', new: 'y' }).subscribe({ error: () => undefined });
+    http.expectOne('/api/auth/recovery/use').flush({ detail: 'Wrong recovery code.' }, unauthorized);
+    await settle();
+    expect(router.url).toBe('/accounts');
+    expect(auth.loggedIn()).toBe(true);
+  });
+
   it('ignores other failures', async () => {
     client.get('/api/accounts').subscribe({ error: () => undefined });
     http.expectOne('/api/accounts').flush('boom', { status: 500, statusText: 'Server Error' });
