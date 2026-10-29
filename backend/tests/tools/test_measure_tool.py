@@ -467,3 +467,81 @@ def test_the_person_counts_are_numbers_only(hand_set: Path, tmp_path: Path, caps
     saved = (out / f"measure-{date.today().isoformat()}.json").read_text(encoding="utf-8")
     for text in (shown, saved):
         assert "PAT" not in text and "Test Pat" not in text and "Test Payee" not in text
+
+
+def vpa_narration(handle: str) -> str:
+    return f"UPI-TEST SHOP-{handle.upper()}-TEST0000001-612345678901-NOTE"
+
+
+@pytest.fixture
+def handles(tmp_path: Path) -> Path:
+    """Four rows of one UPI ID, two of another, two of a third (a tie), one of a fourth; a row without a UPI ID and
+    a row with a secret narration; three rows from two phone-number IDs."""
+    path = tmp_path / "handles.db"
+    conn = connect(str(path))
+    account = add_account(conn, name="Test Savings Secret")
+    for handle, rows in [("zomato.order@testbank", 4), ("eternalpay@testbank", 2), ("swiggy.one@testbank", 2),
+                         ("book.show@testbank", 1), ("9000000001@testbank", 2), ("9000000002@testbank", 1)]:
+        for n in range(rows):
+            add_txn(conn, account, narration=vpa_narration(handle), balance=1_000 * (len(handle) + n))
+    add_txn(conn, account, narration="ATM WDL TEST BRANCH 000321")
+    add_txn(conn, account, narration=SECRET)
+    conn.close()
+    return path
+
+
+def test_the_upi_ids_come_most_frequent_first_with_their_row_counts(handles: Path,
+                                                                    capsys: pytest.CaptureFixture[str]) -> None:
+    assert measure.main(["entities", "--db", str(handles)]) == 0
+    lines = [line.strip() for line in capsys.readouterr().out.splitlines()]
+    listed = [line for line in lines if "@" in line]
+    assert listed == ["zomato.order@testbank: 4", "eternalpay@testbank: 2", "swiggy.one@testbank: 2",
+                      "book.show@testbank: 1"]
+
+
+def test_only_the_top_upi_ids_are_listed_and_the_total_says_how_many_there_are(
+        handles: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert measure.main(["entities", "--db", str(handles), "--top", "2"]) == 0
+    shown = capsys.readouterr().out
+    assert "zomato.order@testbank: 4" in shown and "swiggy" not in shown and "book.show" not in shown
+    assert "distinct_upi_ids: 4" in shown and "rows_with_upi_id: 12" in shown
+
+
+def test_phone_number_ids_are_counted_but_never_shown(handles: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    measure.main(["entities", "--db", str(handles)])
+    shown = capsys.readouterr().out
+    assert "phone_number_rows: 3" in shown and "9000000001" not in shown and "9000000002" not in shown
+
+
+def test_the_entities_report_prints_no_narration_or_account_name(handles: Path,
+                                                                 capsys: pytest.CaptureFixture[str]) -> None:
+    measure.main(["entities", "--db", str(handles)])
+    shown = capsys.readouterr().out
+    assert SECRET not in shown and "Secret" not in shown and "BRANCH" not in shown and "TEST SHOP" not in shown
+
+
+def test_the_entities_report_writes_no_file(handles: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                            capsys: pytest.CaptureFixture[str]) -> None:
+    def refuse(*_: object, **__: object) -> Path:
+        raise AssertionError("the entities report must not be saved")
+
+    monkeypatch.setattr(measure, "save", refuse)
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    before = handles.read_bytes()
+    assert measure.main(["entities", "--db", str(handles), "--out", str(tmp_path / "out")]) == 0
+    assert "saved to" not in capsys.readouterr().out
+    assert not (tmp_path / "out").exists() and list(work.iterdir()) == [] and handles.read_bytes() == before
+
+
+def test_a_missing_database_is_reported_for_entities_too(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    missing = tmp_path / "none.db"
+    assert measure.main(["entities", "--db", str(missing)]) == 1
+    assert "No database" in capsys.readouterr().out and not missing.exists()
+
+
+def test_a_database_without_upi_ids_gives_zero_counts(copy: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert measure.main(["entities", "--db", str(copy)]) == 0
+    shown = capsys.readouterr().out
+    assert "rows_with_upi_id: 0" in shown and "distinct_upi_ids: 0" in shown

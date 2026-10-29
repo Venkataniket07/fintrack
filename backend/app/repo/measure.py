@@ -1,6 +1,10 @@
-"""Read-only counts for the measure tool. Every function returns numbers, never a name, amount or narration."""
+"""Read-only counts for the measure tool. Every function returns numbers, never a name, amount or narration,
+except `upi_id_counts`, which keys its counts by UPI ID and is for the screen only."""
 
 import sqlite3
+from collections import Counter
+
+from ..narration import parse
 
 Counts = dict[str, int | float]
 
@@ -62,3 +66,9 @@ def payee_rows(conn: sqlite3.Connection, account_id: int, party_id: int, directi
     """Rows of this account, direction and amount that still name `party_id`."""
     return conn.execute('SELECT count(*) FROM "transaction" WHERE account_id = ? AND party_id = ? AND direction = ?'
                         " AND amount_paise = ?", (account_id, party_id, direction, amount_paise)).fetchone()[0]
+
+
+def upi_id_counts(conn: sqlite3.Connection) -> Counter[str]:
+    """Rows per UPI ID, read from the narrations as the importer reads them. Rows without one are not counted."""
+    found = (parse(narration).vpa for (narration,) in conn.execute('SELECT narration FROM "transaction"'))
+    return Counter(vpa for vpa in found if vpa)

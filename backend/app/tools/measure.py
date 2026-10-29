@@ -1,14 +1,16 @@
 """Count how good the suggestions are on a copy of the database. Counts only are printed and saved.
 
     python -m app.tools.measure {transfers,recurring} --db COPY [--out DIR]
+    python -m app.tools.measure entities --db COPY [--top N]
 
 The file is opened read-only, so nothing in it can change, and a database from an older app version is
 refused instead of migrated. --db is required: copy the database first and measure the copy. The counts are
 also saved to <project>/review/measure-<date>.json (git-ignored); a second report on the same day is added to
-that file, so before and after can be compared.
+that file, so before and after can be compared. `entities` lists UPI IDs, so it is only printed and never saved.
 """
 import argparse
 import json
+import re
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
@@ -16,13 +18,15 @@ from pathlib import Path
 from ..repo.db import Connection, open_read_only
 from ..narration import parse
 from ..repo.measure import (Counts, confirmed_pair_counts, database_counts, hand_set_counts, missed_transfer_counts,
-                            payee_rows, series_counts, transfer_link_counts)
+                            payee_rows, series_counts, transfer_link_counts, upi_id_counts)
 from ..repo.transactions import hand_set_person_rows
 from ..services import counterparties
 from ..services import recurring as recurring_service
 from ..services import transfers as transfer_service
 
 ROOT = Path(__file__).resolve().parents[3]
+TOP_UPI_IDS = 30
+_PHONE_ID = re.compile(r"\d{10}@")  # a person's number, so it is counted and never listed
 
 
 def _same_ref(a: str | None, b: str | None) -> bool:
@@ -77,6 +81,17 @@ def recurring(conn: Connection) -> Counts:
 REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers, "recurring": recurring}
 
 
+def entities(conn: Connection, top: int = TOP_UPI_IDS) -> tuple[Counts, list[tuple[str, int]]]:
+    """The totals, and the `top` most frequent UPI IDs with their row counts (ties by name). Phone-number IDs are
+    only counted. The listed IDs are names, so this report is for the screen and must not go through `save`."""
+    counts = upi_id_counts(conn)
+    phone = {vpa: n for vpa, n in counts.items() if _PHONE_ID.match(vpa)}
+    named = sorted(((vpa, n) for vpa, n in counts.items() if vpa not in phone), key=lambda item: (-item[1], item[0]))
+    totals: Counts = {"rows_with_upi_id": sum(counts.values()), "phone_number_rows": sum(phone.values()),
+                      "distinct_upi_ids": len(named)}
+    return totals, named[:top]
+
+
 def save(report: dict[str, Counts], folder: Path) -> Path:
     """Add `report` to today's file in `folder`. Only numbers may be saved."""
     for section, counts in report.items():
@@ -95,15 +110,28 @@ def save(report: dict[str, Counts], folder: Path) -> Path:
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("report", choices=sorted(REPORTS))
+    ap.add_argument("report", choices=sorted([*REPORTS, "entities"]))
     ap.add_argument("--db", required=True, help="a copy of the database file")
     ap.add_argument("--out", default=str(ROOT / "review"), help="folder for the saved counts")
+    ap.add_argument("--top", type=int, default=TOP_UPI_IDS, help="entities: how many UPI IDs to list")
     a = ap.parse_args(argv)
     path = Path(a.db)
     if not path.is_file():
         print(f"No database at {path}. Nothing was measured.")
         return 1
     conn = open_read_only(str(path))
+    if a.report == "entities":
+        try:
+            totals, listed = entities(conn, a.top)
+        finally:
+            conn.close()
+        print("entities")
+        for name, value in totals.items():
+            print(f"  {name}: {value}")
+        print(f"  top {len(listed)} UPI IDs, rows each:")
+        for vpa, n in listed:
+            print(f"  {vpa}: {n}")
+        return 0
     try:
         report = {"database": database_counts(conn), a.report: REPORTS[a.report](conn)}
     finally:
