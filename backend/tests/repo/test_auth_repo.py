@@ -56,3 +56,44 @@ def test_a_failure_part_way_undoes_the_whole_change(two_sessions: sqlite3.Connec
         auth.replace_credential(two_sessions, NEW, LATER, keep_token_hash=MINE)
     assert hash_of(two_sessions) == OLD.scrypt_hash and sessions(two_sessions) == [MINE, THEIRS]
     assert not two_sessions.in_transaction
+
+
+CODE = auth.NewHash("e" * 64, "f" * 32, 16384, 8, 1)
+
+
+def recovery(db: sqlite3.Connection) -> tuple[object, ...]:
+    return tuple(db.execute("SELECT recovery_hash, recovery_salt, recovery_scrypt_n, recovery_scrypt_r,"
+                            " recovery_scrypt_p, recovery_created_at FROM app_auth").fetchone())
+
+
+def test_the_recovery_code_starts_off(two_sessions: sqlite3.Connection) -> None:
+    assert auth.recovery_created_at(two_sessions) is None
+    assert recovery(two_sessions) == (None,) * 6
+
+
+def test_a_recovery_hash_is_kept_with_its_salt_costs_and_time_and_replaces_the_one_before(
+    two_sessions: sqlite3.Connection,
+) -> None:
+    assert auth.set_recovery(two_sessions, CODE, NOW)
+    assert recovery(two_sessions) == ("e" * 64, "f" * 32, 16384, 8, 1, NOW)
+    assert auth.recovery_created_at(two_sessions) == NOW
+    assert auth.set_recovery(two_sessions, NEW, LATER)
+    assert recovery(two_sessions) == ("c" * 64, "d" * 32, 16384, 8, 1, LATER)
+
+
+def test_clearing_the_recovery_code_empties_all_six_and_is_harmless_when_off(two_sessions: sqlite3.Connection) -> None:
+    auth.set_recovery(two_sessions, CODE, NOW)
+    auth.clear_recovery(two_sessions)
+    assert recovery(two_sessions) == (None,) * 6 and auth.recovery_created_at(two_sessions) is None
+    auth.clear_recovery(two_sessions)
+
+
+def test_no_recovery_code_can_be_made_before_a_password_is_set(db: sqlite3.Connection) -> None:
+    assert not auth.set_recovery(db, CODE, NOW)
+    assert auth.recovery_created_at(db) is None
+
+
+def test_changing_the_password_leaves_the_recovery_code_alone(two_sessions: sqlite3.Connection) -> None:
+    auth.set_recovery(two_sessions, CODE, NOW)
+    auth.replace_credential(two_sessions, NEW, LATER, keep_token_hash=MINE)
+    assert recovery(two_sessions) == ("e" * 64, "f" * 32, 16384, 8, 1, NOW)

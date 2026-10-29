@@ -8,6 +8,9 @@ from app.services import preview, preview_jobs
 from app.services.auth import AlreadySetUp, AuthError, BadNewPassword, LockedOut, NotSetUp, Status, WrongPassword
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+# Under /api/settings, not /api/auth: the page reads a 401 under /api/auth as a wrong password, and here it is a
+# session that ended. Included with the session guard, like the other settings.
+recovery = APIRouter(prefix="/api/settings/recovery", tags=["auth"])
 
 
 class StatusOut(BaseModel):
@@ -27,6 +30,15 @@ class ChangeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current: str
     new: str
+
+
+class RecoveryOut(BaseModel):
+    on: bool
+    created_at: str | None
+
+
+class RecoveryCodeOut(BaseModel):
+    code: str
 
 
 def _out(s: Status) -> StatusOut:
@@ -105,4 +117,25 @@ def change_password(body: ChangeIn, request: Request, conn: Conn) -> Response:
         raise _http(e, wrong_status=403) from None  # a 401 here would send the UI to the login screen
     preview.forget_others(service.session_key(token))
     preview_jobs.forget_others(service.session_key(token))
+    return Response(status_code=204)
+
+
+@recovery.get("", response_model=RecoveryOut)
+def get_recovery(conn: Conn) -> RecoveryOut:
+    r = service.recovery(conn)
+    return RecoveryOut(on=r.on, created_at=r.created_at)
+
+
+@recovery.post("", response_model=RecoveryCodeOut)
+def turn_on_recovery(body: PasswordIn, conn: Conn) -> RecoveryCodeOut:
+    """Needs the password. The code is in this answer only; making one again replaces it."""
+    try:
+        return RecoveryCodeOut(code=service.turn_on_recovery(conn, body.password))
+    except AuthError as e:
+        raise _http(e, wrong_status=403) from None
+
+
+@recovery.delete("", status_code=204)
+def turn_off_recovery(conn: Conn) -> Response:
+    service.turn_off_recovery(conn)
     return Response(status_code=204)

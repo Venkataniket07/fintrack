@@ -23,6 +23,10 @@ _TOUCH_EVERY = timedelta(minutes=1)  # last_seen_at is written at most this ofte
 IDLE_BOUNDS = (2 * 60, 60 * 60)
 MAX_BOUNDS = (60 * 60, 24 * 60 * 60)
 _IDLE_KEY, _MAX_KEY = "session_idle_seconds", "session_max_seconds"
+# 32 letters and digits, so each of the 25 characters of a recovery code is 5 bits (125 in all). I, O, 0 and 1 are
+# left out because the code is copied by eye from paper.
+_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+_CODE_GROUPS, _CODE_GROUP_SIZE = 5, 5
 
 
 class AuthError(Exception):
@@ -70,6 +74,12 @@ class Status:
 
 
 @dataclass(frozen=True)
+class Recovery:
+    on: bool
+    created_at: str | None  # None while it is off
+
+
+@dataclass(frozen=True)
 class Limits:
     idle_seconds: int  # without a request
     max_seconds: int  # from login, however busy
@@ -105,12 +115,16 @@ def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
     return hashlib.scrypt(password.encode(), salt=salt, n=n, r=r, p=p, maxmem=256 * n * r * p, dklen=32)
 
 
+def _hash(secret: str) -> NewHash:
+    salt = secrets.token_bytes(16)
+    return NewHash(_scrypt(secret, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P).hex(), salt.hex(),
+                   SCRYPT_N, SCRYPT_R, SCRYPT_P)
+
+
 def _new_hash(password: str) -> NewHash:
     if not MIN_LENGTH <= len(password) <= MAX_LENGTH:
         raise BadNewPassword(f"Use {MIN_LENGTH} to {MAX_LENGTH} characters.")
-    salt = secrets.token_bytes(16)
-    return NewHash(_scrypt(password, salt, SCRYPT_N, SCRYPT_R, SCRYPT_P).hex(), salt.hex(),
-                   SCRYPT_N, SCRYPT_R, SCRYPT_P)
+    return _hash(password)
 
 
 def lock_seconds(failed_count: int) -> int:
@@ -220,6 +234,26 @@ def reset_password(conn: Connection, new: str) -> None:
     h = _new_hash(new)
     _credential(conn)
     auth.replace_credential(conn, h, _iso(_now()), keep_token_hash=None)
+
+
+def recovery(conn: Connection) -> Recovery:
+    created = auth.recovery_created_at(conn)
+    return Recovery(created is not None, created)
+
+
+def turn_on_recovery(conn: Connection, password: str) -> str:
+    """Needs the password, and counts a wrong one like a failed login. Returns the code, which is not kept: only
+    its hash is, so this is the one time it can be read. Turning it on again replaces the code."""
+    _verify(conn, password)
+    code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(_CODE_GROUPS * _CODE_GROUP_SIZE))
+    auth.set_recovery(conn, _hash(code), _iso(_now()))
+    size = _CODE_GROUP_SIZE
+    return "-".join(code[i:i + size] for i in range(0, len(code), size))
+
+
+def turn_off_recovery(conn: Connection) -> None:
+    """Deletes the hash, so the code stops working."""
+    auth.clear_recovery(conn)
 
 
 def session_valid(conn: Connection, token: str | None) -> bool:

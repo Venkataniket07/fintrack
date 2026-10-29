@@ -52,6 +52,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   and falls back to the defaults in `app.config`. `auth.set_limits` accepts 2 to 60 minutes idle and 1 to 24
   hours absolute, and gives every open session its absolute end again from when it began, so a change applies
   to logins already open: a shorter limit ends an older login at its next request, a longer one lengthens it.
+- **Recovery code.** Off unless turned on. `auth.turn_on_recovery` checks the password (a wrong one counts towards
+  the login lockout), makes 25 characters from a 32-character alphabet without I, O, 0 and 1 (125 bits), keeps
+  only their scrypt hash with its own salt and costs, and returns the code once in five groups of five. Doing it
+  again replaces the code; `turn_off_recovery` deletes the hash. A password change leaves the code as it is.
 - **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
   overwritten, and a rules run skips rows categorised by hand.
 - **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and

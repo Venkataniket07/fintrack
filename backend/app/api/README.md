@@ -8,7 +8,7 @@ them.
 | Module | Purpose |
 |---|---|
 | `deps.py` | `Conn` (one connection per request, closed afterwards) and `require_session` (the session guard) |
-| `auth.py` | Password setup, login, logout, password change; the only router without the guard |
+| `auth.py` | Password setup, login, logout, password change; the only router without the guard. It also holds the recovery-code routes under `/api/settings/recovery`, which are guarded |
 | `settings.py` | The session limits (idle and absolute) the Settings page reads and saves. Not under `/api/auth`, because the UI reads a 401 there as a wrong password |
 | `imports.py` | Upload and preview a statement (direct or as a background job), page the held rows, commit |
 | `history.py` | Import history, coverage, the stored original file, undo, deleting the stored original |
@@ -34,7 +34,9 @@ them.
 ## Gotchas
 - **No logic here.** A rule that two routers need belongs in a service.
 - **Session cookie.** It has no `Max-Age`, so the browser drops it on close; the server ends a session on its
-  own limits. A failed password change returns 403, because a 401 would send the UI to the login screen.
+  own limits. A failed password change returns 403, because a 401 would send the UI to the login screen. So does
+  a wrong password when turning the recovery code on, and that route is under `/api/settings`, not `/api/auth`, for
+  the same reason.
 - **Upload size.** `imports.preview_file()` reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly
   one file is accepted per request.
 - **Importing a service module registers its hooks.** `recurring.py` imports its service for that reason.

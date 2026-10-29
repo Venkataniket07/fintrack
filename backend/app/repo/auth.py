@@ -71,6 +71,28 @@ def replace_credential(conn: sqlite3.Connection, h: NewHash, now: str, keep_toke
     return cur.rowcount == 1
 
 
+def set_recovery(conn: sqlite3.Connection, h: NewHash, now: str) -> bool:
+    """Keep the hash of a recovery code, replacing the one before. False when no password is set."""
+    cur = conn.execute(
+        "UPDATE app_auth SET recovery_hash = ?, recovery_salt = ?, recovery_scrypt_n = ?, recovery_scrypt_r = ?,"
+        " recovery_scrypt_p = ?, recovery_created_at = ? WHERE id = 1",
+        (h.scrypt_hash, h.salt, h.scrypt_n, h.scrypt_r, h.scrypt_p, now),
+    )
+    return cur.rowcount == 1
+
+
+def clear_recovery(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "UPDATE app_auth SET recovery_hash = NULL, recovery_salt = NULL, recovery_scrypt_n = NULL,"
+        " recovery_scrypt_r = NULL, recovery_scrypt_p = NULL, recovery_created_at = NULL WHERE id = 1")
+
+
+def recovery_created_at(conn: sqlite3.Connection) -> str | None:
+    """When the recovery code was made; None while it is off."""
+    row = conn.execute("SELECT recovery_created_at FROM app_auth WHERE id = 1").fetchone()
+    return None if row is None else row[0]
+
+
 def add_failure(conn: sqlite3.Connection) -> int:
     """Count one failed attempt and return the new count."""
     rows = conn.execute("UPDATE app_auth SET failed_count = failed_count + 1 WHERE id = 1"
