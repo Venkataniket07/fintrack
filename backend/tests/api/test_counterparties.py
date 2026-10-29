@@ -131,14 +131,15 @@ def test_rows_in_the_users_own_name_get_the_self_party_and_the_self_aliases_do_n
     assert parties.list_aliases(db, me.id) == before  # only the user adds to their own identity (the matcher reads them)
 
 
-def test_a_row_the_user_set_is_never_changed(db: sqlite3.Connection) -> None:
+def test_a_person_the_user_chose_is_never_changed_and_does_not_stop_the_payee(db: sqlite3.Connection) -> None:
     person = parties.create_party(db, "person", "Test Person One")
     a, b = rows(db, UPI, UPI_AGAIN)
-    db.execute('UPDATE "transaction" SET party_id = ?, party_source = \'manual\' WHERE id = ?', (person.id, a))
-    db.execute('UPDATE "transaction" SET party_id = NULL, party_source = \'manual\' WHERE id = ?', (b,))  # "nobody"
+    db.execute('UPDATE "transaction" SET person_id = ?, person_source = \'manual\' WHERE id = ?', (person.id, a))
+    db.execute('UPDATE "transaction" SET person_id = NULL, person_source = \'manual\' WHERE id = ?', (b,))  # "nobody"
     r = counterparties.backfill(db)
-    assert party_of(db, a) == (person.id, "manual") and party_of(db, b) == (None, "manual")
-    assert r.rows == 0
+    assert r.rows == 2 and party_of(db, a)[0] == party_of(db, b)[0] is not None
+    assert [tuple(db.execute('SELECT person_id, person_source FROM "transaction" WHERE id = ?', (t,)).fetchone())
+            for t in (a, b)] == [(person.id, "manual"), (None, "manual")]
 
 
 def test_a_second_run_changes_nothing(db: sqlite3.Connection) -> None:
@@ -249,6 +250,6 @@ def test_a_row_given_a_person_still_counts_for_its_counterparty(db: sqlite3.Conn
     person = parties.create_party(db, "person", "Test Person One")
     a, b = rows(db, UPI, UPI_AGAIN)
     counterparties.backfill(db)
-    db.execute('UPDATE "transaction" SET party_id = ?, party_source = \'manual\' WHERE id = ?', (person.id, b))
+    db.execute('UPDATE "transaction" SET person_id = ?, person_source = \'manual\' WHERE id = ?', (person.id, b))
     assert {t.id for t in txn_service.similar(db, a).items} == {b}  # for a category
-    assert txn_service.similar(db, a, "party").items == []  # but its person was set by hand
+    assert txn_service.similar(db, a, "person").items == []  # but its person was set by hand

@@ -95,8 +95,8 @@ def own_hand_edits(conn: sqlite3.Connection, import_id: int) -> HandEdits:
     p = {"i": import_id}
     cat, note, person, any_ = conn.execute(
         f"{_OWN} SELECT coalesce(sum(category_source = 'manual'), 0), coalesce(sum(note IS NOT NULL), 0),"
-        " coalesce(sum(party_source = 'manual'), 0),"
-        " coalesce(sum(category_source = 'manual' OR note IS NOT NULL OR party_source = 'manual'), 0)"
+        " coalesce(sum(person_source = 'manual'), 0),"
+        " coalesce(sum(category_source = 'manual' OR note IS NOT NULL OR person_source = 'manual'), 0)"
         ' FROM "transaction" WHERE id IN (SELECT id FROM own)', p).fetchone()
     rejected = conn.execute(f"{_OWN} SELECT count(*) FROM transfer_link WHERE status = 'rejected' AND {_ON_OWN}", p).fetchone()[0]
     return HandEdits(cat, note, person, any_, rejected)

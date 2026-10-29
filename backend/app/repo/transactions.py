@@ -67,16 +67,18 @@ class Transaction:
     narration: str
     ref_no: str | None
     channel: str | None
-    party_id: int | None
+    party_id: int | None  # the payee: who the narration names
     category_key: str | None
     category_source: str  # none | rule | manual
     note: str | None = None  # the user's own text; rules never read it
-    party_source: str | None = None  # auto | manual; manual with no party_id means the user chose none
+    party_source: str | None = None  # auto: found from the narration
+    person_id: int | None = None  # the person the money went to or came from, apart from the payee
+    person_source: str | None = None  # manual | link; manual with no person_id means the user chose nobody
     flags: tuple[str, ...] = ()  # from ROW_FLAGS
 
 
 _TXN = ("id, account_id, txn_date, direction, amount_paise, balance_paise, narration, ref_no, channel, party_id,"
-        " category_key, category_source, note, party_source, flags")
+        " category_key, category_source, note, party_source, person_id, person_source, flags")
 
 
 def _txn(r: tuple[Any, ...]) -> Transaction:
@@ -318,16 +320,16 @@ def set_note(conn: sqlite3.Connection, txn_id: int, note: str | None) -> bool:
         return conn.execute('UPDATE "transaction" SET note = ? WHERE id = ?', (note, txn_id)).rowcount == 1
 
 
-def set_manual_party(conn: sqlite3.Connection, txn_id: int, party_id: int | None) -> bool:
-    """The user's party for one row; None means "nobody", which is still the user's choice. False when no such
-    row."""
+def set_manual_person(conn: sqlite3.Connection, txn_id: int, person_id: int | None) -> bool:
+    """The user's person for one row; None means "nobody", which is still the user's choice. The payee is not
+    touched. False when no such row."""
     with transaction(conn):
-        return conn.execute('UPDATE "transaction" SET party_id = ?, party_source = \'manual\' WHERE id = ?',
-                            (party_id, txn_id)).rowcount == 1
+        return conn.execute('UPDATE "transaction" SET person_id = ?, person_source = \'manual\' WHERE id = ?',
+                            (person_id, txn_id)).rowcount == 1
 
 
-def set_manual_party_many(conn: sqlite3.Connection, txn_ids: Sequence[int], party_id: int) -> int:
-    """The user's party for several rows, all or nothing. A row whose party was already set by hand is never
+def set_manual_person_many(conn: sqlite3.Connection, txn_ids: Sequence[int], person_id: int) -> int:
+    """The user's person for several rows, all or nothing. A row whose person was already chosen by hand is never
     changed: if any of `txn_ids` is one (or gone), nothing is written and StaleRows is raised."""
     ids = sorted(set(txn_ids))
     changed = 0
@@ -336,8 +338,8 @@ def set_manual_party_many(conn: sqlite3.Connection, txn_ids: Sequence[int], part
             part = ids[i:i + _CHUNK]
             marks = ", ".join("?" * len(part))
             changed += conn.execute(
-                'UPDATE "transaction" SET party_id = ?, party_source = \'manual\''
-                f" WHERE {_NOT_MANUAL['party']} AND id IN ({marks})", (party_id, *part)).rowcount
+                'UPDATE "transaction" SET person_id = ?, person_source = \'manual\''
+                f" WHERE {_NOT_MANUAL['person']} AND id IN ({marks})", (person_id, *part)).rowcount
         if changed != len(ids):
             raise StaleRows(f"{len(ids) - changed} of {len(ids)} rows could not be changed")
     return changed
@@ -352,7 +354,7 @@ def hand_set_person_rows(conn: sqlite3.Connection) -> list[Transaction]:
 
 
 def rows_without_party(conn: sqlite3.Connection, import_id: int | None = None) -> list[Transaction]:
-    """Rows nobody has set a party on (neither the resolver nor the user), oldest id first; only the rows
+    """Rows the resolver has not given a payee yet, oldest id first; only the rows
     `import_id` carries when given. Ordered by id so a one-off pass and a fresh import see rows alike."""
     join = " JOIN import_transaction it ON it.transaction_id = t.id AND it.import_id = ?" if import_id is not None else ""
     cols = ", ".join(f"t.{c.strip()}" for c in _TXN.split(","))
@@ -362,10 +364,17 @@ def rows_without_party(conn: sqlite3.Connection, import_id: int | None = None) -
 
 
 def set_auto_party(conn: sqlite3.Connection, txn_id: int, party_id: int) -> bool:
-    """The resolver's party for one row. Only a row nobody has set: a manual choice (even "nobody") and an
-    earlier automatic one stay. False when the row was not changed."""
+    """The resolver's payee for one row. Only a row nobody has set: an earlier automatic one stays. False when
+    the row was not changed."""
     return conn.execute('UPDATE "transaction" SET party_id = ?, party_source = \'auto\''
                         " WHERE id = ? AND party_source IS NULL", (party_id, txn_id)).rowcount == 1
+
+
+def set_linked_person(conn: sqlite3.Connection, txn_id: int, person_id: int) -> bool:
+    """A person from a confirmed link. Only a row nobody has chosen a person for: a manual choice (even
+    "nobody") stays. False when the row was not changed."""
+    return conn.execute('UPDATE "transaction" SET person_id = ?, person_source = \'link\''
+                        " WHERE id = ? AND person_source IS NULL", (person_id, txn_id)).rowcount == 1
 
 
 def _like(text: str) -> str:
@@ -373,13 +382,13 @@ def _like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-# What a row must not have been given by hand to be offered again: its category, or its party.
+# What a row must not have been given by hand to be offered again: its category, or its person.
 _NOT_MANUAL = {"category": "category_source <> 'manual'",
-               "party": "(party_source IS NULL OR party_source <> 'manual')"}
+               "person": "(person_source IS NULL OR person_source <> 'manual')"}
 
 
 def narration_contains(conn: sqlite3.Connection, text: str, unset: str = "category") -> list[Transaction]:
-    """Rows whose `unset` (category or party) was not set by hand and whose narration contains `text`, any
+    """Rows whose `unset` (category or person) was not set by hand and whose narration contains `text`, any
     case, newest first. A coarse filter: the caller checks each row's parsed narration."""
     rows = conn.execute(
         f'SELECT {_TXN} FROM "transaction" WHERE {_NOT_MANUAL[unset]}'

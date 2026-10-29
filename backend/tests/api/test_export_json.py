@@ -56,7 +56,7 @@ def populate(db: sqlite3.Connection) -> None:
         NewTxn("2026-01-05", "credit", 1_000, 1_000, "IN ONE", None),
         NewTxn("2026-01-06", "credit", 2_000, 3_000, "IN TWO", None)])
     ids = {n: i for i, n in db.execute('SELECT id, narration FROM "transaction"')}
-    transactions.set_manual_party(db, ids["UPI-TEST SHOP"], shop.id)
+    transactions.set_auto_party(db, ids["UPI-TEST SHOP"], shop.id)
     transactions.set_note(db, ids["UPI-TEST SHOP"], "weekly shop")
     transfers.insert_links(db, [NewLink(1_000, a, ids["OUT ONE"], b, ids["IN ONE"], "confirmed", "manual", None),
                                 NewLink(2_000, a, ids["OUT TWO"], b, ids["IN TWO"], "rejected", "matcher", 60),

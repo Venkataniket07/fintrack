@@ -66,5 +66,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and
   deletes the source.
 - **A person changes no total.** The category still says what a payment was for; the person says who.
+- **Payee and person are two fields.** A row's payee (`party_id`) is who the narration names, found by the
+  resolver and never set by hand; its person (`person_id`, `person_source` manual or link) is the user's.
+  Setting a person leaves the payee, and so recurring series (grouped by payee), as they were. A payee that is
+  itself a person (merged into one) gives its new rows that person as a link. A manual choice, even "nobody", is
+  never replaced.
 - **Totals.** Rows in a confirmed transfer or in a category marked `exclude_from_spend` are shown as excluded
   and are in no total. Investment is its own total and never counts as income or expense.

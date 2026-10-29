@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Literal
 
@@ -34,6 +35,8 @@ class TransactionOut(BaseModel):
     transfer_link_id: int | None = None  # the suggested or confirmed transfer this row is in
     transfer_status: str | None = None  # suggested | confirmed; a rejected link does not hold the row
     note: str | None = None  # the user's own text
+    payee_id: int | None = None  # who the narration names, found by the app
+    payee_name: str | None = None
     person_id: int | None = None  # who the money went to or came from, when the user said so
     person_name: str | None = None
     description: str = ""  # a short line for lists: the person, the counterparty, or the cleaned narration
@@ -92,23 +95,27 @@ class AppliedOut(BaseModel):
     changed: int
 
 
-def row_out(t: Transaction, transfer: tuple[int, str] | None = None, person: str | None = None) -> TransactionOut:
-    """`transfer` is (link id, status) when the row is in a suggested or confirmed transfer; `person` is the name
-    of the row's party when it is a person."""
+def row_out(t: Transaction, transfer: tuple[int, str] | None = None, names: Mapping[int, str] | None = None) -> TransactionOut:
+    """`transfer` is (link id, status) when the row is in a suggested or confirmed transfer; `names` maps party ids
+    to names, for the row's payee and person (left out, the row names neither)."""
+    names = names or {}
+    payee = None if t.party_id is None else names.get(t.party_id)
+    person = None if t.person_id is None else names.get(t.person_id)
     return TransactionOut(
         id=t.id, account_id=t.account_id, txn_date=t.txn_date, direction=t.direction, amount_paise=t.amount_paise,
         balance_paise=t.balance_paise, narration=t.narration, ref_no=t.ref_no, channel=t.channel,
         flags=list(t.flags), category_key=t.category_key, category_source=t.category_source,
         transfer_link_id=None if transfer is None else transfer[0],
         transfer_status=None if transfer is None else transfer[1], note=t.note,
-        person_id=None if person is None else t.party_id, person_name=person,
+        payee_id=None if payee is None else t.party_id, payee_name=payee,
+        person_id=None if person is None else t.person_id, person_name=person,
         description=service.description(t, person))
 
 
 def _outs(conn: Connection, rows: list[Transaction]) -> list[TransactionOut]:
     marks = service.transfer_marks(conn, [t.id for t in rows])
-    names = service.person_names(conn, rows)
-    return [row_out(t, marks.get(t.id), None if t.party_id is None else names.get(t.party_id)) for t in rows]
+    names = service.party_names(conn, rows)
+    return [row_out(t, marks.get(t.id), names) for t in rows]
 
 
 def _http(e: TransactionError | PersonError) -> HTTPException:
@@ -162,7 +169,7 @@ def get_similar(txn_id: int, conn: Conn,
     """Rows with the same VPA (else the same cleaned name) in any account, whose category (or, for a person,
     whose person) was not set by hand."""
     try:
-        s = service.similar(conn, txn_id, "category" if for_ == "category" else "party")
+        s = service.similar(conn, txn_id, for_)
     except TransactionError as e:
         raise _http(e) from None
     return SimilarOut(basis=s.basis, match=s.match, count=s.count, items=_outs(conn, s.items))

@@ -109,7 +109,7 @@ def test_every_column_is_filled_from_the_row(db: sqlite3.Connection, tmp_path: P
                               channel="UPI", category_key="groceries", category_source="rule")], seed="a")
     add_import(db, b, [NewTxn("2026-01-09", "credit", 12_345, 12_345, "IMPS-TEST IN", None)], seed="b")
     ids = {n: i for i, n in db.execute('SELECT id, narration FROM "transaction"')}
-    transactions.set_manual_party(db, ids["UPI-TEST SHOP"], parties.create_party(db, "merchant", "Test Shop").id)
+    transactions.set_auto_party(db, ids["UPI-TEST SHOP"], parties.create_party(db, "merchant", "Test Shop").id)
     transactions.set_note(db, ids["UPI-TEST SHOP"], "weekly shop")
     transfers.insert_links(db, [NewLink(12_345, a, ids["UPI-TEST SHOP"], b, ids["IMPS-TEST IN"], "confirmed", "manual", None)])
     out = tmp_path / "t.csv"

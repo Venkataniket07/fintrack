@@ -109,7 +109,7 @@ def test_a_person_is_set_and_named_on_the_row(client: TestClient, db: sqlite3.Co
     pid = person(db)
     t = ok(client.patch(f"/api/transactions/{tid}", json={"person_id": pid}))
     assert (t["person_id"], t["person_name"], t["description"]) == (pid, "Test Friend One", "Test Friend One")
-    stored = db.execute('SELECT party_id, party_source FROM "transaction" WHERE id = ?', (tid,)).fetchone()
+    stored = db.execute('SELECT person_id, person_source FROM "transaction" WHERE id = ?', (tid,)).fetchone()
     assert stored == (pid, "manual")
 
 
@@ -126,7 +126,7 @@ def test_null_clears_the_person_and_is_remembered_as_the_users_choice(client: Te
     ok(client.patch(f"/api/transactions/{tid}", json={"person_id": person(db)}))
     t = ok(client.patch(f"/api/transactions/{tid}", json={"person_id": None}))
     assert t["person_id"] is None
-    stored = db.execute('SELECT party_id, party_source FROM "transaction" WHERE id = ?', (tid,)).fetchone()
+    stored = db.execute('SELECT person_id, person_source FROM "transaction" WHERE id = ?', (tid,)).fetchone()
     assert stored == (None, "manual")
 
 

@@ -277,7 +277,7 @@ def hand_edit(db: sqlite3.Connection, ids: list[int]) -> None:
     """Rows 0 and 1 get a manual category, row 1 and 2 a note, row 3 a manual person."""
     db.execute("UPDATE \"transaction\" SET category_key = 'food', category_source = 'manual' WHERE id IN (?, ?)", ids[0:2])
     db.execute('UPDATE "transaction" SET note = ? WHERE id IN (?, ?)', ("test note", ids[1], ids[2]))
-    db.execute('UPDATE "transaction" SET party_source = ? WHERE id = ?', ("manual", ids[3]))
+    db.execute('UPDATE "transaction" SET person_source = ? WHERE id = ?', ("manual", ids[3]))
 
 
 def test_the_undo_preview_counts_the_hand_edits_it_would_drop(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:

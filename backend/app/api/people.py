@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/people", tags=["people"])
 class PersonOut(BaseModel):
     id: int
     name: str
-    count: int  # rows that name this person
+    count: int  # rows given to this person, or whose payee it is
 
 
 class PeopleOut(BaseModel):

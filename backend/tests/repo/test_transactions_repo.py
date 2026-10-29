@@ -236,20 +236,35 @@ def test_narration_contains_skips_manual_rows_and_treats_like_characters_literal
     assert [t.id for t in transactions.narration_contains(db, "a_b@ybl")] == [first]
 
 
-def test_an_automatic_party_fills_only_rows_nobody_has_set(db: sqlite3.Connection) -> None:
+def test_an_automatic_payee_fills_only_rows_without_one_whatever_person_was_chosen(db: sqlite3.Connection) -> None:
     a = account(db)
     transactions.insert_import(db, imp(a), [row("2026-01-05"), row("2026-01-06"), row("2026-01-07")])
     unset, chosen, nobody = stored_ids(db, a)
     person = parties.create_party(db, "person", "Test Person One").id
     shop = parties.create_party(db, "merchant", "Test Shop One").id
-    transactions.set_manual_party(db, chosen, person)
-    transactions.set_manual_party(db, nobody, None)  # "nobody" is still the user's choice
-    assert [t.id for t in transactions.rows_without_party(db)] == [unset]
-    assert [transactions.set_auto_party(db, t, shop) for t in (unset, chosen, nobody)] == [True, False, False]
-    assert {t.id: (t.party_id, t.party_source) for t in transactions.list_transactions(db, a)} == {
-        unset: (shop, "auto"), chosen: (person, "manual"), nobody: (None, "manual")}
+    transactions.set_manual_person(db, chosen, person)
+    transactions.set_manual_person(db, nobody, None)  # "nobody" is still the user's choice
+    assert [t.id for t in transactions.rows_without_party(db)] == [unset, chosen, nobody]
+    assert [transactions.set_auto_party(db, t, shop) for t in (unset, chosen, nobody)] == [True, True, True]
+    assert {t.id: (t.party_id, t.party_source, t.person_id, t.person_source)
+            for t in transactions.list_transactions(db, a)} == {
+        unset: (shop, "auto", None, None), chosen: (shop, "auto", person, "manual"),
+        nobody: (shop, "auto", None, "manual")}
     assert transactions.rows_without_party(db) == []
     assert transactions.set_auto_party(db, unset, person) is False  # already resolved: not decided again
+
+
+def test_a_linked_person_fills_only_rows_whose_person_nobody_chose(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [row("2026-01-05"), row("2026-01-06"), row("2026-01-07")])
+    unset, chosen, nobody = stored_ids(db, a)
+    pat = parties.create_party(db, "person", "Test Person One").id
+    sam = parties.create_party(db, "person", "Test Person Two").id
+    transactions.set_manual_person(db, chosen, sam)
+    transactions.set_manual_person(db, nobody, None)
+    assert [transactions.set_linked_person(db, t, pat) for t in (unset, chosen, nobody)] == [True, False, False]
+    assert {t.id: (t.person_id, t.person_source) for t in transactions.list_transactions(db, a)} == {
+        unset: (pat, "link"), chosen: (sam, "manual"), nobody: (None, "manual")}
 
 
 def test_rows_without_a_party_can_be_limited_to_one_import(db: sqlite3.Connection) -> None:

@@ -37,7 +37,7 @@ def test_rows_come_with_their_account_and_party_by_account_then_date(db: sqlite3
                        flags=("balance-break", "long-narration"), channel="UPI",
                        category_key="groceries", category_source="rule")], "a")
     shop = parties.create_party(db, "merchant", "Test Shop")
-    transactions.set_manual_party(db, row_ids(db)["UPI-TEST SHOP"], shop.id)
+    transactions.set_auto_party(db, row_ids(db)["UPI-TEST SHOP"], shop.id)
     transactions.set_note(db, row_ids(db)["UPI-TEST SHOP"], "weekly shop")
 
     rows = list(backup.export_rows(db))

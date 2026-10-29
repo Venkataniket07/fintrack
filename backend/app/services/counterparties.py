@@ -11,8 +11,9 @@ Two cautions keep the resolver from joining people it cannot tell apart:
 - The user's own party is found but never grown. Its aliases are the matcher's evidence of what is the user's own
   money, so only the user adds to them.
 
-A row's party is only ever filled where nobody set one (`party_source` NULL): a manual choice, even "nobody",
-is never replaced, and a row is resolved once.
+A row's payee is only ever filled where nobody set one (`party_source` NULL), and a row is resolved once. A payee
+that is a person (a payee the user merged into one) also gives the row that person, as a link, unless the user
+chose a person for the row already; a choice of nobody is never replaced.
 """
 
 import logging
@@ -70,6 +71,8 @@ def resolve_rows(conn: Connection, rows: Sequence[Transaction]) -> Resolved:
                 created += 1
             _attach(conn, party, keys)
             given += repo.set_auto_party(conn, t.id, party.id)
+            if party.kind == "person":
+                repo.set_linked_person(conn, t.id, party.id)
     return Resolved(given, created)
 
 
@@ -84,8 +87,8 @@ def backfill(conn: Connection) -> Resolved:
 
 
 def rows_of(conn: Connection, party: Party, unset: str) -> list[Transaction]:
-    """Rows, in any account, whose narration resolves to `party` and whose `unset` (category or party) was not
-    set by hand, newest first. The row's own party_id is not read: it may be a person the user chose."""
+    """Rows, in any account, whose narration resolves to `party` and whose `unset` (category or person) was not
+    set by hand, newest first."""
     found: dict[int, Transaction] = {}
     for a in parties.list_aliases(conn, party.id):
         # an alias is a run of the narration, or for a name its words in order, so the first word narrows the scan

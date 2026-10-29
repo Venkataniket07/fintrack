@@ -1,5 +1,5 @@
 """Listing rows, categorising them by hand and finding the rows that look like one, and the
-user's note and person on a row."""
+user's note and person on a row. The payee (who the narration names) is found by the resolver and never set here."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -131,14 +131,14 @@ def edit(conn: Connection, txn_id: int, e: Edit) -> Transaction:
         if e.set_note:
             repo.set_note(conn, txn_id, note)
         if e.set_person:
-            repo.set_manual_party(conn, txn_id, e.person_id)
+            repo.set_manual_person(conn, txn_id, e.person_id)
     return _get(conn, txn_id)
 
 
-def person_names(conn: Connection, rows: Sequence[Transaction]) -> dict[int, str]:
-    """party id -> name, for the rows' parties that are persons."""
-    found = parties.parties_by_id(conn, [t.party_id for t in rows if t.party_id is not None])
-    return {pid: p.name for pid, p in found.items() if p.kind == "person"}
+def party_names(conn: Connection, rows: Sequence[Transaction]) -> dict[int, str]:
+    """party id -> name, for the rows' payees and persons."""
+    ids = [i for t in rows for i in (t.party_id, t.person_id) if i is not None]
+    return {pid: p.name for pid, p in parties.parties_by_id(conn, ids).items()}
 
 
 def description(t: Transaction, person_name: str | None) -> str:
@@ -149,7 +149,7 @@ def description(t: Transaction, person_name: str | None) -> str:
 
 
 def similar(conn: Connection, txn_id: int, unset: str = "category") -> Similar:
-    """Rows with the same counterparty, in any account, whose `unset` (category or party) was not set by hand.
+    """Rows with the same counterparty, in any account, whose `unset` (category or person) was not set by hand.
     A VPA names a counterparty better than a name does, so a row with a VPA is matched by VPA alone; only a
     row without one is matched by its cleaned name. Rows that resolve to the same party (counterparties.py)
     are listed too: the same person written as another format, or merged by the user."""
@@ -204,13 +204,13 @@ def apply_similar(conn: Connection, txn_id: int, category_key: str, confirmed_id
 
 
 def apply_similar_person(conn: Connection, txn_id: int, person_id: int, confirmed_ids: Sequence[int]) -> int:
-    """Give the person to the rows the user confirmed from the list `similar(..., "party")` showed; returns how
+    """Give the person to the rows the user confirmed from the list `similar(..., "person")` showed; returns how
     many changed. All or nothing, as for a category."""
     people.require(conn, person_id)
     ids = set(confirmed_ids)
-    if not ids <= {r.id for r in similar(conn, txn_id, "party").items}:
+    if not ids <= {r.id for r in similar(conn, txn_id, "person").items}:
         raise RowsChanged(_STALE)
     try:
-        return repo.set_manual_party_many(conn, sorted(ids), person_id)
+        return repo.set_manual_person_many(conn, sorted(ids), person_id)
     except StaleRows:
         raise RowsChanged(_STALE) from None

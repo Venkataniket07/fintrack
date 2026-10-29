@@ -122,25 +122,35 @@ def list_aliases(conn: sqlite3.Connection, party_id: int) -> list[Alias]:
     return [_alias(r) for r in rows]
 
 
+_SUM = "COALESCE(SUM(amount_paise), 0)"
+_DEBIT, _CREDIT = " AND t.direction = 'debit'", " AND t.direction = 'credit'"
+
+
+def _rows_of(agg: str = "COUNT(*)", extra: str = "") -> str:
+    """A SQL term, for the party `p`, over the rows that name it as payee plus those given to it as person; a row
+    with both counts once. Two lookups on their own indexes rather than one OR."""
+    return (f'((SELECT {agg} FROM "transaction" t WHERE t.party_id = p.id{extra})'
+            f' + (SELECT {agg} FROM "transaction" t WHERE t.person_id = p.id AND t.party_id IS NOT p.id{extra}))')
+
+
 @dataclass(frozen=True)
 class Person:
     id: int
     name: str
-    count: int  # rows that name this person
+    count: int  # rows given to this person, or whose payee it is
 
 
 def list_people(conn: sqlite3.Connection) -> list[Person]:
     """Every party of kind person, by name (any case), with how many rows name it."""
     rows = conn.execute(
-        'SELECT p.id, p.name, COUNT(t.id) FROM party p LEFT JOIN "transaction" t ON t.party_id = p.id'
-        " WHERE p.kind = 'person' GROUP BY p.id, p.name ORDER BY lower(p.name), p.id")
+        f"SELECT p.id, p.name, {_rows_of()} FROM party p WHERE p.kind = 'person' ORDER BY lower(p.name), p.id")
     return [Person(*r) for r in rows]
 
 
 def find_person_by_name(conn: sqlite3.Connection, name: str) -> Person | None:
     """The person whose name equals `name` ignoring case (both with single spaces)."""
     r = conn.execute(
-        'SELECT p.id, p.name, (SELECT COUNT(*) FROM "transaction" t WHERE t.party_id = p.id) FROM party p'
+        f"SELECT p.id, p.name, {_rows_of()} FROM party p"
         " WHERE p.kind = 'person' AND lower(p.name) = lower(?) ORDER BY p.id", (name,)).fetchone()
     return None if r is None else Person(*r)
 
@@ -150,7 +160,7 @@ class PartyStat:
     id: int
     kind: str
     name: str
-    count: int  # rows given to this party
+    count: int  # rows whose payee or person it is
     debit_paise: int
     credit_paise: int
     aliases: int
@@ -158,12 +168,10 @@ class PartyStat:
 
 def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int | None = None) -> list[PartyStat]:
     """Parties by name (any case) with their row counts and raw debit and credit totals, optionally of one kind
-    or just one party. Rows are counted whoever set the party, auto or manual."""
+    or just one party. A row counts for its payee and for its person, once each, however they were set."""
     rows = conn.execute(
-        "SELECT p.id, p.kind, p.name,"
-        ' (SELECT COUNT(*) FROM "transaction" t WHERE t.party_id = p.id),'
-        ' (SELECT COALESCE(SUM(amount_paise), 0) FROM "transaction" t WHERE t.party_id = p.id AND t.direction = \'debit\'),'
-        ' (SELECT COALESCE(SUM(amount_paise), 0) FROM "transaction" t WHERE t.party_id = p.id AND t.direction = \'credit\'),'
+        f"SELECT p.id, p.kind, p.name, {_rows_of()},"
+        f" {_rows_of(_SUM, _DEBIT)}, {_rows_of(_SUM, _CREDIT)},"
         " (SELECT COUNT(*) FROM party_alias a WHERE a.party_id = p.id)"
         " FROM party p WHERE (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?) ORDER BY lower(p.name), p.id",
         (kind, kind, party_id, party_id))
@@ -173,8 +181,9 @@ def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int
 def find_person_by_name_except(conn: sqlite3.Connection, name: str, party_id: int) -> Person | None:
     """Another person (not `party_id`) whose name equals `name` ignoring case."""
     r = conn.execute(
-        'SELECT p.id, p.name, (SELECT COUNT(*) FROM "transaction" t WHERE t.party_id = p.id) FROM party p'
-        " WHERE p.kind = 'person' AND p.id <> ? AND lower(p.name) = lower(?) ORDER BY p.id", (party_id, name)).fetchone()
+        f"SELECT p.id, p.name, {_rows_of()} FROM party p"
+        " WHERE p.kind = 'person' AND p.id <> ? AND lower(p.name) = lower(?) ORDER BY p.id",
+        (party_id, name)).fetchone()
     return None if r is None else Person(*r)
 
 
@@ -187,10 +196,14 @@ def series_clash(conn: sqlite3.Connection, source_id: int, target_id: int) -> bo
 
 
 def move_party(conn: sqlite3.Connection, source_id: int, target_id: int) -> int:
-    """Point everything of the source at the target: aliases (kept as they are), rows (their party_source stays,
-    so a manual choice stays manual) and recurring series. Returns the rows moved. The caller deletes the source."""
+    """Point everything of the source at the target: aliases (kept as they are), rows as payee and as person
+    (their sources stay, so a manual choice stays manual) and recurring series. Returns the rows moved. The caller
+    deletes the source."""
     conn.execute("UPDATE party_alias SET party_id = ? WHERE party_id = ?", (target_id, source_id))
-    moved = conn.execute('UPDATE "transaction" SET party_id = ? WHERE party_id = ?', (target_id, source_id)).rowcount
+    moved = conn.execute('SELECT count(*) FROM "transaction" WHERE party_id = ? OR person_id = ?',
+                         (source_id, source_id)).fetchone()[0]
+    conn.execute('UPDATE "transaction" SET party_id = ? WHERE party_id = ?', (target_id, source_id))
+    conn.execute('UPDATE "transaction" SET person_id = ? WHERE person_id = ?', (target_id, source_id))
     conn.execute("UPDATE recurring_series SET party_id = ? WHERE party_id = ?", (target_id, source_id))
     return moved
 

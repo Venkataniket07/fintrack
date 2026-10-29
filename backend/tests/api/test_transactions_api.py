@@ -75,7 +75,7 @@ def test_rows_come_newest_first_with_their_fields(client: TestClient, db: sqlite
         "balance_paise": 90000, "narration": SWIGGY, "ref_no": None, "channel": None,
         "flags": ["balance-break", "long-narration"], "category_key": "food", "category_source": "rule",
         "transfer_link_id": None, "transfer_status": None,
-        "note": None, "person_id": None, "person_name": None, "description": "Swiggy",
+        "note": None, "payee_id": None, "payee_name": None, "person_id": None, "person_name": None, "description": "Swiggy",
     }
     assert r.json()["items"][1]["flags"] == []
 
