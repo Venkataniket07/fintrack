@@ -9,7 +9,8 @@ import { ReloginService } from './relogin';
 // which the login form shows itself. A data route that answers is activity to the server, so it restarts
 // the idle time here too; the auth routes tell the times themselves, and the health check needs no session.
 // A read that was refused waits for a login box over the page and then asks again: asking twice changes
-// nothing. A write is not asked again, so it goes to the login page as before.
+// nothing. A write is never asked again, because it may have been applied before the session ended: the box
+// opens so the person can log in, and the page gets the failure and offers its own Retry.
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
@@ -23,14 +24,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (e instanceof HttpErrorResponse && e.status === 401 && !onAuthRoute) {
         const here = router.url;
         const onLoginPage = here.startsWith('/login') || here.startsWith('/setup');
-        if (req.method === 'GET' && !onLoginPage) {
+        if (!onLoginPage) {
           auth.lapsed();
-          return relogin.ask().pipe(
-            switchMap((loggedIn) => (loggedIn ? next(req) : throwError(() => e))),
-          );
+          const loggedIn = relogin.ask();
+          if (req.method === 'GET') {
+            return loggedIn.pipe(switchMap((ok) => (ok ? next(req) : throwError(() => e))));
+          }
+          return throwError(() => e);
         }
         auth.expire();
-        if (!onLoginPage) void router.navigate(['/login'], { queryParams: { next: here } });
       }
       return throwError(() => e);
     }),

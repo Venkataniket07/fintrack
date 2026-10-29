@@ -47,16 +47,81 @@ describe('authInterceptor', () => {
     http.verify();
   });
 
-  it('sends a 401 on a write to the login, with the page to come back to', async () => {
-    let failed: number | null = null;
-    client
-      .post('/api/accounts', {})
-      .subscribe({ error: (e: { status: number }) => (failed = e.status) });
-    http.expectOne('/api/accounts').flush({ detail: 'Log in first.' }, unauthorized);
-    await settle();
-    expect(router.url).toBe('/login?next=%2Faccounts');
-    expect(auth.loggedIn()).toBe(false);
-    expect(failed).toBe(401); // the caller still sees the failure
+  describe('a write that is refused', () => {
+    const box = () => document.querySelector('app-relogin-dialog') as HTMLElement | null;
+    const login = (password: string) => {
+      const field = box()?.querySelector('input') as HTMLInputElement;
+      field.value = password;
+      (box()?.querySelector('button[type="submit"]') as HTMLButtonElement).click();
+    };
+    const writes = [
+      ['POST', (c: HttpClient) => c.post('/api/accounts', {})],
+      ['PATCH', (c: HttpClient) => c.patch('/api/accounts/1', {})],
+      ['DELETE', (c: HttpClient) => c.delete('/api/accounts/1')],
+    ] as const;
+
+    for (const [method, send] of writes) {
+      it(`hands a refused ${method} back to the page as failed, with the login box over it`, async () => {
+        let failed: number | null = null;
+        send(client).subscribe({ error: (e: { status: number }) => (failed = e.status) });
+        http.expectOne((r) => r.method === method).flush({ detail: 'Log in first.' }, unauthorized);
+        TestBed.tick();
+        await settle();
+        expect(failed).toBe(401);
+        expect(box()).not.toBeNull();
+        expect(router.url).toBe('/accounts');
+        expect(auth.loggedIn()).toBe(true); // the page keeps its layout while the box is up
+      });
+    }
+
+    it('never sends the change again, not even after a good login', async () => {
+      client.patch('/api/accounts/1', { note: 'x' }).subscribe({ error: () => undefined });
+      http.expectOne('/api/accounts/1').flush({}, unauthorized);
+      TestBed.tick();
+      login('right one');
+      http.expectOne('/api/auth/login').flush({ password_set: true, logged_in: true });
+      await settle();
+      http.expectNone('/api/accounts/1');
+      expect(box()).toBeNull();
+      expect(auth.loggedIn()).toBe(true);
+    });
+
+    it('shares one box with a read that failed at the same time, and only the read is asked again', async () => {
+      const got: unknown[] = [];
+      client.get('/api/accounts').subscribe((v) => got.push(v));
+      client.post('/api/people', {}).subscribe({ error: () => got.push('not saved') });
+      http.expectOne('/api/accounts').flush({}, unauthorized);
+      http.expectOne('/api/people').flush({}, unauthorized);
+      TestBed.tick();
+      expect(document.querySelectorAll('app-relogin-dialog').length).toBe(1);
+      login('right one');
+      http.expectOne('/api/auth/login').flush({ password_set: true, logged_in: true });
+      await settle();
+      http.expectOne('/api/accounts').flush([]);
+      http.expectNone('/api/people');
+      expect(got).toEqual(['not saved', []]);
+    });
+
+    it('goes to the login page on request, and the write still fails', async () => {
+      let failed: number | null = null;
+      client.post('/api/accounts', {}).subscribe({ error: (e: { status: number }) => (failed = e.status) });
+      http.expectOne('/api/accounts').flush({}, unauthorized);
+      TestBed.tick();
+      (box()?.querySelector('button[type="button"]') as HTMLButtonElement).click();
+      await settle();
+      expect(router.url).toBe('/login?next=%2Faccounts');
+      expect(auth.loggedIn()).toBe(false);
+      expect(failed).toBe(401);
+    });
+
+    it('opens no box on the login screen', async () => {
+      await router.navigateByUrl('/login');
+      client.post('/api/accounts', {}).subscribe({ error: () => undefined });
+      http.expectOne('/api/accounts').flush({}, unauthorized);
+      TestBed.tick();
+      expect(box()).toBeNull();
+      expect(router.url).toBe('/login');
+    });
   });
 
   it('leaves a 401 from /api/auth/* to the login form', async () => {
