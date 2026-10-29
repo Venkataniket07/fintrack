@@ -25,7 +25,8 @@ none of them starts the server.
   mistake), opens it with `repo.db.open_read_only` and refuses a schema older than the app's. `save()` accepts
   numbers only, so a name or narration cannot reach the printed or saved report. The exception is
   `measure entities`: it lists UPI IDs with their row counts, so it never calls `save()`, ignores `--out`, and
-  counts phone-number IDs (10 digits before "@") without listing them.
+  counts phone-number IDs (10 digits before "@") without listing them. It also prints the rows each term of
+  `entities.yaml` catches (counts keyed by the file's own terms).
 - **Scratch databases.** `reimport` refuses an existing file and `load_test` builds in a new temporary folder
   (removed afterwards unless `--keep`). Neither touches the app's database or uploads.
 - **Passwords** are never taken on the command line by `reset_password` (asked twice, not echoed), so they stay

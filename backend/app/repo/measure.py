@@ -3,8 +3,9 @@ except `upi_id_counts`, which keys its counts by UPI ID and is for the screen on
 
 import sqlite3
 from collections import Counter
+from collections.abc import Iterator
 
-from ..narration import parse
+from ..narration import Narration, parse
 
 Counts = dict[str, int | float]
 
@@ -68,7 +69,12 @@ def payee_rows(conn: sqlite3.Connection, account_id: int, party_id: int, directi
                         " AND amount_paise = ?", (account_id, party_id, direction, amount_paise)).fetchone()[0]
 
 
+def parsed_narrations(conn: sqlite3.Connection) -> Iterator[Narration]:
+    """Every row's narration, read as the importer reads it. Nothing of the row but the narration is returned."""
+    for (narration,) in conn.execute('SELECT narration FROM "transaction"'):
+        yield parse(narration)
+
+
 def upi_id_counts(conn: sqlite3.Connection) -> Counter[str]:
-    """Rows per UPI ID, read from the narrations as the importer reads them. Rows without one are not counted."""
-    found = (parse(narration).vpa for (narration,) in conn.execute('SELECT narration FROM "transaction"'))
-    return Counter(vpa for vpa in found if vpa)
+    """Rows per UPI ID. Rows without one are not counted."""
+    return Counter(n.vpa for n in parsed_narrations(conn) if n.vpa)

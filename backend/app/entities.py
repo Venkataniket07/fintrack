@@ -8,11 +8,13 @@ loader: a mistake sets the whole list aside and logs why, and the app runs witho
 import logging
 import re
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import yaml
 
 from app.categorize import words
+from app.narration import Narration
 from app.rules_file import FileProblem, RulesFileError, read_rules
 
 log = logging.getLogger(__name__)
@@ -42,6 +44,21 @@ class Entity:
 @dataclass(frozen=True)
 class Entities:
     items: tuple[Entity, ...]
+
+
+@dataclass(frozen=True)
+class Match:
+    entity: Entity
+    how: str  # vpa_pattern | alias | keyword
+    term: str  # the pattern, alias or keyword that matched
+
+
+def clues(e: Entity) -> list[tuple[str, str]]:
+    """(how, term) for everything that identifies the business, in the order the matcher tries them. The
+    business's own name counts as an alias."""
+    aliases = [words(e.name), *(a for a in e.aliases if a != words(e.name))]
+    return ([("vpa_pattern", p) for p in e.vpa_patterns] + [("alias", a) for a in aliases]
+            + [("keyword", k) for k in e.keywords])
 
 
 def _terms(raw: dict[object, object], field: str, seen: dict[str, str], key: str, one: str) -> list[str]:
@@ -168,3 +185,36 @@ def entities_problem() -> FileProblem | None:
     """Why the file was set aside, or None when its businesses are in force."""
     active_entities()
     return _problem
+
+
+@cache
+def _regex(pattern: str) -> re.Pattern[str]:
+    return re.compile(".*".join(re.escape(part) for part in pattern.split("*")))
+
+
+def match_entity(n: Narration, known: Entities) -> Match | None:
+    """The business a narration belongs to, or None. Strongest evidence first, and within one kind the first
+    business in the file: a pattern on the part of the UPI ID before "@", then the whole payee name (an alias or
+    the business's own name), then a whole word or phrase inside the payee name. The note never counts."""
+    handle = n.vpa.partition("@")[0] if n.vpa else None
+    name = words(n.name) if n.name else None
+    if handle:
+        for e in known.items:
+            for p in e.vpa_patterns:
+                if _regex(p).fullmatch(handle):
+                    return Match(e, "vpa_pattern", p)
+    if name:
+        for e in known.items:
+            if name == words(e.name) or name in e.aliases:
+                return Match(e, "alias", name)
+        padded = f" {name} "
+        for e in known.items:
+            for k in e.keywords:
+                if f" {k} " in padded:
+                    return Match(e, "keyword", k)
+    return None
+
+
+def business_key(n: Narration, known: Entities) -> str | None:
+    m = match_entity(n, known)
+    return None if m is None else m.entity.key

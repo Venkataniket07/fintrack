@@ -11,14 +11,17 @@ that file, so before and after can be compared. `entities` lists UPI IDs, so it 
 import argparse
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 
+from ..entities import Entities, clues, match_entity, read_entities
 from ..repo.db import Connection, open_read_only
 from ..narration import parse
 from ..repo.measure import (Counts, confirmed_pair_counts, database_counts, hand_set_counts, missed_transfer_counts,
-                            payee_rows, series_counts, transfer_link_counts, upi_id_counts)
+                            parsed_narrations, payee_rows, series_counts, transfer_link_counts, upi_id_counts)
+from ..rules_file import FileProblem
 from ..repo.transactions import hand_set_person_rows
 from ..services import counterparties
 from ..services import recurring as recurring_service
@@ -92,6 +95,16 @@ def entities(conn: Connection, top: int = TOP_UPI_IDS) -> tuple[Counts, list[tup
     return totals, named[:top]
 
 
+def business_catches(conn: Connection, known: Entities) -> Counts:
+    """Rows each term of the known-business list catches, "<key> <how> <term>", every term listed even at 0. A row
+    counts once, for the term that decided it. This shows a pattern that is too wide, or one that never fires."""
+    caught = Counter(f"{m.entity.key} {m.how} {m.term}" for n in parsed_narrations(conn)
+                     if (m := match_entity(n, known)))
+    counts: Counts = {f"{e.key} {how} {term}": caught[f"{e.key} {how} {term}"] for e in known.items for how, term in clues(e)}
+    counts["rows_in_a_known_business"] = sum(caught.values())
+    return counts
+
+
 def save(report: dict[str, Counts], folder: Path) -> Path:
     """Add `report` to today's file in `folder`. Only numbers may be saved."""
     for section, counts in report.items():
@@ -131,6 +144,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"  top {len(listed)} UPI IDs, rows each:")
         for vpa, n in listed:
             print(f"  {vpa}: {n}")
+        known = read_entities()
+        if isinstance(known, FileProblem):
+            print(f"  {known.text()}")
+        else:
+            conn = open_read_only(str(path))
+            try:
+                print("  rows each term of entities.yaml catches:")
+                for name, value in business_catches(conn, known).items():
+                    print(f"  {name}: {value}")
+            finally:
+                conn.close()
         return 0
     try:
         report = {"database": database_counts(conn), a.report: REPORTS[a.report](conn)}

@@ -14,7 +14,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `money.py` | Cell text to integer paise via `Decimal`; Indian and plain formatting |
 | `narration.py` | Channel, cleaned counterparty name, VPA and account number from a narration |
 | `categorize.py` | Loads `backend/categories.yaml` and assigns a category per row |
-| `entities.py` | Loads `backend/entities.yaml`, the hand-edited list of known businesses, and checks every entry |
+| `entities.py` | Loads `backend/entities.yaml`, the hand-edited list of known businesses, and matches a narration to one (`match_entity`, `business_key`) |
 | `rules_file.py` | The safe loader for hand-edited rules files: the parsed rules, or a `FileProblem` with the line and reason |
 | `dedupe.py` | File hash and the per-account row identity used to skip rows already imported |
 | `transfer_match.py` | Scores debit/credit pairs that may be the user's own transfer; `near_misses` finds pairs that fit every rule but have no evidence |
@@ -47,6 +47,9 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   the line, and the app runs without it (rows resolve by their own clues). Restart the app to apply an edit. Each
   `vpa_patterns` entry (wildcards for the part before "@") needs at least 4 letters, and a pattern, keyword or alias
   may belong to one business only.
+  A narration is matched pure and in this order: a pattern against the part of the UPI ID before "@", then the
+  whole payee name against an alias or the business's own name, then a keyword as whole words inside the payee name.
+  Within one kind the first business in the file wins; the note never counts.
 
 ## Gotchas
 - Money never passes through float on the profile and column-position paths. Floats appear only in the

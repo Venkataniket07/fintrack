@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from app import entities
 from app.repo.db import connect, latest_version, open_read_only
 from app.services import recurring as recurring_service
 from app.tools import measure
@@ -503,7 +504,7 @@ def test_only_the_top_upi_ids_are_listed_and_the_total_says_how_many_there_are(
         handles: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert measure.main(["entities", "--db", str(handles), "--top", "2"]) == 0
     shown = capsys.readouterr().out
-    assert "zomato.order@testbank: 4" in shown and "swiggy" not in shown and "book.show" not in shown
+    assert "zomato.order@testbank: 4" in shown and "swiggy.one@testbank" not in shown and "book.show" not in shown
     assert "distinct_upi_ids: 4" in shown and "rows_with_upi_id: 12" in shown
 
 
@@ -545,3 +546,48 @@ def test_a_database_without_upi_ids_gives_zero_counts(copy: Path, capsys: pytest
     assert measure.main(["entities", "--db", str(copy)]) == 0
     shown = capsys.readouterr().out
     assert "rows_with_upi_id: 0" in shown and "distinct_upi_ids: 0" in shown
+
+
+LISTED = """entities:
+  - {key: zomato, name: Zomato, type: merchant, vpa_patterns: [zomato*, eternal*, unused*]}
+  - {key: swiggy, name: Swiggy, type: merchant, vpa_patterns: [swiggy*], keywords: [swiggy]}
+"""
+
+
+@pytest.fixture
+def listed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "entities.yaml"
+    path.write_text(LISTED, encoding="utf-8")
+    monkeypatch.setattr(entities, "ENTITIES_FILE", path)
+    return path
+
+
+def test_each_term_of_the_business_list_shows_how_many_rows_it_catches(
+        handles: Path, listed: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert measure.main(["entities", "--db", str(handles)]) == 0
+    shown = capsys.readouterr().out
+    for line in ("zomato vpa_pattern zomato*: 4", "zomato vpa_pattern eternal*: 2", "zomato vpa_pattern unused*: 0",
+                 "swiggy vpa_pattern swiggy*: 2", "swiggy keyword swiggy: 0", "zomato alias zomato: 0",
+                 "rows_in_a_known_business: 8"):
+        assert line in shown
+
+
+def test_a_row_is_counted_once_for_the_term_that_decided_it(tmp_path: Path, listed: Path) -> None:
+    path = tmp_path / "once.db"
+    conn = connect(str(path))
+    add_txn(conn, add_account(conn), narration="UPI-SWIGGY LIMITED-swiggy.one@testbank-TEST0000001-612345678901-N")
+    conn.close()
+    conn = open_read_only(str(path))
+    try:
+        caught = measure.business_catches(conn, entities.read_entities(listed))
+    finally:
+        conn.close()
+    assert caught["swiggy vpa_pattern swiggy*"] == 1 and caught["swiggy keyword swiggy"] == 0
+
+
+def test_a_broken_business_list_is_reported_and_the_rest_still_prints(
+        handles: Path, listed: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    listed.write_text("entities:\n  - {key: shopone, name: Shop One, type: merchant, vpa_patterns: [abc*]}\n", encoding="utf-8")
+    assert measure.main(["entities", "--db", str(handles)]) == 0
+    shown = capsys.readouterr().out
+    assert "entities.yaml has a problem on line 2" in shown and "zomato.order@testbank: 4" in shown
