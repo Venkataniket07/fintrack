@@ -9,6 +9,7 @@ them.
 |---|---|
 | `deps.py` | `Conn` (one connection per request, closed afterwards) and `require_session` (the session guard) |
 | `auth.py` | Password setup, login, logout, password change; the only router without the guard |
+| `settings.py` | The session limits (idle and absolute) the Settings page reads and saves. Not under `/api/auth`, because the UI reads a 401 there as a wrong password |
 | `imports.py` | Upload and preview a statement (direct or as a background job), page the held rows, commit |
 | `history.py` | Import history, coverage, the stored original file, undo, deleting the stored original |
 | `accounts.py` | Accounts and the holder-name suggestion |

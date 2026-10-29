@@ -1,0 +1,23 @@
+:host {
+  display: block;
+  align-self: stretch;
+}
+
+p {
+  margin: 0;
+}
+
+.quiet {
+  color: var(--ft-text-2);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.notice {
+  margin: 0;
+}

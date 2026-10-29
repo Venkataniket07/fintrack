@@ -57,7 +57,7 @@ export class AuthService {
     );
   }
 
-  // The server ended the session (idle or 12 h limit): the next screen is the login.
+  // The server ended the session (idle or absolute limit): the next screen is the login.
   expire() {
     this.status.update((s) => (s ? { ...s, logged_in: false } : s));
     this.clock.clear();

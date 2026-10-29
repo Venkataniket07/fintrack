@@ -288,6 +288,27 @@ def test_004_adds_review_label_to_a_version_3_database_after_making_a_copy(tmp_p
     raw.close()
 
 
+def test_005_adds_app_setting_to_a_version_4_database_after_making_a_copy(tmp_path: Path, folder: Path) -> None:
+    for name in ("002_transaction_note_and_person.sql", "003_query_indexes.sql", "004_review_label.sql"):
+        write(folder, name, (MIGRATIONS / name).read_text(encoding="utf-8"))
+    path = str(tmp_path / "v4.db")
+    conn = connect(path, migrations_dir=folder)  # a database from before the session limits were editable
+    assert version(conn) == 4
+    add_txn(conn, add_account(conn))
+    conn.close()
+
+    conn = connect(path)
+    assert version(conn) >= 5
+    assert count(conn, "transaction") == 1 and count(conn, "app_setting") == 0
+    conn.close()
+    (copy,) = copies(tmp_path)
+    assert ".before-v5." in copy.name
+    raw = sqlite3.connect(copy)
+    assert version(raw) == 4
+    assert "app_setting" not in {r[0] for r in raw.execute("SELECT name FROM sqlite_master")}
+    raw.close()
+
+
 def two_rows(db: sqlite3.Connection) -> tuple[int, int]:
     a, b = add_account(db), add_account(db, name="Test Current Two")
     return add_txn(db, a, "debit", 1_000), add_txn(db, b, "credit", 1_000)

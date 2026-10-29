@@ -68,6 +68,46 @@ describe('SessionWarning', () => {
     vi.useRealTimers();
   });
 
+  describe('with a short idle limit', () => {
+    // A request restarts the count a minute short (the server writes activity once a minute), so a limit of
+    // two minutes shows 1:00 right after one. Warning at two minutes would then never go away.
+    const short = (limit: number, idle: number) => {
+      const s = { ...status(idle, 40000), idle_limit_seconds: limit };
+      auth.status.set(s);
+      clock.learn(s);
+      fixture.detectChanges();
+    };
+
+    it('does not warn right after a request at a two-minute limit, but when half the visible time is gone', () => {
+      short(120, 120);
+      clock.touch(); // 60 s visible
+      pass(1);
+      expect(box()).toBeNull();
+      pass(28); // 31 s left
+      expect(box()).toBeNull();
+      pass(2); // 29 s left
+      expect(text('h3')).toBe('Still there?');
+    });
+
+    it('warns a minute before at a three-minute limit', () => {
+      short(180, 180);
+      clock.touch(); // 120 s visible
+      pass(59);
+      expect(box()).toBeNull();
+      pass(2);
+      expect(text('.left')).toBe('0:59');
+    });
+
+    it('keeps the two minutes for a limit of five minutes or more', () => {
+      short(300, 300);
+      clock.touch(); // 240 s visible
+      pass(119); // 121 s left
+      expect(box()).toBeNull();
+      pass(2); // 119 s left
+      expect(text('h3')).toBe('Still there?');
+    });
+  });
+
   describe('before the idle logout', () => {
     it('says nothing while there is plenty of time', () => {
       begin(1500);
@@ -190,7 +230,7 @@ describe('SessionWarning', () => {
       expect(text('.left')).toBe('10:00');
       expect(buttons()).toEqual(['OK']);
       expect(spoken()).toBe(
-        'Your session reaches its 12-hour limit in 10 minutes. Save your work.',
+        'Your session reaches its time limit in 10 minutes. Save your work.',
       );
       click('OK');
       pass(1);

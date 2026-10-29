@@ -17,6 +17,9 @@ import { SessionClock } from './session-clock';
 import { Icon } from './shared/icon';
 
 const IDLE_WARNING_SECONDS = 120;
+// A request restarts the count a minute short of the limit (see SessionClock), so at a short limit the warning
+// waits for half the visible time; at five minutes or more it is the two minutes it always was.
+const WRITE_LAG_SECONDS = 60;
 const SESSION_WARNING_SECONDS = 600;
 
 function clockText(seconds: number): string {
@@ -26,7 +29,7 @@ function clockText(seconds: number): string {
 // What a screen reader hears. It is spoken only at these points: a count read out every second would be noise.
 function spokenAt(mode: 'idle' | 'session', point: number): string {
   if (mode === 'session')
-    return 'Your session reaches its 12-hour limit in 10 minutes. Save your work.';
+    return 'Your session reaches its time limit in 10 minutes. Save your work.';
   const when = point === 120 ? '2 minutes' : point === 60 ? '1 minute' : '10 seconds';
   return `You will be logged out in ${when}.`;
 }
@@ -68,12 +71,17 @@ export class SessionWarning {
   protected readonly mode = computed<'idle' | 'session' | null>(() => {
     const idle = this.idleLeft();
     const total = this.sessionLeft();
-    if (idle !== null && idle <= IDLE_WARNING_SECONDS && (total === null || idle <= total)) {
+    if (idle !== null && idle <= this.idleWarning() && (total === null || idle <= total)) {
       return 'idle';
     }
     if (total !== null && total <= SESSION_WARNING_SECONDS && !this.noted()) return 'session';
     return null;
   });
+
+  private idleWarning(): number {
+    const limit = this.clock.idleLimitSeconds();
+    return limit === null ? IDLE_WARNING_SECONDS : Math.min(IDLE_WARNING_SECONDS, Math.floor((limit - WRITE_LAG_SECONDS) / 2));
+  }
 
   protected readonly left = computed(() => {
     const seconds = this.mode() === 'idle' ? this.idleLeft() : this.sessionLeft();

@@ -1,0 +1,61 @@
+@if (limits(); as l) {
+  <p class="quiet">How long a login lasts. A change applies to logins that are already open.</p>
+
+  <form novalidate (submit)="submit($event)">
+    <div class="field">
+      <label for="idle-minutes">Idle limit (minutes)</label>
+      <input
+        #idle
+        id="idle-minutes"
+        type="number"
+        step="1"
+        inputmode="numeric"
+        aria-describedby="idle-rule"
+        [attr.min]="l.idle_min / 60"
+        [attr.max]="l.idle_max / 60"
+        [value]="l.idle_seconds / 60"
+      />
+      <span id="idle-rule" class="sub">
+        A login ends after this long without use. {{ l.idle_min / 60 }} to {{ l.idle_max / 60 }} minutes.
+      </span>
+    </div>
+    <div class="field">
+      <label for="limit-hours">Absolute limit (hours)</label>
+      <input
+        #limit
+        id="limit-hours"
+        type="number"
+        step="1"
+        inputmode="numeric"
+        aria-describedby="limit-rule"
+        [attr.min]="l.max_min / 3600"
+        [attr.max]="l.max_max / 3600"
+        [value]="l.max_seconds / 3600"
+      />
+      <span id="limit-rule" class="sub">
+        A login ends this long after it began, however busy you are. {{ l.max_min / 3600 }} to
+        {{ l.max_max / 3600 }} hours.
+      </span>
+    </div>
+    <p class="sub">The defaults are {{ l.idle_default / 60 }} minutes and {{ l.max_default / 3600 }} hours.</p>
+    <p class="error" role="alert" [hidden]="!error()">
+      {{ error() }}
+      @if (unsaved()) {
+        · <button type="button" class="link" (click)="save()">Retry</button>
+      }
+    </p>
+    @if (done()) {
+      <p class="notice" role="status">Saved. Logins that are already open follow the new limits.</p>
+    }
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="busy()">Save</button>
+    </div>
+  </form>
+} @else if (loadFailed()) {
+  <p class="error" role="alert">
+    Could not read the session limits. Check that the local API is running.
+    · <button type="button" class="link" (click)="load()">Retry</button>
+  </p>
+} @else {
+  <p class="quiet">Loading…</p>
+}

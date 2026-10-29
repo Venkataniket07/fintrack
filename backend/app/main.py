@@ -18,6 +18,7 @@ from app.api import (
     people,
     recurring,
     reports,
+    settings,
     transactions,
     transfers,
     ui,
@@ -51,6 +52,7 @@ app.include_router(reports.router, dependencies=_guarded)
 app.include_router(people.router, dependencies=_guarded)
 app.include_router(parties.router, dependencies=_guarded)
 app.include_router(recurring.router, dependencies=_guarded)
+app.include_router(settings.router, dependencies=_guarded)
 
 
 @app.exception_handler(RequestValidationError)

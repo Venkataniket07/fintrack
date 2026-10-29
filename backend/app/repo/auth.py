@@ -91,6 +91,13 @@ def create_session(conn: sqlite3.Connection, token_hash: str, now: str, expires_
                  (token_hash, now, now, expires_at))
 
 
+def set_session_expiry(conn: sqlite3.Connection, max_seconds: int) -> None:
+    """Give every open session its absolute end from when it began, so a changed limit applies to it too. The
+    text has the one format the app writes."""
+    conn.execute("UPDATE session SET expires_at = strftime('%Y-%m-%dT%H:%M:%S+00:00', created_at, ?)",
+                 (f"+{max_seconds} seconds",))
+
+
 def get_session(conn: sqlite3.Connection, token_hash: str) -> Session | None:
     row = conn.execute(f"SELECT {_SESSION} FROM session WHERE token_hash = ?", (token_hash,)).fetchone()
     return None if row is None else Session(*row)

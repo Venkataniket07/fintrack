@@ -7,7 +7,7 @@
   <h2 id="password-title">Password</h2>
   <p class="quiet">Change your password. Other logins end; this one stays.</p>
 
-  <form (submit)="submit($event)">
+  <form novalidate (submit)="submit($event)">
     <div class="field">
       <label for="current-password">Current password</label>
       <input #current id="current-password" type="password" autocomplete="current-password" />
@@ -34,4 +34,9 @@
       <button type="submit" class="primary" [disabled]="busy() || waiting()">Change password</button>
     </div>
   </form>
+</section>
+
+<section class="card" aria-labelledby="session-title">
+  <h2 id="session-title">Session</h2>
+  <app-session-limits />
 </section>

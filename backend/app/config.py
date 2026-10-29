@@ -15,7 +15,8 @@ ALLOWED_HOSTS = ("127.0.0.1", "localhost")
 # The built Angular app (`tasks.ps1 run`), served by the API on the same port. Read at call time.
 UI_DIR = Path(os.environ.get("FINTRACK_UI_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist" / "frontend" / "browser"))
 
-# Login limits. The cookie is HttpOnly, SameSite=Strict, Path=/api.
+# Login limits. The cookie is HttpOnly, SameSite=Strict, Path=/api. The two session times are the defaults: the
+# Settings page saves its own in the database, and those win.
 SESSION_COOKIE = "fintrack_session"
 SESSION_IDLE_SECONDS = 10 * 60
 SESSION_MAX_SECONDS = 12 * 60 * 60

@@ -34,10 +34,11 @@ def _out(s: Status) -> StatusOut:
                      session_seconds_left=s.session_seconds_left, idle_limit_seconds=s.idle_limit_seconds)
 
 
-def _fresh() -> StatusOut:
+def _fresh(conn: Conn) -> StatusOut:
     """A session just started has all of both times left."""
-    return StatusOut(password_set=True, logged_in=True, idle_seconds_left=config.SESSION_IDLE_SECONDS,
-                     session_seconds_left=config.SESSION_MAX_SECONDS, idle_limit_seconds=config.SESSION_IDLE_SECONDS)
+    lim = service.limits(conn)
+    return StatusOut(password_set=True, logged_in=True, idle_seconds_left=lim.idle_seconds,
+                     session_seconds_left=lim.max_seconds, idle_limit_seconds=lim.idle_seconds)
 
 
 def _http(e: AuthError, wrong_status: int = 401) -> HTTPException:
@@ -69,7 +70,7 @@ def setup(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
         _set_cookie(response, service.setup(conn, body.password))
     except AuthError as e:
         raise _http(e) from None  # from None: no traceback holds the request
-    return _fresh()
+    return _fresh(conn)
 
 
 @router.post("/login", response_model=StatusOut, response_model_exclude_none=True)
@@ -78,7 +79,7 @@ def login(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
         _set_cookie(response, service.login(conn, body.password))
     except AuthError as e:
         raise _http(e) from None
-    return _fresh()
+    return _fresh(conn)
 
 
 @router.post("/logout", status_code=204)

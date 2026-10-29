@@ -25,7 +25,7 @@ export class SessionClock {
     this.idleLimit = limit * 1000;
   }
 
-  // A successful request starts the idle time over; the 12 hours do not move.
+  // A successful request starts the idle time over; the absolute limit does not move.
   touch() {
     if (this.idleLimit === null) return;
     this.idleEnds = Date.now() + this.idleLimit - SERVER_WRITES_EVERY_MS;
@@ -33,6 +33,11 @@ export class SessionClock {
 
   clear() {
     this.idleEnds = this.sessionEnds = this.idleLimit = null;
+  }
+
+  // The idle limit the server last reported, in seconds; null without a session.
+  idleLimitSeconds(): number | null {
+    return this.idleLimit === null ? null : this.idleLimit / 1000;
   }
 
   idleSecondsLeft(): number | null {

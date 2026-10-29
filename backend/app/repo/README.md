@@ -16,6 +16,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 | `accounts.py` | Accounts, the holder-name suggestion, balance snapshots |
 | `reports.py` | Read-only sums for the dashboard |
 | `auth.py` | The one password row and login sessions (hashes only) |
+| `settings.py` | `app_setting`: numbers the person sets on the Settings page; a missing key means the default in `app.config` |
 | `backup.py` | Everything read for the CSV, full backup and JSON export; the load into an empty database |
 
 ## Key flows
@@ -37,7 +38,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 
 ## Data dependencies
 Tables: `party`, `party_alias`, `account`, `import`, `transaction`, `import_transaction`, `transfer_link`,
-`recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `app_auth`, `session`.
+`recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `app_auth`, `session`, `app_setting`.
 `review_label` holds the user's yes/no answers on pairs the app asked about (an answer key for measuring), one per
 pair and kind, and goes with its rows when an import is undone (`transfers.labelled_pairs`, `label_count`). `backup.EXPORT_TABLES` lists those the JSON export
 carries, each after the tables it points to; the password and sessions are left out.

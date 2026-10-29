@@ -28,6 +28,17 @@ describe('Settings page', () => {
     TestBed.inject(AuthService).status.set({ password_set: true, logged_in: true });
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/settings', Settings);
+    http.expectOne('/api/settings/session').flush({
+      idle_seconds: 600,
+      max_seconds: 43200,
+      idle_min: 120,
+      idle_max: 3600,
+      max_min: 3600,
+      max_max: 86400,
+      idle_default: 600,
+      max_default: 43200,
+    });
+    harness.detectChanges();
   });
 
   afterEach(() => {
@@ -55,7 +66,7 @@ describe('Settings page', () => {
 
   it('is a page titled Settings with a labelled field for each password and the rule', () => {
     expect(root().querySelector('h1')?.textContent?.trim()).toBe('Settings');
-    const labels = [...root().querySelectorAll('label')].map((l) => l.textContent?.trim());
+    const labels = [...root().querySelectorAll('#password-title ~ form label')].map((l) => l.textContent?.trim());
     expect(labels).toEqual(['Current password', 'New password', 'New password again']);
     for (const id of ['current-password', 'new-password', 'new-password-again']) {
       expect(field(id).type).toBe('password');
@@ -65,6 +76,15 @@ describe('Settings page', () => {
     expect(field('new-password').autocomplete).toBe('new-password');
     expect(root().textContent).toContain('8 to 256 characters');
     expect(root().textContent).toContain('Other logins end; this one stays');
+  });
+
+  it('has the password section first and the session limits after it, each a labelled section', () => {
+    const titles = [...root().querySelectorAll('section[aria-labelledby] h2')].map((h) => h.textContent?.trim());
+    expect(titles).toEqual(['Password', 'Session']);
+    for (const s of root().querySelectorAll('section[aria-labelledby]')) {
+      const id = s.getAttribute('aria-labelledby') ?? '';
+      expect(s.querySelector(`#${id}`)).not.toBeNull();
+    }
   });
 
   it('asks for the current password instead of sending without it', () => {

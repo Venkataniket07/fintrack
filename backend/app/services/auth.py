@@ -1,4 +1,5 @@
-"""The one app password and login sessions. Limits are in app.config. The password and the
+"""The one app password and login sessions. The session limits are saved by the Settings page, with the
+defaults and the lockout limits in app.config. The password and the
 session token are never stored, logged or returned; only their hashes reach the database."""
 
 import hashlib
@@ -9,14 +10,19 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app import config
-from app.repo import auth
+from app.repo import auth, settings
 from app.repo.auth import Credential, NewHash
-from app.repo.db import Connection
+from app.repo.db import Connection, transaction
 
 # Stored with each hash, so a later cost change still verifies old hashes.
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1
 MIN_LENGTH, MAX_LENGTH = 8, 256
 _TOUCH_EVERY = timedelta(minutes=1)  # last_seen_at is written at most this often
+# What the Settings page accepts, in seconds. The idle floor leaves room for the warning and for the once-a-minute
+# write of last_seen_at; the idle ceiling is no more than the shortest absolute limit.
+IDLE_BOUNDS = (2 * 60, 60 * 60)
+MAX_BOUNDS = (60 * 60, 24 * 60 * 60)
+_IDLE_KEY, _MAX_KEY = "session_idle_seconds", "session_max_seconds"
 
 
 class AuthError(Exception):
@@ -32,6 +38,10 @@ class AlreadySetUp(AuthError):
 
 
 class BadNewPassword(AuthError):
+    pass
+
+
+class BadLimits(AuthError):
     pass
 
 
@@ -57,6 +67,12 @@ class Status:
     idle_seconds_left: int | None = None  # the three times are set only for a live session
     session_seconds_left: int | None = None
     idle_limit_seconds: int | None = None  # a tab cannot know this from the time left, and needs it after each request
+
+
+@dataclass(frozen=True)
+class Limits:
+    idle_seconds: int  # without a request
+    max_seconds: int  # from login, however busy
 
 
 def clock() -> datetime:
@@ -105,6 +121,29 @@ def lock_seconds(failed_count: int) -> int:
     return min(config.LOGIN_WAIT_FIRST_SECONDS * 2 ** min(over, 30), config.LOGIN_WAIT_MAX_SECONDS)
 
 
+def limits(conn: Connection) -> Limits:
+    """The limits in force: what was saved on the Settings page, else the defaults."""
+    saved = settings.get_all(conn)
+    return Limits(saved.get(_IDLE_KEY, config.SESSION_IDLE_SECONDS), saved.get(_MAX_KEY, config.SESSION_MAX_SECONDS))
+
+
+def _range_text(bounds: tuple[int, int], unit: int, name: str) -> str:
+    return f"{bounds[0] // unit} to {bounds[1] // unit} {name}"
+
+
+def set_limits(conn: Connection, idle_seconds: int, max_seconds: int) -> Limits:
+    """Save both limits. They apply to the logins that are open too: the idle limit is read on each request, and
+    each open login gets its absolute end again from when it began."""
+    if not IDLE_BOUNDS[0] <= idle_seconds <= IDLE_BOUNDS[1]:
+        raise BadLimits(f"The idle limit must be {_range_text(IDLE_BOUNDS, 60, 'minutes')}.")
+    if not MAX_BOUNDS[0] <= max_seconds <= MAX_BOUNDS[1]:
+        raise BadLimits(f"The absolute limit must be {_range_text(MAX_BOUNDS, 3600, 'hours')}.")
+    with transaction(conn):
+        settings.set_many(conn, {_IDLE_KEY: idle_seconds, _MAX_KEY: max_seconds})
+        auth.set_session_expiry(conn, max_seconds)
+    return Limits(idle_seconds, max_seconds)
+
+
 def _credential(conn: Connection) -> Credential:
     cred = auth.get_credential(conn)
     if cred is None:
@@ -131,11 +170,10 @@ def _verify(conn: Connection, password: str) -> None:
 
 
 def _start_session(conn: Connection) -> str:
-    now = _now()
-    auth.purge_sessions(conn, _iso(now), _iso(now - timedelta(seconds=config.SESSION_IDLE_SECONDS)))
+    now, lim = _now(), limits(conn)
+    auth.purge_sessions(conn, _iso(now), _iso(now - timedelta(seconds=lim.idle_seconds)))
     token = secrets.token_urlsafe(32)
-    auth.create_session(conn, _token_hash(token), _iso(now),
-                        _iso(now + timedelta(seconds=config.SESSION_MAX_SECONDS)))
+    auth.create_session(conn, _token_hash(token), _iso(now), _iso(now + timedelta(seconds=lim.max_seconds)))
     return token
 
 
@@ -146,10 +184,10 @@ def status(conn: Connection, token: str | None) -> Status:
     s = auth.get_session(conn, _token_hash(token)) if session_valid(conn, token) and token else None
     if s is None:
         return Status(password_set, False)
-    now = _now()
-    idle = config.SESSION_IDLE_SECONDS - int((now - datetime.fromisoformat(s.last_seen_at)).total_seconds())
+    now, lim = _now(), limits(conn)
+    idle = lim.idle_seconds - int((now - datetime.fromisoformat(s.last_seen_at)).total_seconds())
     total = int((datetime.fromisoformat(s.expires_at) - now).total_seconds())
-    return Status(password_set, True, max(idle, 0), max(total, 0), config.SESSION_IDLE_SECONDS)
+    return Status(password_set, True, max(idle, 0), max(total, 0), lim.idle_seconds)
 
 
 def setup(conn: Connection, password: str) -> str:
@@ -192,7 +230,7 @@ def session_valid(conn: Connection, token: str | None) -> bool:
     if s is None:
         return False
     now, last = _now(), datetime.fromisoformat(s.last_seen_at)
-    if now >= datetime.fromisoformat(s.expires_at) or now - last >= timedelta(seconds=config.SESSION_IDLE_SECONDS):
+    if now >= datetime.fromisoformat(s.expires_at) or now - last >= timedelta(seconds=limits(conn).idle_seconds):
         auth.delete_session(conn, s.token_hash)
         return False
     if now - last >= _TOUCH_EVERY:

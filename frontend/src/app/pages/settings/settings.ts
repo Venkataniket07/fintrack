@@ -9,12 +9,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { AuthService, authFailure } from '../../auth.service';
+import { SessionLimitsForm } from './session-limits';
 
 const MIN_LENGTH = 8;
 const MAX_LENGTH = 256;
 
 @Component({
   selector: 'app-settings',
+  imports: [SessionLimitsForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './settings.scss',
   templateUrl: './settings.html',
