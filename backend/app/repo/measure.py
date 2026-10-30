@@ -78,7 +78,7 @@ def parsed_narrations(conn: sqlite3.Connection) -> Iterator[Narration]:
 
 def payee_names(conn: sqlite3.Connection) -> list[tuple[int, str, str]]:
     """(id, kind, name) of every party except the user's own."""
-    return [(r[0], r[1], r[2]) for r in conn.execute("SELECT id, kind, name FROM party WHERE kind <> 'self' ORDER BY id")]
+    return [(r[0], r[1], r[2]) for r in conn.execute("SELECT id, kind, name FROM party WHERE kind <> 'self' AND merged_into_id IS NULL ORDER BY id")]
 
 
 def upi_id_counts(conn: sqlite3.Connection) -> Counter[str]:

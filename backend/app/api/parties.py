@@ -60,8 +60,8 @@ def rename_party(party_id: int, body: RenameIn, conn: Conn) -> PartyOut:
 
 @router.post("/{party_id}/merge", response_model=PartyOut)
 def merge_party(party_id: int, body: MergeIn, conn: Conn) -> PartyOut:
-    """Merge this party into `into`: its aliases, rows and recurring series move there and it is removed. This
-    cannot be undone."""
+    """Merge this party into `into`: its aliases, rows, UPI IDs and recurring series move there and it stops
+    appearing in lists."""
     try:
         return _out(service.merge(conn, party_id, body.into))
     except PartyError as e:

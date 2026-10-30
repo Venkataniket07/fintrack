@@ -1,5 +1,6 @@
-"""Renaming and merging parties. A merge is how a missed match is fixed: the source's aliases and rows
-go to the target, so later imports of any of its identities land there too. It cannot be undone."""
+"""Renaming and merging parties. A merge is how a missed match is fixed: the source's aliases, rows, UPI IDs and
+recurring series go to the target, so later imports of any of its identities land there too. The source is kept,
+hidden, with a record of what moved."""
 
 from app.repo import links, parties
 from app.repo.db import Connection, transaction
@@ -83,8 +84,8 @@ def rename(conn: Connection, party_id: int, name: str) -> PartyStat:
 
 
 def merge(conn: Connection, source_id: int, target_id: int) -> PartyStat:
-    """Move the source's aliases, rows and recurring series to the target and remove the source. The target keeps
-    its own name and kind. The user takes no part (own money is linked through transfers), and a person is not
+    """Move the source's aliases, rows, UPI IDs and recurring series to the target and hide the source. The target
+    keeps its own name and kind. The user takes no part (own money is linked through transfers), and a person is not
     folded into a merchant or institution, which would take them off the People list."""
     if source_id == target_id:
         raise SameParty("Choose a different party to merge into.")
@@ -99,5 +100,5 @@ def merge(conn: Connection, source_id: int, target_id: int) -> PartyStat:
         if parties.series_clash(conn, source_id, target_id):
             raise SeriesClash("Both have the same recurring payment. Dismiss one of them first.")
         parties.move_party(conn, source_id, target_id)
-        parties.delete_party(conn, source_id)
+        parties.mark_merged(conn, source_id, target_id)
     return _stat(conn, target_id)

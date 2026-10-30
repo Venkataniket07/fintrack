@@ -64,8 +64,12 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   turned on, and takes as long, so a guess cannot tell whether there is one. A bad new password costs no attempt.
 - **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
   overwritten, and a rules run skips rows categorised by hand.
-- **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and
-  deletes the source. A payee marked as yours is refused, as source or target, until the mark is undone.
+- **A merge keeps the source, hidden.** It moves aliases, rows (as payee and as person), the UPI IDs the source owns
+  and recurring series to the target, writes down each thing it moved (`party_merge`, `party_merge_item`) and sets
+  `party.merged_into_id` on the source. Every list and lookup of parties skips a merged one, and a known-business key
+  of a merged payee leads to the payee it joined (`parties.resolve`). Undoing a link save follows the same pointer, so
+  a person merged since the save still gets its rows and UPI IDs taken back. A payee marked as yours is refused, as
+  source or target, until the mark is undone. There is no undo for a merge yet.
 - **A known business is one payee.** A row that no payee owns by alias, and whose narration matches an entry of
   `backend/entities.yaml`, gets that business's payee (`party.entity_key`), made on the first such row. A UPI ID
   that a payee already owns stays with it, so payees made before the list are not merged; that is a suggestion for

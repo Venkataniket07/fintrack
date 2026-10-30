@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.repo.db import utc_now
+from app.repo.parties import resolve
 
 
 @dataclass(frozen=True)
@@ -129,5 +130,5 @@ def remove_owners(conn: sqlite3.Connection, save_id: int) -> int:
         else:
             conn.execute("DELETE FROM clue_owner_prev WHERE id = ?", (prev[0],))
             conn.execute("UPDATE clue_owner SET owner_party_id = ?, save_id = ?, created_at = ? WHERE alias_id = ?",
-                         (prev[1], prev[2], prev[3], alias_id))
+                         (resolve(conn, prev[1]), prev[2], prev[3], alias_id))  # the old owner may have been merged
     return len(held)

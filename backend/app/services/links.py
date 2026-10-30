@@ -187,11 +187,15 @@ def undo(conn: Connection, save_id: int) -> Undone:
         if s.undone:
             raise AlreadyUndone("That save was already undone.")
         restored = kept = 0
+        # A person merged since the save holds its rows under the person it was merged into.
+        owner = parties.resolve(conn, s.owner_party_id)
         for txn_id, previous in links.saved_rows(conn, save_id):
+            if previous is not None:
+                previous = parties.resolve(conn, previous)
             if links.held_by_later_save(conn, save_id, txn_id):
                 links.pass_previous_on(conn, save_id, txn_id, previous)
                 kept += 1
-            elif transactions.restore_linked_person(conn, txn_id, s.owner_party_id, previous):
+            elif transactions.restore_linked_person(conn, txn_id, owner, previous):
                 restored += 1
             else:
                 kept += 1

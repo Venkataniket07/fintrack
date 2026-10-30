@@ -222,7 +222,7 @@ def test_a_failure_part_way_through_a_merge_leaves_everything_as_it_was(
     def boom(*_: object) -> None:
         raise RuntimeError("disk full")
 
-    monkeypatch.setattr(parties, "delete_party", boom)
+    monkeypatch.setattr(parties, "mark_merged", boom)
     with pytest.raises(RuntimeError):
         client.post(f"/api/parties/{src}/merge", json={"into": dst})
     assert db.execute('SELECT party_id FROM "transaction" WHERE id = ?', (t,)).fetchone()[0] == src

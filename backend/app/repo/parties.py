@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.narration import Narration
-from app.repo.db import clean_name
+from app.repo.db import clean_name, utc_now
 
 
 class AliasConflict(ValueError):
@@ -47,13 +47,24 @@ def create_party(conn: sqlite3.Connection, kind: str, name: str, entity_key: str
     return Party(cur.lastrowid, kind, name)
 
 
+def resolve(conn: sqlite3.Connection, party_id: int) -> int:
+    """The party a merged one now stands for, however many merges deep; the id itself when it was not merged."""
+    while (r := conn.execute("SELECT merged_into_id FROM party WHERE id = ?", (party_id,)).fetchone()) and r[0]:
+        party_id = r[0]
+    return party_id
+
+
 def find_party_by_entity_key(conn: sqlite3.Connection, entity_key: str) -> Party | None:
-    """The payee that stands for a known business."""
-    return _party(conn.execute("SELECT id, kind, name FROM party WHERE entity_key = ?", (entity_key,)).fetchone())
+    """The payee that stands for a known business. A merged payee keeps its key, so the key leads to the payee it
+    was merged into."""
+    r = conn.execute("SELECT id FROM party WHERE entity_key = ?", (entity_key,)).fetchone()
+    return None if r is None else get_party(conn, resolve(conn, r[0]))
 
 
 def get_party(conn: sqlite3.Connection, party_id: int) -> Party | None:
-    return _party(conn.execute("SELECT id, kind, name FROM party WHERE id = ?", (party_id,)).fetchone())
+    """A party that has not been merged into another; a merged one is as good as gone to every caller."""
+    return _party(conn.execute("SELECT id, kind, name FROM party WHERE id = ? AND merged_into_id IS NULL",
+                               (party_id,)).fetchone())
 
 
 def rename_party(conn: sqlite3.Connection, party_id: int, name: str) -> Party | None:
@@ -163,10 +174,11 @@ class Person:
 
 
 def list_people(conn: sqlite3.Connection) -> list[Person]:
-    """Every party of kind person, by name (any case), with how many rows name it."""
+    """Every party of kind person that has not been merged away, by name (any case), with how many rows name it."""
     rows = conn.execute(
         f"SELECT p.id, p.name, {_as_payee()} + COALESCE(pr.n, 0) FROM party p"
-        f" LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE p.kind = 'person' ORDER BY lower(p.name), p.id")
+        f" LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE p.kind = 'person' AND p.merged_into_id IS NULL"
+        " ORDER BY lower(p.name), p.id")
     return [Person(*r) for r in rows]
 
 
@@ -174,7 +186,8 @@ def find_person_by_name(conn: sqlite3.Connection, name: str) -> Person | None:
     """The person whose name equals `name` ignoring case (both with single spaces)."""
     r = conn.execute(
         f"SELECT p.id, p.name, {_rows_of()} FROM party p"
-        " WHERE p.kind = 'person' AND lower(p.name) = lower(?) ORDER BY p.id", (name,)).fetchone()
+        " WHERE p.kind = 'person' AND p.merged_into_id IS NULL AND lower(p.name) = lower(?) ORDER BY p.id",
+        (name,)).fetchone()
     return None if r is None else Person(*r)
 
 
@@ -192,12 +205,14 @@ class PartyStat:
 def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int | None = None) -> list[PartyStat]:
     """Parties by name (any case) with their row counts and raw debit and credit totals, optionally of one kind
     or just one party. A row counts for its payee and for its person, once each, however they were set. A payee
-    marked as the user's own is left out of a listing, but asked for by id it is still found."""
+    marked as the user's own is left out of a listing, but asked for by id it is still found. A merged party is
+    never found."""
     rows = conn.execute(
         f"SELECT p.id, p.kind, p.name, {_as_payee()} + COALESCE(pr.n, 0),"
         f" {_as_payee(_SUM, _DEBIT)} + COALESCE(pr.debit, 0), {_as_payee(_SUM, _CREDIT)} + COALESCE(pr.credit, 0),"
         " (SELECT COUNT(*) FROM party_alias a WHERE a.party_id = p.id)"
-        f" FROM party p LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?)"
+        f" FROM party p LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE p.merged_into_id IS NULL"
+        " AND (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?)"
         " AND (? IS NOT NULL OR NOT EXISTS (SELECT 1 FROM link_save s WHERE s.payee_id = p.id AND s.kind = 'mine'"
         " AND s.undone_at IS NULL)) ORDER BY lower(p.name), p.id",
         (kind, kind, party_id, party_id, party_id))
@@ -208,7 +223,7 @@ def find_person_by_name_except(conn: sqlite3.Connection, name: str, party_id: in
     """Another person (not `party_id`) whose name equals `name` ignoring case."""
     r = conn.execute(
         f"SELECT p.id, p.name, {_rows_of()} FROM party p"
-        " WHERE p.kind = 'person' AND p.id <> ? AND lower(p.name) = lower(?) ORDER BY p.id",
+        " WHERE p.kind = 'person' AND p.merged_into_id IS NULL AND p.id <> ? AND lower(p.name) = lower(?) ORDER BY p.id",
         (party_id, name)).fetchone()
     return None if r is None else Person(*r)
 
@@ -221,31 +236,41 @@ def series_clash(conn: sqlite3.Connection, source_id: int, target_id: int) -> bo
         " WHERE s.party_id = ? LIMIT 1", (target_id, source_id)).fetchone() is not None
 
 
+# What a merge moves, by the kind party_merge_item records: the table and column that hold the source, and the column
+_MOVED = (
+    ("alias", "party_alias", "party_id", "id"),
+    ("payee_row", '"transaction"', "party_id", "id"),
+    ("person_row", '"transaction"', "person_id", "id"),
+    ("owner", "clue_owner", "owner_party_id", "alias_id"),
+    ("series", "recurring_series", "party_id", "id"),
+)
+
+
 def move_party(conn: sqlite3.Connection, source_id: int, target_id: int) -> int:
-    """Point everything of the source at the target: aliases (kept as they are), rows as payee and as person
-    (their sources stay, so a manual choice stays manual) and recurring series. Returns the rows moved. The caller
-    deletes the source."""
-    conn.execute("UPDATE party_alias SET party_id = ? WHERE party_id = ?", (target_id, source_id))
-    moved = conn.execute('SELECT count(*) FROM "transaction" WHERE party_id = ? OR person_id = ?',
-                         (source_id, source_id)).fetchone()[0]
-    conn.execute('UPDATE "transaction" SET party_id = ? WHERE party_id = ?', (target_id, source_id))
-    conn.execute('UPDATE "transaction" SET person_id = ? WHERE person_id = ?', (target_id, source_id))
-    conn.execute("UPDATE recurring_series SET party_id = ? WHERE party_id = ?", (target_id, source_id))
-    return moved
+    """Point everything of the source at the target and write down what moved: aliases (kept as they are), rows as
+    payee and as person (their sources stay, so a manual choice stays manual), the UPI IDs the source owns and
+    recurring series. Returns the merge's id. The caller then calls `mark_merged`."""
+    merge_id = int(conn.execute("INSERT INTO party_merge (source_id, target_id, created_at) VALUES (?, ?, ?)",
+                                (source_id, target_id, utc_now())).lastrowid or 0)
+    for kind, table, column, ref in _MOVED:
+        conn.execute(f"INSERT INTO party_merge_item (merge_id, kind, ref_id) SELECT ?, ?, {ref} FROM {table}"
+                     f" WHERE {column} = ?", (merge_id, kind, source_id))
+        conn.execute(f"UPDATE {table} SET {column} = ? WHERE {column} = ?", (target_id, source_id))
+    return merge_id
 
 
-def delete_party(conn: sqlite3.Connection, party_id: int) -> None:
-    """Removes a party that nothing points at any more (its aliases would go with it)."""
-    conn.execute("DELETE FROM party WHERE id = ?", (party_id,))
+def mark_merged(conn: sqlite3.Connection, source_id: int, target_id: int) -> None:
+    """Hide the source: it stays, so the merge can be undone, but no list or lookup returns it any more."""
+    conn.execute("UPDATE party SET merged_into_id = ? WHERE id = ?", (target_id, source_id))
 
 
 def parties_by_id(conn: sqlite3.Connection, party_ids: Sequence[int]) -> dict[int, Party]:
-    """The parties among `party_ids` that exist."""
+    """The parties among `party_ids` that exist and have not been merged away."""
     ids = sorted(set(party_ids))
     out: dict[int, Party] = {}
     for i in range(0, len(ids), 500):  # well under SQLite's variable limit
         part = ids[i:i + 500]
         marks = ", ".join("?" * len(part))
-        for r in conn.execute(f"SELECT id, kind, name FROM party WHERE id IN ({marks})", part):
+        for r in conn.execute(f"SELECT id, kind, name FROM party WHERE id IN ({marks}) AND merged_into_id IS NULL", part):
             out[r[0]] = Party(*r)
     return out
