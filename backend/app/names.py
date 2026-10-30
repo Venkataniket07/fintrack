@@ -3,6 +3,10 @@
 Pure functions. A fit is only a reason to ask the user; nothing here decides that two payees are one.
 """
 
+from collections.abc import Sequence
+from dataclasses import dataclass
+from itertools import combinations
+
 from app.categorize import words
 
 # "Kumari" is left out: it is a surname as often as a title.
@@ -66,3 +70,39 @@ def fit(a: str, b: str) -> int | None:
     if len(wa[0]) > 1 and wa[0] == wb[0]:
         return 3
     return None
+
+
+# Level 3 (only the first name shared) is too weak to ask the user about; the user's own party never pairs.
+_SHOWN_LEVELS = (1, 2)
+_MERGEABLE_KINDS = ("person", "merchant", "institution")
+
+
+@dataclass(frozen=True)
+class Candidate:
+    id: int
+    kind: str  # person | merchant | institution | self
+    name: str
+
+
+@dataclass(frozen=True)
+class Pair:
+    low_id: int  # the smaller id of the two
+    high_id: int
+    kind: str
+    level: int  # 1 the same name; 2 reordered, initials or a typo
+    low_name: str  # as stored, for showing both sides
+    high_name: str
+
+
+def suggest_pairs(parties: Sequence[Candidate]) -> list[Pair]:
+    """Pairs of the same kind that may be one: level 1 first, then 2, by name. Every pair is listed once. A reason to
+    ask the user, nothing more. Each kind is compared with itself, so the work grows with the square of the largest
+    kind."""
+    found: list[Pair] = []
+    for kind in _MERGEABLE_KINDS:
+        of_kind = sorted((p for p in parties if p.kind == kind), key=lambda p: p.id)
+        for a, b in combinations(of_kind, 2):
+            level = fit(a.name, b.name)
+            if level in _SHOWN_LEVELS:
+                found.append(Pair(a.id, b.id, kind, level, a.name, b.name))
+    return sorted(found, key=lambda p: (p.level, normalise(p.low_name), p.low_id, p.high_id))
