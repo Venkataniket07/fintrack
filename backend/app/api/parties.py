@@ -36,6 +36,22 @@ class UnmergedOut(BaseModel):
     kept: list[MovedOut]  # changed since the merge, so left with the target
 
 
+class SharedSeriesOut(BaseModel):
+    account_id: int
+    account_name: str
+    direction: str
+    cadence: str
+    amount_paise: int
+    source_status: str
+    target_status: str  # the target's series is the one that stays, with this status
+
+
+class MergePreviewOut(BaseModel):
+    series_before: int
+    series_after: int
+    shared: list[SharedSeriesOut]
+
+
 class PartiesOut(BaseModel):
     items: list[PartyOut]
 
@@ -48,6 +64,7 @@ class RenameIn(BaseModel):
 class MergeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     into: int  # the party that keeps the name, kind, aliases and rows
+    accept_shared_series: bool = False  # say yes to two equal recurring payments becoming one
 
 
 def _out(p: PartyStat) -> PartyOut:
@@ -73,12 +90,25 @@ def rename_party(party_id: int, body: RenameIn, conn: Conn) -> PartyOut:
         raise _refuse(e) from None
 
 
+@router.get("/{party_id}/merge-preview", response_model=MergePreviewOut)
+def preview_merge(party_id: int, into: int, conn: Conn) -> MergePreviewOut:
+    """How many recurring payments the two have now and would have once merged, and which ones they share."""
+    try:
+        p = service.merge_preview(conn, party_id, into)
+    except PartyError as e:
+        raise _refuse(e) from None
+    return MergePreviewOut(series_before=p.series_before, series_after=p.series_after, shared=[
+        SharedSeriesOut(account_id=x.account_id, account_name=x.account_name, direction=x.direction,
+                        cadence=x.cadence, amount_paise=x.amount_paise, source_status=x.source_status,
+                        target_status=x.target_status) for x in p.shared])
+
+
 @router.post("/{party_id}/merge", response_model=MergedOut)
 def merge_party(party_id: int, body: MergeIn, conn: Conn) -> MergedOut:
     """Merge this party into `into`: its aliases, rows, UPI IDs and recurring series move there and it stops
-    appearing in lists."""
+    appearing in lists. A recurring payment both have is refused (409 series_clash) until `accept_shared_series`."""
     try:
-        done = service.merge(conn, party_id, body.into)
+        done = service.merge(conn, party_id, body.into, body.accept_shared_series)
     except PartyError as e:
         raise _refuse(e) from None
     return MergedOut(**_out(done.stat).model_dump(), merge_id=done.merge_id)

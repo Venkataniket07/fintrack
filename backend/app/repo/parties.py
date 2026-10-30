@@ -228,12 +228,33 @@ def find_person_by_name_except(conn: sqlite3.Connection, name: str, party_id: in
     return None if r is None else Person(*r)
 
 
-def series_clash(conn: sqlite3.Connection, source_id: int, target_id: int) -> bool:
-    """True when moving the source's recurring series to the target would duplicate one the target has."""
-    return conn.execute(
-        "SELECT 1 FROM recurring_series s JOIN recurring_series t ON t.party_id = ? AND t.account_id = s.account_id"
-        " AND t.direction = s.direction AND t.cadence = s.cadence AND t.expected_amount_paise = s.expected_amount_paise"
-        " WHERE s.party_id = ? LIMIT 1", (target_id, source_id)).fetchone() is not None
+@dataclass(frozen=True)
+class SharedSeries:
+    """A recurring payment both payees have: same account, direction, cadence and amount."""
+    source_series_id: int
+    target_series_id: int
+    account_id: int
+    account_name: str
+    direction: str
+    cadence: str
+    amount_paise: int
+    source_status: str
+    target_status: str
+
+
+def shared_series(conn: sqlite3.Connection, source_id: int, target_id: int) -> list[SharedSeries]:
+    """The recurring payments that moving the source's series to the target would duplicate."""
+    return [SharedSeries(*r) for r in conn.execute(
+        "SELECT s.id, t.id, s.account_id, a.name, s.direction, s.cadence, s.expected_amount_paise, s.status, t.status"
+        " FROM recurring_series s JOIN account a ON a.id = s.account_id"
+        " JOIN recurring_series t ON t.party_id = ? AND t.account_id = s.account_id AND t.direction = s.direction"
+        " AND t.cadence = s.cadence AND t.expected_amount_paise = s.expected_amount_paise AND t.dropped_into_id IS NULL"
+        " WHERE s.party_id = ? AND s.dropped_into_id IS NULL ORDER BY s.id", (target_id, source_id))]
+
+
+def count_series(conn: sqlite3.Connection, party_id: int) -> int:
+    return int(conn.execute("SELECT count(*) FROM recurring_series WHERE party_id = ? AND dropped_into_id IS NULL",
+                            (party_id,)).fetchone()[0])
 
 
 # What a merge moves, by the kind party_merge_item records: the table and column that hold the source, and the column
@@ -249,13 +270,20 @@ _MOVED = (
 def move_party(conn: sqlite3.Connection, source_id: int, target_id: int) -> int:
     """Point everything of the source at the target and write down what moved: aliases (kept as they are), rows as
     payee and as person (their sources stay, so a manual choice stays manual), the UPI IDs the source owns and
-    recurring series. Returns the merge's id. The caller then calls `mark_merged`."""
+    recurring series. A series the target already has the same of is folded into it instead: its rows join the target's
+    series and it stays, hidden, for Undo. Returns the merge's id. The caller then calls `mark_merged`."""
     merge_id = int(conn.execute("INSERT INTO party_merge (source_id, target_id, created_at) VALUES (?, ?, ?)",
                                 (source_id, target_id, utc_now())).lastrowid or 0)
+    for shared in shared_series(conn, source_id, target_id):
+        conn.execute("UPDATE recurring_series_txn SET series_id = ? WHERE series_id = ?",
+                     (shared.target_series_id, shared.source_series_id))
+        conn.execute("UPDATE recurring_series SET dropped_into_id = ? WHERE id = ?",
+                     (shared.target_series_id, shared.source_series_id))
     for kind, table, column, ref in _MOVED:
         conn.execute(f"INSERT INTO party_merge_item (merge_id, kind, ref_id) SELECT ?, ?, {ref} FROM {table}"
                      f" WHERE {column} = ?", (merge_id, kind, source_id))
-        conn.execute(f"UPDATE {table} SET {column} = ? WHERE {column} = ?", (target_id, source_id))
+        folded = " AND dropped_into_id IS NULL" if kind == "series" else ""
+        conn.execute(f"UPDATE {table} SET {column} = ? WHERE {column} = ?{folded}", (target_id, source_id))
     return merge_id
 
 
@@ -290,6 +318,19 @@ def has_later_merge(conn: sqlite3.Connection, party_id: int) -> bool:
 _MOVED_BY_KIND = {kind: (table, column, ref) for kind, table, column, ref in _MOVED}
 
 
+def _unfold(conn: sqlite3.Connection, merge: Merge, series_id: int) -> bool:
+    """Bring back a series the merge folded into another: it leaves the hidden state and takes back the rows that came
+    from the source payee. False when this series was not folded."""
+    r = conn.execute("SELECT dropped_into_id FROM recurring_series WHERE id = ?", (series_id,)).fetchone()
+    if r is None or r[0] is None:
+        return False
+    conn.execute("UPDATE recurring_series_txn SET series_id = ? WHERE series_id = ? AND transaction_id IN ("
+                 " SELECT ref_id FROM party_merge_item WHERE merge_id = ? AND kind = 'payee_row')",
+                 (series_id, r[0], merge.id))
+    conn.execute("UPDATE recurring_series SET dropped_into_id = NULL WHERE id = ?", (series_id,))
+    return True
+
+
 def restore_moved(conn: sqlite3.Connection, merge: Merge) -> tuple[int, list[tuple[str, int]]]:
     """Move back what the merge moved and is still with the target. Returns how many went back and the (kind, id) of
     each thing that has changed since and so stays where it is. A thing that no longer exists is left out."""
@@ -297,7 +338,9 @@ def restore_moved(conn: sqlite3.Connection, merge: Merge) -> tuple[int, list[tup
     for kind, ref_id in conn.execute("SELECT kind, ref_id FROM party_merge_item WHERE merge_id = ? ORDER BY kind, ref_id",
                                      (merge.id,)).fetchall():
         table, column, ref = _MOVED_BY_KIND[kind]
-        if conn.execute(f"UPDATE {table} SET {column} = ? WHERE {ref} = ? AND {column} = ?",
+        if kind == "series" and _unfold(conn, merge, ref_id):
+            restored += 1
+        elif conn.execute(f"UPDATE {table} SET {column} = ? WHERE {ref} = ? AND {column} = ?",
                         (merge.source_id, ref_id, merge.target_id)).rowcount:
             restored += 1
         elif conn.execute(f"SELECT 1 FROM {table} WHERE {ref} = ?", (ref_id,)).fetchone():

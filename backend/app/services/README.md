@@ -70,6 +70,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   of a merged payee leads to the payee it joined (`parties.resolve`). Undoing a link save follows the same pointer, so
   a person merged since the save still gets its rows and UPI IDs taken back. A payee marked as yours is refused, as
   source or target, until the mark is undone.
+  When both payees have the same recurring payment (account, direction, cadence, amount), `merge_preview` says how
+  many recurring payments there are before and after, and the merge refuses (409 `series_clash`) until
+  `accept_shared_series`; then the source's series is folded into the target's: its rows join that series, which keeps
+  its own status, and it stays hidden (`recurring_series.dropped_into_id`) for the Undo.
   Undoing a merge shows the source again and moves back each recorded thing that is still with the target; one
   changed since (a row given to someone else, a UPI ID another save took over) stays and is listed, and one that no
   longer exists is left out. Merges unwind in order: while the target is itself merged, its merge is undone first. A

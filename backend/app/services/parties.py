@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from app.repo import links, parties
 from app.repo.db import Connection, transaction
-from app.repo.parties import Party, PartyStat
+from app.repo.parties import Party, PartyStat, SharedSeries
 from app.services.people import NAME_MAX
 
 
@@ -119,10 +119,14 @@ def rename(conn: Connection, party_id: int, name: str) -> PartyStat:
     return _stat(conn, party_id)
 
 
-def merge(conn: Connection, source_id: int, target_id: int) -> Merged:
-    """Move the source's aliases, rows, UPI IDs and recurring series to the target and hide the source. The target
-    keeps its own name and kind. The user takes no part (own money is linked through transfers), and a person is not
-    folded into a merchant or institution, which would take them off the People list."""
+@dataclass(frozen=True)
+class MergePreview:
+    series_before: int  # recurring payments of the two payees now
+    series_after: int  # and once merged: each one both have counts once
+    shared: list[SharedSeries]
+
+
+def _check_mergeable(conn: Connection, source_id: int, target_id: int) -> None:
     if source_id == target_id:
         raise SameParty("Choose a different party to merge into.")
     source, target = _get(conn, source_id), _get(conn, target_id)
@@ -130,11 +134,34 @@ def merge(conn: Connection, source_id: int, target_id: int) -> Merged:
         raise SelfParty("Your own party is not merged; link your own accounts as transfers instead.")
     if source.kind == "person" and target.kind != "person":
         raise PersonIntoOther("A person can only be merged into another person.")
+    if links.is_marked_mine(conn, source_id) or links.is_marked_mine(conn, target_id):
+        raise MarkedAsYours("A payee marked as yours is not merged. Undo the mark first.")
+
+
+def _preview(conn: Connection, source_id: int, target_id: int) -> MergePreview:
+    shared = parties.shared_series(conn, source_id, target_id)
+    before = parties.count_series(conn, source_id) + parties.count_series(conn, target_id)
+    return MergePreview(before, before - len(shared), shared)
+
+
+def merge_preview(conn: Connection, source_id: int, target_id: int) -> MergePreview:
+    """What a merge would do to the recurring payments, without doing it. Refuses what the merge refuses."""
+    _check_mergeable(conn, source_id, target_id)
+    return _preview(conn, source_id, target_id)
+
+
+def merge(conn: Connection, source_id: int, target_id: int, accept_shared_series: bool = False) -> Merged:
+    """Move the source's aliases, rows, UPI IDs and recurring series to the target and hide the source. The target
+    keeps its own name and kind. The user takes no part (own money is linked through transfers), and a person is not
+    folded into a merchant or institution, which would take them off the People list. When both have the same
+    recurring payment the two become one, and only on `accept_shared_series`; until then SeriesClash says how many
+    there would be."""
     with transaction(conn):
-        if links.is_marked_mine(conn, source_id) or links.is_marked_mine(conn, target_id):
-            raise MarkedAsYours("A payee marked as yours is not merged. Undo the mark first.")
-        if parties.series_clash(conn, source_id, target_id):
-            raise SeriesClash("Both have the same recurring payment. Dismiss one of them first.")
+        _check_mergeable(conn, source_id, target_id)
+        p = _preview(conn, source_id, target_id)
+        if p.shared and not accept_shared_series:
+            raise SeriesClash(f"Both have the same recurring payment: {p.series_before} recurring payments would "
+                              f"become {p.series_after}. Merge anyway?")
         merge_id = parties.move_party(conn, source_id, target_id)
         parties.mark_merged(conn, source_id, target_id)
     return Merged(_stat(conn, target_id), merge_id)

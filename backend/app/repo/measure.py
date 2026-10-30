@@ -49,7 +49,8 @@ def confirmed_pair_counts(conn: sqlite3.Connection) -> Counts:
 
 def series_counts(conn: sqlite3.Connection) -> Counts:
     """Recurring series by decision. The detector makes every series, so there is no source to split on."""
-    by_status = dict(conn.execute("SELECT status, count(*) FROM recurring_series GROUP BY status"))
+    by_status = dict(conn.execute(
+        "SELECT status, count(*) FROM recurring_series WHERE dropped_into_id IS NULL GROUP BY status"))
     return {status: by_status.get(status, 0) for status in ("suggested", "confirmed", "dismissed")}
 
 
@@ -60,7 +61,7 @@ def hand_set_counts(conn: sqlite3.Connection) -> Counts:
     nobody = conn.execute('SELECT count(*) FROM "transaction"'
                           " WHERE party_source = 'manual' AND party_id IS NULL").fetchone()[0]
     series = conn.execute("SELECT count(*) FROM recurring_series s JOIN party p ON p.id = s.party_id"
-                          " WHERE p.kind = 'person'").fetchone()[0]
+                          " WHERE p.kind = 'person' AND s.dropped_into_id IS NULL").fetchone()[0]
     return {"hand_set_persons": person, "hand_set_nobody": nobody, "series_under_a_person": series}
 
 

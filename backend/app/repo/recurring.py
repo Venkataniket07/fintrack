@@ -83,17 +83,21 @@ _SERIES_GROUP = (" GROUP BY s.id, a.name, p.name ORDER BY CASE s.status WHEN 'su
                  " WHEN 'confirmed' THEN 1 ELSE 2 END, p.name, s.id")
 
 
+# A series a merge folded into another is kept for the merge's Undo and is not a series any more.
+_LIVE = " WHERE s.dropped_into_id IS NULL"
+
+
 def list_series(conn: sqlite3.Connection, status: str | None = None) -> list[SeriesRow]:
     """Every series, suggestions first, then by party name; or those of one status."""
     if status is None:
-        cur = conn.execute(_SERIES + _SERIES_GROUP)
+        cur = conn.execute(_SERIES + _LIVE + _SERIES_GROUP)
     else:
-        cur = conn.execute(_SERIES + " WHERE s.status = ?" + _SERIES_GROUP, (status,))
+        cur = conn.execute(_SERIES + _LIVE + " AND s.status = ?" + _SERIES_GROUP, (status,))
     return [SeriesRow(*r) for r in cur]
 
 
 def get_series(conn: sqlite3.Connection, series_id: int) -> SeriesRow | None:
-    r = conn.execute(_SERIES + " WHERE s.id = ?" + _SERIES_GROUP, (series_id,)).fetchone()
+    r = conn.execute(_SERIES + _LIVE + " AND s.id = ?" + _SERIES_GROUP, (series_id,)).fetchone()
     return SeriesRow(*r) if r else None
 
 
@@ -150,9 +154,11 @@ def save_suggestions(conn: sqlite3.Connection, found: Sequence[Series]) -> Saved
     with transaction(conn):
         stored: dict[SeriesKey, int] = {(a, p, d, c, e): i for i, a, p, d, c, e in conn.execute(
             "SELECT id, account_id, party_id, direction, cadence, expected_amount_paise FROM recurring_series"
-            " WHERE status = 'suggested'")}
+            " WHERE status = 'suggested' AND dropped_into_id IS NULL")}
         keep = {s.key for s in found}
-        gone = [i for k, i in stored.items() if k not in keep]
+        folded_into = {r[0] for r in conn.execute(
+            "SELECT dropped_into_id FROM recurring_series WHERE dropped_into_id IS NOT NULL")}
+        gone = [i for k, i in stored.items() if k not in keep and i not in folded_into]  # a merge's Undo needs it
         conn.executemany("DELETE FROM recurring_series WHERE id = ?", [(i,) for i in gone])
         now = utc_now()
         for s in found:

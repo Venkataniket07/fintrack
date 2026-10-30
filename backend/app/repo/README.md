@@ -37,7 +37,8 @@ take a connection and return dataclasses or plain values. They hold no business 
   Migration 011 adds `party.merged_into_id` (a merged payee is kept and points at the one it joined), `party_merge` (one
   entry per merge, with when it was undone) and `party_merge_item` (the clues, rows, owners and series it moved).
   Migration 012 adds `recurring_series.dropped_into_id`: a series a merge folded into another is kept, hidden, with the
-  one it joined, so Undo can bring it back.
+  one it joined, so Undo can bring it back. `recurring.list_series`, `get_series` and `save_suggestions` skip a folded
+  series, and `save_suggestions` never deletes a series another was folded into.
   `parties.move_party` writes those entries and `parties.mark_merged` hides the source; `restore_moved` and
   `finish_merge` undo it; `get_party`, `parties_by_id`,
   `party_stats`, `list_people` and the name lookups skip a merged party, and `resolve` follows the pointer.
