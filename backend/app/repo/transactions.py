@@ -404,6 +404,14 @@ def rows_without_party(conn: sqlite3.Connection, import_id: int | None = None) -
     return [_txn(r) for r in rows]
 
 
+def rows_without_person(conn: sqlite3.Connection, import_id: int) -> list[Transaction]:
+    """The rows `import_id` carries that nobody has chosen or linked a person for, oldest id first."""
+    cols = ", ".join(f"t.{c.strip()}" for c in _TXN.split(","))
+    rows = conn.execute(f'SELECT {cols} FROM "transaction" t JOIN import_transaction it ON it.transaction_id = t.id'
+                        " AND it.import_id = ? WHERE t.person_source IS NULL ORDER BY t.id", (import_id,))
+    return [_txn(r) for r in rows]
+
+
 def set_auto_party(conn: sqlite3.Connection, txn_id: int, party_id: int) -> bool:
     """The resolver's payee for one row. Only a row nobody has set: an earlier automatic one stays. False when
     the row was not changed."""

@@ -2,14 +2,17 @@
 that person as owner, and is logged so one Undo clears exactly that. The payee of a row never changes, so a
 recurring series is never split. Nothing here runs by itself."""
 
+import logging
 from dataclasses import dataclass
 
 from app.narration import parse
 from app.repo import links, parties, transactions
 from app.repo.db import Connection, transaction
 from app.repo.transactions import Transaction
-from app.services import people
+from app.services import counterparties, imports, people
 from app.services.people import PersonError
+
+log = logging.getLogger(__name__)
 
 
 class UnknownRows(PersonError):
@@ -137,3 +140,28 @@ def undo(conn: Connection, save_id: int) -> Undone:
         removed = links.remove_owners(conn, save_id)
         links.mark_undone(conn, save_id)
         return Undone(restored, kept, removed)
+
+
+def link_new_rows(conn: Connection, import_id: int) -> int:
+    """Give the rows of an import whose UPI ID has an owner that person, as a link. Only a UPI ID does this: account
+    numbers are masked and names are shared, so a row with only those waits for the user. A row anyone has chosen a
+    person for is left alone. Returns the rows linked. There is no log entry: undoing the import removes the rows."""
+    rows = transactions.rows_without_person(conn, import_id)
+    vpas = {t.id: v for t in rows if (v := _vpa(t))}
+    owners = links.person_owners(conn, list(vpas.values()))
+    with transaction(conn):
+        return sum(transactions.set_linked_person(conn, t_id, owners[v]) for t_id, v in vpas.items() if v in owners)
+
+
+def after_import(conn: Connection, import_id: int) -> None:
+    """Post-import hook. A failure is logged and does not hide the import that triggered it."""
+    try:
+        link_new_rows(conn, import_id)
+    except Exception:
+        log.exception("linking new rows to people failed after an import")
+
+
+# A row's UPI ID is found through its payee's alias, so the counterparty hook must run first.
+assert counterparties.after_import in imports.POST_IMPORT_HOOKS
+if after_import not in imports.POST_IMPORT_HOOKS:
+    imports.POST_IMPORT_HOOKS.append(after_import)

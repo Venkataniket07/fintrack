@@ -28,7 +28,7 @@ from openpyxl import Workbook
 from .. import config
 from ..repo.db import Connection, connect
 from ..repo.transactions import TxnFilter
-from ..services import accounts, backup, counterparties, imports, parties, preview, recurring, reports, transactions, transfers
+from ..services import accounts, backup, counterparties, imports, links, parties, preview, recurring, reports, transactions, transfers
 
 HEAD = ["Date", "Narration", "Chq./Ref.No.", "Value Dt", "Withdrawal Amt.", "Deposit Amt.", "Closing Balance"]
 OPENING = 100_000_000  # paise, so no running balance goes negative
@@ -36,7 +36,8 @@ PAYEES = 3000
 MONTHLY = 300  # payees paid the same amount on the same day every month
 Hook = Callable[[Connection, int], None]
 HOOKS: dict[str, Hook] = {"counterparties": counterparties.after_import, "transfers": transfers.after_import,
-                          "recurring": recurring.after_import}  # the steps that run after every commit
+                          "recurring": recurring.after_import,
+                          "links": links.after_import}  # the steps that run after every commit
 
 
 class Line(NamedTuple):

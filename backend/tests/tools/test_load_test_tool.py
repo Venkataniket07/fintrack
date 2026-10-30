@@ -43,7 +43,7 @@ def test_a_run_imports_every_row_measures_every_read_and_leaves_the_real_folders
     report = load_test.run(2, 300, work, export=True, load=True, log=messages.append)
 
     assert report.rows == 600 and [t.rows for t in report.imports] == [300, 300]
-    assert all(t.preview > 0 and t.commit > 0 and set(t.hooks) == {"counterparties", "transfers", "recurring"}
+    assert all(t.preview > 0 and t.commit > 0 and set(t.hooks) == {"counterparties", "transfers", "recurring", "links"}
                for t in report.imports)
     labels = {t.label for t in report.reads}
     assert {"first page, all accounts", "People & payees", "Recurring", "JSON export"} <= labels

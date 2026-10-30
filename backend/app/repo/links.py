@@ -1,6 +1,7 @@
 """The log of saves on the link screen, and who owns a UPI ID. Nothing here decides who may own what: the caller does."""
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.repo.db import utc_now
@@ -61,6 +62,21 @@ def pass_previous_on(conn: sqlite3.Connection, save_id: int, txn_id: int, previo
 def owner_of(conn: sqlite3.Connection, alias_id: int) -> int | None:
     r = conn.execute("SELECT owner_party_id FROM clue_owner WHERE alias_id = ?", (alias_id,)).fetchone()
     return None if r is None else int(r[0])
+
+
+def person_owners(conn: sqlite3.Connection, vpas: Sequence[str]) -> dict[str, int]:
+    """The person who owns each UPI ID among `vpas` (normalised). An ID owned by the user, or by nobody, is left out."""
+    ids = sorted(set(vpas))
+    out: dict[str, int] = {}
+    for i in range(0, len(ids), 500):  # well under SQLite's variable limit
+        part = ids[i:i + 500]
+        marks = ", ".join("?" * len(part))
+        for value, owner in conn.execute(
+                "SELECT a.value, o.owner_party_id FROM clue_owner o JOIN party_alias a ON a.id = o.alias_id"
+                f" JOIN party p ON p.id = o.owner_party_id WHERE p.kind = 'person' AND a.kind = 'vpa' AND a.value IN ({marks})",
+                part):
+            out[value] = owner
+    return out
 
 
 def set_owner(conn: sqlite3.Connection, alias_id: int, owner_party_id: int, save_id: int) -> None:

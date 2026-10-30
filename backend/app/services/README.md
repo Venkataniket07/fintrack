@@ -13,7 +13,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `undo.py` | Undo an import: its rows, unless another import carries them, and its snapshots |
 | `history.py` | Import history, statement coverage, the stored original files |
 | `counterparties.py` | Finds or makes the party each row's money went to, by alias; one payee per known business |
-| `links.py` | Saving a link (ticked rows get a person, their UPI IDs get an owner) and its Undo |
+| `links.py` | Saving a link (ticked rows get a person, their UPI IDs get an owner) and its Undo; after an import, new rows whose UPI ID has a person as owner get that person (never by account number or name) |
 | `parties.py`, `people.py` | Renaming and merging parties; the persons a row can be given; the rows of chosen payees to tick for a person |
 | `transfers.py` | Runs the transfer matcher; the user's confirm, reject, unlink, restore and manual links; `near_misses` lists pairs that meet every rule but have no evidence; `missed_sample` picks the (at most 50, same-day only) the user is asked about; `answer_missed`: yes links the pair by hand, no hides it, each answer final |
 | `recurring.py` | Runs the detector; the user's confirm and dismiss; due dates, missed payments, drift; which "missed" series no statement can confirm; bills that change amount and are in no series |
@@ -26,10 +26,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   in memory under a random token. `imports.commit()` stores exactly those rows, so what is saved is what the
   user saw. It stores the file, writes the import, rows, snapshots and account in one transaction, then runs
   `POST_IMPORT_HOOKS`.
-- **Hooks.** Counterparty resolution, the transfer matcher and the recurring detector register themselves on
-  `imports.POST_IMPORT_HOOKS` (and the last two on `POST_UNDO_HOOKS`) when their module is imported. The order
-  is the import order, and `recurring` asserts that the counterparty hook is already there, because a series
-  needs each row's party. A hook that fails is logged and never hides the import that triggered it (the
+- **Hooks.** Counterparty resolution, the transfer matcher, the recurring detector and the person link (`links`) register
+  themselves on `imports.POST_IMPORT_HOOKS` (and the transfer matcher and recurring detector on `POST_UNDO_HOOKS`) when their module is imported. The order
+  is the import order, and `recurring` and `links` assert that the counterparty hook is already there, because a series
+  needs each row's party and a UPI ID is found through its payee's alias. A hook that fails is logged and never hides the import that triggered it (the
   post-undo hooks are not wrapped: an exception from one does not reverse the undo).
 - **Undo.** `undo()` removes the rows only that import carries and their transfer links. A confirmed transfer
   link refuses the undo unless the caller passes `unlink_transfers`. Rows the user edited by hand (category, note or
