@@ -191,13 +191,16 @@ class PartyStat:
 
 def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int | None = None) -> list[PartyStat]:
     """Parties by name (any case) with their row counts and raw debit and credit totals, optionally of one kind
-    or just one party. A row counts for its payee and for its person, once each, however they were set."""
+    or just one party. A row counts for its payee and for its person, once each, however they were set. A payee
+    marked as the user's own is left out of a listing, but asked for by id it is still found."""
     rows = conn.execute(
         f"SELECT p.id, p.kind, p.name, {_as_payee()} + COALESCE(pr.n, 0),"
         f" {_as_payee(_SUM, _DEBIT)} + COALESCE(pr.debit, 0), {_as_payee(_SUM, _CREDIT)} + COALESCE(pr.credit, 0),"
         " (SELECT COUNT(*) FROM party_alias a WHERE a.party_id = p.id)"
-        f" FROM party p LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?) ORDER BY lower(p.name), p.id",
-        (kind, kind, party_id, party_id))
+        f" FROM party p LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?)"
+        " AND (? IS NOT NULL OR NOT EXISTS (SELECT 1 FROM link_save s WHERE s.payee_id = p.id AND s.kind = 'mine'"
+        " AND s.undone_at IS NULL)) ORDER BY lower(p.name), p.id",
+        (kind, kind, party_id, party_id, party_id))
     return [PartyStat(*r) for r in rows]
 
 

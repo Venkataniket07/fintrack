@@ -10,7 +10,7 @@ from app.repo import links, parties, transactions
 from app.repo.db import Connection, transaction
 from app.repo.transactions import Transaction
 from app.services import counterparties, imports, people
-from app.services.people import PersonError
+from app.services.people import PersonError, UnknownPayee
 
 log = logging.getLogger(__name__)
 
@@ -43,6 +43,23 @@ class UnknownSave(PersonError):
 class AlreadyUndone(PersonError):
     code = "already_undone"
     status = 409
+
+
+class NotAPayee(PersonError):
+    code = "not_a_payee"
+
+
+class AlreadyYours(PersonError):
+    code = "already_yours"
+    status = 409
+
+
+@dataclass(frozen=True)
+class Marked:
+    save_id: int
+    linked: int  # rows now shown as yours
+    skipped_hand_set: int  # rows whose person the user chose; never changed
+    owners_set: int  # UPI IDs that are now yours
 
 
 @dataclass(frozen=True)
@@ -117,6 +134,43 @@ def save(conn: Connection, person_id: int, txn_ids: list[int], link_future: bool
         for alias_id in owning:
             links.set_owner(conn, alias_id, person_id, save_id)
         return Saved(save_id, len(todo), already, skipped, len(owning))
+
+
+def mark_mine(conn: Connection, payee_id: int) -> Marked:
+    """Say a payee is the user's own: its UPI IDs become the user's and its rows show "You". The payee stays what it
+    is, so totals and recurring series do not move; the list of payees stops showing it until the mark is undone,
+    which is the same Undo as for a link. A UPI ID a person owns refuses the mark and nothing is written."""
+    with transaction(conn):
+        payee = parties.get_party(conn, payee_id)
+        if payee is None:
+            raise UnknownPayee("That payee no longer exists. Reload the list.")
+        if payee.kind in ("self", "person"):
+            raise NotAPayee("Only a shop, a bank or another payee can be marked as yours.")
+        if links.is_marked_mine(conn, payee_id):
+            raise AlreadyYours("That payee is already marked as yours.")
+        me = parties.get_self_party(conn).id
+
+        to_own: list[int] = []
+        for alias in parties.list_aliases(conn, payee_id):
+            if alias.kind != "vpa":
+                continue
+            owner = links.owner_of(conn, alias.id)
+            if owner is None:
+                to_own.append(alias.id)
+            elif owner != me:
+                other = parties.get_party(conn, owner)
+                raise OwnedByOther(f"A UPI ID of this payee already belongs to {other.name if other else 'someone else'}."
+                                   " Undo that link first.")
+
+        rows = transactions.link_rows(conn, [payee_id])
+        todo = [r for r in rows if r.person_source != "manual" and not (r.person_id == me and r.person_source == "link")]
+        save_id = links.create_save(conn, "mine", me, payee_id)
+        for r in todo:
+            transactions.link_person(conn, r.id, me)
+            links.note_row(conn, save_id, r.id, r.person_id)
+        for alias_id in to_own:
+            links.set_owner(conn, alias_id, me, save_id)
+        return Marked(save_id, len(todo), sum(1 for r in rows if r.person_source == "manual"), len(to_own))
 
 
 def undo(conn: Connection, save_id: int) -> Undone:

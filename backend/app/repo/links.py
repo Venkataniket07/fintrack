@@ -59,6 +59,12 @@ def pass_previous_on(conn: sqlite3.Connection, save_id: int, txn_id: int, previo
         " WHERE r.txn_id = ? AND r.save_id > ? AND s.undone_at IS NULL)", (previous_person_id, txn_id, txn_id, save_id))
 
 
+def is_marked_mine(conn: sqlite3.Connection, payee_id: int) -> bool:
+    """True while a 'mine' save for this payee has not been undone."""
+    return conn.execute("SELECT 1 FROM link_save WHERE kind = 'mine' AND payee_id = ? AND undone_at IS NULL LIMIT 1",
+                        (payee_id,)).fetchone() is not None
+
+
 def owner_of(conn: sqlite3.Connection, alias_id: int) -> int | None:
     r = conn.execute("SELECT owner_party_id FROM clue_owner WHERE alias_id = ?", (alias_id,)).fetchone()
     return None if r is None else int(r[0])

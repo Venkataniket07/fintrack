@@ -61,6 +61,18 @@ class LinkUndoneOut(BaseModel):
     owners_removed: int
 
 
+class MineIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    payee_id: int
+
+
+class MarkedOut(BaseModel):
+    save_id: int  # undo it like any save
+    linked: int
+    skipped_hand_set: int
+    owners_set: int
+
+
 class PersonIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
@@ -107,6 +119,17 @@ def save_link(body: LinkIn, conn: Conn) -> LinkSavedOut:
         raise _refuse(e) from None
     return LinkSavedOut(save_id=s.save_id, linked=s.linked, already=s.already, skipped_hand_set=s.skipped_hand_set,
                         owners_set=s.owners_set)
+
+
+@router.post("/mine", response_model=MarkedOut)
+def mark_mine(body: MineIn, conn: Conn) -> MarkedOut:
+    """Mark a payee as yours: its UPI IDs become yours, its rows show "You" and it leaves the payee list. Totals and
+    series are untouched. Undo it with `/links/{save_id}/undo`."""
+    try:
+        m = link_service.mark_mine(conn, body.payee_id)
+    except PersonError as e:
+        raise _refuse(e) from None
+    return MarkedOut(save_id=m.save_id, linked=m.linked, skipped_hand_set=m.skipped_hand_set, owners_set=m.owners_set)
 
 
 @router.post("/links/{save_id}/undo", response_model=LinkUndoneOut)
