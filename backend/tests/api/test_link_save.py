@@ -159,14 +159,71 @@ def test_unticked_rows_that_are_hand_set_or_already_the_persons_do_not_warn(clie
     assert ok(save(client, pat, ids[3:]))["owners_set"] == 1
 
 
-def test_a_upi_id_that_belongs_to_another_person_is_refused(client: TestClient, db: sqlite3.Connection) -> None:
+def test_a_save_for_another_person_takes_over_the_upi_id_and_undo_gives_it_back(client: TestClient,
+                                                                               db: sqlite3.Connection) -> None:
     first, second = rows(db, PAT, 2)
     a, b = add_party(db, "Test Person A", "person"), add_party(db, "Test Person B", "person")
     ok(save(client, a, [first, second]))
-    r = save(client, b, [first])
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "owned_by_other"
-    assert "Test Person A" in r.json()["detail"]["message"]
+    got = ok(save(client, b, [first]))
+    assert (got["linked"], got["owners_set"]) == (1, 1)
+    assert owners(db) == [("pat.one@oktest", b)]
+    assert [person_of(db, i) for i in (first, second)] == [(b, "link"), (a, "link")]
+    undone = ok(client.post(f"/api/people/links/{got['save_id']}/undo"))
+    assert (undone["restored"], undone["owners_removed"]) == (1, 1)
+    assert owners(db) == [("pat.one@oktest", a)]
     assert person_of(db, first) == (a, "link")
+
+
+def test_undoing_the_takeovers_in_any_order_leaves_the_right_owner(client: TestClient, db: sqlite3.Connection) -> None:
+    rows(db, PAT, 3)
+    ids = [r[0] for r in db.execute('SELECT id FROM "transaction" ORDER BY id')]
+    a, b, c = (add_party(db, f"Test Person {n}", "person") for n in "ABC")
+    s1 = ok(save(client, a, ids))["save_id"]
+    s2 = ok(save(client, b, ids[:2]))["save_id"]
+    s3 = ok(save(client, c, ids[:1]))["save_id"]
+    assert owners(db) == [("pat.one@oktest", c)]
+    ok(client.post(f"/api/people/links/{s2}/undo"))
+    assert owners(db) == [("pat.one@oktest", c)]  # the newer takeover still holds it
+    ok(client.post(f"/api/people/links/{s3}/undo"))
+    assert owners(db) == [("pat.one@oktest", a)]  # the undone one is skipped, not brought back
+    ok(client.post(f"/api/people/links/{s1}/undo"))
+    assert owners(db) == []
+
+
+def test_undoing_the_first_save_while_a_takeover_holds_the_id_leaves_it_with_the_taker(client: TestClient,
+                                                                                    db: sqlite3.Connection) -> None:
+    ids = rows(db, PAT, 2)
+    a, b = add_party(db, "Test Person A", "person"), add_party(db, "Test Person B", "person")
+    s1 = ok(save(client, a, ids))["save_id"]
+    s2 = ok(save(client, b, ids))["save_id"]
+    ok(client.post(f"/api/people/links/{s1}/undo"))
+    assert owners(db) == [("pat.one@oktest", b)]
+    ok(client.post(f"/api/people/links/{s2}/undo"))
+    assert owners(db) == []  # the first person's ownership was undone, so it does not come back
+    assert db.execute("SELECT count(*) FROM clue_owner_prev").fetchone()[0] == 0
+
+
+def test_answering_no_to_the_warning_leaves_the_owner_with_the_first_person(client: TestClient,
+                                                                         db: sqlite3.Connection) -> None:
+    first, second, third = rows(db, PAT, 3)
+    a, b = add_party(db, "Test Person A", "person"), add_party(db, "Test Person B", "person")
+    ok(save(client, a, [first, second, third]))
+    db.execute('UPDATE "transaction" SET person_id = NULL, person_source = NULL WHERE id = ?', (third,))
+    got = ok(save(client, b, [first], future=False))
+    assert (got["linked"], got["owners_set"]) == (1, 0)
+    assert owners(db) == [("pat.one@oktest", a)]
+
+
+def test_a_upi_id_that_is_yours_is_not_taken_by_a_person(client: TestClient, db: sqlite3.Connection) -> None:
+    ids = rows(db, PAT, 2)
+    ok(client.post("/api/people/mine", json={"payee_id": db.execute(
+        'SELECT party_id FROM "transaction" WHERE id = ?', (ids[0],)).fetchone()[0]}))
+    pat = add_party(db, "Test Pat", "person")
+    db.execute('UPDATE "transaction" SET person_id = NULL, person_source = NULL WHERE id = ?', (ids[0],))
+    r = save(client, pat, [ids[0]])
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "owned_by_other"
+    assert "yours" in r.json()["detail"]["message"]
+    assert owners(db) == [("pat.one@oktest", db.execute("SELECT id FROM party WHERE kind = 'self'").fetchone()[0])]
 
 
 def test_a_save_that_changes_nothing_leaves_no_entry(client: TestClient, db: sqlite3.Connection) -> None:

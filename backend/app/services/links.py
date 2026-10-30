@@ -91,9 +91,10 @@ def _unticked(conn: Connection, vpa: str, ticked: set[int]) -> int:
 
 
 def save(conn: Connection, person_id: int, txn_ids: list[int], link_future: bool | None = None) -> Saved:
-    """Give `person_id` the ticked rows that were not chosen by hand, and own the UPI IDs on them. When rows with a
-    UPI ID to be owned are left unticked, `link_future` must say whether to own it anyway (False: link the rows only);
-    until it does, UntickedRows is raised and nothing is written. A UPI ID another person owns refuses the save."""
+    """Give `person_id` the ticked rows that were not chosen by hand, and own the UPI IDs on them; one another person
+    owns is taken over, and that save's Undo gives it back. When rows with a UPI ID to be owned are left unticked,
+    `link_future` must say whether to own it anyway (False: link the rows only); until it does, UntickedRows is
+    raised and nothing is written. A UPI ID the user owns refuses the save."""
     ticked = set(txn_ids)
     with transaction(conn):
         people.require(conn, person_id)
@@ -104,6 +105,7 @@ def save(conn: Connection, person_id: int, txn_ids: list[int], link_future: bool
         skipped = len(found) - len(eligible)
 
         to_own: dict[str, int] = {}
+        taking: set[str] = set()
         for t in eligible:
             vpa = _vpa(t)
             if not vpa or vpa in to_own:
@@ -116,14 +118,16 @@ def save(conn: Connection, person_id: int, txn_ids: list[int], link_future: bool
                 to_own[vpa] = alias.id
             elif owner != person_id:
                 other = parties.get_party(conn, owner)
-                raise OwnedByOther(f"A UPI ID on these rows already belongs to {other.name if other else 'someone else'}."
-                                   " Undo that link first.")
+                if other is None or other.kind != "person":
+                    raise OwnedByOther("A UPI ID on these rows is marked as yours. Undo that mark first.")
+                to_own[vpa] = alias.id
+                taking.add(vpa)
         unticked = sum(_unticked(conn, vpa, ticked) for vpa in to_own)
         if unticked and link_future is None:
             raise UntickedRows(unticked)
 
         todo = [t for t in eligible if not (t.person_id == person_id and t.person_source == "link")]
-        owning = list(to_own.values()) if link_future is not False else []
+        owning = {v: a for v, a in to_own.items() if link_future is not False}
         already = len(eligible) - len(todo)
         if not todo and not owning:
             return Saved(None, 0, already, skipped, 0)
@@ -131,8 +135,8 @@ def save(conn: Connection, person_id: int, txn_ids: list[int], link_future: bool
         for t in todo:
             transactions.link_person(conn, t.id, person_id)
             links.note_row(conn, save_id, t.id, t.person_id)
-        for alias_id in owning:
-            links.set_owner(conn, alias_id, person_id, save_id)
+        for vpa, alias_id in owning.items():
+            (links.take_over if vpa in taking else links.set_owner)(conn, alias_id, person_id, save_id)
         return Saved(save_id, len(todo), already, skipped, len(owning))
 
 

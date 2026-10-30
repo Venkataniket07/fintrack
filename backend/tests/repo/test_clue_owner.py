@@ -155,7 +155,7 @@ def test_the_migration_adds_empty_tables_and_leaves_every_party_alias_and_row_as
     old.close()
     conn = connect(path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
+        assert conn.execute("PRAGMA user_version").fetchone()[0] >= 9
         for t, rows in before.items():
             assert conn.execute(f'SELECT * FROM "{t}" ORDER BY 1').fetchall() == rows
         assert [count(conn, t) for t in ("clue_owner", "link_save", "link_save_row")] == [0, 0, 0]

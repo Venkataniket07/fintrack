@@ -85,17 +85,49 @@ def person_owners(conn: sqlite3.Connection, vpas: Sequence[str]) -> dict[str, in
     return out
 
 
-def set_owner(conn: sqlite3.Connection, alias_id: int, owner_party_id: int, save_id: int) -> None:
-    """Make a person (or the user) the owner of a UPI ID. Account numbers and names are shared between people, so only
-    a vpa alias can be owned; an ID that already has an owner raises sqlite3.IntegrityError."""
+def _check_ownable(conn: sqlite3.Connection, alias_id: int, owner_party_id: int) -> None:
     kinds = conn.execute("SELECT a.kind, p.kind FROM party_alias a, party p WHERE a.id = ? AND p.id = ?",
                          (alias_id, owner_party_id)).fetchone()
     if kinds is None or kinds[0] != "vpa" or kinds[1] not in ("person", "self"):
         raise ValueError("only a UPI ID can be owned, and only by a person or the user")
+
+
+def set_owner(conn: sqlite3.Connection, alias_id: int, owner_party_id: int, save_id: int) -> None:
+    """Make a person (or the user) the owner of a UPI ID. Account numbers and names are shared between people, so only
+    a vpa alias can be owned; an ID that already has an owner raises sqlite3.IntegrityError."""
+    _check_ownable(conn, alias_id, owner_party_id)
     conn.execute("INSERT INTO clue_owner (alias_id, owner_party_id, save_id, created_at) VALUES (?, ?, ?, ?)",
                  (alias_id, owner_party_id, save_id, utc_now()))
 
 
+def take_over(conn: sqlite3.Connection, alias_id: int, owner_party_id: int, save_id: int) -> None:
+    """Give a UPI ID that has an owner to another owner, keeping the old one so the save's Undo can give it back."""
+    _check_ownable(conn, alias_id, owner_party_id)
+    conn.execute(
+        "INSERT INTO clue_owner_prev (alias_id, owner_party_id, save_id, taken_by_save_id, created_at)"
+        " SELECT alias_id, owner_party_id, save_id, ?, created_at FROM clue_owner WHERE alias_id = ?",
+        (save_id, alias_id))
+    conn.execute("UPDATE clue_owner SET owner_party_id = ?, save_id = ?, created_at = ? WHERE alias_id = ?",
+                 (owner_party_id, save_id, utc_now(), alias_id))
+
+
 def remove_owners(conn: sqlite3.Connection, save_id: int) -> int:
-    """Drop the owners this save set. Returns how many."""
-    return conn.execute("DELETE FROM clue_owner WHERE save_id = ?", (save_id,)).rowcount
+    """Take back the UPI IDs this save owns: one it took over goes back to the owner it had, any other loses its owner.
+    Where a newer save took over an ID this save owned, the newer one inherits what this save had replaced, so an
+    undone link does not come back later. Returns how many IDs this save owned now."""
+    for prev_id, alias_id, taker in conn.execute(
+            "SELECT id, alias_id, taken_by_save_id FROM clue_owner_prev WHERE save_id = ?", (save_id,)).fetchall():
+        conn.execute("DELETE FROM clue_owner_prev WHERE id = ?", (prev_id,))
+        conn.execute("UPDATE clue_owner_prev SET taken_by_save_id = ? WHERE alias_id = ? AND taken_by_save_id = ?",
+                     (taker, alias_id, save_id))
+    held = conn.execute("SELECT alias_id FROM clue_owner WHERE save_id = ?", (save_id,)).fetchall()
+    for (alias_id,) in held:
+        prev = conn.execute("SELECT id, owner_party_id, save_id, created_at FROM clue_owner_prev"
+                            " WHERE alias_id = ? AND taken_by_save_id = ?", (alias_id, save_id)).fetchone()
+        if prev is None:
+            conn.execute("DELETE FROM clue_owner WHERE alias_id = ?", (alias_id,))
+        else:
+            conn.execute("DELETE FROM clue_owner_prev WHERE id = ?", (prev[0],))
+            conn.execute("UPDATE clue_owner SET owner_party_id = ?, save_id = ?, created_at = ? WHERE alias_id = ?",
+                         (prev[1], prev[2], prev[3], alias_id))
+    return len(held)

@@ -33,6 +33,7 @@ take a connection and return dataclasses or plain values. They hold no business 
   Migration 008 adds `party.entity_key` (unique when set), the key of the known business a payee stands for.
   Migration 009 adds `clue_owner` (who owns a UPI ID: a person, or you), `link_save` (one entry per save on the
   link screen, with when it was undone) and `link_save_row` (each row a save gave a person, and the person it had).
+  Migration 010 adds `clue_owner_prev` (the owner a UPI ID had before a later save took it over, so that save's Undo can give it back).
 - **Transactions.** The connection is in autocommit. `transaction(conn)` is all-or-nothing and becomes a
   savepoint when one is already open, so a service can make several repo calls one unit. Never write `BEGIN`
   by hand.
@@ -46,7 +47,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 
 ## Data dependencies
 Tables: `party`, `party_alias`, `account`, `import`, `transaction`, `import_transaction`, `transfer_link`,
-`recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `link_save`, `clue_owner`, `link_save_row`, `app_auth`,
+`recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `link_save`, `clue_owner`, `link_save_row`, `clue_owner_prev`, `app_auth`,
 `session`, `app_setting`.
 `review_label` holds the user's yes/no answers on pairs the app asked about (an answer key for measuring), one per
 pair and kind, and goes with its rows when an import is undone (`transfers.labelled_pairs`, `label_count`). `backup.EXPORT_TABLES` lists those the JSON export
