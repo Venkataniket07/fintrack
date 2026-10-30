@@ -12,7 +12,7 @@ none of them starts the server.
 | `resolve_parties.py` | Give rows imported before counterparty resolution their party; `--dry-run` rolls back |
 | `review.py` | Parse one statement and write an HTML report to compare with the original; `--export-golden` writes a golden file |
 | `reimport.py` | Load every statement in a folder into a scratch database to check a parser change |
-| `measure.py` | Counts from a copy of the database (read-only) to judge the suggestions before and after a change; `entities` lists the most frequent UPI IDs |
+| `measure.py` | Counts from a copy of the database (read-only) to judge the suggestions before and after a change; `pairs` counts the payees that may be one, per kind, and the time to compare them; `entities` lists the most frequent UPI IDs |
 | `load_test.py` | Time the screens' reads on a large synthetic database (about 15 minutes at the default 500,000 rows) |
 
 ## Gotchas

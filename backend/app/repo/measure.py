@@ -1,5 +1,6 @@
 """Read-only counts for the measure tool. Every function returns numbers, never a name, amount or narration,
-except `upi_id_counts`, which keys its counts by UPI ID and is for the screen only."""
+except `upi_id_counts`, which keys its counts by UPI ID and is for the screen only, and `payee_names`, which the
+tool turns into counts before anything is printed."""
 
 import sqlite3
 from collections import Counter
@@ -73,6 +74,11 @@ def parsed_narrations(conn: sqlite3.Connection) -> Iterator[Narration]:
     """Every row's narration, read as the importer reads it. Nothing of the row but the narration is returned."""
     for (narration,) in conn.execute('SELECT narration FROM "transaction"'):
         yield parse(narration)
+
+
+def payee_names(conn: sqlite3.Connection) -> list[tuple[int, str, str]]:
+    """(id, kind, name) of every party except the user's own."""
+    return [(r[0], r[1], r[2]) for r in conn.execute("SELECT id, kind, name FROM party WHERE kind <> 'self' ORDER BY id")]
 
 
 def upi_id_counts(conn: sqlite3.Connection) -> Counter[str]:

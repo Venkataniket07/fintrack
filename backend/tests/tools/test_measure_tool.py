@@ -593,3 +593,47 @@ def test_a_broken_business_list_is_reported_and_the_rest_still_prints(
     assert measure.main(["entities", "--db", str(handles)]) == 0
     shown = capsys.readouterr().out
     assert "entities.yaml has a problem on line 2" in shown and "zomato.order@testbank: 4" in shown
+
+
+@pytest.fixture
+def named(tmp_path: Path) -> Path:
+    """Payees whose names pair up: two people, two shops and a bank, plus names that must never be printed."""
+    path = tmp_path / "named.db"
+    conn = connect(str(path))
+    for name, kind in [("Test Ravi Kumar", "person"), ("TEST RAVI KUMAR", "person"), ("Kumar Test Ravi", "person"),
+                       ("Test Meena Iyer", "person"), ("Test Cafe Bakery", "merchant"), ("Test Bakery Cafe", "merchant"),
+                       ("Test Lonely Shop", "merchant"), ("Test Bank Ltd", "institution")]:
+        add_party(conn, name, kind)
+    conn.close()
+    return path
+
+
+def test_the_pairs_report_counts_each_kind(named: Path) -> None:
+    conn = open_read_only(str(named))
+    try:
+        got = measure.pairs(conn)
+    finally:
+        conn.close()
+    assert {k: v for k, v in got.items() if k != "seconds"} == {
+        "person_payees": 4, "person_pairs_level_1": 1, "person_pairs_level_2": 2, "person_in_a_pair": 3,
+        "merchant_payees": 3, "merchant_pairs_level_1": 0, "merchant_pairs_level_2": 1, "merchant_in_a_pair": 2,
+        "institution_payees": 1, "institution_pairs_level_1": 0, "institution_pairs_level_2": 0,
+        "institution_in_a_pair": 0}
+    assert got["seconds"] >= 0
+
+
+def test_the_pairs_report_prints_and_saves_numbers_only(named: Path, tmp_path: Path,
+                                                         capsys: pytest.CaptureFixture[str]) -> None:
+    out = tmp_path / "out"
+    assert measure.main(["pairs", "--db", str(named), "--out", str(out)]) == 0
+    shown = capsys.readouterr().out
+    saved = (out / f"measure-{date.today().isoformat()}.json").read_text(encoding="utf-8")
+    for text in (shown, saved):
+        assert "Ravi" not in text and "RAVI" not in text and "Bakery" not in text and "Bank" not in text
+    assert "person_pairs_level_2: 2" in shown and json.loads(saved)["pairs"]["merchant_payees"] == 3
+
+
+def test_the_pairs_report_leaves_the_database_alone(named: Path, tmp_path: Path) -> None:
+    before = named.read_bytes()
+    measure.main(["pairs", "--db", str(named), "--out", str(tmp_path / "out")])
+    assert named.read_bytes() == before

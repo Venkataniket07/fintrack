@@ -1,6 +1,6 @@
 """Count how good the suggestions are on a copy of the database. Counts only are printed and saved.
 
-    python -m app.tools.measure {transfers,recurring} --db COPY [--out DIR]
+    python -m app.tools.measure {transfers,recurring,pairs} --db COPY [--out DIR]
     python -m app.tools.measure entities --db COPY [--top N]
 
 The file is opened read-only, so nothing in it can change, and a database from an older app version is
@@ -11,16 +11,18 @@ that file, so before and after can be compared. `entities` lists UPI IDs, so it 
 import argparse
 import json
 import re
+import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 
 from ..entities import Entities, clues, match_entity, read_entities
+from ..names import Candidate, suggest_pairs
 from ..repo.db import Connection, open_read_only
 from ..narration import parse
 from ..repo.measure import (Counts, confirmed_pair_counts, database_counts, hand_set_counts, missed_transfer_counts,
-                            parsed_narrations, payee_rows, series_counts, transfer_link_counts, upi_id_counts)
+                            parsed_narrations, payee_names, payee_rows, series_counts, transfer_link_counts, upi_id_counts)
 from ..rules_file import FileProblem
 from ..repo.transactions import hand_set_person_rows
 from ..services import counterparties
@@ -81,7 +83,24 @@ def recurring(conn: Connection) -> Counts:
     return counts
 
 
-REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers, "recurring": recurring}
+def pairs(conn: Connection) -> Counts:
+    """Payees that may be one, per kind: how many payees, pairs at level 1 and level 2, and payees in at least one
+    pair. `seconds` is the time to compare them all, because every payee of a kind is compared with every other."""
+    found = payee_names(conn)
+    started = time.perf_counter()
+    listed = suggest_pairs([Candidate(*p) for p in found])
+    counts: Counts = {}
+    for kind in ("person", "merchant", "institution"):
+        of_kind = [p for p in listed if p.kind == kind]
+        counts[f"{kind}_payees"] = sum(1 for _, k, _ in found if k == kind)
+        counts[f"{kind}_pairs_level_1"] = sum(1 for p in of_kind if p.level == 1)
+        counts[f"{kind}_pairs_level_2"] = sum(1 for p in of_kind if p.level == 2)
+        counts[f"{kind}_in_a_pair"] = len({i for p in of_kind for i in (p.low_id, p.high_id)})
+    counts["seconds"] = round(time.perf_counter() - started, 2)
+    return counts
+
+
+REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers, "recurring": recurring, "pairs": pairs}
 
 
 def entities(conn: Connection, top: int = TOP_UPI_IDS) -> tuple[Counts, list[tuple[str, int]]]:
