@@ -9,7 +9,8 @@ from app.repo.db import latest_version
 from tests.repo.conftest import NOW, SCHEMA, add_account, add_import, add_party, apply_schema, count, self_id
 
 TABLES = {"party", "party_alias", "account", "import", "transaction", "import_transaction", "transfer_link",
-          "recurring_series", "recurring_series_txn", "account_snapshot", "review_label", "app_auth", "session", "app_setting"}
+          "recurring_series", "recurring_series_txn", "account_snapshot", "review_label", "app_auth", "session", "app_setting",
+          "link_save", "clue_owner", "link_save_row"}
 
 
 def tables(conn: sqlite3.Connection) -> set[str]:

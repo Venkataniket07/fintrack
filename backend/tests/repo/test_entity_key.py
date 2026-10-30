@@ -38,7 +38,7 @@ def test_the_migration_adds_the_column_and_leaves_every_party_as_it_was(tmp_path
     folder = tmp_path / "migrations"
     folder.mkdir()
     for p in MIGRATIONS.glob("*.sql"):
-        if not p.name.startswith("008"):
+        if p.name < "008":
             (folder / p.name).write_text(p.read_text(encoding="utf-8"), encoding="utf-8")
     path = str(tmp_path / "v7.db")
     old = connect(path, migrations_dir=folder)
@@ -49,7 +49,7 @@ def test_the_migration_adds_the_column_and_leaves_every_party_as_it_was(tmp_path
     old.close()
     conn = connect(path)
     try:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert conn.execute("PRAGMA user_version").fetchone()[0] >= 8
         assert conn.execute("SELECT id, kind, name FROM party ORDER BY id").fetchall() == before
         assert count(conn, "party") == len(before)
         assert conn.execute("SELECT count(*) FROM party WHERE entity_key IS NOT NULL").fetchone()[0] == 0
