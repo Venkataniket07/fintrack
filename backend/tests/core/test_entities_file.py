@@ -87,7 +87,7 @@ def test_a_bad_entry_names_its_line_and_reason(tmp_path: Path, fields: dict[str,
 def test_the_problem_names_the_entry(tmp_path: Path) -> None:
     got = read_entities(write(tmp_path, GOOD + "  - {key: bad, name: Bad, type: shop}\n"))
     assert got == FileProblem("entities.yaml", "business 3 'bad': unknown type 'shop' (use merchant, institution, exam_body)", 12)
-    assert got.text().startswith("entities.yaml has a problem on line 12: business 3 'bad'")
+    assert isinstance(got, FileProblem) and got.text().startswith("entities.yaml has a problem on line 12: business 3 'bad'")
 
 
 def test_a_duplicate_key_is_refused(tmp_path: Path) -> None:

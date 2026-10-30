@@ -85,8 +85,7 @@ def test_without_the_password_nothing_is_made_and_the_wrong_one_counts_as_a_fail
 
 @pytest.mark.usefixtures("clock")
 def test_the_wrong_password_shares_the_login_lockout(client: TestClient, db: sqlite3.Connection) -> None:
-    for _ in range(config.LOGIN_FAILURES_BEFORE_WAIT):
-        last = turn_on(client, OTHER)
+    *_, last = (turn_on(client, OTHER) for _ in range(config.LOGIN_FAILURES_BEFORE_WAIT))
     assert last.status_code == 403 and last.headers["retry-after"] == str(config.LOGIN_WAIT_FIRST_SECONDS)
     r = turn_on(client)  # even the right one is not checked during the wait
     assert r.status_code == 429 and r.headers["retry-after"] == str(config.LOGIN_WAIT_FIRST_SECONDS)

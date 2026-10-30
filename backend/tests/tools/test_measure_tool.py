@@ -579,7 +579,9 @@ def test_a_row_is_counted_once_for_the_term_that_decided_it(tmp_path: Path, list
     conn.close()
     conn = open_read_only(str(path))
     try:
-        caught = measure.business_catches(conn, entities.read_entities(listed))
+        known = entities.read_entities(listed)
+        assert isinstance(known, entities.Entities)
+        caught = measure.business_catches(conn, known)
     finally:
         conn.close()
     assert caught["swiggy vpa_pattern swiggy*"] == 1 and caught["swiggy keyword swiggy"] == 0
