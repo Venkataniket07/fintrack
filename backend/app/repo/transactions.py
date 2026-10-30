@@ -353,6 +353,35 @@ def hand_set_person_rows(conn: sqlite3.Connection) -> list[Transaction]:
     return [_txn(r) for r in rows]
 
 
+@dataclass(frozen=True)
+class LinkRow:
+    id: int
+    payee_id: int
+    payee_name: str
+    txn_date: str
+    direction: str
+    amount_paise: int
+    narration: str
+    person_id: int | None
+    person_name: str | None
+    person_source: str | None  # manual | link; manual with no person means the user chose nobody
+
+
+def link_rows(conn: sqlite3.Connection, payee_ids: Sequence[int]) -> list[LinkRow]:
+    """The rows whose payee is one of `payee_ids`, newest first, each once, with the person they have now. A payee
+    that does not exist has no rows."""
+    ids = sorted(set(payee_ids))
+    out: list[LinkRow] = []
+    for i in range(0, len(ids), _CHUNK):
+        part = ids[i:i + _CHUNK]
+        marks = ", ".join("?" * len(part))
+        out += [LinkRow(*r) for r in conn.execute(
+            "SELECT t.id, t.party_id, p.name, t.txn_date, t.direction, t.amount_paise, t.narration, t.person_id,"
+            ' pp.name, t.person_source FROM "transaction" t JOIN party p ON p.id = t.party_id'
+            f" LEFT JOIN party pp ON pp.id = t.person_id WHERE t.party_id IN ({marks})", part)]
+    return sorted(out, key=lambda r: (r.txn_date, r.id), reverse=True)
+
+
 def rows_without_party(conn: sqlite3.Connection, import_id: int | None = None) -> list[Transaction]:
     """Rows the resolver has not given a payee yet, oldest id first; only the rows
     `import_id` carries when given. Ordered by id so a one-off pass and a fresh import see rows alike."""

@@ -1,4 +1,6 @@
-from fastapi import APIRouter, HTTPException, Response
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import Conn
@@ -19,6 +21,23 @@ class PeopleOut(BaseModel):
     items: list[PersonOut]
 
 
+class LinkRowOut(BaseModel):
+    id: int
+    payee_id: int
+    payee_name: str
+    txn_date: str  # ISO date
+    direction: str  # debit | credit
+    amount_paise: int
+    narration: str
+    person_id: int | None  # the person the row has now
+    person_name: str | None
+    hand_set: bool  # the user chose this row's person (even "nobody"); a save skips it
+
+
+class LinkRowsOut(BaseModel):
+    items: list[LinkRowOut]
+
+
 class PersonIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
@@ -34,6 +53,19 @@ def list_people(conn: Conn) -> PeopleOut:
     return PeopleOut(items=[_out(p) for p in service.people(conn)])
 
 
+@router.get("/link-rows", response_model=LinkRowsOut)
+def link_rows(payee: Annotated[list[int], Query()], conn: Conn) -> LinkRowsOut:
+    """The rows of the chosen payees, newest first, to tick on the link screen. Changes nothing."""
+    try:
+        rows = service.rows_to_tick(conn, payee)
+    except PersonError as e:
+        raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from None
+    return LinkRowsOut(items=[
+        LinkRowOut(id=t.row.id, payee_id=t.row.payee_id, payee_name=t.row.payee_name, txn_date=t.row.txn_date,
+                   direction=t.row.direction, amount_paise=t.row.amount_paise, narration=t.row.narration,
+                   person_id=t.row.person_id, person_name=t.row.person_name, hand_set=t.hand_set) for t in rows])
+
+
 @router.post("", response_model=PersonOut, status_code=201)
 def add_person(body: PersonIn, conn: Conn, response: Response) -> PersonOut:
     """Add a person. A name already there (any case) returns that person with 200, so a person is never
@@ -41,7 +73,7 @@ def add_person(body: PersonIn, conn: Conn, response: Response) -> PersonOut:
     try:
         p, created = service.add(conn, body.name)
     except PersonError as e:
-        raise HTTPException(status_code=400, detail={"code": e.code, "message": str(e)}) from None
+        raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from None
     if not created:
         response.status_code = 200
     return _out(p)

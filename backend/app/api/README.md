@@ -15,7 +15,7 @@ them.
 | `accounts.py` | Accounts and the holder-name suggestion |
 | `transactions.py` | Listing, edits, similar rows, rows a manual transfer link could pair |
 | `transfers.py` | Suggested, confirmed and rejected links; the matcher run; manual links; the possible-misses list and its yes/no answers |
-| `recurring.py`, `people.py`, `parties.py` | Recurring series; persons; parties and merging |
+| `recurring.py`, `people.py`, `parties.py` | Recurring series; persons and the rows of chosen payees to tick (`GET /api/people/link-rows`); parties and merging |
 | `categories.py`, `reports.py`, `backup.py` | Rules reload and re-run; period totals; CSV, zip and JSON export |
 | `ui.py` | The built Angular app, served from the same port |
 

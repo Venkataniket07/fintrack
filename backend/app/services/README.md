@@ -13,7 +13,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `undo.py` | Undo an import: its rows, unless another import carries them, and its snapshots |
 | `history.py` | Import history, statement coverage, the stored original files |
 | `counterparties.py` | Finds or makes the party each row's money went to, by alias; one payee per known business |
-| `parties.py`, `people.py` | Renaming and merging parties; the persons a row can be given |
+| `parties.py`, `people.py` | Renaming and merging parties; the persons a row can be given; the rows of chosen payees to tick for a person |
 | `transfers.py` | Runs the transfer matcher; the user's confirm, reject, unlink, restore and manual links; `near_misses` lists pairs that meet every rule but have no evidence; `missed_sample` picks the (at most 50, same-day only) the user is asked about; `answer_missed`: yes links the pair by hand, no hides it, each answer final |
 | `recurring.py` | Runs the detector; the user's confirm and dismiss; due dates, missed payments, drift; which "missed" series no statement can confirm; bills that change amount and are in no series |
 | `transactions.py` | Listing, category/note/person edits, rows that look like one |

@@ -1,4 +1,4 @@
-"""GET and POST /api/people: the persons a row can be given. All data is invented."""
+"""/api/people: the persons a row can be given, and the rows of chosen payees to give them. All data is invented."""
 
 import sqlite3
 from typing import Any
@@ -16,6 +16,7 @@ def ok(r: Any, status: int = 200) -> Any:
 def test_needs_a_session(anon: TestClient) -> None:
     assert anon.get("/api/people").status_code == 401
     assert anon.post("/api/people", json={"name": "Test Friend One"}).status_code == 401
+    assert anon.get("/api/people/link-rows?payee=1").status_code == 401
 
 
 def test_no_people_at_first(client: TestClient) -> None:
@@ -60,3 +61,57 @@ def test_a_blank_or_overlong_name_is_refused(client: TestClient) -> None:
         assert r.status_code == 400, name
         assert r.json()["detail"]["code"] == "bad_name"
     assert ok(client.get("/api/people")) == {"items": []}
+
+
+def give(db: sqlite3.Connection, txn: int, payee: int, person: int | None = None, source: str | None = None) -> None:
+    db.execute("UPDATE \"transaction\" SET party_id = ?, party_source = 'auto', person_id = ?, person_source = ? WHERE id = ?",
+               (payee, person, source, txn))
+
+
+def test_link_rows_lists_each_row_of_the_chosen_payees_with_its_person(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    a, b, other = add_party(db, "Test Payee A"), add_party(db, "Test Payee B"), add_party(db, "Test Payee C")
+    amy = add_party(db, "Amy Test", "person")
+    t1 = add_txn(db, acc, date="2026-01-01", amount=1500, narration="UPI-TEST PAYEE A")
+    t2 = add_txn(db, acc, "credit", 900, "2026-02-01", balance=1, narration="UPI-TEST PAYEE B")
+    t3 = add_txn(db, acc, date="2026-03-01", balance=2)
+    give(db, t1, a)
+    give(db, t2, b, amy, "link")
+    give(db, t3, other)
+    body = ok(client.get(f"/api/people/link-rows?payee={a}&payee={b}"))
+    assert body == {"items": [
+        {"id": t2, "payee_id": b, "payee_name": "Test Payee B", "txn_date": "2026-02-01", "direction": "credit",
+         "amount_paise": 900, "narration": "UPI-TEST PAYEE B", "person_id": amy, "person_name": "Amy Test",
+         "hand_set": False},
+        {"id": t1, "payee_id": a, "payee_name": "Test Payee A", "txn_date": "2026-01-01", "direction": "debit",
+         "amount_paise": 1500, "narration": "UPI-TEST PAYEE A", "person_id": None, "person_name": None,
+         "hand_set": False},
+    ]}
+
+
+def test_a_row_set_by_hand_is_marked_even_when_the_choice_was_nobody(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    payee, amy = add_party(db, "Test Payee A"), add_party(db, "Amy Test", "person")
+    chosen, nobody, free = (add_txn(db, acc, balance=n) for n in range(3))
+    give(db, chosen, payee, amy, "manual")
+    give(db, nobody, payee, None, "manual")
+    give(db, free, payee)
+    marks = {r["id"]: r["hand_set"] for r in ok(client.get(f"/api/people/link-rows?payee={payee}"))["items"]}
+    assert marks == {chosen: True, nobody: True, free: False}
+
+
+def test_link_rows_changes_nothing(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    payee = add_party(db, "Test Payee A")
+    give(db, add_txn(db, acc), payee)
+    before = db.execute('SELECT * FROM "transaction"').fetchall()
+    ok(client.get(f"/api/people/link-rows?payee={payee}"))
+    assert db.execute('SELECT * FROM "transaction"').fetchall() == before
+
+
+def test_link_rows_refuses_a_payee_that_is_gone_or_none_at_all(client: TestClient, db: sqlite3.Connection) -> None:
+    payee = add_party(db, "Test Payee A")
+    r = client.get(f"/api/people/link-rows?payee={payee}&payee={payee + 999}")
+    assert r.status_code == 404
+    assert r.json()["detail"]["code"] == "unknown_payee"
+    assert client.get("/api/people/link-rows").status_code == 422
