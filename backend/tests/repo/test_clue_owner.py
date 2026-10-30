@@ -151,13 +151,14 @@ def test_the_migration_adds_empty_tables_and_leaves_every_party_alias_and_row_as
     payee = add_party(old, "Test Payee One")
     alias(old, payee)
     add_txn(old, add_account(old))
-    before = {t: old.execute(f'SELECT * FROM "{t}" ORDER BY 1').fetchall() for t in ("party", "party_alias", "transaction")}
+    shown = {"party": "id, kind, name, entity_key", "party_alias": "*", "transaction": "*"}  # party gained a column in 011
+    before = {t: old.execute(f'SELECT {cols} FROM "{t}" ORDER BY 1').fetchall() for t, cols in shown.items()}
     old.close()
     conn = connect(path)
     try:
         assert conn.execute("PRAGMA user_version").fetchone()[0] >= 9
         for t, rows in before.items():
-            assert conn.execute(f'SELECT * FROM "{t}" ORDER BY 1').fetchall() == rows
+            assert conn.execute(f'SELECT {shown[t]} FROM "{t}" ORDER BY 1').fetchall() == rows
         assert [count(conn, t) for t in ("clue_owner", "link_save", "link_save_row")] == [0, 0, 0]
     finally:
         conn.close()
