@@ -69,7 +69,11 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   `party.merged_into_id` on the source. Every list and lookup of parties skips a merged one, and a known-business key
   of a merged payee leads to the payee it joined (`parties.resolve`). Undoing a link save follows the same pointer, so
   a person merged since the save still gets its rows and UPI IDs taken back. A payee marked as yours is refused, as
-  source or target, until the mark is undone. There is no undo for a merge yet.
+  source or target, until the mark is undone.
+  Undoing a merge shows the source again and moves back each recorded thing that is still with the target; one
+  changed since (a row given to someone else, a UPI ID another save took over) stays and is listed, and one that no
+  longer exists is left out. Merges unwind in order: while the target is itself merged, its merge is undone first. A
+  person whose name another person now has does not come back until that one is renamed.
 - **A known business is one payee.** A row that no payee owns by alias, and whose narration matches an entry of
   `backend/entities.yaml`, gets that business's payee (`party.entity_key`), made on the first such row. A UPI ID
   that a payee already owns stays with it, so payees made before the list are not merged; that is a suggestion for

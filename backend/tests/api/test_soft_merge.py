@@ -187,7 +187,9 @@ WALKED: dict[str, Callable[[sqlite3.Connection, int, int], list[int]]] = {
     "people_service": lambda c, s, d: [p.id for p in people.people(c)],
 }
 NOT_QUERIES = {"get_self_party", "create_party", "rename_party", "normalise_alias", "add_alias", "narration_keys",
-               "list_aliases", "find_alias", "series_clash", "move_party", "mark_merged", "resolve"}
+               "list_aliases", "find_alias", "series_clash", "move_party", "mark_merged", "resolve",
+               # the merge log: it names the merged source on purpose
+               "get_merge", "has_later_merge", "restore_moved", "finish_merge"}
 
 
 def test_every_query_that_returns_a_party_skips_a_merged_one(client: TestClient, db: sqlite3.Connection) -> None:

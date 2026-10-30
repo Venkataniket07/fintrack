@@ -264,6 +264,53 @@ def mark_merged(conn: sqlite3.Connection, source_id: int, target_id: int) -> Non
     conn.execute("UPDATE party SET merged_into_id = ? WHERE id = ?", (target_id, source_id))
 
 
+@dataclass(frozen=True)
+class Merge:
+    id: int
+    source_id: int
+    target_id: int
+    undone: bool
+    source_kind: str
+    source_name: str
+
+
+def get_merge(conn: sqlite3.Connection, merge_id: int) -> Merge | None:
+    r = conn.execute(
+        "SELECT m.id, m.source_id, m.target_id, m.undone_at IS NOT NULL, p.kind, p.name FROM party_merge m"
+        " JOIN party p ON p.id = m.source_id WHERE m.id = ?", (merge_id,)).fetchone()
+    return None if r is None else Merge(r[0], r[1], r[2], bool(r[3]), r[4], r[5])
+
+
+def has_later_merge(conn: sqlite3.Connection, party_id: int) -> bool:
+    """True while `party_id` itself is merged into another party."""
+    return conn.execute("SELECT 1 FROM party_merge WHERE source_id = ? AND undone_at IS NULL LIMIT 1",
+                        (party_id,)).fetchone() is not None
+
+
+_MOVED_BY_KIND = {kind: (table, column, ref) for kind, table, column, ref in _MOVED}
+
+
+def restore_moved(conn: sqlite3.Connection, merge: Merge) -> tuple[int, list[tuple[str, int]]]:
+    """Move back what the merge moved and is still with the target. Returns how many went back and the (kind, id) of
+    each thing that has changed since and so stays where it is. A thing that no longer exists is left out."""
+    restored, kept = 0, []
+    for kind, ref_id in conn.execute("SELECT kind, ref_id FROM party_merge_item WHERE merge_id = ? ORDER BY kind, ref_id",
+                                     (merge.id,)).fetchall():
+        table, column, ref = _MOVED_BY_KIND[kind]
+        if conn.execute(f"UPDATE {table} SET {column} = ? WHERE {ref} = ? AND {column} = ?",
+                        (merge.source_id, ref_id, merge.target_id)).rowcount:
+            restored += 1
+        elif conn.execute(f"SELECT 1 FROM {table} WHERE {ref} = ?", (ref_id,)).fetchone():
+            kept.append((kind, ref_id))
+    return restored, kept
+
+
+def finish_merge(conn: sqlite3.Connection, merge: Merge) -> None:
+    """Show the source again and keep the merge in the log as undone."""
+    conn.execute("UPDATE party SET merged_into_id = NULL WHERE id = ?", (merge.source_id,))
+    conn.execute("UPDATE party_merge SET undone_at = ? WHERE id = ?", (utc_now(), merge.id))
+
+
 def parties_by_id(conn: sqlite3.Connection, party_ids: Sequence[int]) -> dict[int, Party]:
     """The parties among `party_ids` that exist and have not been merged away."""
     ids = sorted(set(party_ids))

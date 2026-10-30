@@ -2,6 +2,8 @@
 recurring series go to the target, so later imports of any of its identities land there too. The source is kept,
 hidden, with a record of what moved."""
 
+from dataclasses import dataclass
+
 from app.repo import links, parties
 from app.repo.db import Connection, transaction
 from app.repo.parties import Party, PartyStat
@@ -50,6 +52,40 @@ class MarkedAsYours(PartyError):
     status = 409
 
 
+class UnknownMerge(PartyError):
+    code = "unknown_merge"
+    status = 404
+
+
+class MergeUndone(PartyError):
+    code = "merge_undone"
+    status = 409
+
+
+class LaterMerge(PartyError):
+    code = "later_merge"
+    status = 409
+
+
+@dataclass(frozen=True)
+class Merged:
+    stat: PartyStat  # the target, now holding everything
+    merge_id: int
+
+
+@dataclass(frozen=True)
+class Moved:
+    kind: str  # alias | payee_row | person_row | owner | series
+    ref_id: int
+
+
+@dataclass(frozen=True)
+class Unmerged:
+    source_id: int
+    restored: int
+    kept: list[Moved]  # changed since the merge, so left with the target
+
+
 def listing(conn: Connection, kind: str | None = None) -> list[PartyStat]:
     return parties.party_stats(conn, kind)
 
@@ -83,7 +119,7 @@ def rename(conn: Connection, party_id: int, name: str) -> PartyStat:
     return _stat(conn, party_id)
 
 
-def merge(conn: Connection, source_id: int, target_id: int) -> PartyStat:
+def merge(conn: Connection, source_id: int, target_id: int) -> Merged:
     """Move the source's aliases, rows, UPI IDs and recurring series to the target and hide the source. The target
     keeps its own name and kind. The user takes no part (own money is linked through transfers), and a person is not
     folded into a merchant or institution, which would take them off the People list."""
@@ -99,6 +135,25 @@ def merge(conn: Connection, source_id: int, target_id: int) -> PartyStat:
             raise MarkedAsYours("A payee marked as yours is not merged. Undo the mark first.")
         if parties.series_clash(conn, source_id, target_id):
             raise SeriesClash("Both have the same recurring payment. Dismiss one of them first.")
-        parties.move_party(conn, source_id, target_id)
+        merge_id = parties.move_party(conn, source_id, target_id)
         parties.mark_merged(conn, source_id, target_id)
-    return _stat(conn, target_id)
+    return Merged(_stat(conn, target_id), merge_id)
+
+
+def undo_merge(conn: Connection, merge_id: int) -> Unmerged:
+    """Show the source again and move back what the merge moved and is still with the target. A thing changed since
+    (a row given to someone else, a UPI ID another save took over) stays and is listed. A merge whose target was
+    itself merged since is undone after that one, so the chain unwinds in order."""
+    with transaction(conn):
+        m = parties.get_merge(conn, merge_id)
+        if m is None:
+            raise UnknownMerge("That merge is not in the log.")
+        if m.undone:
+            raise MergeUndone("That merge was already undone.")
+        if parties.has_later_merge(conn, m.target_id):
+            raise LaterMerge("The payee it was merged into has been merged too. Undo that merge first.")
+        if m.source_kind == "person" and parties.find_person_by_name_except(conn, m.source_name, m.source_id):
+            raise NameTaken("Another person now has that name. Rename them first.")
+        restored, kept = parties.restore_moved(conn, m)
+        parties.finish_merge(conn, m)
+    return Unmerged(m.source_id, restored, [Moved(k, r) for k, r in kept])

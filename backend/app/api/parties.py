@@ -21,6 +21,21 @@ class PartyOut(BaseModel):
     aliases: int
 
 
+class MergedOut(PartyOut):
+    merge_id: int  # for the Undo
+
+
+class MovedOut(BaseModel):
+    kind: str  # alias | payee_row | person_row | owner | series
+    ref_id: int
+
+
+class UnmergedOut(BaseModel):
+    source_id: int
+    restored: int
+    kept: list[MovedOut]  # changed since the merge, so left with the target
+
+
 class PartiesOut(BaseModel):
     items: list[PartyOut]
 
@@ -58,11 +73,24 @@ def rename_party(party_id: int, body: RenameIn, conn: Conn) -> PartyOut:
         raise _refuse(e) from None
 
 
-@router.post("/{party_id}/merge", response_model=PartyOut)
-def merge_party(party_id: int, body: MergeIn, conn: Conn) -> PartyOut:
+@router.post("/{party_id}/merge", response_model=MergedOut)
+def merge_party(party_id: int, body: MergeIn, conn: Conn) -> MergedOut:
     """Merge this party into `into`: its aliases, rows, UPI IDs and recurring series move there and it stops
     appearing in lists."""
     try:
-        return _out(service.merge(conn, party_id, body.into))
+        done = service.merge(conn, party_id, body.into)
     except PartyError as e:
         raise _refuse(e) from None
+    return MergedOut(**_out(done.stat).model_dump(), merge_id=done.merge_id)
+
+
+@router.post("/merges/{merge_id}/undo", response_model=UnmergedOut)
+def undo_merge(merge_id: int, conn: Conn) -> UnmergedOut:
+    """Show the merged party again and move back what is still where the merge put it. Anything changed since stays
+    with the target and is listed in `kept`."""
+    try:
+        done = service.undo_merge(conn, merge_id)
+    except PartyError as e:
+        raise _refuse(e) from None
+    return UnmergedOut(source_id=done.source_id, restored=done.restored,
+                       kept=[MovedOut(kind=k.kind, ref_id=k.ref_id) for k in done.kept])
