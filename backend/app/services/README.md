@@ -65,7 +65,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **Suggestions only.** The matcher and the detector write suggestions. A decision by the user is never
   overwritten, and a rules run skips rows categorised by hand.
 - **A merge of parties cannot be undone.** It moves aliases, rows and recurring series to the target and
-  deletes the source.
+  deletes the source. A payee marked as yours is refused, as source or target, until the mark is undone.
 - **A known business is one payee.** A row that no payee owns by alias, and whose narration matches an entry of
   `backend/entities.yaml`, gets that business's payee (`party.entity_key`), made on the first such row. A UPI ID
   that a payee already owns stays with it, so payees made before the list are not merged; that is a suggestion for

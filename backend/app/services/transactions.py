@@ -136,10 +136,13 @@ def edit(conn: Connection, txn_id: int, e: Edit) -> Transaction:
 
 
 def party_names(conn: Connection, rows: Sequence[Transaction]) -> dict[int, str]:
-    """party id -> name, for the rows' payees and persons. The user's own party reads "You": that is how a row of a
-    payee marked as yours is shown."""
+    """party id -> name, for the rows' payees and persons."""
     ids = [i for t in rows for i in (t.party_id, t.person_id) if i is not None]
-    return {pid: "You" if p.kind == "self" else p.name for pid, p in parties.parties_by_id(conn, ids).items()}
+    return {pid: p.name for pid, p in parties.parties_by_id(conn, ids).items()}
+
+
+def self_party_id(conn: Connection) -> int:
+    return parties.get_self_party(conn).id
 
 
 def description(t: Transaction, person_name: str | None) -> str:

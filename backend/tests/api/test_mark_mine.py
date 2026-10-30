@@ -179,3 +179,24 @@ def test_a_rename_of_a_marked_payee_still_works(client: TestClient, db: sqlite3.
     pat = payee_of(db, rows(db, PAT, 1)[0])
     ok(mine(client, pat))
     assert client.patch(f"/api/parties/{pat}", json={"name": "Test Renamed"}).status_code == 200
+
+
+def test_only_a_marked_payee_reads_you(client: TestClient, db: sqlite3.Connection) -> None:
+    ids = rows(db, PAT, 1) + rows(db, SAM, 1)
+    db.execute('UPDATE "transaction" SET party_id = ? WHERE id = ?', (self_id(db), ids[1]))
+    ok(mine(client, payee_of(db, ids[0])))
+    items = {t["id"]: t for t in client.get("/api/transactions").json()["items"]}
+    assert items[ids[0]]["person_name"] == "You"
+    assert items[ids[1]]["payee_name"] == db.execute("SELECT name FROM party WHERE kind = 'self'").fetchone()[0]
+    assert items[ids[1]]["payee_name"] != "You" and items[ids[1]]["person_name"] is None
+
+
+def test_a_marked_payee_is_not_merged_in_either_direction(client: TestClient, db: sqlite3.Connection) -> None:
+    pat, sam = payee_of(db, rows(db, PAT, 1)[0]), payee_of(db, rows(db, SAM, 1)[0])
+    s = ok(mine(client, pat))["save_id"]
+    for source, target in ((pat, sam), (sam, pat)):
+        r = client.post(f"/api/parties/{source}/merge", json={"into": target})
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "marked_as_yours", r.text
+    assert {pat, sam} <= {p for (p,) in db.execute("SELECT id FROM party")}
+    ok(client.post(f"/api/people/links/{s}/undo"))
+    assert client.post(f"/api/parties/{pat}/merge", json={"into": sam}).status_code == 200

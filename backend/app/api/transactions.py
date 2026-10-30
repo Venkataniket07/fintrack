@@ -95,12 +95,14 @@ class AppliedOut(BaseModel):
     changed: int
 
 
-def row_out(t: Transaction, transfer: tuple[int, str] | None = None, names: Mapping[int, str] | None = None) -> TransactionOut:
+def row_out(t: Transaction, transfer: tuple[int, str] | None = None, names: Mapping[int, str] | None = None,
+            me: int | None = None) -> TransactionOut:
     """`transfer` is (link id, status) when the row is in a suggested or confirmed transfer; `names` maps party ids
-    to names, for the row's payee and person (left out, the row names neither)."""
+    to names, for the row's payee and person (left out, the row names neither). A row whose person is `me`, the user's
+    own party, reads "You": that is how a payee marked as yours shows."""
     names = names or {}
     payee = None if t.party_id is None else names.get(t.party_id)
-    person = None if t.person_id is None else names.get(t.person_id)
+    person = None if t.person_id is None else "You" if t.person_id == me else names.get(t.person_id)
     return TransactionOut(
         id=t.id, account_id=t.account_id, txn_date=t.txn_date, direction=t.direction, amount_paise=t.amount_paise,
         balance_paise=t.balance_paise, narration=t.narration, ref_no=t.ref_no, channel=t.channel,
@@ -115,7 +117,8 @@ def row_out(t: Transaction, transfer: tuple[int, str] | None = None, names: Mapp
 def _outs(conn: Connection, rows: list[Transaction]) -> list[TransactionOut]:
     marks = service.transfer_marks(conn, [t.id for t in rows])
     names = service.party_names(conn, rows)
-    return [row_out(t, marks.get(t.id), names) for t in rows]
+    me = service.self_party_id(conn)
+    return [row_out(t, marks.get(t.id), names, me) for t in rows]
 
 
 def _http(e: TransactionError | PersonError) -> HTTPException:

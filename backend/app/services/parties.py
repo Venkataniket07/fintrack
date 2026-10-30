@@ -1,7 +1,7 @@
 """Renaming and merging parties. A merge is how a missed match is fixed: the source's aliases and rows
 go to the target, so later imports of any of its identities land there too. It cannot be undone."""
 
-from app.repo import parties
+from app.repo import links, parties
 from app.repo.db import Connection, transaction
 from app.repo.parties import Party, PartyStat
 from app.services.people import NAME_MAX
@@ -41,6 +41,11 @@ class NameTaken(PartyError):
 
 class SeriesClash(PartyError):
     code = "series_clash"
+    status = 409
+
+
+class MarkedAsYours(PartyError):
+    code = "marked_as_yours"
     status = 409
 
 
@@ -89,6 +94,8 @@ def merge(conn: Connection, source_id: int, target_id: int) -> PartyStat:
     if source.kind == "person" and target.kind != "person":
         raise PersonIntoOther("A person can only be merged into another person.")
     with transaction(conn):
+        if links.is_marked_mine(conn, source_id) or links.is_marked_mine(conn, target_id):
+            raise MarkedAsYours("A payee marked as yours is not merged. Undo the mark first.")
         if parties.series_clash(conn, source_id, target_id):
             raise SeriesClash("Both have the same recurring payment. Dismiss one of them first.")
         parties.move_party(conn, source_id, target_id)
