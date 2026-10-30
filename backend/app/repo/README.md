@@ -13,6 +13,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 | `imports.py` | Import history, undo, and the opening and closing figures coverage is built from |
 | `transfers.py` | Transfer links: the rows a matcher may pair, writing links, deciding them |
 | `recurring.py` | Rows a detector may read, writing suggested series, deciding series |
+| `links.py` | The log of saves on the link screen (rows set, previous person, undone) and who owns a UPI ID |
 | `parties.py` | Parties (self, people, merchants, institutions) and their aliases; merging |
 | `accounts.py` | Accounts, the holder-name suggestion, balance snapshots |
 | `reports.py` | Read-only sums for the dashboard |

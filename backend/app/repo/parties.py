@@ -100,6 +100,12 @@ def find_party_by_alias(conn: sqlite3.Connection, kind: str, value: str) -> Part
         " WHERE a.kind = ? AND a.value = ?", (kind, normalise_alias(kind, value))).fetchone())
 
 
+def find_alias(conn: sqlite3.Connection, kind: str, value: str) -> Alias | None:
+    row = conn.execute("SELECT id, party_id, kind, value, source FROM party_alias WHERE kind = ? AND value = ?",
+                       (kind, normalise_alias(kind, value))).fetchone()
+    return None if row is None else _alias(row)
+
+
 def narration_keys(n: Narration) -> list[tuple[str, str]]:
     """The alias (kind, value) pairs a narration carries, strongest first."""
     found = (("vpa", n.vpa), ("account_no", n.account_no), ("name", n.name))

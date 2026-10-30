@@ -1,11 +1,13 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import Conn
 from app.repo.parties import Person
+from app.services import links as link_service
 from app.services import people as service
+from app.services.links import UntickedRows
 from app.services.people import PersonError
 
 router = APIRouter(prefix="/api/people", tags=["people"])
@@ -38,6 +40,27 @@ class LinkRowsOut(BaseModel):
     items: list[LinkRowOut]
 
 
+class LinkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    person_id: int
+    txn_ids: list[int] = Field(min_length=1)  # the rows ticked
+    link_future: bool | None = None  # answer to the unticked-rows warning: own the UPI IDs anyway (true) or not (false)
+
+
+class LinkSavedOut(BaseModel):
+    save_id: int | None  # null when nothing needed changing
+    linked: int
+    already: int
+    skipped_hand_set: int
+    owners_set: int
+
+
+class LinkUndoneOut(BaseModel):
+    restored: int
+    kept: int  # rows changed since the save, left as they are
+    owners_removed: int
+
+
 class PersonIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
@@ -59,11 +82,41 @@ def link_rows(payee: Annotated[list[int], Query()], conn: Conn) -> LinkRowsOut:
     try:
         rows = service.rows_to_tick(conn, payee)
     except PersonError as e:
-        raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from None
+        raise _refuse(e) from None
     return LinkRowsOut(items=[
         LinkRowOut(id=t.row.id, payee_id=t.row.payee_id, payee_name=t.row.payee_name, txn_date=t.row.txn_date,
                    direction=t.row.direction, amount_paise=t.row.amount_paise, narration=t.row.narration,
                    person_id=t.row.person_id, person_name=t.row.person_name, hand_set=t.hand_set) for t in rows])
+
+
+def _refuse(e: PersonError) -> HTTPException:
+    detail: dict[str, object] = {"code": e.code, "message": str(e)}
+    if isinstance(e, UntickedRows):
+        detail["count"] = e.count
+    return HTTPException(status_code=e.status, detail=detail)
+
+
+@router.post("/links", response_model=LinkSavedOut)
+def save_link(body: LinkIn, conn: Conn) -> LinkSavedOut:
+    """Give the ticked rows to a person and own the UPI IDs on them. Rows whose person the user chose are skipped. If
+    rows with such a UPI ID are left unticked this answers 409 `unticked_rows` with their count, and nothing is
+    written until the request is sent again with `link_future` true or false."""
+    try:
+        s = link_service.save(conn, body.person_id, body.txn_ids, body.link_future)
+    except PersonError as e:
+        raise _refuse(e) from None
+    return LinkSavedOut(save_id=s.save_id, linked=s.linked, already=s.already, skipped_hand_set=s.skipped_hand_set,
+                        owners_set=s.owners_set)
+
+
+@router.post("/links/{save_id}/undo", response_model=LinkUndoneOut)
+def undo_link(save_id: int, conn: Conn) -> LinkUndoneOut:
+    """Take back exactly what one save set."""
+    try:
+        u = link_service.undo(conn, save_id)
+    except PersonError as e:
+        raise _refuse(e) from None
+    return LinkUndoneOut(restored=u.restored, kept=u.kept, owners_removed=u.owners_removed)
 
 
 @router.post("", response_model=PersonOut, status_code=201)
@@ -73,7 +126,7 @@ def add_person(body: PersonIn, conn: Conn, response: Response) -> PersonOut:
     try:
         p, created = service.add(conn, body.name)
     except PersonError as e:
-        raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from None
+        raise _refuse(e) from None
     if not created:
         response.status_code = 200
     return _out(p)

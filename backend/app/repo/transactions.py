@@ -286,6 +286,18 @@ def get_transaction(conn: sqlite3.Connection, txn_id: int) -> Transaction | None
     return None if r is None else _txn(r)
 
 
+def get_transactions(conn: sqlite3.Connection, txn_ids: Sequence[int]) -> dict[int, Transaction]:
+    """The rows among `txn_ids` that exist, by id."""
+    ids = sorted(set(txn_ids))
+    out: dict[int, Transaction] = {}
+    for i in range(0, len(ids), _CHUNK):
+        part = ids[i:i + _CHUNK]
+        marks = ", ".join("?" * len(part))
+        for r in conn.execute(f'SELECT {_TXN} FROM "transaction" WHERE id IN ({marks})', part):
+            out[r[0]] = _txn(r)
+    return out
+
+
 def set_manual_category(conn: sqlite3.Connection, txn_id: int, category_key: str) -> bool:
     """The user's choice for one row, replacing a rule result or an earlier choice. False when no such row."""
     with transaction(conn):
@@ -404,6 +416,21 @@ def set_linked_person(conn: sqlite3.Connection, txn_id: int, person_id: int) -> 
     "nobody") stays. False when the row was not changed."""
     return conn.execute('UPDATE "transaction" SET person_id = ?, person_source = \'link\''
                         " WHERE id = ? AND person_source IS NULL", (person_id, txn_id)).rowcount == 1
+
+
+def link_person(conn: sqlite3.Connection, txn_id: int, person_id: int) -> bool:
+    """A person from a save on the link screen. It replaces an earlier link but never a choice of the user's, even
+    "nobody". False when the row was not changed."""
+    return conn.execute("UPDATE \"transaction\" SET person_id = ?, person_source = 'link' WHERE id = ?"
+                        " AND (person_source IS NULL OR person_source = 'link')", (person_id, txn_id)).rowcount == 1
+
+
+def restore_linked_person(conn: sqlite3.Connection, txn_id: int, linked_to: int, previous: int | None) -> bool:
+    """Take a link back: the row goes to `previous` (a link, or nobody when None) only while it still holds the link
+    to `linked_to`. A row changed since stays as it is. False when it was not restored."""
+    return conn.execute('UPDATE "transaction" SET person_id = ?, person_source = ? WHERE id = ?'
+                        " AND person_id = ? AND person_source = 'link'",
+                        (previous, None if previous is None else "link", txn_id, linked_to)).rowcount == 1
 
 
 def _like(text: str) -> str:
