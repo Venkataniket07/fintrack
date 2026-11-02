@@ -365,6 +365,15 @@ def test_rent_paid_is_a_spend_and_rent_received_is_income(client: TestClient, db
     assert body["expense"]["lines"][0]["label"] == body["income"]["lines"][0]["label"] == "Rent"
 
 
+def test_a_credit_card_bill_counts_in_spends(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    row(db, acc, "debit", 25000, category="credit_card_payment")
+    body = summary(client)
+    assert body["expense"]["total_paise"] == 25000 and body["excluded"]["count"] == 0
+    assert [(ln["key"], ln["label"]) for ln in body["expense"]["lines"]] == [
+        ("credit_card_payment", "Credit card bill")]
+
+
 def test_a_confirmed_transfer_stays_out_of_spends_whatever_its_category(client: TestClient,
                                                                        db: sqlite3.Connection) -> None:
     a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")

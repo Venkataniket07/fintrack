@@ -36,7 +36,6 @@ categories:
     label: Credit card bill
     kind: transfer
     keywords: [cred, credit card, creditcard, cc payment, billdesk cc]
-    exclude_from_spend: true  # the card's own purchases are the spend
   - key: self_transfer
     label: Self transfer
     kind: transfer  # own money between own accounts;

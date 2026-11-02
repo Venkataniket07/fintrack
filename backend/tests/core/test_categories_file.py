@@ -31,8 +31,13 @@ def test_shipped_spend_exclusions() -> None:
     """Own money moving is never spend."""
     cats = load_categories()
     excluded = {c.key for c in cats.items if c.exclude_from_spend}
-    assert excluded == {"cash_withdrawal", "cash_deposit", "auto_sweep", "credit_card_payment", "self_transfer",
-                        "tax_tds"}
+    assert excluded == {"cash_withdrawal", "cash_deposit", "auto_sweep", "self_transfer", "tax_tds"}
+
+
+def test_a_credit_card_bill_is_spend() -> None:
+    """Card statements are not imported, so the bill paid from the bank is the only record of that spend."""
+    cats = {c.key: c for c in load_categories().items}
+    assert not cats["credit_card_payment"].exclude_from_spend
 
 
 def test_self_transfer_is_a_hand_chosen_transfer_category() -> None:
