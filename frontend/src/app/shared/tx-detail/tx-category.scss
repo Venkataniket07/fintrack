@@ -1,0 +1,20 @@
+@use 'parts';
+
+:host {
+  display: block;
+}
+
+@include parts.block;
+@include parts.line;
+@include parts.select;
+
+.lock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+
+  app-icon {
+    width: 12px;
+    height: 12px;
+  }
+}

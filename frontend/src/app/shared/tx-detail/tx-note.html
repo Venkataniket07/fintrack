@@ -1,0 +1,40 @@
+<section class="block" aria-labelledby="d-note">
+  <h3 id="d-note">Note</h3>
+  <div class="field">
+    <label for="d-note-text" class="sr-only">Note for the {{ date() }} row</label>
+    <textarea
+      id="d-note-text"
+      rows="3"
+      [attr.maxlength]="noteMax"
+      [value]="draft()"
+      [disabled]="saving()"
+      (input)="type($event)"
+    ></textarea>
+  </div>
+  <div class="actions">
+    <button
+      type="button"
+      class="small primary"
+      [disabled]="saving() || !changed()"
+      (click)="save()"
+    >
+      Save note
+    </button>
+    @if (row().note) {
+      <button type="button" class="small" [disabled]="saving()" (click)="clear()">
+        Clear note
+      </button>
+    }
+    <span class="sub count" [class.over]="draft().length >= noteMax"
+      >{{ draft().length }} / {{ noteMax }}</span
+    >
+  </div>
+  @if (problem()) {
+    <p class="error" role="alert">
+      {{ problem() }}
+      @if (unsaved() === 'note') {
+        · <button type="button" class="link" (click)="retry()">Retry</button>
+      }
+    </p>
+  }
+</section>

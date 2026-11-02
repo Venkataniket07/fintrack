@@ -1,0 +1,59 @@
+// What the sections of the detail panel share. Each part is its own component, so each includes what it uses.
+
+@mixin block {
+  .block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--ft-border);
+
+    > * {
+      margin-top: 0;
+      margin-bottom: 0;
+    }
+
+    h3 {
+      margin-bottom: 8px;
+      color: var(--ft-text-2);
+      font-size: var(--ft-fs-small);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    app-similar-panel,
+    app-link-panel {
+      align-self: stretch;
+    }
+  }
+}
+
+@mixin hint {
+  .hint {
+    color: var(--ft-text-2);
+    font-size: var(--ft-fs-label);
+  }
+}
+
+@mixin line {
+  .line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+}
+
+@mixin who-name {
+  .who-name {
+    font-weight: 500;
+  }
+}
+
+@mixin select {
+  select {
+    max-width: 100%;
+  }
+}

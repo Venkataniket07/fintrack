@@ -1,0 +1,9 @@
+@use 'parts';
+
+:host {
+  display: block;
+}
+
+@include parts.block;
+@include parts.hint;
+@include parts.line;
