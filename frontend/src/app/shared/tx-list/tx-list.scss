@@ -3,40 +3,17 @@
   --ft-income: var(--ft-healthy);
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
-}
-
 th,
 td {
   padding: 6px 12px;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--ft-border);
 }
 
 thead th {
-  position: sticky;
-  top: 0;
   z-index: 1;
-  background: var(--ft-raised);
-  color: var(--ft-text-2);
-  font-size: var(--ft-fs-small);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 tbody tr {
   cursor: pointer;
-
-  &:last-child > * {
-    border-bottom: none;
-  }
 
   &:hover > td,
   &:focus-within > td {

@@ -279,3 +279,51 @@ input[type='file'] {
     background: var(--ft-raised);
   }
 }
+
+// The page header: the title, then one line saying what the page is for. A page adds only what differs.
+.head {
+  margin-bottom: var(--ft-space-5);
+}
+
+.lede {
+  margin: var(--ft-space-2) 0 0;
+  color: var(--ft-text-2);
+  max-width: 64ch;
+}
+
+// A table of rows on a card. :where() keeps this at the lowest weight, so a page changes any part of it
+// with a plain rule of its own.
+:where(.ft-table) {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-card);
+
+  th,
+  td {
+    padding: var(--ft-space-2) var(--ft-space-4);
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--ft-border);
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--ft-raised);
+    color: var(--ft-text-2);
+    font-size: var(--ft-fs-small);
+    font-weight: var(--ft-fw-strong);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  tbody th {
+    font-weight: var(--ft-fw-medium);
+  }
+
+  tbody tr:last-child > * {
+    border-bottom: none;
+  }
+}

@@ -3,10 +3,6 @@
   max-width: 960px;
 }
 
-.head {
-  margin-bottom: 20px;
-}
-
 .title {
   display: flex;
   flex-wrap: wrap;
@@ -29,12 +25,6 @@
   &:hover {
     background: var(--ft-raised);
   }
-}
-
-.lede {
-  margin: 8px 0 0;
-  color: var(--ft-text-2);
-  max-width: 64ch;
 }
 
 .picker {

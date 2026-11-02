@@ -3,16 +3,6 @@
   max-width: 960px;
 }
 
-.head {
-  margin-bottom: 20px;
-}
-
-.lede {
-  margin: 8px 0 0;
-  color: var(--ft-text-2);
-  max-width: 64ch;
-}
-
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -36,35 +26,14 @@
 }
 
 table {
-  width: 100%;
-  border-collapse: collapse;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 
 th,
 td {
-  padding: 8px 16px;
-  text-align: left;
   vertical-align: middle;
-  border-bottom: 1px solid var(--ft-border);
-}
-
-thead th {
-  position: sticky;
-  top: 0;
-  background: var(--ft-raised);
-  color: var(--ft-text-2);
-  font-size: var(--ft-fs-small);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-tbody th {
-  font-weight: 500;
-}
-
-tbody tr:last-child > * {
-  border-bottom: none;
 }
 
 .name {

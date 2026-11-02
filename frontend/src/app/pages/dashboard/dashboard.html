@@ -88,7 +88,7 @@
               [expense]="s.expense.total_paise"
             />
           }
-          <table>
+          <table class="ft-table">
             <caption class="sr-only">
               Totals for the period
             </caption>
@@ -144,7 +144,7 @@
                 counted as income or expense, so moving your own money around does not change the
                 totals.
               </p>
-              <table>
+              <table class="ft-table">
                 <caption class="sr-only">
                   Rows left out of the totals
                 </caption>
@@ -241,7 +241,7 @@
               @if (sec.group.lines.length === 0) {
                 <p class="quiet">Nothing in this period.</p>
               } @else {
-                <table>
+                <table class="ft-table">
                   <caption class="sr-only">
                     {{ sec.title }} by category
                   </caption>
