@@ -29,7 +29,8 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
     }
     h2 {
       margin: 0;
-      font-size: 18px;
+      font-size: var(--ft-fs-title);
+      line-height: var(--ft-lh-title);
     }
     .close {
       width: 40px;

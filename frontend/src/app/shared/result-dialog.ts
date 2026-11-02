@@ -57,7 +57,8 @@ export class ResultService {
     }
     h2 {
       margin: 0;
-      font-size: 18px;
+      font-size: var(--ft-fs-title);
+      line-height: var(--ft-lh-title);
     }
     p {
       margin: 0;

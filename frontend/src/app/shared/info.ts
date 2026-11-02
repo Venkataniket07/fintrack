@@ -137,7 +137,7 @@ export class InfoButton {
     }
     h3 {
       margin: 16px 0 8px;
-      font-size: 14px;
+      font-size: var(--ft-fs-body);
     }
     ol {
       margin: 0;

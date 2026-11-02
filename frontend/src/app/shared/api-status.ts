@@ -19,7 +19,7 @@ import { HealthService } from '../health.service';
       background: var(--ft-card);
       color: var(--ft-text);
       font: inherit;
-      font-size: 12px;
+      font-size: var(--ft-fs-small);
       text-align: left;
       cursor: pointer;
     }

@@ -25,7 +25,7 @@ thead th {
   z-index: 1;
   background: var(--ft-raised);
   color: var(--ft-text-2);
-  font-size: 12px;
+  font-size: var(--ft-fs-small);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -62,7 +62,7 @@ tr[data-flagged] > td:first-child {
 .dc {
   margin-left: 4px;
   color: var(--ft-text-2);
-  font-size: 12px;
+  font-size: var(--ft-fs-small);
 }
 
 .date {

@@ -26,7 +26,7 @@ export type BadgeTone =
       align-items: center;
       padding: 2px 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: var(--ft-fs-small);
       font-weight: 500;
       line-height: 18px;
       white-space: nowrap;

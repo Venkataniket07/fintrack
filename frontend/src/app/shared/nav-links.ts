@@ -25,7 +25,7 @@ import { Icon } from './icon';
       margin: 14px 0 2px;
       padding: 0 12px;
       color: var(--ft-muted);
-      font-size: 12px;
+      font-size: var(--ft-fs-small);
     }
 
     a {

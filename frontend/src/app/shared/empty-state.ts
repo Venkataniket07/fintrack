@@ -26,7 +26,7 @@ import { Icon, IconName } from './icon';
     }
     h2 {
       margin: 0;
-      font-size: 16px;
+      font-size: var(--ft-fs-section);
     }
     p {
       margin: 0;
