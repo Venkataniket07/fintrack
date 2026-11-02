@@ -21,6 +21,9 @@ const PATHS = {
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   note: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h4',
   alert: 'M12 3l10 18H2z M12 10v5 M12 18v.5',
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  calendar: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
 } as const;
 
 export type IconName = keyof typeof PATHS;

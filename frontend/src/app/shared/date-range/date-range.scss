@@ -1,0 +1,50 @@
+:host {
+  display: inline-block;
+}
+
+.range {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.step {
+  justify-content: center;
+  width: var(--ft-control-height);
+  min-height: var(--ft-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ft-text-2);
+
+  &:hover:not(:disabled) {
+    color: var(--ft-text);
+  }
+}
+
+.range-btn {
+  width: 364px;
+  max-width: calc(100vw - 32px - 2 * var(--ft-control-height) - 4px);
+  min-height: var(--ft-control-height);
+  padding: 0 14px;
+  border-radius: var(--ft-radius-control);
+  gap: var(--ft-space-2);
+  text-align: left;
+  white-space: nowrap;
+
+  app-icon {
+    flex: none;
+  }
+
+  .label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .preset {
+    margin-left: auto;
+    color: var(--ft-muted);
+    font-weight: var(--ft-fw-regular);
+  }
+}

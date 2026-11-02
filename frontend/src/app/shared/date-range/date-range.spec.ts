@@ -1,0 +1,264 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { readFileSync } from 'node:fs';
+import { Component, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { flat, tick } from '../../testing/dialog-helpers';
+import { Period } from '../period';
+import { DateRange } from './date-range';
+
+@Component({
+  imports: [DateRange],
+  template: `<app-date-range
+    [from]="from()"
+    [to]="to()"
+    [today]="today"
+    [first]="first()"
+    (changed)="got.push($event)"
+  />`,
+})
+class Host {
+  readonly from = signal('2026-10-01');
+  readonly to = signal('2026-10-27');
+  readonly first = signal<string | null>('2025-11-01');
+  readonly today = '2026-10-27';
+  readonly got: Period[] = [];
+}
+
+describe('DateRange', () => {
+  let host: Host;
+  let root: HTMLElement;
+  let redraw: () => void;
+
+  const control = (name: string) => root.querySelector<HTMLButtonElement>(`[data-${name}]`)!;
+  const popup = () => document.querySelector<HTMLElement>('app-date-range-picker');
+  const day = (iso: string) =>
+    popup()!.querySelector<HTMLButtonElement>(`button[data-d="${iso}"]`)!;
+  const apply = () => popup()!.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const message = () => flat(popup()!.querySelector('.msg'));
+  const open = () => {
+    control('open').click();
+    tick();
+  };
+  const later = () => new Promise((resolve) => setTimeout(resolve));
+
+  beforeEach(() => {
+    const fixture = TestBed.createComponent(Host);
+    host = fixture.componentInstance;
+    fixture.detectChanges();
+    root = fixture.nativeElement as HTMLElement;
+    redraw = () => fixture.detectChanges();
+  });
+
+  afterEach(() => TestBed.inject(Dialog).closeAll());
+
+  describe('the button', () => {
+    it('says the range and which quick range it is', () => {
+      expect(flat(control('label'))).toBe('1–27 Oct 2026');
+      expect(flat(control('preset'))).toBe('This month');
+    });
+
+    it('names no quick range for days picked by hand', () => {
+      host.from.set('2026-10-05');
+      host.to.set('2026-10-20');
+      redraw();
+      expect(flat(control('label'))).toBe('5–20 Oct 2026');
+      expect(flat(control('preset'))).toBe('');
+    });
+
+    it('is a button that opens a dialog and says what it chooses', () => {
+      expect(control('open').getAttribute('aria-haspopup')).toBe('dialog');
+      expect(control('open').getAttribute('aria-label')).toBe('Dates: 1–27 Oct 2026. Change');
+    });
+
+    it('keeps one width, so the arrows stay where they are for every quick range', () => {
+      const css = readFileSync(
+        `${process.cwd()}/src/app/shared/date-range/date-range.scss`,
+        'utf8',
+      );
+      expect(css).toMatch(/\.range-btn\s*\{[^}]*\n\s*width:\s*364px/);
+    });
+  });
+
+  describe('the arrows', () => {
+    it('have nothing after today', () => {
+      expect(control('next').disabled).toBe(true);
+      expect(control('prev').disabled).toBe(false);
+    });
+
+    it('go to the month before, then back', () => {
+      control('prev').click();
+      expect(host.got).toEqual([{ from: '2026-09-01', to: '2026-09-30' }]);
+    });
+
+    it('have nothing before the first statement', () => {
+      host.from.set('2025-11-01');
+      host.to.set('2025-11-30');
+      redraw();
+      expect(control('prev').disabled).toBe(true);
+      expect(control('next').disabled).toBe(false);
+    });
+
+    it('name the direction', () => {
+      expect(control('prev').getAttribute('aria-label')).toBe('Earlier dates');
+      expect(control('next').getAttribute('aria-label')).toBe('Later dates');
+    });
+  });
+
+  describe('the popup', () => {
+    it('lists the seven quick ranges and marks the one in use', () => {
+      open();
+      const options = [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')];
+      expect(options.map((o) => flat(o.querySelector('span')))).toEqual([
+        'This month',
+        'Last month',
+        'Last 3 months',
+        'Last quarter',
+        'This financial year',
+        'This year',
+        'Last 12 months',
+      ]);
+      expect(options.filter((o) => o.getAttribute('aria-checked') === 'true')).toHaveLength(1);
+      expect(options[0].getAttribute('aria-checked')).toBe('true');
+    });
+
+    it('a quick range applies at once and closes', () => {
+      open();
+      [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')][1].click();
+      tick();
+      expect(host.got).toEqual([{ from: '2026-09-01', to: '2026-09-30' }]);
+      expect(popup()).toBeNull();
+    });
+
+    it('shows the days of the range in the calendar and the month of its end', () => {
+      open();
+      expect(flat(popup()!.querySelector('.cal-title'))).toBe('October 2026');
+      expect(day('2026-10-01').getAttribute('aria-selected')).toBe('true');
+      expect(day('2026-10-14').getAttribute('aria-selected')).toBe('true');
+      expect(day('2026-09-30').getAttribute('aria-selected')).toBe('false');
+    });
+
+    it('does not allow a day after today', () => {
+      open();
+      expect(day('2026-10-27').disabled).toBe(false);
+      expect(day('2026-10-28').disabled).toBe(true);
+      expect(popup()!.querySelector<HTMLButtonElement>('[data-next-month]')!.disabled).toBe(true);
+    });
+
+    it('picks the first day and then the last, and applies them', () => {
+      open();
+      day('2026-10-05').click();
+      tick();
+      day('2026-10-14').click();
+      tick();
+      expect(message()).toBe('10 days.');
+      apply().click();
+      tick();
+      expect(host.got).toEqual([{ from: '2026-10-05', to: '2026-10-14' }]);
+      expect(popup()).toBeNull();
+    });
+
+    it('moves the first day when a day before it is picked for the last', () => {
+      open();
+      day('2026-10-10').click();
+      tick();
+      day('2026-10-04').click();
+      tick();
+      expect(popup()!.querySelector('[data-end="from"]')!.textContent).toContain('04 Oct 2026');
+    });
+
+    it('asks for the last day when the first is picked after the old last day', () => {
+      host.to.set('2026-10-10');
+      redraw();
+      open();
+      day('2026-10-20').click();
+      tick();
+      expect(message()).toBe('Now pick the last day.');
+      expect(apply().disabled).toBe(true);
+    });
+
+    it('refuses more than a year and says how long the range is', () => {
+      host.first.set(null);
+      redraw();
+      open();
+      const back = popup()!.querySelector<HTMLButtonElement>('[data-prev-month]')!;
+      for (let i = 0; i < 12; i++) {
+        back.click();
+        tick();
+      }
+      day('2025-10-20').click();
+      tick();
+      expect(apply().disabled).toBe(true);
+      expect(message()).toBe('Pick 1 year or less. This range is about 12 months.');
+    });
+
+    it('says when the days reach back before the first statement', () => {
+      open();
+      const back = popup()!.querySelector<HTMLButtonElement>('[data-prev-month]')!;
+      for (let i = 0; i < 12; i++) {
+        back.click();
+        tick();
+      }
+      day('2025-10-27').click();
+      tick();
+      day('2025-11-08').click();
+      tick();
+      expect(message()).toBe(
+        '13 days. No statements before 01 Nov 2025, so those days add nothing.',
+      );
+    });
+
+    it('does not go back more than a year before the first statement', () => {
+      open();
+      const back = popup()!.querySelector<HTMLButtonElement>('[data-prev-month]')!;
+      for (let i = 0; i < 40; i++) {
+        back.click();
+        tick();
+      }
+      expect(flat(popup()!.querySelector('.cal-title'))).toBe('November 2024');
+      expect(back.disabled).toBe(true);
+    });
+
+    it('moves by keyboard: arrows by day and week, Home and End within the week', () => {
+      open();
+      const grid = popup()!.querySelector('[role="grid"]')!;
+      const press = (key: string, from: string) => {
+        day(from).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+        tick();
+      };
+      press('ArrowRight', '2026-10-27');
+      expect(document.activeElement).toBe(day('2026-10-27'));
+      press('ArrowLeft', '2026-10-27');
+      expect(document.activeElement).toBe(day('2026-10-26'));
+      press('ArrowUp', '2026-10-26');
+      expect(document.activeElement).toBe(day('2026-10-19'));
+      press('Home', '2026-10-19');
+      expect(document.activeElement).toBe(day('2026-10-18'));
+      press('End', '2026-10-18');
+      expect(document.activeElement).toBe(day('2026-10-24'));
+      expect(grid.querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
+    });
+
+    it('moves between the quick ranges with the arrow keys', () => {
+      open();
+      const radios = [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')];
+      radios[0].focus();
+      radios[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(document.activeElement).toBe(radios[1]);
+      radios[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      expect(document.activeElement).toBe(radios[0]);
+    });
+
+    it('Cancel closes without a change, and the focus goes back to the button', async () => {
+      control('open').focus();
+      open();
+      [...popup()!.querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Cancel')!
+        .click();
+      tick();
+      await later();
+      expect(host.got).toEqual([]);
+      expect(popup()).toBeNull();
+      expect(document.activeElement).toBe(control('open'));
+    });
+  });
+});

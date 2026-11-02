@@ -9,7 +9,7 @@ import { formatInr } from '../../shared/inr';
 import { Money } from '../../shared/money';
 import { SectionId, excludedLineFilter, sectionLineFilter } from './line-filter';
 import { LineRows, LineRowsData } from './line-rows';
-import { PROBLEM_TEXT, Period, lastMonth, problemOf, thisMonth, todayIso } from './period';
+import { PROBLEM_TEXT, Period, lastMonth, problemOf, thisMonth, todayIso } from '../../shared/period';
 import { TotalsChart } from './totals-chart';
 
 interface Section {

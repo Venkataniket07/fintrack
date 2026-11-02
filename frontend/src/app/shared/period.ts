@@ -1,4 +1,4 @@
-// The dashboard period as ISO text ("2026-10-26"). Dates are never turned into a Date and back through UTC, so
+// A period as ISO text ("2026-10-26"). Dates are never turned into a Date and back through UTC, so
 // no time zone can move a day. The one-year rule mirrors the API: the end must be before the start's date one
 // year later (1 Nov 2025 to 31 Oct 2026 is allowed, to 1 Nov 2026 is not).
 
@@ -7,12 +7,13 @@ export interface Period {
   to: string;
 }
 
-export type PeriodProblem = 'incomplete' | 'reversed' | 'too_long';
+export type PeriodProblem = 'incomplete' | 'reversed' | 'too_long' | 'future';
 
 export const PROBLEM_TEXT: Record<PeriodProblem, string> = {
   incomplete: 'Choose both dates.',
   reversed: 'The start date is after the end date.',
   too_long: 'Choose up to one year.',
+  future: 'Choose a day up to today.',
 };
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -28,7 +29,7 @@ export function todayIso(): string {
   return toIso(n.getFullYear(), n.getMonth() + 1, n.getDate());
 }
 
-function parts(iso: string): [number, number, number] {
+export function parts(iso: string): [number, number, number] {
   const m = ISO.exec(iso);
   if (!m) throw new Error(`not an ISO date: ${iso}`);
   return [Number(m[1]), Number(m[2]), Number(m[3])];

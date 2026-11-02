@@ -1,0 +1,34 @@
+<div class="range" role="group" aria-label="Date range">
+  <button
+    type="button"
+    class="step"
+    data-prev
+    aria-label="Earlier dates"
+    [disabled]="!earlier()"
+    (click)="step(earlier())"
+  >
+    <app-icon name="left" />
+  </button>
+  <button
+    type="button"
+    class="range-btn"
+    data-open
+    aria-haspopup="dialog"
+    [attr.aria-label]="'Dates: ' + label() + '. Change'"
+    (click)="open($event)"
+  >
+    <app-icon name="calendar" />
+    <span class="label" data-label>{{ label() }}</span>
+    <span class="preset" data-preset>{{ preset() }}</span>
+  </button>
+  <button
+    type="button"
+    class="step"
+    data-next
+    aria-label="Later dates"
+    [disabled]="!later()"
+    (click)="step(later())"
+  >
+    <app-icon name="right" />
+  </button>
+</div>

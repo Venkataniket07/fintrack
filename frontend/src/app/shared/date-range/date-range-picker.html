@@ -1,0 +1,112 @@
+<form class="picker" (submit)="apply($event)">
+  <div class="presets" role="radiogroup" aria-label="Quick ranges" (keydown)="presetKey($event)">
+    @for (q of quick; track q.id; let i = $index) {
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="q.id === checked()"
+        [tabindex]="tabStop(q, i)"
+        (click)="choose(q)"
+      >
+        <span>{{ q.label }}</span>
+        <span class="faint">{{ span(q) }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="custom">
+    <h3>Or pick the days</h3>
+    <div class="ends">
+      <button
+        type="button"
+        class="end"
+        data-end="from"
+        [attr.aria-pressed]="editing() === 'from'"
+        (click)="edit('from')"
+      >
+        <span>From</span>
+        <b>{{ formatted(from()) }}</b>
+      </button>
+      <button
+        type="button"
+        class="end"
+        data-end="to"
+        [attr.aria-pressed]="editing() === 'to'"
+        (click)="edit('to')"
+      >
+        <span>To</span>
+        <b>{{ formatted(to()) }}</b>
+      </button>
+    </div>
+
+    <div class="cal-head">
+      <button
+        type="button"
+        class="step"
+        data-prev-month
+        aria-label="Previous month"
+        [disabled]="!canGoBack()"
+        (click)="goMonth(-1)"
+      >
+        <app-icon name="left" />
+      </button>
+      <b class="cal-title" id="cal-title" aria-live="polite">{{ title() }}</b>
+      <button
+        type="button"
+        class="step"
+        data-next-month
+        aria-label="Next month"
+        [disabled]="!canGoForward()"
+        (click)="goMonth(1)"
+      >
+        <app-icon name="right" />
+      </button>
+    </div>
+
+    <div
+      class="cal"
+      role="grid"
+      aria-labelledby="cal-title"
+      (keydown)="dayKey($event)"
+      (mouseleave)="hovered(null)"
+    >
+      <div role="row" class="week">
+        @for (w of weekdays; track w) {
+          <span role="columnheader" class="wd" [attr.aria-label]="w">{{ w.slice(0, 2) }}</span>
+        }
+      </div>
+      @for (week of weeks(); track $index) {
+        <div role="row" class="week">
+          @for (d of week; track d.iso) {
+            <button
+              type="button"
+              role="gridcell"
+              class="day"
+              [class.out]="d.out"
+              [class.today]="d.today"
+              [class.start]="d.start"
+              [class.end]="d.end"
+              [class.mid]="d.mid"
+              [attr.data-d]="d.iso"
+              [attr.aria-label]="d.label"
+              [attr.aria-selected]="d.selected"
+              [tabindex]="d.iso === focused() ? 0 : -1"
+              [disabled]="d.disabled"
+              (click)="pick(d.iso)"
+              (mouseover)="hovered(d.iso)"
+            >
+              <span>{{ d.day }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <p class="msg" [class.error]="status().error" aria-live="polite">{{ status().text }}</p>
+
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="!status().ok">Apply</button>
+      <button type="button" (click)="cancel()">Cancel</button>
+    </div>
+  </div>
+</form>

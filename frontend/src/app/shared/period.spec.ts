@@ -1,6 +1,6 @@
 import { lastMonth, oneYearLater, problemOf, thisMonth, toIso } from './period';
 
-describe('dashboard period', () => {
+describe('period', () => {
   it('this month runs from the 1st to today', () => {
     expect(thisMonth('2026-10-26')).toEqual({ from: '2026-10-01', to: '2026-10-26' });
     expect(thisMonth('2026-10-01')).toEqual({ from: '2026-10-01', to: '2026-10-01' });
