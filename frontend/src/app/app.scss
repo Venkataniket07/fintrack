@@ -1,11 +1,17 @@
 :host {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-rows: 56px minmax(0, 1fr);
+  grid-template-areas:
+    'top top'
+    'side main';
   min-height: 100vh;
 }
 
 :host(.bare) {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'main';
 
   main {
     padding: 0;
@@ -29,25 +35,24 @@
   }
 }
 
-.sidebar {
+.top {
+  grid-area: top;
   position: sticky;
   top: 0;
-  align-self: start;
-  height: 100vh;
-  box-sizing: border-box;
+  z-index: 5;
   display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 20px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
   background: var(--ft-sidebar);
-  border-right: 1px solid var(--ft-border);
+  border-bottom: 1px solid var(--ft-border);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 8px;
+  min-height: 40px;
   color: var(--ft-text);
   font-size: 18px;
   font-weight: 600;
@@ -65,91 +70,93 @@
   font-size: 18px;
 }
 
-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.nav-item {
+.top-right {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 40px;
-  padding: 0 12px;
-  border-radius: 8px;
-  color: var(--ft-text-2);
-  font-weight: 500;
-  text-decoration: none;
+  gap: 8px;
+}
+
+.profile,
+.menu-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: var(--ft-raised);
+  color: var(--ft-text);
+  cursor: pointer;
   transition: background-color 120ms;
 
   &:hover {
-    background: var(--ft-raised);
-    color: var(--ft-text);
-  }
-
-  &.active {
     background: var(--ft-selected);
-    color: var(--ft-text);
+  }
+}
 
-    app-icon {
-      color: var(--ft-accent);
+.profile {
+  border-radius: 50%;
+}
+
+.menu-btn {
+  display: none;
+  border-radius: 8px;
+}
+
+.profile-wrap {
+  position: relative;
+}
+
+.profile-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  background: var(--ft-raised);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 50%);
+
+  button {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ft-text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--ft-selected);
     }
   }
 }
 
-.logout {
-  margin-top: auto;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ft-text-2);
-  font: inherit;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--ft-raised);
-    color: var(--ft-text);
-  }
-}
-
-.api-status {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 8px;
-  align-items: center;
+.sidebar {
+  grid-area: side;
+  position: sticky;
+  top: 56px;
+  align-self: start;
+  height: calc(100vh - 56px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   padding: 12px;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
-  color: var(--ft-text);
-  font: inherit;
-  font-size: 12px;
-  text-align: left;
-  cursor: pointer;
+  overflow-y: auto;
+  background: var(--ft-sidebar);
+  border-right: 1px solid var(--ft-border);
 
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--ft-healthy);
-  }
-
-  .sub {
-    grid-column: 2;
-    color: var(--ft-text-2);
-  }
-
-  &.down .dot {
-    background: var(--ft-expense);
+  .status {
+    margin-top: auto;
   }
 }
 
 main {
+  grid-area: main;
   padding: 32px 40px;
   min-width: 0;
 
@@ -175,37 +182,31 @@ main {
   }
 }
 
-// Phone width: the menu sits above the page as a wrapping row, so the page keeps the full width.
-@media (max-width: 760px) {
+// Under this width the sidebar's links move into the menu sheet.
+@media (max-width: 1100px) {
   :host {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'top'
+      'main';
+  }
+
+  :host(.bare) {
+    grid-template-areas: 'main';
   }
 
   .sidebar {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px 12px;
-    padding: 12px 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--ft-border);
+    display: none;
   }
 
-  nav {
-    flex-direction: row;
-    flex-wrap: wrap;
-    order: 1;
-    width: 100%;
+  .menu-btn {
+    display: grid;
   }
+}
 
-  .logout {
-    margin: 0 0 0 auto;
-  }
-
-  .api-status {
-    padding: 6px 10px;
+@media (max-width: 760px) {
+  .top {
+    padding: 0 16px;
   }
 
   main {

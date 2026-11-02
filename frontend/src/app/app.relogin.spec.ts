@@ -78,8 +78,8 @@ describe('Every page with the login box up', () => {
       expect(document.querySelector('app-relogin-dialog')).not.toBeNull();
       expect(TestBed.inject(AuthService).loggedIn()).toBe(true);
       expect(root.classList.contains('bare')).toBe(false);
-      expect(root.querySelectorAll('nav a').length).toBe(9);
-      expect(root.querySelector('button.logout')).not.toBeNull();
+      expect(root.querySelectorAll('nav a').length).toBe(8);
+      expect(root.querySelector('header .profile')).not.toBeNull();
       expect(root.querySelector('main#main router-outlet + *')).toBe(page);
 
       // Nothing of the page's other requests is answered; the test ends with them left open.

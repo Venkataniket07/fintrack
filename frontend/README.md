@@ -7,7 +7,8 @@ tests. It talks only to the backend's `/api` and makes no other network call (fo
 ## Structure
 | Path | Purpose |
 |---|---|
-| `src/app/app.routes.ts` | The routes and the nav list (`NAV`); pages load lazily, all but login and setup behind `authGuard` |
+| `src/app/app.routes.ts` | The routes and the two nav lists (`NAV`, `NAV_SETUP`); pages load lazily, all but login and setup behind `authGuard` |
+| `src/app/app.ts`, `nav-sheet.ts`, `shared/nav-links.ts`, `shared/api-status.ts` | The shell: a top bar (logo to the Dashboard, profile menu with Log out) over a 232 px left sidebar of `app-nav-links` and the API status. There is no Dashboard item, the logo is the way home. Under 1100 px the sidebar is hidden and the menu button opens `NavSheet`, a dialog with the same links. "Import a statement" and "Back up now" link to their pages for now |
 | `src/app/*.service.ts` | One service per API area (accounts, imports, history, transactions, transfers, recurring, parties, people, report, categories, backup) (HTTP calls, and signals for the state a screen shares) |
 | `src/app/auth.*` | Session state, the guards, and the interceptor that sends the user to the login on a 401 |
 | `src/app/session-sync.ts` | A BroadcastChannel that tells the other tabs of this browser about a login, a logout or a request. The shell listens; a logout ends the tab, a login is checked with the API first, a request restarts the idle count |

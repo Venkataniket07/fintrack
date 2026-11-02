@@ -1,34 +1,40 @@
 <a class="skip" href="#main">Skip to main content</a>
 
 @if (auth.loggedIn()) {
-  <aside class="sidebar">
-    <a class="brand" routerLink="/">
+  <header class="top">
+    <a class="brand" routerLink="/" aria-label="FinTrack, dashboard">
       <span class="mark" aria-hidden="true">&#8377;</span>
       <span>FinTrack</span>
     </a>
 
-    <nav aria-label="Main">
-      @for (item of nav; track item.path) {
-        <a class="nav-item" [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
-          <app-icon [name]="item.icon" />
-          <span>{{ item.label }}</span>
-        </a>
-      }
-    </nav>
+    <div class="top-right">
+      <div #profile class="profile-wrap" (keydown.escape)="closeProfile()">
+        <button
+          #profileButton
+          type="button"
+          class="profile"
+          aria-haspopup="menu"
+          aria-label="Your account"
+          [attr.aria-expanded]="profileOpen()"
+          (click)="profileOpen.set(!profileOpen())"
+        >
+          <app-icon name="people" />
+        </button>
+        @if (profileOpen()) {
+          <div class="profile-menu" role="menu">
+            <button type="button" role="menuitem" (click)="logout()">Log out</button>
+          </div>
+        }
+      </div>
+      <button type="button" class="menu-btn" aria-label="Open menu" (click)="openSheet($event)">
+        <app-icon name="menu" />
+      </button>
+    </div>
+  </header>
 
-    <button type="button" class="logout" (click)="logout()">Log out</button>
-
-    <button
-      type="button"
-      class="api-status"
-      [class.down]="health.status() === 'down'"
-      aria-label="Check the local API again"
-      (click)="health.check()"
-    >
-      <span class="dot" aria-hidden="true"></span>
-      <span class="line">Local only</span>
-      <span class="line sub" aria-live="polite">API: {{ health.status() }}</span>
-    </button>
+  <aside class="sidebar">
+    <app-nav-links />
+    <app-api-status class="status" />
   </aside>
 
   <app-session-warning (logoutNow)="logout()" (expired)="ended()" />

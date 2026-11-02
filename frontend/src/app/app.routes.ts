@@ -2,17 +2,25 @@ import { Routes } from '@angular/router';
 import { authGuard, loginGuard, setupGuard } from './auth.guard';
 import { IconName } from './shared/icon';
 
-// Nav entries and routes share this list; pages load lazily.
-export const NAV: readonly { path: string; label: string; icon: IconName }[] = [
-  { path: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+export interface NavItem {
+  path: string;
+  label: string;
+  icon: IconName;
+}
+
+// The logo is the way to the Dashboard, so it has no item here. Pages load lazily.
+export const NAV: readonly NavItem[] = [
   { path: 'transactions', label: 'Transactions', icon: 'transactions' },
-  { path: 'people', label: 'People & payees', icon: 'people' },
-  { path: 'accounts', label: 'Accounts', icon: 'accounts' },
-  { path: 'transfers', label: 'Transfers', icon: 'transfers' },
   { path: 'recurring', label: 'Recurring', icon: 'recurring' },
-  { path: 'imports', label: 'Import', icon: 'upload' },
-  { path: 'backup', label: 'Backup', icon: 'download' },
-  { path: 'settings', label: 'Settings', icon: 'lock' },
+  { path: 'transfers', label: 'Transfers', icon: 'transfers' },
+  { path: 'people', label: 'People', icon: 'people' },
+];
+
+export const NAV_SETUP: readonly NavItem[] = [
+  { path: 'accounts', label: 'Accounts', icon: 'accounts' },
+  { path: 'imports', label: 'Import a statement', icon: 'upload' },
+  { path: 'backup', label: 'Back up now', icon: 'download' },
+  { path: 'settings', label: 'Settings', icon: 'gear' },
 ];
 
 export const routes: Routes = [

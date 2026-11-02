@@ -8,6 +8,7 @@ import { routes } from './app.routes';
 import { ReloginService } from './relogin';
 import { SessionClock } from './session-clock';
 import { SESSION_CHANNEL } from './session-sync';
+import { tick } from './testing/dialog-helpers';
 import { FakeSessionChannel } from './testing/session-channel';
 
 describe('App shell', () => {
@@ -35,15 +36,140 @@ describe('App shell', () => {
     return fixture;
   }
 
-  it('renders all nine nav links in a labelled nav', () => {
+  const names = (nav: Element | null | undefined) =>
+    [...(nav?.querySelectorAll('a') ?? [])].map((a) => a.textContent?.trim());
+
+  it('lists the four pages and the set-up items in two labelled navs, with no Dashboard item', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('nav')?.getAttribute('aria-label')).toBe('Main');
-    const links = [...root.querySelectorAll('nav a')];
-    expect(links.map((a) => a.textContent?.trim())).toEqual([
-      'Dashboard', 'Transactions', 'People & payees', 'Accounts', 'Transfers', 'Recurring', 'Import', 'Backup', 'Settings',
-    ]);
+    const navs = [...root.querySelectorAll('nav')];
+    expect(navs.map((n) => n.getAttribute('aria-label'))).toEqual(['Main', 'Set up']);
+    expect(names(navs[0])).toEqual(['Transactions', 'Recurring', 'Transfers', 'People']);
+    expect(names(navs[1])).toEqual(['Accounts', 'Import a statement', 'Back up now', 'Settings']);
     http.expectOne('/api/health');
+  });
+
+  it('sends each set-up item to the page that does the job', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    const hrefs = [...root.querySelectorAll('nav[aria-label="Set up"] a')].map((a) => a.getAttribute('href'));
+    expect(hrefs).toEqual(['/accounts', '/imports', '/backup', '/settings']);
+    http.expectOne('/api/health');
+  });
+
+  it('has a top bar whose logo goes to the Dashboard', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    const logo = root.querySelector('header .brand');
+    expect(logo?.textContent).toContain('FinTrack');
+    expect(logo?.getAttribute('href')).toBe('/');
+    http.expectOne('/api/health');
+  });
+
+  describe('profile menu', () => {
+    const button = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('header .profile')!;
+
+    it('is closed until the profile button is pressed, and says so', () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(button(root).getAttribute('aria-haspopup')).toBe('menu');
+      expect(button(root).getAttribute('aria-expanded')).toBe('false');
+      expect(root.querySelector('[role="menu"]')).toBeNull();
+      button(root).click();
+      fixture.detectChanges();
+      expect(button(root).getAttribute('aria-expanded')).toBe('true');
+      expect(root.querySelector('[role="menu"] [role="menuitem"]')?.textContent?.trim()).toBe('Log out');
+      http.expectOne('/api/health');
+    });
+
+    it('closes on Escape and gives focus back to the button', () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      button(root).click();
+      fixture.detectChanges();
+      root.querySelector<HTMLElement>('[role="menuitem"]')!.focus();
+      root.querySelector('[role="menu"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(root.querySelector('[role="menu"]')).toBeNull();
+      expect(document.activeElement).toBe(button(root));
+      root.remove();
+      http.expectOne('/api/health');
+    });
+
+    it('closes when something else is pressed', () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      button(root).click();
+      fixture.detectChanges();
+      root.querySelector<HTMLElement>('main')!.click();
+      fixture.detectChanges();
+      expect(root.querySelector('[role="menu"]')).toBeNull();
+      http.expectOne('/api/health');
+    });
+  });
+
+  describe('menu sheet for narrow screens', () => {
+    const menuButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('header .menu-btn')!;
+    const sheet = () => document.querySelector('app-nav-sheet');
+
+    afterEach(() => sheet()?.closest('.cdk-overlay-pane')?.remove());
+
+    it('opens a dialog with the same items, in order', () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(menuButton(root).getAttribute('aria-label')).toBe('Open menu');
+      menuButton(root).click();
+      tick();
+      expect(sheet()?.closest('[role="dialog"]')?.getAttribute('aria-label')).toBe('Menu');
+      const sheetNames = [...sheet()!.querySelectorAll('a')].map((a) => a.textContent?.trim());
+      expect(sheetNames).toEqual([
+        'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts', 'Import a statement', 'Back up now', 'Settings',
+      ]);
+      http.expectOne('/api/health');
+    });
+
+    it('closes on Escape and returns focus to the menu button', async () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      menuButton(root).style.display = 'grid'; // jsdom ignores the media query that shows it, and cannot focus a hidden button
+      menuButton(root).focus();
+      menuButton(root).click();
+      tick();
+      // The CDK reads the key code, not the key name.
+      sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      tick();
+      await fixture.whenStable();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(sheet()).toBeNull();
+      expect(document.activeElement).toBe(menuButton(root));
+      root.remove();
+      http.expectOne('/api/health');
+    });
+
+    it('closes when an item is chosen and goes to its page', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      menuButton(fixture.nativeElement as HTMLElement).click();
+      tick();
+      [...sheet()!.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Transfers')!.click();
+      await fixture.whenStable();
+      tick();
+      expect(TestBed.inject(Router).url).toBe('/transfers');
+      expect(sheet()).toBeNull();
+    });
+
+    it('still shows whether the local API answers, and checks again when pressed', () => {
+      const fixture = render();
+      http.expectOne('/api/health').flush({ status: 'ok' });
+      menuButton(fixture.nativeElement as HTMLElement).click();
+      tick();
+      const chip = sheet()!.querySelector<HTMLButtonElement>('.api-status')!;
+      expect(chip.textContent).toContain('API: ok');
+      chip.click();
+      http.expectOne('/api/health');
+    });
   });
 
   it('offers a skip link to the main content', () => {
@@ -273,10 +399,12 @@ describe('App shell', () => {
     }
   });
 
-  it('logs out from the sidebar and goes to the login', async () => {
+  it('logs out from the profile menu and goes to the login', async () => {
     const fixture = render();
     http.expectOne('/api/health');
     const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('header .profile')!.click();
+    fixture.detectChanges();
     const button = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Log out');
     button?.click();
     http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });

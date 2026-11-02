@@ -1,43 +1,53 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   OnInit,
   effect,
   inject,
+  signal,
   untracked,
+  viewChild,
 } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService, safeNext } from './auth.service';
 import { CategoriesService } from './categories.service';
-import { NAV } from './app.routes';
 import { HealthService } from './health.service';
+import { NavSheet } from './nav-sheet';
 import { ReloginService } from './relogin';
 import { SessionEvent, SessionSync } from './session-sync';
 import { SessionWarning } from './session-warning';
+import { ApiStatus } from './shared/api-status';
 import { Icon } from './shared/icon';
+import { NavLinks } from './shared/nav-links';
 
 // A tab hidden for less than this has not slept; a short look away is not worth a request.
 const WAKE_AFTER_MS = 30_000;
 
 @Component({
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, SessionWarning],
+  imports: [RouterOutlet, RouterLink, Icon, SessionWarning, NavLinks, ApiStatus],
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.bare]': '!auth.loggedIn()' },
+  host: { '[class.bare]': '!auth.loggedIn()', '(document:click)': 'outside($event)' },
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
 export class App implements OnInit {
-  protected readonly nav = NAV;
   protected readonly health = inject(HealthService);
   protected readonly auth = inject(AuthService);
   protected readonly cats = inject(CategoriesService);
   private readonly router = inject(Router);
   private readonly relogin = inject(ReloginService);
+  private readonly dialog = inject(Dialog);
   private readonly doc = inject(DOCUMENT);
+  private readonly profile = viewChild<ElementRef<HTMLElement>>('profile');
+  private readonly profileButton = viewChild<ElementRef<HTMLButtonElement>>('profileButton');
   private hiddenAt: number | null = null;
+
+  protected readonly profileOpen = signal(false);
 
   constructor() {
     // The rules file is checked once a session exists; the answer comes from a route that needs one.
@@ -102,7 +112,29 @@ export class App implements OnInit {
     this.health.check();
   }
 
+  protected openSheet(e: Event) {
+    this.dialog.open(NavSheet, {
+      panelClass: 'ft-dialog',
+      backdropClass: 'ft-dialog-backdrop',
+      ariaLabel: 'Menu',
+      restoreFocus: e.currentTarget instanceof HTMLElement ? e.currentTarget : true,
+    });
+  }
+
+  protected closeProfile() {
+    this.profileOpen.set(false);
+    this.profileButton()?.nativeElement.focus();
+  }
+
+  // A press anywhere else closes the menu without taking focus back from what was pressed.
+  protected outside(event: Event) {
+    if (this.profileOpen() && !this.profile()?.nativeElement.contains(event.target as Node)) {
+      this.profileOpen.set(false);
+    }
+  }
+
   protected logout() {
+    this.profileOpen.set(false);
     this.auth.logout().subscribe({
       next: () => void this.router.navigateByUrl('/login'),
       // The server may already have ended the session; the login screen is still the right place.
