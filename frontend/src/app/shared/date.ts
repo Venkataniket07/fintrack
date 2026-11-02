@@ -12,6 +12,16 @@ export function formatIsoDate(iso: string | null | undefined): string {
   return `${m[3]} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// "Tue 27 Oct 2026": the weekday comes from the date's own year, month and day, so no time zone can change it.
+export function dayLabel(iso: string): string {
+  const m = ISO.exec(iso);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return 'Invalid date';
+  const weekday = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay();
+  return `${WEEKDAYS[weekday]} ${formatIsoDate(iso)}`;
+}
+
 @Pipe({ name: 'isoDate' })
 export class IsoDatePipe implements PipeTransform {
   transform(iso: string | null | undefined): string {

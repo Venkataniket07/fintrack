@@ -43,6 +43,42 @@ button {
     }
   }
 
+  // A choice among a few, such as Spends or Income: one is on at a time.
+  &.chip {
+    min-height: var(--ft-control-height);
+    padding: 0 14px;
+    border-color: var(--ft-border);
+    border-radius: var(--ft-radius-control);
+    color: var(--ft-text-2);
+
+    &:hover:not(:disabled) {
+      border-color: var(--ft-control);
+      color: var(--ft-text);
+    }
+
+    &[aria-pressed='true'] {
+      border-color: var(--ft-accent);
+      background: var(--ft-accent);
+      color: var(--ft-on-accent);
+    }
+
+    .cnt {
+      min-width: 20px;
+      padding: 0 6px;
+      border-radius: var(--ft-radius-control);
+      background: var(--ft-selected);
+      color: var(--ft-text);
+      font-size: var(--ft-fs-small);
+      line-height: 20px;
+      text-align: center;
+    }
+
+    &[aria-pressed='true'] .cnt {
+      background: var(--ft-on-accent);
+      color: var(--ft-accent);
+    }
+  }
+
   &.small {
     min-height: var(--ft-control-height);
     padding: 0 10px;
@@ -55,6 +91,12 @@ button {
     padding: 0 8px;
     font-size: var(--ft-fs-small);
   }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 input:not([type='checkbox'], [type='radio']),

@@ -19,19 +19,20 @@ import { CategoriesService } from '../../categories.service';
 import { RowFlag, Transaction, TransactionFilter, TransferMark } from '../../models/transaction';
 import { NO_FILTER, PAGE_SIZES, TransactionsService } from '../../transactions.service';
 import { Badge } from '../badge';
-import { IsoDatePipe } from '../date';
+import { dayLabel } from '../date';
 import { EmptyState } from '../empty-state';
 import { Icon } from '../icon';
 import { Money } from '../money';
 import { FLAG_TEXT, markText } from '../row-text';
 import { TxDetail, TxDetailData } from '../tx-detail/tx-detail';
 
-// Rows with the essentials only: date, description, category and one signed amount. A row opens its full
+// Rows with the essentials only: description, category, account and one signed amount, under a heading for each
+// day. A row says in words when the totals leave its amount out. A row opens its full
 // details in a dialog. Each list has its own TransactionsService, so the Transactions page and every
 // dashboard dialog keep their own page. Filters are the caller's; the list sends them to the API.
 @Component({
   selector: 'app-tx-list',
-  imports: [Badge, EmptyState, Icon, IsoDatePipe, Money, RouterLink],
+  imports: [Badge, EmptyState, Icon, Money, RouterLink],
   providers: [TransactionsService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-list.scss',
@@ -54,18 +55,19 @@ export class TxList implements OnInit {
   protected readonly pageSizes = PAGE_SIZES;
   protected readonly pageProblem = signal('');
   protected readonly showAccount = computed(() => this.filter().account_id === null);
+  // A filter other than the dates: what an empty result is blamed on first.
   protected readonly active = computed(() => {
     const f = this.filter();
     return (
       f.account_id !== null ||
-      f.date_from !== '' ||
-      f.date_to !== '' ||
       f.category !== '' ||
       f.flagged ||
       f.transfer !== '' ||
-      f.direction !== ''
+      f.direction !== '' ||
+      f.kind !== ''
     );
   });
+  protected readonly ranged = computed(() => this.filter().date_from !== '' || this.filter().date_to !== '');
   protected readonly first = computed(() => this.svc.offset() + 1);
   protected readonly last = computed(() => this.svc.offset() + this.svc.items().length);
   protected readonly hasNext = computed(() => this.svc.pageNumber() < this.svc.pageCount());
@@ -73,6 +75,17 @@ export class TxList implements OnInit {
   protected readonly suggestedCount = computed(() => this.markCount('suggested'));
   // The note's link goes to what needs a decision first.
   protected readonly noteStatus = computed<TransferMark>(() => (this.suggestedCount() ? 'suggested' : 'confirmed'));
+  // The rows in the order the API gave them, under a heading for each run of rows with the same date.
+  protected readonly days = computed(() => {
+    const out: { date: string; label: string; rows: Transaction[] }[] = [];
+    for (const t of this.svc.items()) {
+      const last = out.at(-1);
+      if (last?.date === t.txn_date) last.rows.push(t);
+      else out.push({ date: t.txn_date, label: dayLabel(t.txn_date), rows: [t] });
+    }
+    return out;
+  });
+  protected readonly columns = computed(() => (this.showAccount() ? 4 : 3));
   private readonly accountNames = computed(() => new Map(this.accounts.accounts().map((a) => [a.id, a.name])));
 
   constructor() {
@@ -95,6 +108,11 @@ export class TxList implements OnInit {
   // The amount with its sign: money out is negative.
   protected signed(t: Transaction): number {
     return t.direction === 'debit' ? -t.amount_paise : t.amount_paise;
+  }
+
+  // A confirmed transfer, or a category the totals leave out: this amount is in no total.
+  protected leftOut(t: Transaction): boolean {
+    return t.transfer_status === 'confirmed' || this.cats.leavesOut(t.category_key);
   }
 
   protected flagTitle(flags: RowFlag[]): string {

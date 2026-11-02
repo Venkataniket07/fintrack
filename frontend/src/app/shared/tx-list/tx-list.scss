@@ -12,7 +12,7 @@ thead th {
   z-index: 1;
 }
 
-tbody tr {
+tbody tr:not(.day) {
   cursor: pointer;
 
   &:hover > td,
@@ -42,8 +42,18 @@ tr[data-flagged] > td:first-child {
   font-size: var(--ft-fs-small);
 }
 
-.date {
-  white-space: nowrap;
+// A heading for each day, above its rows.
+tr.day > th {
+  padding: 10px 12px 6px;
+  background: var(--ft-ground);
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-label);
+  font-weight: 600;
+  text-align: left;
+}
+
+tbody tr.day:hover > th {
+  background: var(--ft-ground);
 }
 
 .desc {
@@ -57,10 +67,15 @@ tr[data-flagged] > td:first-child {
   gap: 0 8px;
 }
 
-// The account sits beside the description, so a row stays one line tall.
 .acct {
-  display: inline;
+  color: var(--ft-text-2);
   white-space: nowrap;
+}
+
+// Said in words under the amount: the totals do not count it.
+.left-out {
+  display: block;
+  text-align: right;
 }
 
 // The description is the row's button: it opens the details with Enter as well as a click.
@@ -183,13 +198,16 @@ button.open {
     clip-path: inset(50%);
   }
 
-  table.rows tbody tr {
+  table.rows tbody tr.day {
+    display: block;
+  }
+
+  table.rows tbody tr:not(.day) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'date amount'
-      'desc desc'
-      'cat cat';
+      'desc amount'
+      'cat acct';
     gap: 2px 12px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--ft-border);
@@ -219,9 +237,9 @@ button.open {
     box-shadow: none;
   }
 
-  .date {
-    grid-area: date;
-    color: var(--ft-text-2);
+  td.acct {
+    grid-area: acct;
+    text-align: right;
   }
 
   td.num {

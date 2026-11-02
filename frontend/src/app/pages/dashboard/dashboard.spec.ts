@@ -483,7 +483,7 @@ describe('Dashboard page', () => {
     it('lists as many rows as the line counts', () => {
       show();
       openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
-      expect(dialog()!.querySelectorAll('table.rows tbody tr').length).toBe(3);
+      expect(dialog()!.querySelectorAll('table.rows tbody tr:not(.day)').length).toBe(3);
       expect(flat(dialog())).toContain('Showing 1–3 of 3');
     });
 
@@ -525,7 +525,7 @@ describe('Dashboard page', () => {
       show();
       openLine(table('Rows left out of the totals'), 'Confirmed transfers', '&transfer=confirmed', 2);
       expect(flat(dialog())).toContain('2 rows · money out ₹2,500.00 · money in ₹2,500.00');
-      expect(dialog()!.querySelectorAll('table.rows tbody tr').length).toBe(2);
+      expect(dialog()!.querySelectorAll('table.rows tbody tr:not(.day)').length).toBe(2);
     });
 
     it('asks for a left-out category with its own category and no side', () => {

@@ -20,6 +20,18 @@ describe('TransactionsService', () => {
   const query = (f: Partial<TransactionFilter>, offset = 0) =>
     filterParams({ ...NO_FILTER, ...f }, offset).toString();
 
+  describe('counting', () => {
+    it('asks for one row and reads how many match, changing nothing on screen', () => {
+      let got = -1;
+      service.count({ ...NO_FILTER, kind: 'review', date_from: '2026-10-01', date_to: '2026-10-27' }).subscribe((n) => (got = n));
+      http
+        .expectOne('/api/transactions?limit=1&offset=0&date_from=2026-10-01&date_to=2026-10-27&kind=review')
+        .flush(page([txn()], { total: 12, limit: 1 }));
+      expect(got).toBe(12);
+      expect(service.items()).toEqual([]);
+    });
+  });
+
   describe('the query string', () => {
     it('sends only the page when nothing is filtered', () => {
       expect(query({})).toBe('limit=50&offset=0');
@@ -51,6 +63,12 @@ describe('TransactionsService', () => {
       );
       expect(query({ direction: 'credit' })).toBe('limit=50&offset=0&direction=credit');
       expect(query({ direction: '' })).not.toContain('direction');
+    });
+
+    it('sends the kind of row, and nothing for all', () => {
+      expect(query({ kind: 'review' })).toBe('limit=50&offset=0&kind=review');
+      expect(query({ kind: 'invest', direction: 'debit' })).toBe('limit=50&offset=0&direction=debit&kind=invest');
+      expect(query({ kind: '' })).not.toContain('kind');
     });
 
     it('does not send a flagged filter that is off', () => {

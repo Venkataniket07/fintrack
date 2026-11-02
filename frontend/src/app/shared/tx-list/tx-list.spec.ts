@@ -46,7 +46,8 @@ describe('TxList', () => {
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => flat(root());
-  const rows = () => [...root().querySelectorAll('table.rows tbody tr')] as HTMLElement[];
+  const rows = () => [...root().querySelectorAll('table.rows tbody tr:not(.day)')] as HTMLElement[];
+  const days = () => [...root().querySelectorAll('table.rows tbody tr.day')].map((d) => flat(d));
   const cells = (row: HTMLElement) => [...row.querySelectorAll('td')].map((c) => flat(c));
   const button = (label: string) => buttonIn(root(), label);
   const field = (label: string) => {
@@ -96,6 +97,16 @@ describe('TxList', () => {
       expect(root().querySelector('table')).toBeNull();
     });
 
+    it('says there is nothing in the dates, not that a filter hides it, when only dates are set', () => {
+      show([txn()]);
+      filterTo({ date_from: '2026-10-01', date_to: '2026-10-27' });
+      http.expectOne('/api/transactions?limit=50&offset=0&date_from=2026-10-01&date_to=2026-10-27').flush(page([]));
+      settle();
+      expect(text()).toContain('No transactions in these dates');
+      expect(text()).not.toContain('No rows match these filters');
+      expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
+    });
+
     it('says a fixed line has no rows, without talking about filters the user did not choose', () => {
       fixture.componentInstance.locked.set(true);
       show([]);
@@ -132,10 +143,10 @@ describe('TxList', () => {
   });
 
   describe('the rows', () => {
-    it('shows only the essentials: date, description, category and amount', () => {
+    it('shows the essentials: description, category, account and amount', () => {
       show([txn()]);
       const heads = [...root().querySelectorAll('table.rows thead th')].map((h) => h.textContent?.trim());
-      expect(heads).toEqual(['Date', 'Description', 'Category', 'Amount']);
+      expect(heads).toEqual(['Description', 'Category', 'Account', 'Amount']);
     });
 
     it('leaves the narration, the balance and the reference for the details', () => {
@@ -155,51 +166,114 @@ describe('TxList', () => {
       expect(rows().map((r) => cells(r)[3])).toEqual(['+₹3,35,350.00 Cr', '+₹500.00 Cr', '−₹123.45 Dr']);
     });
 
-    it('shows the description, the date, and the account while no account is chosen', () => {
-      show([txn({ txn_date: '2026-03-05', account_id: 2, description: 'Test Person One' })], {
+    it('shows the description, and the account in its own column while no account is chosen', () => {
+      show([txn({ account_id: 2, description: 'Test Person One' })], {
         accounts: [account(), account({ id: 2, name: 'Test Current' })],
       });
       const c = cells(rows()[0]);
-      expect(c[0]).toBe('05 Mar 2026');
-      expect(c[1]).toContain('Test Person One');
-      expect(c[1]).toContain('Test Current');
+      expect(c[0]).toContain('Test Person One');
+      expect(c[0]).not.toContain('Test Current');
+      expect(c[2]).toBe('Test Current');
     });
 
-    it('leaves the account out once an account is chosen', () => {
+    it('leaves the account column out once an account is chosen', () => {
       show([txn()], { accounts: [account(), account({ id: 2, name: 'Test Current' })] });
-      expect(cells(rows()[0])[1]).toContain('Test Savings');
+      expect(cells(rows()[0])[2]).toBe('Test Savings');
       filterTo({ account_id: 2 });
       http.expectOne('/api/transactions?limit=50&offset=0&account_id=2').flush(page([txn({ account_id: 2 })]));
       settle();
-      expect(cells(rows()[0])[1]).not.toContain('Test Current');
+      const heads = [...root().querySelectorAll('table.rows thead th')].map((h) => h.textContent?.trim());
+      expect(heads).toEqual(['Description', 'Category', 'Amount']);
+      expect(text()).not.toContain('Test Current');
     });
 
     it('falls back to the narration when a row has no description', () => {
       show([txn({ description: '', narration: 'TEST NARRATION ONLY' })]);
-      expect(cells(rows()[0])[1]).toContain('TEST NARRATION ONLY');
+      expect(cells(rows()[0])[0]).toContain('TEST NARRATION ONLY');
     });
 
     it('keeps the order the API gave, newest first', () => {
-      show([txn({ id: 2, txn_date: '2026-03-09' }), txn({ id: 1, txn_date: '2026-03-05' })]);
-      expect(rows().map((r) => cells(r)[0])).toEqual(['09 Mar 2026', '05 Mar 2026']);
+      show([
+        txn({ id: 2, txn_date: '2026-03-09', description: 'Test Later' }),
+        txn({ id: 1, txn_date: '2026-03-05', description: 'Test Earlier' }),
+      ]);
+      expect(rows().map((r) => cells(r)[0])).toEqual([
+        expect.stringContaining('Test Later'),
+        expect.stringContaining('Test Earlier'),
+      ]);
     });
 
     it('names a rule category by its label, without a lock', () => {
       show([txn({ category_key: 'food', category_source: 'rule' })]);
-      expect(cells(rows()[0])[2]).toContain('Food & Dining');
-      expect(cells(rows()[0])[2]).not.toContain('Set by you');
+      expect(cells(rows()[0])[1]).toContain('Food & Dining');
+      expect(cells(rows()[0])[1]).not.toContain('Set by you');
     });
 
     it('says a row has no category yet', () => {
       show([txn()]);
-      expect(cells(rows()[0])[2]).toContain('Untagged');
+      expect(cells(rows()[0])[1]).toContain('Untagged');
     });
 
     it('shows a lock with the words for a screen reader on a manual choice', () => {
       show([txn({ category_key: 'food', category_source: 'manual' })]);
-      expect(cells(rows()[0])[2]).toContain('Food & Dining');
-      expect(cells(rows()[0])[2]).toContain('Set by you');
+      expect(cells(rows()[0])[1]).toContain('Food & Dining');
+      expect(cells(rows()[0])[1]).toContain('Set by you');
       expect(rows()[0].querySelector('td.category app-icon')).not.toBeNull();
+    });
+  });
+
+  describe('days', () => {
+    it('puts a heading with the weekday and date above the rows of each day', () => {
+      show([
+        txn({ id: 3, txn_date: '2026-10-27', description: 'Test One' }),
+        txn({ id: 2, txn_date: '2026-10-27', description: 'Test Two' }),
+        txn({ id: 1, txn_date: '2026-10-25', description: 'Test Three' }),
+      ]);
+      expect(days()).toEqual(['Tue 27 Oct 2026', 'Sun 25 Oct 2026']);
+      const order = [...root().querySelectorAll('table.rows tbody tr')].map((r) => flat(r));
+      expect(order[0]).toBe('Tue 27 Oct 2026');
+      expect(order[1]).toContain('Test One');
+      expect(order[2]).toContain('Test Two');
+      expect(order[3]).toBe('Sun 25 Oct 2026');
+      expect(order[4]).toContain('Test Three');
+    });
+
+    it('does not repeat the date in the rows', () => {
+      show([txn({ txn_date: '2026-10-27' })]);
+      expect(cells(rows()[0]).join(' ')).not.toContain('27 Oct');
+    });
+
+    it('lets a heading span the columns, as the name of the rows below it', () => {
+      show([txn({ txn_date: '2026-10-27' })]);
+      const heading = root().querySelector('tr.day th')!;
+      expect(heading.getAttribute('scope')).toBe('colgroup');
+      expect(heading.getAttribute('colspan')).toBe('4');
+    });
+  });
+
+  describe('left out of the totals', () => {
+    const label = (r: HTMLElement) => cells(r)[3];
+
+    it('labels the amount of a row in a confirmed transfer', () => {
+      show([txn({ transfer_link_id: 5, transfer_status: 'confirmed' })]);
+      expect(label(rows()[0])).toContain('Left out of totals');
+    });
+
+    it('labels the amount of a row whose category is left out of spend', () => {
+      show([txn({ category_key: 'cash', category_source: 'rule' })], {
+        categories: [category({ key: 'cash', label: 'Cash withdrawal', exclude_from_spend: true })],
+      });
+      expect(label(rows()[0])).toContain('Left out of totals');
+    });
+
+    it('does not label a row in a suggested transfer, which the totals still count', () => {
+      show([txn({ transfer_link_id: 5, transfer_status: 'suggested' })]);
+      expect(label(rows()[0])).not.toContain('Left out');
+    });
+
+    it('does not label an ordinary row', () => {
+      show([txn({ category_key: 'food', category_source: 'rule' })]);
+      expect(label(rows()[0])).not.toContain('Left out');
     });
   });
 
@@ -213,7 +287,7 @@ describe('TxList', () => {
     it('marks a flagged row with an icon and says why in words', () => {
       show([txn({ flags: ['balance-break'] })]);
       expect(rows()[0].hasAttribute('data-flagged')).toBe(true);
-      expect(cells(rows()[0])[1]).toContain('Flagged: Balance break');
+      expect(cells(rows()[0])[0]).toContain('Flagged: Balance break');
       expect(rows()[0].querySelector('.mark.flagged app-icon')).not.toBeNull();
     });
 
@@ -235,14 +309,14 @@ describe('TxList', () => {
         txn({ id: 2, transfer_link_id: 5, transfer_status: 'confirmed' }),
         txn({ id: 1, transfer_link_id: 6, transfer_status: 'suggested' }),
       ]);
-      expect(cells(rows()[0])[1]).toContain('Transfer: confirmed, left out of totals');
-      expect(cells(rows()[1])[1]).toContain('Transfer: suggested, not yet applied');
+      expect(cells(rows()[0])[0]).toContain('Transfer: confirmed, left out of totals');
+      expect(cells(rows()[1])[0]).toContain('Transfer: suggested, not yet applied');
     });
 
     it('says a row has a note', () => {
       show([txn({ id: 2, note: 'Test note text' }), txn({ id: 1 })]);
-      expect(cells(rows()[0])[1]).toContain('Has a note');
-      expect(cells(rows()[1])[1]).not.toContain('Has a note');
+      expect(cells(rows()[0])[0]).toContain('Has a note');
+      expect(cells(rows()[1])[0]).not.toContain('Has a note');
     });
 
     it('does not show the note itself in the list', () => {
@@ -288,6 +362,12 @@ describe('TxList', () => {
       http
         .expectOne('/api/transactions?limit=50&offset=0&date_from=2026-01-01&date_to=2026-01-31&category=food&transfer=not_confirmed&direction=debit')
         .flush(page([txn()]));
+    });
+
+    it('sends the kind of row it is given', () => {
+      show([txn()]);
+      filterTo({ kind: 'review' });
+      http.expectOne('/api/transactions?limit=50&offset=0&kind=review').flush(page([txn()]));
     });
 
     it('does not ask again when the same filter arrives', () => {
@@ -470,7 +550,7 @@ describe('TxList', () => {
 
     it('opens the details from a click anywhere on the row, once', () => {
       show([txn()]);
-      rows()[0].querySelector<HTMLElement>('td.date')!.click();
+      rows()[0].querySelector<HTMLElement>('td.category')!.click();
       http.expectOne('/api/people').flush({ items: [] });
       tick();
       expect(document.querySelectorAll('app-tx-detail').length).toBe(1);
@@ -513,8 +593,8 @@ describe('TxList', () => {
       http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
       tick();
       fixture.detectChanges();
-      expect(cells(rows()[0])[2]).toContain('Refund');
-      expect(cells(rows()[0])[2]).toContain('Set by you');
+      expect(cells(rows()[0])[1]).toContain('Refund');
+      expect(cells(rows()[0])[1]).toContain('Set by you');
       expect(fixture.componentInstance.changes).toBe(1);
     });
 

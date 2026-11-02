@@ -1,4 +1,4 @@
-import { formatIsoDate, IsoDatePipe } from './date';
+import { dayLabel, formatIsoDate, IsoDatePipe } from './date';
 
 describe('formatIsoDate', () => {
   it('formats an ISO date as dd MMM yyyy without touching the time zone', () => {
@@ -17,5 +17,18 @@ describe('formatIsoDate', () => {
 
   it('is available as a pipe', () => {
     expect(new IsoDatePipe().transform('2026-03-31')).toBe('31 Mar 2026');
+  });
+});
+
+describe('dayLabel', () => {
+  it('puts the weekday before the date, read from the text so no time zone can move the day', () => {
+    expect(dayLabel('2026-10-27')).toBe('Tue 27 Oct 2026');
+    expect(dayLabel('2026-10-25')).toBe('Sun 25 Oct 2026');
+    expect(dayLabel('2024-02-29')).toBe('Thu 29 Feb 2024');
+    expect(dayLabel('2026-01-01')).toBe('Thu 01 Jan 2026');
+  });
+
+  it('says so for a bad date', () => {
+    expect(dayLabel('31/03/2026')).toBe('Invalid date');
   });
 });

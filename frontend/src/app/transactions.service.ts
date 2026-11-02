@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, map } from 'rxjs';
 import { LoadState } from './accounts.service';
 import { importFailure } from './imports.service';
 import {
@@ -25,6 +25,7 @@ export const NO_FILTER: TransactionFilter = {
   flagged: false,
   transfer: '',
   direction: '',
+  kind: '',
 };
 
 // The query string for a filter; an unset filter sends nothing.
@@ -42,6 +43,7 @@ export function filterParams(
   if (f.flagged) p = p.set('flagged', true);
   if (f.transfer) p = p.set('transfer', f.transfer);
   if (f.direction) p = p.set('direction', f.direction);
+  if (f.kind) p = p.set('kind', f.kind);
   return p;
 }
 
@@ -91,6 +93,13 @@ export class TransactionsService {
           this.state.set('error');
         },
       });
+  }
+
+  // How many rows a filter keeps, without loading them.
+  count(filter: TransactionFilter): Observable<number> {
+    return this.http
+      .get<TransactionPage>('/api/transactions', { params: filterParams(filter, 0, 1) })
+      .pipe(map((page) => page.total));
   }
 
   // A saved row replaces its old self in the list without reloading it.

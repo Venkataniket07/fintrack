@@ -27,6 +27,11 @@ export class CategoriesService {
     });
   }
 
+  // True when the totals leave this category out of spend (cash taken out, tax already paid, and so on).
+  leavesOut(key: string | null): boolean {
+    return key !== null && (this.byKey().get(key)?.exclude_from_spend ?? false);
+  }
+
   label(key: string): string {
     return this.byKey().get(key)?.label ?? key;
   }

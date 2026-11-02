@@ -54,6 +54,10 @@ export type TransferFilter = '' | 'none' | 'suggested' | 'confirmed' | 'not_conf
 // '' keeps both sides of the money.
 export type DirectionFilter = '' | Direction;
 
+// Which kind of row the list keeps, by the rules the totals use: spend, income, investment, transfer (what the
+// totals leave out), or review (no category, a flag, or a suggested transfer, and no confirmed one). '' keeps all.
+export type KindFilter = '' | 'spend' | 'income' | 'invest' | 'transfer' | 'review';
+
 // The rows a link by hand could pair a row with: the opposite side, the same amount, another account, in no
 // transfer. `items` holds the nearest in date; `count` is how many fit in all.
 export interface LinkCandidates {
@@ -69,4 +73,5 @@ export interface TransactionFilter {
   flagged: boolean;
   transfer: TransferFilter;
   direction: DirectionFilter;
+  kind: KindFilter;
 }

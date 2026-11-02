@@ -1,28 +1,43 @@
-<header class="head">
-  <h1>Transactions</h1>
-  <p class="lede">
-    Every imported row, newest first. Choose a row to see its narration, balance and reference, and to set
-    its category, person, note or transfer.
-  </p>
+<header class="head top">
+  <div>
+    <h1>Transactions</h1>
+    <p class="lede">
+      Every imported row, newest first. Choose a row to see its narration, balance and reference,
+      and to set its category, person, note or transfer.
+    </p>
+  </div>
+  <app-date-range
+    [from]="filter().date_from"
+    [to]="filter().date_to"
+    [today]="today"
+    (changed)="pickRange($event)"
+  />
 </header>
 
 <section class="filters" aria-label="Filters">
+  <div class="chips" role="group" aria-label="Show">
+    @for (c of chips; track c.value) {
+      <button
+        type="button"
+        class="chip"
+        [attr.aria-pressed]="filter().kind === c.value"
+        (click)="pickKind(c.value)"
+      >
+        {{ c.label }}
+        @if (c.value === 'review' && reviewCount() !== null) {
+          <span class="cnt">{{ reviewCount() }}</span>
+        }
+      </button>
+    }
+  </div>
   <div class="field">
     <label for="tx-account">Account</label>
     <select id="tx-account" (change)="pickAccount($event)">
       <option value="" [selected]="filter().account_id === null">All accounts</option>
       @for (a of accounts.accounts(); track a.id) {
-      <option [value]="a.id" [selected]="filter().account_id === a.id">{{ a.name }}</option>
+        <option [value]="a.id" [selected]="filter().account_id === a.id">{{ a.name }}</option>
       }
     </select>
-  </div>
-  <div class="field">
-    <label for="tx-from">From</label>
-    <input id="tx-from" type="date" [value]="filter().date_from" (change)="pickFrom($event)" />
-  </div>
-  <div class="field">
-    <label for="tx-to">To</label>
-    <input id="tx-to" type="date" [value]="filter().date_to" (change)="pickTo($event)" />
   </div>
   <div class="field">
     <label for="tx-category">Category</label>
@@ -32,25 +47,13 @@
         Untagged
       </option>
       @for (c of cats.categories(); track c.key) {
-      <option [value]="c.key" [selected]="filter().category === c.key">{{ c.label }}</option>
+        <option [value]="c.key" [selected]="filter().category === c.key">{{ c.label }}</option>
       }
     </select>
-  </div>
-  <div class="field">
-    <label for="tx-transfer">Transfers</label>
-    <select id="tx-transfer" (change)="pickTransfer($event)">
-      @for (o of transferOptions; track o.value) {
-      <option [value]="o.value" [selected]="filter().transfer === o.value">{{ o.label }}</option>
-      }
-    </select>
-  </div>
-  <div class="field check">
-    <input id="tx-flagged" type="checkbox" [checked]="filter().flagged" (change)="pickFlagged($event)" />
-    <label for="tx-flagged">Flagged rows only</label>
   </div>
   @if (active()) {
-  <button type="button" (click)="clear()">Clear filters</button>
+    <button type="button" (click)="clear()">Clear filters</button>
   }
 </section>
 
-<app-tx-list [filter]="filter()" />
+<app-tx-list [filter]="filter()" (changed)="countReview()" />

@@ -37,6 +37,10 @@
 } @else if (active()) {
 <app-empty-state icon="transactions" heading="No rows match these filters"
   message="Change or clear the filters above to see more rows." />
+} @else if (ranged()) {
+<app-empty-state icon="transactions" heading="No transactions in these dates"
+  message="Pick other dates above, or import a statement that covers them." actionLabel="Import a statement"
+  actionLink="/imports" />
 } @else {
 <app-empty-state icon="upload" heading="No transactions yet" message="Import a statement and its rows appear here."
   actionLabel="Import a statement" actionLink="/imports" />
@@ -49,16 +53,21 @@
     </caption>
     <thead role="rowgroup">
       <tr role="row">
-        <th scope="col" role="columnheader">Date</th>
         <th scope="col" role="columnheader">Description</th>
         <th scope="col" role="columnheader">Category</th>
+        @if (showAccount()) {
+        <th scope="col" role="columnheader">Account</th>
+        }
         <th scope="col" role="columnheader" class="num">Amount</th>
       </tr>
     </thead>
     <tbody role="rowgroup">
-      @for (t of svc.items(); track t.id) {
+      @for (day of days(); track day.date) {
+      <tr role="row" class="day">
+        <th scope="colgroup" role="columnheader" [attr.colspan]="columns()">{{ day.label }}</th>
+      </tr>
+      @for (t of day.rows; track t.id) {
       <tr role="row" [attr.data-flagged]="t.flags.length ? '' : null" (click)="open(t)">
-        <td role="cell" class="date">{{ t.txn_date | isoDate }}</td>
         <td role="cell" class="desc">
           <span class="line">
             <button type="button" class="open" [attr.data-open]="t.id" (click)="$event.stopPropagation(); open(t)">
@@ -79,9 +88,6 @@
               <app-icon name="note" /><span class="sr-only">Has a note</span>
             </span>
             }
-            @if (showAccount()) {
-            <span class="sub acct">{{ accountName(t.account_id) }}</span>
-            }
           </span>
         </td>
         <td role="cell" class="category">
@@ -94,11 +100,18 @@
           <span class="mark" title="Set by you"><app-icon name="lock" /><span class="sr-only">Set by you</span></span>
           }
         </td>
+        @if (showAccount()) {
+        <td role="cell" class="acct">{{ accountName(t.account_id) }}</td>
+        }
         <td role="cell" class="num">
           <app-money [paise]="signed(t)" [signed]="true" [tone]="t.direction === 'debit' ? 'expense' : 'income'" />
           &ngsp;<span class="dc">{{ t.direction === 'debit' ? 'Dr' : 'Cr' }}</span>
+          @if (leftOut(t)) {
+          <span class="sub left-out">Left out of totals</span>
+          }
         </td>
       </tr>
+      }
       }
     </tbody>
   </table>
