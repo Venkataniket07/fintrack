@@ -95,3 +95,6 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   never replaced.
 - **Totals.** Rows in a confirmed transfer or in a category marked `exclude_from_spend` are shown as excluded
   and are in no total. Investment is its own total and never counts as income or expense.
+- **Row kinds.** `GET /api/transactions?kind=` keeps spend, income, invest or transfer by the same rules as the
+  totals above, so the four kinds together hold every row once. `review` is the rows that still need a decision:
+  no category, a flag, or only a suggested transfer, and no confirmed one.

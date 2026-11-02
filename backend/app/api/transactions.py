@@ -136,16 +136,19 @@ def list_transactions(
     flagged: bool | None = None,
     transfer: Literal["none", "suggested", "confirmed", "any", "not_confirmed"] | None = None,
     direction: Literal["debit", "credit"] | None = None,
+    kind: Literal["spend", "income", "invest", "transfer", "review"] | None = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> PageOut:
     """Rows newest first. `uncategorised` and `flagged` filter both ways: true for those rows only, false for
     the rest, left out for all. `transfer` keeps the rows in no transfer (none), in a suggested or a confirmed
     one, or in either (any), or in no confirmed one (not_confirmed: what the report totals count); a rejected
-    link holds no row. `direction` keeps one side. Together they list the rows behind one report line."""
+    link holds no row. `direction` keeps one side. `kind` keeps the rows the period summary counts as spend or
+    income, investment rows, the rows it leaves out (transfer), or the rows that still need a decision (review:
+    no category, a flag, or a suggested transfer, and no confirmed one). Together they list the rows behind one report line."""
     f = TxnFilter(account_id, None if date_from is None else date_from.isoformat(),
                   None if date_to is None else date_to.isoformat(), category, uncategorised, flagged, transfer,
-                  direction)
+                  direction, kind)
     try:
         page = service.list_page(conn, f, limit, offset)
     except TransactionError as e:

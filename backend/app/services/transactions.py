@@ -2,7 +2,7 @@
 user's note and person on a row. The payee (who the narration names) is found by the resolver and never set here."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from app.categorize import active_categories
@@ -100,6 +100,10 @@ def list_page(conn: Connection, f: TxnFilter, limit: int, offset: int) -> Page:
         raise BadRange("The start date is after the end date.")
     if f.category_key is not None and f.uncategorised:
         raise ConflictingFilters("Choose a category or uncategorised rows, not both.")
+    if f.kind is not None:
+        cats = active_categories().items
+        f = replace(f, left_out_keys=tuple(c.key for c in cats if c.exclude_from_spend),
+                    invest_keys=tuple(c.key for c in cats if c.kind == "investment"))
     items, total = repo.query_transactions(conn, f, limit, offset)
     return Page(items, total, limit, offset)
 

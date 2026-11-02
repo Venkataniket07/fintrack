@@ -212,6 +212,14 @@ class TxnFilter:
     flagged: bool | None = None  # on the stored row flags
     transfer: str | None = None  # see TRANSFER_FILTERS: the row's live transfer link
     direction: str | None = None  # debit | credit
+    kind: str | None = None  # see KINDS; the two key lists below say which categories each rule means
+    left_out_keys: tuple[str, ...] = ()  # categories the report totals leave out of spend
+    invest_keys: tuple[str, ...] = ()  # investment categories
+
+
+# spend and income: the rows the report totals count; invest: investment on either side; transfer: the rows the
+# totals leave out; review: rows with no category, a flag, or only a suggested transfer, and no confirmed one.
+KINDS = ("spend", "income", "invest", "transfer", "review")
 
 
 # none: in no live link; not_confirmed: in none, or only a suggested one (what the report totals count)
@@ -259,7 +267,36 @@ def _where(f: TxnFilter) -> tuple[str, list[object]]:
         else:
             terms.append(_IN_LINK.format(status="= ?"))
             params.append(f.transfer)
+    if f.kind is not None:
+        term, kind_params = _kind_term(f)
+        terms.append(term)
+        params.extend(kind_params)
     return (" WHERE " + " AND ".join(terms)) if terms else "", params
+
+
+def _kind_term(f: TxnFilter) -> tuple[str, list[object]]:
+    if f.kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}")
+    confirmed = _IN_LINK.format(status="= 'confirmed'")
+    if f.kind == "review":
+        suggested = _IN_LINK.format(status="= 'suggested'")
+        return f"(NOT {confirmed} AND (category_source = 'none' OR flags IS NOT NULL OR {suggested}))", []
+
+    def has(keys: tuple[str, ...]) -> str:
+        return f"(category_key IS NOT NULL AND category_key IN ({', '.join('?' * len(keys))}))" if keys else "0"
+
+    def lacks(keys: tuple[str, ...]) -> str:
+        return f"(category_key IS NULL OR category_key NOT IN ({', '.join('?' * len(keys))}))" if keys else "1"
+
+    left_out = f"({confirmed} OR {has(f.left_out_keys)})"
+    if f.kind == "transfer":
+        return left_out, [*f.left_out_keys]
+    counted = f"NOT {left_out}"
+    if f.kind == "invest":
+        return f"({counted} AND {has(f.invest_keys)})", [*f.left_out_keys, *f.invest_keys]
+    side = "debit" if f.kind == "spend" else "credit"
+    return (f"(direction = '{side}' AND {counted} AND {lacks(f.invest_keys)})",
+            [*f.left_out_keys, *f.invest_keys])
 
 
 def query_transactions(conn: sqlite3.Connection, f: TxnFilter, limit: int, offset: int) -> tuple[list[Transaction], int]:
