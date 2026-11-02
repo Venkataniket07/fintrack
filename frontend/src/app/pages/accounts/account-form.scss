@@ -22,7 +22,7 @@ label {
 .hint {
   margin: 0;
   color: var(--ft-text-2);
-  font-size: 12px;
+  font-size: var(--ft-fs-small);
 }
 
 .fixed {
@@ -33,7 +33,7 @@ label {
 
   dt {
     color: var(--ft-text-2);
-    font-size: 12px;
+    font-size: var(--ft-fs-small);
   }
 
   dd {

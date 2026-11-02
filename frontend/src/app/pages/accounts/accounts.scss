@@ -24,7 +24,7 @@
 
   h2 {
     margin: 0 0 16px;
-    font-size: 16px;
+    font-size: var(--ft-fs-section);
   }
 }
 
@@ -39,7 +39,7 @@
 
   h2 {
     margin-bottom: 12px;
-    font-size: 16px;
+    font-size: var(--ft-fs-section);
   }
 }
 
@@ -73,7 +73,7 @@
 
   h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--ft-fs-section);
   }
 
   p {
@@ -107,7 +107,7 @@ thead th {
   top: 0;
   background: var(--ft-raised);
   color: var(--ft-text-2);
-  font-size: 12px;
+  font-size: var(--ft-fs-small);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;

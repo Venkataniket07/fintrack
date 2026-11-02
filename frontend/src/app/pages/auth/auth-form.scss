@@ -23,7 +23,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 18px;
+  font-size: var(--ft-fs-section);
   font-weight: 600;
 }
 
@@ -35,12 +35,11 @@
   border-radius: 8px;
   background: var(--ft-accent);
   color: var(--ft-on-accent);
-  font-size: 18px;
+  font-size: var(--ft-fs-section);
 }
 
 h1 {
   margin: 0;
-  font-size: 22px;
 }
 
 p {
@@ -66,7 +65,7 @@ label {
 
 .hint {
   color: var(--ft-text-2);
-  font-size: 12px;
+  font-size: var(--ft-fs-small);
 }
 
 .error {
@@ -85,7 +84,7 @@ label {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  font-size: 14px;
+  font-size: var(--ft-fs-body);
 
   ol {
     display: flex;
@@ -103,7 +102,7 @@ label {
     border-radius: 6px;
     background: var(--ft-raised);
     color: var(--ft-text);
-    font-size: 13px;
+    font-size: var(--ft-fs-label);
     overflow-wrap: anywhere;
   }
 }

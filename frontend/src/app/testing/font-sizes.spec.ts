@@ -4,11 +4,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 // some sizes in px; the count may only go down, and a file not listed may set none.
 const TODAY: Record<string, number> = {
   'app/app.scss': 2,
-  'app/pages/accounts/account-detail.scss': 2,
-  'app/pages/accounts/account-form.scss': 2,
-  'app/pages/accounts/accounts.scss': 4,
-  'app/pages/auth/auth-form.scss': 6,
-  'app/pages/backup/backup.scss': 2,
   'app/pages/dashboard/dashboard.scss': 5,
   'app/pages/dashboard/line-rows.scss': 1,
   'app/pages/dashboard/totals-chart.ts': 2,
