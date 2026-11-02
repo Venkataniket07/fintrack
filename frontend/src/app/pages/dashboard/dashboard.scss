@@ -25,7 +25,7 @@
     padding: 0;
     margin-bottom: 8px;
     color: var(--ft-text-2);
-    font-size: 12px;
+    font-size: var(--ft-fs-small);
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -68,7 +68,7 @@
 .sentence {
   margin: 0 0 24px;
   max-width: 80ch;
-  font-size: 16px;
+  font-size: var(--ft-fs-section);
 }
 
 section {
@@ -76,7 +76,7 @@ section {
 
   h2 {
     margin: 0 0 12px;
-    font-size: 16px;
+    font-size: var(--ft-fs-section);
   }
 
   p {
@@ -126,7 +126,7 @@ td {
 thead th {
   background: var(--ft-raised);
   color: var(--ft-text-2);
-  font-size: 12px;
+  font-size: var(--ft-fs-small);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -196,7 +196,7 @@ tfoot > tr > * {
     align-items: baseline;
     gap: 4px 16px;
     margin: 0 0 8px;
-    font-size: 15px;
+    font-size: var(--ft-fs-section);
 
     .sub {
       display: inline;

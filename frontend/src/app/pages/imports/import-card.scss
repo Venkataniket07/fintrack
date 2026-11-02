@@ -20,7 +20,7 @@
 
 h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--ft-fs-section);
   overflow-wrap: anywhere;
 }
 
@@ -32,7 +32,7 @@ h3 {
 
 .hint,
 .sub {
-  font-size: 12px;
+  font-size: var(--ft-fs-small);
 }
 
 .error {
@@ -77,7 +77,7 @@ input[type='checkbox'] {
 
   dt {
     color: var(--ft-text-2);
-    font-size: 12px;
+    font-size: var(--ft-fs-small);
   }
 
   dd {
@@ -106,13 +106,13 @@ input[type='checkbox'] {
 
 .footer {
   padding-left: 20px;
-  font-size: 13px;
+  font-size: var(--ft-fs-label);
 }
 
 .breaks {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--ft-fs-label);
 
   th,
   td {
@@ -123,7 +123,7 @@ input[type='checkbox'] {
 
   th {
     color: var(--ft-text-2);
-    font-size: 12px;
+    font-size: var(--ft-fs-small);
     font-weight: 600;
   }
 
@@ -162,7 +162,7 @@ fieldset {
 }
 
 .counts {
-  font-size: 15px;
+  font-size: var(--ft-fs-section);
 }
 
 .deposit {

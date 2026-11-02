@@ -24,7 +24,8 @@ header {
   margin-bottom: 16px;
 
   h2 {
-    font-size: 18px;
+    font-size: var(--ft-fs-title);
+    line-height: var(--ft-lh-title);
     overflow-wrap: anywhere;
   }
 
@@ -41,7 +42,7 @@ header {
 
   dt {
     color: var(--ft-text-2);
-    font-size: 12px;
+    font-size: var(--ft-fs-small);
   }
 
   dd {

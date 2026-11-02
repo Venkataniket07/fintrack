@@ -94,7 +94,7 @@ thead th {
   top: 0;
   background: var(--ft-raised);
   color: var(--ft-text-2);
-  font-size: 12px;
+  font-size: var(--ft-fs-small);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -126,7 +126,7 @@ tr.undone > * {
 
   h2 {
     margin: 0;
-    font-size: 16px;
+    font-size: var(--ft-fs-section);
   }
 }
 
@@ -139,7 +139,7 @@ tr.undone > * {
 
   h3 {
     margin: 0 0 8px;
-    font-size: 15px;
+    font-size: var(--ft-fs-section);
   }
 
   ul {
@@ -177,5 +177,5 @@ button {
 
 .account summary h3 {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--ft-fs-section);
 }

@@ -48,11 +48,11 @@ function barPath(x: number, y: number, length: number): string {
     }
     .name {
       fill: var(--ft-text);
-      font-size: 14px;
+      font-size: var(--ft-fs-body);
     }
     .value {
       fill: var(--ft-text);
-      font-size: 14px;
+      font-size: var(--ft-fs-body);
     }
     .income {
       fill: var(--ft-income);
