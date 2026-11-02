@@ -152,7 +152,7 @@ describe('TxDetail', () => {
 
     it('says a row has no category yet', () => {
       open();
-      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Uncategorised');
+      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Untagged');
     });
 
     it('shows a lock and says so in words on a manual choice', () => {
@@ -237,7 +237,7 @@ describe('TxDetail', () => {
       tick();
       expect(alert()).toContain('is not a category');
       expect(categoryList()).not.toBeNull();
-      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Uncategorised');
+      expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Untagged');
       http.expectNone('/api/transactions/1/similar');
       expect(changed).not.toHaveBeenCalled();
     });
@@ -276,7 +276,7 @@ describe('TxDetail', () => {
         expect(items[0]).toContain('UPI-TEST SHOP TWO-TESTSHOP@YBL-1-A');
         expect(items[0]).toContain('₹123.45');
         expect(items[0]).toContain('Refund');
-        expect(items[1]).toContain('Uncategorised');
+        expect(items[1]).toContain('Untagged');
         expect(items[1]).toContain('Test Current');
         expect(checks().every((c) => c.checked)).toBe(true);
         http.expectNone((r) => r.url.endsWith('/similar/apply'));

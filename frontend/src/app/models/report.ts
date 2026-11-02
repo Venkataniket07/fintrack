@@ -1,6 +1,6 @@
 // Mirrors GET /api/reports/summary one-to-one. Money is integer paise, dates are ISO text.
 
-// One category in a total. `key` is null for the "Uncategorised" line.
+// One category in a total. `key` is null for the "Untagged" line.
 export interface ReportLine {
   key: string | null;
   label: string;

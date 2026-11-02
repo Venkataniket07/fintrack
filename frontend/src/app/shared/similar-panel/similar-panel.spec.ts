@@ -67,7 +67,7 @@ describe('SimilarPanel', () => {
     create('category');
     expect(items()[0]).toContain('Now: Food & Dining (by rule)');
     expect(items()[1]).toContain('Now: Food & Dining (by you)');
-    expect(items()[2]).toContain('Now: Uncategorised');
+    expect(items()[2]).toContain('Now: Untagged');
   });
 
   it('shows the person each row has now', () => {

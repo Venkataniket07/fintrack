@@ -49,7 +49,7 @@
       @if (row().category_key; as key) {
       <app-badge>{{ cats.label(key) }}</app-badge>
       } @else {
-      <span class="sub">Uncategorised</span>
+      <span class="sub">Untagged</span>
       }
       @if (row().category_source === 'manual') {
       <span class="sub lock"><app-icon name="lock" /> Set by you</span>

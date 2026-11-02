@@ -88,7 +88,7 @@
           @if (t.category_key; as key) {
           <app-badge>{{ cats.label(key) }}</app-badge>
           } @else {
-          <span class="sub">Uncategorised</span>
+          <span class="sub">Untagged</span>
           }
           @if (t.category_source === 'manual') {
           <span class="mark" title="Set by you"><app-icon name="lock" /><span class="sr-only">Set by you</span></span>

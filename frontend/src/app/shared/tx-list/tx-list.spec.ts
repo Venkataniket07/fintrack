@@ -192,7 +192,7 @@ describe('TxList', () => {
 
     it('says a row has no category yet', () => {
       show([txn()]);
-      expect(cells(rows()[0])[2]).toContain('Uncategorised');
+      expect(cells(rows()[0])[2]).toContain('Untagged');
     });
 
     it('shows a lock with the words for a screen reader on a manual choice', () => {

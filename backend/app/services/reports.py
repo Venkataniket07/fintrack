@@ -5,7 +5,7 @@ Rules: a row belongs to the period by its transaction date. A row in a confirmed
 transfer link, or in a category marked exclude_from_spend, is shown as excluded and is in no total. Investment is
 its own total, split into money put in (debits) and taken out (credits), and never counts as income or expense.
 Other credits are income, other debits expense; a refund is a credit in the refund category, so it is an income
-line of its own and is not netted against spend. A row with no category is an "Uncategorised" line on its side.
+line of its own and is not netted against spend. A row with no category is an "Untagged" line on its side.
 Every row of the period is in exactly one line.
 """
 
@@ -19,7 +19,7 @@ from app.repo.db import Connection
 from app.repo.reports import Pending, RowGroup
 from app.services import history
 
-UNCATEGORISED = "Uncategorised"
+UNCATEGORISED = "Untagged"
 CONFIRMED_TRANSFERS = "Confirmed transfers"
 _STATEMENT_KINDS = ("savings", "current", "credit_card")  # a deposit or cash account has no statement to miss
 

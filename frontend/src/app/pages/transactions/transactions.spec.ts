@@ -122,7 +122,7 @@ describe('Transactions page', () => {
     it('offers every account, every category and uncategorised rows', () => {
       const labels = (name: string) => [...field(name).querySelectorAll('option')].map((o) => o.textContent?.trim());
       expect(labels('Account')).toEqual(['All accounts', 'Test Savings', 'Test Current']);
-      expect(labels('Category')).toEqual(['All categories', 'Uncategorised', 'Food & Dining', 'Refund']);
+      expect(labels('Category')).toEqual(['All categories', 'Untagged', 'Food & Dining', 'Refund']);
     });
 
     it('asks for one account and starts again from the first page', () => {

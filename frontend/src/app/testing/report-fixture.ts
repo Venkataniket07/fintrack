@@ -21,7 +21,7 @@ export function summary(over: Partial<ReportSummary> = {}): ReportSummary {
     expense: group([
       { key: 'groceries', label: 'Groceries', count: 3, amount_paise: 300000 },
       { key: 'food_dining', label: 'Food & Dining', count: 1, amount_paise: 100000 },
-      { key: null, label: 'Uncategorised', count: 2, amount_paise: 100000 },
+      { key: null, label: 'Untagged', count: 2, amount_paise: 100000 },
     ]),
     investment: {
       invested: group([{ key: 'investments', label: 'Investments', count: 1, amount_paise: 2000000 }]),

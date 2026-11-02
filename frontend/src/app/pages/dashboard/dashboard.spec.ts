@@ -276,7 +276,7 @@ describe('Dashboard page', () => {
       expect(rowTexts(table('Expense by category'))).toEqual([
         'Groceries 3 ₹3,000.00 60.0%',
         'Food & Dining 1 ₹1,000.00 20.0%',
-        'Uncategorised 2 ₹1,000.00 20.0%',
+        'Untagged 2 ₹1,000.00 20.0%',
       ]);
       expect(rowTexts(table('Income by category'))).toEqual([
         'Salary 1 ₹90,000.00 98.9%',
@@ -487,9 +487,9 @@ describe('Dashboard page', () => {
       expect(flat(dialog())).toContain('Showing 1–3 of 3');
     });
 
-    it('asks for rows with no category on the Uncategorised line', () => {
+    it('asks for rows with no category on the Untagged line', () => {
       show();
-      openLine(table('Expense by category'), 'Uncategorised', '&uncategorised=true&transfer=not_confirmed&direction=debit', 2);
+      openLine(table('Expense by category'), 'Untagged', '&uncategorised=true&transfer=not_confirmed&direction=debit', 2);
       expect(flat(dialog())).toContain('2 rows · ₹1,000.00');
     });
 

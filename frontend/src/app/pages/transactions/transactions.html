@@ -29,7 +29,7 @@
     <select id="tx-category" (change)="pickCategory($event)">
       <option value="" [selected]="filter().category === ''">All categories</option>
       <option [value]="uncategorised" [selected]="filter().category === uncategorised">
-        Uncategorised
+        Untagged
       </option>
       @for (c of cats.categories(); track c.key) {
       <option [value]="c.key" [selected]="filter().category === c.key">{{ c.label }}</option>

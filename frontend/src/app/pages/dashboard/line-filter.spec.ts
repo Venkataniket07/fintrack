@@ -38,7 +38,7 @@ describe('the rows behind a dashboard line', () => {
     );
   });
 
-  it('asks for rows with no category on the Uncategorised line', () => {
+  it('asks for rows with no category on the Untagged line', () => {
     const f = sectionLineFilter('income', line(null), FROM, TO);
     expect(f.category).toBe(UNCATEGORISED);
     expect(query(f)).toBe(

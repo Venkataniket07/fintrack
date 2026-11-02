@@ -121,13 +121,13 @@ def test_lines_carry_the_category_label_and_are_largest_first(client: TestClient
     assert [(ln["key"], ln["label"]) for ln in got] == [("groceries", "Grocery"), ("food_dining", "Food and drinks")]
 
 
-def test_a_row_with_no_category_is_uncategorised_on_its_side(client: TestClient, db: sqlite3.Connection) -> None:
+def test_a_row_with_no_category_is_untagged_on_its_side(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
     row(db, acc, "debit", 300)
     row(db, acc, "credit", 500)
     body = summary(client)
     assert lines(body["expense"]) == {None: (1, 300)} and lines(body["income"]) == {None: (1, 500)}
-    assert body["expense"]["lines"][0]["label"] == "Uncategorised"
+    assert body["expense"]["lines"][0]["label"] == "Untagged"
 
 
 def test_uncategorised_is_listed_last(client: TestClient, db: sqlite3.Connection) -> None:
