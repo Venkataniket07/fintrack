@@ -38,7 +38,7 @@ import { Icon } from './icon';
       color: var(--ft-text-2);
       font-weight: 500;
       text-decoration: none;
-      transition: background-color 120ms;
+      transition: background-color var(--ft-dur-fast);
 
       &:hover {
         background: var(--ft-raised);

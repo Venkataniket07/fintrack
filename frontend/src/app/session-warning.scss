@@ -41,13 +41,12 @@ p {
 
 @media (prefers-reduced-motion: no-preference) {
   .warning {
-    animation: rise 250ms ease-out;
+    animation: fade-in var(--ft-dur-base) var(--ft-ease);
   }
 
-  @keyframes rise {
+  @keyframes fade-in {
     from {
       opacity: 0;
-      transform: translateY(16px);
     }
   }
 }

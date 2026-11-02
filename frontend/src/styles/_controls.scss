@@ -14,9 +14,17 @@ button {
   font: inherit;
   font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color var(--ft-dur-fast),
+    border-color var(--ft-dur-fast),
+    transform var(--ft-dur-fast);
 
   &:hover:not(:disabled) {
     background: var(--ft-raised);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
   }
 
   &:disabled {
@@ -264,7 +272,7 @@ input[type='file'] {
     font: inherit;
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 120ms;
+    transition: background-color var(--ft-dur-fast);
   }
 
   &::file-selector-button:hover {

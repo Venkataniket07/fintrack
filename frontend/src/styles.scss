@@ -1,4 +1,4 @@
-// Dark theme: warm graphite surfaces, one saffron accent, blue and coral for money in and out.
+// Dark theme: black page, one step lighter per card, white for actions; each colour has one job.
 // The hex values live only in this file; components use the variables.
 // Fonts are bundled from @fontsource (see angular.json): the app makes no network calls.
 @use '@angular/material' as mat;
@@ -18,8 +18,8 @@ html {
         tertiary: mat.$cyan-palette,
       ),
       typography: (
-        plain-family: ('IBM Plex Sans', system-ui, sans-serif),
-        brand-family: ('IBM Plex Sans', system-ui, sans-serif),
+        plain-family: ('IBM Plex Sans', 'Segoe UI', system-ui, sans-serif),
+        brand-family: ('IBM Plex Sans', 'Segoe UI', system-ui, sans-serif),
         regular-weight: 400,
         medium-weight: 500,
         bold-weight: 600,
@@ -28,27 +28,39 @@ html {
     )
   );
 
-  // Surfaces, darkest to lightest.
-  --ft-sidebar: #0a0c0f;
-  --ft-ground: #0d0f12;
-  --ft-card: #15181d;
-  --ft-raised: #1b1f25;
-  --ft-selected: #1e2229;
-  --ft-border: #262b33;
+  // Surfaces, darkest to lightest. A card is one step lighter than the page, not outlined.
+  --ft-ground: #000000;
+  --ft-sidebar: var(--ft-ground);
+  --ft-card: #111111;
+  --ft-raised: #1a1a1a;
+  --ft-selected: #2a2a2a;
+  --ft-border: #262626;
+  --ft-control: #6b6b6b; // the edge of a button or field, 3.5:1 on the card
 
-  // Text (contrast on the card surface: 14.8, 7.4, 5.5).
-  --ft-text: #eceae4;
-  --ft-text-2: #a3a7b0;
-  --ft-muted: #8a8f99;
+  // Text (contrast on the card: 18.9, 9.1, 6.2).
+  --ft-text: #ffffff;
+  --ft-text-2: #b4b4b4;
+  --ft-muted: #949494;
 
-  // Meaning. Blue and coral are reserved for money in and out.
-  --ft-accent: #f2b84b;
-  --ft-on-accent: #1a1405;
-  --ft-income: #62c7e8;
-  --ft-expense: #ff8a6b;
-  --ft-healthy: #9bd18b;
-  --ft-transfer: #b79cf2;
+  // One job per colour. White is the action (buttons, focus), blue only marks the selected data, amber is
+  // "needs your decision" and "no statement", green is money in and done, red is money out and missed.
+  --ft-accent: #ffffff;
+  --ft-on-accent: #000000;
+  --ft-select: #5eb1ef;
+  --ft-warn: #e5a93b;
+  --ft-income: #3fc07a;
+  --ft-expense: #e5484d;
+  --ft-healthy: var(--ft-income);
+  --ft-transfer: var(--ft-text-2);
   --ft-neutral: var(--ft-text-2);
+
+  // A pill is a lighter ink on a dark tint of the same colour.
+  --ft-pill-pos-bg: #172a1d;
+  --ft-pill-neg-bg: #2c1a20;
+  --ft-pill-neg-ink: #e5566f;
+  --ft-pill-warn-bg: #2b2414;
+  --ft-pill-neutral-bg: #222222;
+  --ft-pill-neutral-ink: #ffffff;
 
   // Category ramp, kept apart from the income and expense colours.
   --ft-cat-rent: #b79cf2;
@@ -57,9 +69,54 @@ html {
   --ft-cat-food: #f48fb1;
   --ft-cat-shopping: #d8c49a;
   --ft-cat-transport: #5db89e;
-  --ft-cat-other: #8a8f99;
+  --ft-cat-other: #949494;
 
-  --ft-font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  // One face. IBM Plex Sans has equal-width digits; Plex Mono is for IDs and narrations only.
+  --ft-font: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --ft-font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+
+  // Text sizes with their line heights (a 4 px grid), by the job the text does.
+  --ft-fs-small: 12px;
+  --ft-lh-small: 16px;
+  --ft-fs-label: 13px;
+  --ft-lh-label: 16px;
+  --ft-fs-body: 14px;
+  --ft-lh-body: 20px;
+  --ft-fs-section: 16px;
+  --ft-lh-section: 24px;
+  --ft-fs-title: 20px;
+  --ft-lh-title: 28px;
+  --ft-fs-kpi: 24px;
+  --ft-lh-kpi: 32px;
+  --ft-fs-lead: 32px;
+  --ft-lh-lead: 40px;
+  --ft-fw-regular: 400;
+  --ft-fw-medium: 500;
+  --ft-fw-strong: 600;
+  // Large text is set a little tighter; small text never is.
+  --ft-track-title: -0.01em;
+  --ft-track-lead: -0.02em;
+
+  --ft-space-1: 4px;
+  --ft-space-2: 8px;
+  --ft-space-3: 12px;
+  --ft-space-4: 16px;
+  --ft-space-5: 20px;
+  --ft-space-6: 24px;
+  --ft-space-8: 32px;
+  --ft-space-10: 40px;
+  --ft-space-12: 48px;
+
+  --ft-radius-card: 20px;
+  --ft-radius-nested: 12px;
+  --ft-radius-control: 999px;
+  --ft-control-height: 36px;
+
+  // Motion is feedback: nothing runs longer than --ft-dur-slow, and only opacity and transform move.
+  --ft-dur-fast: 120ms;
+  --ft-dur-base: 200ms;
+  --ft-dur-slow: 300ms;
+  --ft-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   // Material system colours follow the tokens above.
   --mat-sys-background: var(--ft-ground);
@@ -74,25 +131,29 @@ html {
   --mat-sys-on-background: var(--ft-text);
   --mat-sys-on-surface: var(--ft-text);
   --mat-sys-on-surface-variant: var(--ft-text-2);
-  --mat-sys-outline: #6b717c; // 3.6:1 on the card, for form controls and buttons
+  --mat-sys-outline: var(--ft-control);
   --mat-sys-outline-variant: var(--ft-border);
   --mat-sys-primary: var(--ft-accent);
   --mat-sys-on-primary: var(--ft-on-accent);
-  --mat-sys-primary-container: #3a2c0a;
-  --mat-sys-on-primary-container: var(--ft-accent);
+  --mat-sys-primary-container: var(--ft-selected);
+  --mat-sys-on-primary-container: var(--ft-text);
   --mat-sys-secondary-container: var(--ft-selected);
   --mat-sys-on-secondary-container: var(--ft-text);
-  --mat-sys-tertiary: var(--ft-income);
-  --mat-sys-on-tertiary: #04222b;
+  --mat-sys-tertiary: var(--ft-select);
+  --mat-sys-on-tertiary: #000000;
   --mat-sys-error: var(--ft-expense);
-  --mat-sys-on-error: #2a0e06;
+  --mat-sys-on-error: #000000;
 }
 
 body {
   color-scheme: dark;
   background-color: var(--mat-sys-background);
   color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
+  font: var(--ft-fw-regular) var(--ft-fs-body) / var(--ft-lh-body) var(--ft-font);
+  // Light text on black looks heavier than it is; this keeps the strokes as drawn. Equal-width digits
+  // keep every column of figures aligned.
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
   margin: 0;
   height: 100%;
 }
@@ -100,19 +161,30 @@ body {
 h1,
 h2,
 h3 {
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: var(--ft-fw-strong);
+  letter-spacing: var(--ft-track-title);
   margin: 0;
 }
 
 h1 {
-  font-size: 24px;
-  line-height: 32px;
+  font-size: var(--ft-fs-title);
+  line-height: var(--ft-lh-title);
 }
 
 :focus-visible {
   outline: 2px solid var(--ft-accent);
   outline-offset: 2px;
+}
+
+// A page fades in when the route changes; a filter or data change on the same page never does.
+@keyframes ft-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+router-outlet + * {
+  animation: ft-fade-in 150ms var(--ft-ease);
 }
 
 // Every amount: mono, tabular, never wrapped.

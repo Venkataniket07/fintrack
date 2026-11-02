@@ -87,7 +87,7 @@
   background: var(--ft-raised);
   color: var(--ft-text);
   cursor: pointer;
-  transition: background-color 120ms;
+  transition: background-color var(--ft-dur-fast);
 
   &:hover {
     background: var(--ft-selected);
