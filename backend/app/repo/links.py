@@ -13,7 +13,7 @@ class Save:
     id: int
     kind: str  # link | mine
     owner_party_id: int
-    payee_id: int | None
+    payee_id: int | None  # None for a UPI ID the user said is theirs, and once the payee is gone
     undone: bool
 
 

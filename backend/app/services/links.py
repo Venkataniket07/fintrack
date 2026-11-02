@@ -177,6 +177,22 @@ def mark_mine(conn: Connection, payee_id: int) -> Marked:
         return Marked(save_id, len(todo), sum(1 for r in rows if r.person_source == "manual"), len(to_own))
 
 
+def own_vpa(conn: Connection, alias_id: int) -> int:
+    """Make a UPI ID the user's own, because they said it is. A payee that holds the ID keeps it and its rows. An ID
+    anyone owns already, a person or the user, refuses and nothing is written. Returns the save to undo; it is a
+    'mine' save with no payee, so no payee leaves the list."""
+    with transaction(conn):
+        me = parties.get_self_party(conn).id
+        owner = links.owner_of(conn, alias_id)
+        if owner == me:
+            raise AlreadyYours("That UPI ID is already marked as yours.")
+        if owner is not None:
+            raise OwnedByOther("That UPI ID belongs to someone else. Undo that link first.")
+        save_id = links.create_save(conn, "mine", me)
+        links.set_owner(conn, alias_id, me, save_id)
+        return save_id
+
+
 def undo(conn: Connection, save_id: int) -> Undone:
     """Clear what one save set: the rows still holding its link go back to the person they had, and the UPI IDs it
     set lose their owner. A row changed since, by hand or by a newer save, stays as it is."""

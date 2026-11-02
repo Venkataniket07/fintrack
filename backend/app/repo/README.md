@@ -39,6 +39,8 @@ take a connection and return dataclasses or plain values. They hold no business 
   Migration 012 adds `recurring_series.dropped_into_id`: a series a merge folded into another is kept, hidden, with the
   one it joined, so Undo can bring it back. `recurring.list_series`, `get_series` and `save_suggestions` skip a folded
   series, and `save_suggestions` never deletes a series another was folded into.
+  Migration 013 rebuilds `review_label` so an answer is either about a pair of rows or about a UPI ID (`alias_id`),
+  never both; the answers already there are copied with their ids.
   `parties.move_party` writes those entries and `parties.mark_merged` hides the source; `restore_moved` and
   `finish_merge` undo it; `get_party`, `parties_by_id`,
   `party_stats`, `list_people` and the name lookups skip a merged party, and `resolve` follows the pointer.
@@ -57,8 +59,11 @@ take a connection and return dataclasses or plain values. They hold no business 
 Tables: `party`, `party_alias`, `account`, `import`, `transaction`, `import_transaction`, `transfer_link`,
 `recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `link_save`, `clue_owner`, `link_save_row`, `clue_owner_prev`, `party_merge`, `party_merge_item`, `app_auth`,
 `session`, `app_setting`.
-`review_label` holds the user's yes/no answers on pairs the app asked about (an answer key for measuring), one per
-pair and kind, and goes with its rows when an import is undone (`transfers.labelled_pairs`, `label_count`). `backup.EXPORT_TABLES` lists those the JSON export
+`review_label` holds the user's yes/no answers on what the app asked about (an answer key for measuring): on a pair of
+rows, one per pair and kind, which goes with its rows when an import is undone (`transfers.labelled_pairs`,
+`label_count`); or on a UPI ID (`alias_id`, kind `own_vpa`), one per ID and kind, which goes with the alias and so
+outlives the rows it was seen on (`transfers.alias_answers`, `set_alias_answer`). A 'mine' `link_save` with no
+`payee_id` is the user's yes on an ID; no payee is hidden by it. `backup.EXPORT_TABLES` lists those the JSON export
 carries, each after the tables it points to; the password and sessions are left out.
 
 ## Gotchas

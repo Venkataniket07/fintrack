@@ -14,7 +14,7 @@ router = APIRouter(prefix="/api/transfers", tags=["transfers"])
 _STATUS = {"transfer_not_found": 404, "transaction_not_found": 404, "account_not_found": 404, "not_suggested": 409,
            "not_confirmed": 409, "not_rejected": 409, "already_linked": 409, "invalid_link": 400, "same_account": 400,
            "wrong_direction": 400, "amount_mismatch": 400, "not_a_near_miss": 404, "already_answered": 409,
-           "invalid_answer": 400}
+           "invalid_answer": 400, "not_offered": 404}
 MAX_PAGE = 500
 
 
@@ -95,6 +95,30 @@ class AnswerOut(BaseModel):
     answered: int
 
 
+class OwnVpaOut(BaseModel):
+    alias_id: int
+    vpa: str
+    payee_id: int  # the payee that holds it; it keeps it whatever the answer
+    payee_name: str
+    transfers: int  # confirmed transfers with a row that names this ID
+    last_date: str
+
+
+class OwnVpaListOut(BaseModel):
+    items: list[OwnVpaOut]
+
+
+class OwnVpaAnswerIn(BaseModel):
+    """"Skip" is not sent: an ID not answered is asked again."""
+    model_config = ConfigDict(extra="forbid")
+    alias_id: int
+    answer: Literal["yes", "no"]
+
+
+class OwnVpaAnswerOut(BaseModel):
+    save_id: int | None  # a yes: undo it with POST /api/people/links/{save_id}/undo; a no: null
+
+
 Marks = dict[int, tuple[int, str]]  # row id -> (link id, status) for rows in a suggested or confirmed link
 
 
@@ -160,6 +184,21 @@ def answer_miss(body: AnswerIn, conn: Conn) -> AnswerOut:
     except TransferError as e:
         raise _http(e) from None
     return AnswerOut(link=None if view is None else _one(conn, view), answered=service.answered_count(conn))
+
+
+@router.get("/own-upi-ids", response_model=OwnVpaListOut)
+def own_upi_ids(conn: Conn) -> OwnVpaListOut:
+    """UPI IDs named on confirmed transfers that the user has not said anything about, to ask "is this yours?"."""
+    return OwnVpaListOut(items=[OwnVpaOut(**vars(o)) for o in service.own_vpa_offers(conn)])
+
+
+@router.post("/own-upi-ids/answer", response_model=OwnVpaAnswerOut)
+def answer_own_upi_id(body: OwnVpaAnswerIn, conn: Conn) -> OwnVpaAnswerOut:
+    """"yes" makes the ID yours; "no" is kept and the ID is never offered again."""
+    try:
+        return OwnVpaAnswerOut(save_id=service.answer_own_vpa(conn, body.alias_id, body.answer).save_id)
+    except TransferError as e:
+        raise _http(e) from None
 
 
 @router.post("/match", response_model=MatchOut)

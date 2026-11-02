@@ -9,6 +9,7 @@ from datetime import date
 
 from app.narration import parse
 from app.repo import accounts, parties
+from app.repo import links as link_repo
 from app.repo import transactions as txn_repo
 from app.repo import transfers as repo
 from app.repo.accounts import Account
@@ -16,6 +17,7 @@ from app.repo.db import Connection, transaction
 from app.repo.transactions import Transaction
 from app.repo.transfers import Link, LinkConflict, NewLink
 from app.services import imports
+from app.services import links as link_service
 from app.transfer_match import (
     Identity, Leg, Reason, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, near_misses as _near_misses,
     reasons_for, sweep_reason,
@@ -90,6 +92,10 @@ class InvalidAnswer(TransferError):
     code = "invalid_answer"
 
 
+class NotOffered(TransferError):
+    code = "not_offered"
+
+
 @dataclass(frozen=True)
 class MatchResult:
     suggested: int  # two-sided pairs added
@@ -124,6 +130,21 @@ class MissedPage:
     items: list[MissedPair]
     answered: int
     size: int  # answered and still-open pairs together never pass this
+
+
+@dataclass(frozen=True)
+class OwnVpaOffer:
+    alias_id: int
+    vpa: str
+    payee_id: int  # the payee that holds the ID; it keeps it whatever the answer
+    payee_name: str
+    transfers: int  # confirmed transfers with a row that names it
+    last_date: str  # of the latest such row
+
+
+@dataclass(frozen=True)
+class OwnVpaAnswer:
+    save_id: int | None  # a yes: the save to undo; a no: None
 
 
 @dataclass(frozen=True)
@@ -238,6 +259,45 @@ def answer_missed(conn: Connection, debit_id: int, credit_id: int, answer: str) 
         if not repo.insert_label(conn, repo.MISSED_TRANSFER, debit_id, credit_id, answer):
             raise AlreadyAnswered("You have already answered for this pair.")  # rolls the link back too
     return view
+
+
+def own_vpa_offers(conn: Connection) -> list[OwnVpaOffer]:
+    """The UPI IDs named on the rows of the user's confirmed transfers between two statements, to ask "is this your
+    own?", the ones seen on most transfers first. An ID the user said no to, one anyone owns already, and one a
+    person holds are left out, so a person's clue is never read as the user's. Writes nothing."""
+    seen: dict[str, tuple[set[int], str]] = {}
+    for link_id, t in repo.confirmed_pair_rows(conn):
+        vpa = parse(t.narration).vpa
+        if vpa:
+            vpa = parties.normalise_alias("vpa", vpa)
+            ids, last = seen.get(vpa, (set(), ""))
+            seen[vpa] = (ids | {link_id}, max(last, t.txn_date))
+    said_no = {a for a, answer in repo.alias_answers(conn, repo.OWN_VPA).items() if answer == "no"}
+    offers: list[OwnVpaOffer] = []
+    for vpa, (link_ids, last) in seen.items():
+        alias = parties.find_alias(conn, "vpa", vpa)
+        if alias is None or alias.id in said_no or link_repo.owner_of(conn, alias.id) is not None:
+            continue
+        payee = parties.get_party(conn, parties.resolve(conn, alias.party_id))
+        if payee is not None and payee.kind not in ("self", "person"):
+            offers.append(OwnVpaOffer(alias.id, vpa, payee.id, payee.name, len(link_ids), last))
+    return sorted(offers, key=lambda o: (-o.transfers, o.vpa))
+
+
+def answer_own_vpa(conn: Connection, alias_id: int, answer: str) -> OwnVpaAnswer:
+    """The user's answer on an offered UPI ID. "yes": the ID is theirs, in the clue-owner list, and the answer is kept.
+    "no": only the answer is kept, so the ID is never offered again. Skipping is not an answer and is not stored. A yes
+    can be undone with the save it returns, after which the ID is offered again; a no is for good."""
+    if answer not in ("yes", "no"):
+        raise InvalidAnswer('The answer must be "yes" or "no".')
+    with transaction(conn):
+        if repo.alias_answers(conn, repo.OWN_VPA).get(alias_id) == "no":
+            raise AlreadyAnswered("You have already said this UPI ID is not yours.")
+        if not any(o.alias_id == alias_id for o in own_vpa_offers(conn)):
+            raise NotOffered("That UPI ID is not on the list. Reload it.")
+        save_id = link_service.own_vpa(conn, alias_id) if answer == "yes" else None
+        repo.set_alias_answer(conn, repo.OWN_VPA, alias_id, answer)
+    return OwnVpaAnswer(save_id)
 
 
 def _cash_links(conn: Connection, legs: list[Leg]) -> list[NewLink]:

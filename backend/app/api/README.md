@@ -14,7 +14,7 @@ them.
 | `history.py` | Import history, coverage, the stored original file, undo, deleting the stored original |
 | `accounts.py` | Accounts and the holder-name suggestion |
 | `transactions.py` | Listing, edits, similar rows, rows a manual transfer link could pair |
-| `transfers.py` | Suggested, confirmed and rejected links; the matcher run; manual links; the possible-misses list and its yes/no answers |
+| `transfers.py` | Suggested, confirmed and rejected links; the matcher run; manual links; the possible-misses list and its yes/no answers; the UPI IDs offered as "is this your own?" (`GET /api/transfers/own-upi-ids`, `POST /api/transfers/own-upi-ids/answer`; a yes returns the `save_id` to undo at `/api/people/links/{id}/undo`) |
 | `recurring.py`, `people.py`, `parties.py` | Recurring series; persons, the rows of chosen payees to tick (`GET /api/people/link-rows`), saving a link and its Undo (`POST /api/people/links`, `/links/{id}/undo`), marking a payee as yours (`POST /api/people/mine`, undone the same way; the payee leaves `GET /api/parties` until then, and its rows read "You"); parties, merging (`GET /api/parties/{id}/merge-preview?into=` counts the recurring payments before and after; `POST /api/parties/{id}/merge` answers with a `merge_id`, and with 409 `series_clash` when both have the same recurring payment until `accept_shared_series`) and its Undo (`POST /api/parties/merges/{id}/undo`, which lists in `kept` what changed since and stayed with the target) |
 | `categories.py`, `reports.py`, `backup.py` | Rules reload and re-run; period totals; CSV, zip and JSON export |
 | `ui.py` | The built Angular app, served from the same port |

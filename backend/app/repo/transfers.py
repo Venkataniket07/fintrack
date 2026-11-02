@@ -15,6 +15,7 @@ _LIVE = "status IN ('suggested', 'confirmed')"
 _CHUNK = 500  # ids per query, well under SQLite's variable limit
 STATUSES = ("suggested", "confirmed", "rejected")
 MISSED_TRANSFER = "missed_transfer"  # review_label.kind of a near-miss pair the user was asked about
+OWN_VPA = "own_vpa"  # review_label.kind of a UPI ID the user was asked about; the label is on its alias, not on rows
 
 
 class LinkConflict(Exception):
@@ -185,6 +186,29 @@ def labelled_pairs(conn: sqlite3.Connection, kind: str) -> set[tuple[int, int]]:
 
 def label_count(conn: sqlite3.Connection, kind: str) -> int:
     return conn.execute("SELECT count(*) FROM review_label WHERE kind = ?", (kind,)).fetchone()[0]
+
+
+def confirmed_pair_rows(conn: sqlite3.Connection) -> list[tuple[int, Transaction]]:
+    """(link id, row) for both rows of every confirmed link that has a statement row on each side."""
+    rows = conn.execute(
+        f'SELECT l.id, {_T} FROM transfer_link l JOIN "transaction" t ON t.id IN (l.debit_txn_id, l.credit_txn_id)'
+        " WHERE l.status = 'confirmed' AND l.debit_txn_id IS NOT NULL AND l.credit_txn_id IS NOT NULL"
+        " ORDER BY l.id, t.id")
+    return [(r[0], _txn(r[1:])) for r in rows]
+
+
+def alias_answers(conn: sqlite3.Connection, kind: str) -> dict[int, str]:
+    """The user's answer on each UPI ID (alias id) asked about with this kind."""
+    return {a: answer for a, answer in conn.execute(
+        "SELECT alias_id, answer FROM review_label WHERE kind = ? AND alias_id IS NOT NULL", (kind,))}
+
+
+def set_alias_answer(conn: sqlite3.Connection, kind: str, alias_id: int, answer: str) -> None:
+    """Keep the user's answer on a UPI ID; a newer answer replaces the older one. Whether it may change is the caller's."""
+    conn.execute(
+        "INSERT INTO review_label (kind, alias_id, answer, created_at) VALUES (?, ?, ?, ?)"
+        " ON CONFLICT (kind, alias_id) WHERE alias_id IS NOT NULL"
+        " DO UPDATE SET answer = excluded.answer, created_at = excluded.created_at", (kind, alias_id, answer, utc_now()))
 
 
 def insert_label(conn: sqlite3.Connection, kind: str, debit_txn_id: int, credit_txn_id: int, answer: str) -> bool:
