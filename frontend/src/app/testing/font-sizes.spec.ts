@@ -3,11 +3,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 // Text sizes come from the type variables, so one change moves every page. Each file below still sets
 // some sizes in px; the count may only go down, and a file not listed may set none.
 const TODAY: Record<string, number> = {
-  'app/app.scss': 2,
-  'app/pages/transfers/possible-misses.scss': 5,
-  'app/pages/transfers/transfers.scss': 5,
-  'app/relogin-dialog.scss': 1,
-  'app/session-warning.scss': 1,
   'app/shared/api-status.ts': 1,
   'app/shared/badge.ts': 1,
   'app/shared/dialog-frame.ts': 1,

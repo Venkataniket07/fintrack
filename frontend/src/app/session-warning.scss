@@ -21,7 +21,7 @@ h3 {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 14px;
+  font-size: var(--ft-fs-body);
 
   app-icon {
     color: var(--ft-accent);
