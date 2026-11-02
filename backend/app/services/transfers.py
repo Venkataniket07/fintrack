@@ -157,11 +157,13 @@ class LinkPage:
 
 
 def identity(conn: Connection) -> Identity:
-    """The user's confirmed names and VPAs. A holder name a statement printed but the user has not
-    confirmed is not evidence."""
-    aliases = parties.list_aliases(conn, parties.get_self_party(conn).id)
+    """The user's confirmed names and VPAs: their own aliases, and the UPI IDs they own in the clue-owner list (a yes
+    to "is this your own?", a payee marked as yours). An ID a person owns is never the user's. A holder name a
+    statement printed but the user has not confirmed is not evidence."""
+    me = parties.get_self_party(conn).id
+    aliases = parties.list_aliases(conn, me)
     return Identity(frozenset(a.value for a in aliases if a.kind == "name"),
-                    frozenset(a.value for a in aliases if a.kind == "vpa"))
+                    frozenset(a.value for a in aliases if a.kind == "vpa") | frozenset(link_repo.owned_vpas(conn, me)))
 
 
 def _leg(t: Transaction, account_no: str | None) -> Leg:

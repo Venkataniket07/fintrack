@@ -59,6 +59,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   narrations carry other banks' IFSCs.
 - Category rules see the bank's text about the counterparty only. The user's note never decides a category,
   and manual choices are never re-run.
-- Transfers need evidence that the money is the user's own (own name, VPA or the other account's number).
+- Transfers need evidence that the money is the user's own (own name, VPA or the other account's number). An own VPA is one on the user's party or one they own in the
+  clue-owner list; a person's is never evidence.
   Amount and date alone are not enough. Every matcher and detector only suggests; the user confirms.
 - `config` values marked "read at call time" are read on each use, so tests can lower them.

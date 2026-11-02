@@ -86,6 +86,13 @@ def person_owners(conn: sqlite3.Connection, vpas: Sequence[str]) -> dict[str, in
     return out
 
 
+def owned_vpas(conn: sqlite3.Connection, owner_party_id: int) -> list[str]:
+    """The UPI IDs (normalised) this party owns, by value."""
+    return [r[0] for r in conn.execute(
+        "SELECT a.value FROM clue_owner o JOIN party_alias a ON a.id = o.alias_id"
+        " WHERE o.owner_party_id = ? AND a.kind = 'vpa' ORDER BY a.value", (owner_party_id,))]
+
+
 def _check_ownable(conn: sqlite3.Connection, alias_id: int, owner_party_id: int) -> None:
     kinds = conn.execute("SELECT a.kind, p.kind FROM party_alias a, party p WHERE a.id = ? AND p.id = ?",
                          (alias_id, owner_party_id)).fetchone()
