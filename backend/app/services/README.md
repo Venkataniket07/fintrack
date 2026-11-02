@@ -82,6 +82,11 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   `backend/entities.yaml`, gets that business's payee (`party.entity_key`), made on the first such row. A UPI ID
   that a payee already owns stays with it, so payees made before the list are not merged; that is a suggestion for
   you to confirm, not something import does. A broken list is set aside and rows resolve by their own clues.
+  `same_business_suggestions` is that suggestion: it judges each merchant or institution payee by its UPI IDs and
+  names as a new row would be (`match_entity`), and offers every payee of a business that has several, each into one
+  target: the business's own payee, else the one with most rows (the older on a tie). A payee that fits two
+  businesses, a person and one marked as yours are left out. It writes nothing; the yes is the ordinary merge, with
+  its preview and Undo. There is no "keep apart" memory yet, so an offer comes back until it is merged.
 - **A person changes no total.** The category still says what a payment was for; the person says who.
 - **Payee and person are two fields.** A row's payee (`party_id`) is who the narration names, found by the
   resolver and never set by hand; its person (`person_id`, `person_source` manual or link) is the user's.

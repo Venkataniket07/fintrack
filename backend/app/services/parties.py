@@ -4,6 +4,8 @@ hidden, with a record of what moved."""
 
 from dataclasses import dataclass
 
+from app.entities import Entities, active_entities, match_entity
+from app.narration import Narration
 from app.repo import links, parties
 from app.repo.db import Connection, transaction
 from app.repo.parties import Party, PartyStat, SharedSeries
@@ -165,6 +167,55 @@ def merge(conn: Connection, source_id: int, target_id: int, accept_shared_series
         merge_id = parties.move_party(conn, source_id, target_id)
         parties.mark_merged(conn, source_id, target_id)
     return Merged(_stat(conn, target_id), merge_id)
+
+
+@dataclass(frozen=True)
+class SameBusiness:
+    business_key: str
+    business_name: str
+    source: PartyStat  # would be merged into the target
+    target: PartyStat
+
+
+def _business_keys(conn: Connection, party_id: int, known: Entities) -> set[str]:
+    """The businesses a payee's UPI IDs and names point at, each alias judged on its own as a new row would be."""
+    keys: set[str] = set()
+    for a in parties.list_aliases(conn, party_id):
+        if a.kind not in ("vpa", "name"):
+            continue
+        n = Narration(None, a.value if a.kind == "name" else None, a.value if a.kind == "vpa" else None, None, "")
+        if (m := match_entity(n, known)) is not None:
+            keys.add(m.entity.key)
+    return keys
+
+
+def same_business_suggestions(conn: Connection) -> list[SameBusiness]:
+    """Payees that belong to one known business but were made apart, each offered for a merge into one target: the
+    business's own payee when it has one, else the payee with the most rows (the older on a tie). Writes nothing and
+    merges nothing; the user's yes is `merge`. A payee whose names and UPI IDs point at two businesses is left out,
+    as is a person, since a merge never takes a person into a shop."""
+    known = active_entities()
+    if not known.items:
+        return []
+    payees = {p.id: p for kind in ("merchant", "institution") for p in parties.party_stats(conn, kind)}
+    groups: dict[str, dict[int, PartyStat]] = {}
+    for p in payees.values():
+        keys = _business_keys(conn, p.id, known)
+        if len(keys) == 1:
+            groups.setdefault(next(iter(keys)), {})[p.id] = p
+    found: list[SameBusiness] = []
+    for e in known.items:
+        group = groups.get(e.key, {})
+        holder = parties.find_party_by_entity_key(conn, e.key)
+        if holder is not None and holder.id in payees and not _business_keys(conn, holder.id, known) - {e.key}:
+            group[holder.id] = payees[holder.id]
+        if len(group) < 2:
+            continue
+        target = payees[holder.id] if holder is not None and holder.id in group else min(
+            group.values(), key=lambda p: (-p.count, p.id))
+        found += [SameBusiness(e.key, e.name, p, target)
+                  for p in sorted(group.values(), key=lambda p: (p.name.lower(), p.id)) if p.id != target.id]
+    return found
 
 
 def undo_merge(conn: Connection, merge_id: int) -> Unmerged:

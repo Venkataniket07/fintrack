@@ -56,6 +56,17 @@ class PartiesOut(BaseModel):
     items: list[PartyOut]
 
 
+class SameBusinessOut(BaseModel):
+    business_key: str
+    business_name: str
+    source: PartyOut  # merged into the target if the user says yes
+    target: PartyOut
+
+
+class SameBusinessListOut(BaseModel):
+    items: list[SameBusinessOut]
+
+
 class RenameIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
@@ -80,6 +91,15 @@ def _refuse(e: PartyError) -> HTTPException:
 def list_parties(conn: Conn, kind: Literal["self", "person", "merchant", "institution"] | None = None) -> PartiesOut:
     """Every party, or those of one kind, by name."""
     return PartiesOut(items=[_out(p) for p in service.listing(conn, kind)])
+
+
+@router.get("/same-business", response_model=SameBusinessListOut)
+def same_business(conn: Conn) -> SameBusinessListOut:
+    """Payees of one known business that were made apart, each with the payee it would merge into. Nothing is
+    merged: say yes with the merge route."""
+    return SameBusinessListOut(items=[
+        SameBusinessOut(business_key=s.business_key, business_name=s.business_name, source=_out(s.source),
+                        target=_out(s.target)) for s in service.same_business_suggestions(conn)])
 
 
 @router.patch("/{party_id}", response_model=PartyOut)
