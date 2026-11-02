@@ -2,11 +2,13 @@
 
     python -m app.tools.measure {transfers,recurring,pairs} --db COPY [--out DIR]
     python -m app.tools.measure entities --db COPY [--top N]
+    python -m app.tools.measure categories --db COPY --rules PROPOSED.yaml [--out DIR]
 
 The file is opened read-only, so nothing in it can change, and a database from an older app version is
 refused instead of migrated. --db is required: copy the database first and measure the copy. The counts are
 also saved to <project>/review/measure-<date>.json (git-ignored); a second report on the same day is added to
 that file, so before and after can be compared. `entities` lists UPI IDs, so it is only printed and never saved.
+`categories` runs the proposed categories file over the rows without writing and counts what would move.
 """
 import argparse
 import json
@@ -17,11 +19,12 @@ from collections.abc import Callable, Sequence
 from datetime import date
 from pathlib import Path
 
+from ..categorize import Categories, CategoryFileError, categorize, load_categories
 from ..entities import Entities, clues, match_entity, read_entities
 from ..names import Candidate, suggest_pairs
 from ..repo.db import Connection, open_read_only
 from ..narration import parse
-from ..repo.measure import (Counts, confirmed_pair_counts, database_counts, hand_set_counts, missed_transfer_counts,
+from ..repo.measure import (Counts, CategoryRow, category_rows, confirmed_pair_counts, database_counts, hand_set_counts, missed_transfer_counts,
                             parsed_narrations, payee_names, payee_rows, series_counts, transfer_link_counts, upi_id_counts)
 from ..rules_file import FileProblem
 from ..repo.transactions import hand_set_person_rows
@@ -100,6 +103,48 @@ def pairs(conn: Connection) -> Counts:
     return counts
 
 
+def _is_spend(row: CategoryRow, key: str | None, cats: Categories) -> bool:
+    """A debit that reaches the Spends total: not in a confirmed transfer, not left out, not an investment."""
+    if row.direction != "debit" or row.linked:
+        return False
+    cat = None if key is None else cats.get(key)
+    return cat is None or not (cat.exclude_from_spend or cat.kind == "investment")
+
+
+def categories(conn: Connection, current: Categories, proposed: Categories) -> Counts:
+    """What `proposed` would change. Before is what the rows hold now (spends judged by `current`); after is the
+    proposed rules over every row that was not set by hand. Spends are paise per month; a category with no rule
+    is "none". Only category keys from the two files name a count."""
+    counts: Counts = {"rows": 0, "hand_set_rows": 0, "rows_that_change": 0}
+    before: Counter[str] = Counter()
+    after: Counter[str] = Counter()
+    moved: Counter[str] = Counter()
+    spend_before: Counter[str] = Counter()
+    spend_after: Counter[str] = Counter()
+    for row in category_rows(conn):
+        key = row.category_key
+        new = key if row.category_source == "manual" else categorize(parse(row.narration), row.direction, proposed)[0]
+        counts["rows"] += 1
+        counts["hand_set_rows"] += row.category_source == "manual"
+        before[key or "none"] += 1
+        after[new or "none"] += 1
+        if new != key:
+            counts["rows_that_change"] += 1
+            moved[f"{key or 'none'} to {new or 'none'}"] += 1
+        month = row.txn_date[:7]
+        if _is_spend(row, key, current):
+            spend_before[month] += row.amount_paise
+        if _is_spend(row, new, proposed):
+            spend_after[month] += row.amount_paise
+    counts.update({f"rows before {k}": n for k, n in sorted(before.items())})
+    counts.update({f"rows after {k}": n for k, n in sorted(after.items())})
+    counts.update({f"moved {k}": n for k, n in sorted(moved.items())})
+    for month in sorted({*spend_before, *spend_after}):
+        counts[f"spend_paise before {month}"] = spend_before[month]
+        counts[f"spend_paise after {month}"] = spend_after[month]
+    return counts
+
+
 REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers, "recurring": recurring, "pairs": pairs}
 
 
@@ -142,15 +187,26 @@ def save(report: dict[str, Counts], folder: Path) -> Path:
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("report", choices=sorted([*REPORTS, "entities"]))
+    ap.add_argument("report", choices=sorted([*REPORTS, "entities", "categories"]))
     ap.add_argument("--db", required=True, help="a copy of the database file")
     ap.add_argument("--out", default=str(ROOT / "review"), help="folder for the saved counts")
+    ap.add_argument("--rules", help="categories: the proposed categories file")
     ap.add_argument("--top", type=int, default=TOP_UPI_IDS, help="entities: how many UPI IDs to list")
     a = ap.parse_args(argv)
     path = Path(a.db)
     if not path.is_file():
         print(f"No database at {path}. Nothing was measured.")
         return 1
+    proposed = current = None
+    if a.report == "categories":
+        if not a.rules:
+            print("categories needs --rules, the proposed categories file. Nothing was measured.")
+            return 1
+        try:
+            proposed, current = load_categories(Path(a.rules)), load_categories()
+        except CategoryFileError as e:
+            print(f"{e} Nothing was measured.")
+            return 1
     conn = open_read_only(str(path))
     if a.report == "entities":
         try:
@@ -176,7 +232,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 conn.close()
         return 0
     try:
-        report = {"database": database_counts(conn), a.report: REPORTS[a.report](conn)}
+        counts = categories(conn, current, proposed) if current and proposed else REPORTS[a.report](conn)
+        report = {"database": database_counts(conn), a.report: counts}
     finally:
         conn.close()
     target = save(report, Path(a.out))

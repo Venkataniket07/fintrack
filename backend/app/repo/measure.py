@@ -5,6 +5,7 @@ tool turns into counts before anything is printed."""
 import sqlite3
 from collections import Counter
 from collections.abc import Iterator
+from typing import NamedTuple
 
 from ..narration import Narration, parse
 
@@ -85,3 +86,23 @@ def payee_names(conn: sqlite3.Connection) -> list[tuple[int, str, str]]:
 def upi_id_counts(conn: sqlite3.Connection) -> Counter[str]:
     """Rows per UPI ID. Rows without one are not counted."""
     return Counter(n.vpa for n in parsed_narrations(conn) if n.vpa)
+
+
+class CategoryRow(NamedTuple):
+    txn_date: str
+    direction: str
+    amount_paise: int
+    narration: str
+    category_key: str | None
+    category_source: str
+    linked: bool  # in a confirmed transfer, so in no total
+
+
+def category_rows(conn: sqlite3.Connection) -> Iterator[CategoryRow]:
+    """Every row with what the totals need to place it. The narration is for the rules to read, never to print."""
+    for r in conn.execute(
+            "SELECT t.txn_date, t.direction, t.amount_paise, t.narration, t.category_key, t.category_source,"
+            " EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'confirmed'"
+            "         AND t.id IN (l.debit_txn_id, l.credit_txn_id))"
+            ' FROM "transaction" t ORDER BY t.id'):
+        yield CategoryRow(r[0], r[1], r[2], r[3], r[4], r[5], bool(r[6]))

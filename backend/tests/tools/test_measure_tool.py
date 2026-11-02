@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app import entities
+from app.categorize import parse_categories
 from app.repo.db import connect, latest_version, open_read_only
 from app.services import recurring as recurring_service
 from app.tools import measure
@@ -637,3 +638,115 @@ def test_the_pairs_report_leaves_the_database_alone(named: Path, tmp_path: Path)
     before = named.read_bytes()
     measure.main(["pairs", "--db", str(named), "--out", str(tmp_path / "out")])
     assert named.read_bytes() == before
+
+
+CURRENT_RULES = """
+categories:
+  - key: groceries
+    label: Groceries
+    kind: expense
+    keywords: [grocer]
+  - key: credit_card_payment
+    label: Credit card payment
+    kind: transfer
+    keywords: [card bill]
+    exclude_from_spend: true
+"""
+PROPOSED_RULES = """
+categories:
+  - key: groceries
+    label: Grocery
+    kind: expense
+    keywords: [grocer]
+  - key: credit_card_payment
+    label: Credit card bill
+    kind: expense
+    keywords: [card bill]
+  - key: fund_transfers
+    label: Fund transfers
+    kind: expense
+    channels: [NEFT, RTGS, IMPS]
+"""
+NEFT = "NEFT DR-TEST0000001-TEST PERSON ONE-NOTE"
+
+
+def set_category(conn: sqlite3.Connection, txn: int, key: str, source: str) -> None:
+    conn.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', (key, source, txn))
+
+
+@pytest.fixture
+def categorised(tmp_path: Path) -> Path:
+    """Seven rows. The card bill and the unmatched NEFT debits move under PROPOSED_RULES; the hand-set NEFT row and
+    the confirmed transfer stay where they are or out of spends."""
+    path = tmp_path / "categorised.db"
+    conn = connect(str(path))
+    a, b = add_account(conn), add_account(conn, name="Test Current Two")
+    bill = add_txn(conn, a, amount=10_000, date="2026-01-05", narration="TEST CARD BILL PAYMENT")
+    grocer = add_txn(conn, a, amount=20_000, date="2026-01-06", narration="TEST GROCER ONE")
+    add_txn(conn, a, amount=30_000, date="2026-02-03", narration=NEFT + " 1")
+    by_hand = add_txn(conn, a, amount=5_000, date="2026-02-04", narration=NEFT + " 2")
+    add_txn(conn, a, amount=7_000, date="2026-02-05", narration="TEST SOMETHING ELSE")
+    own = add_txn(conn, a, amount=40_000, date="2026-02-06", narration=NEFT + " 3")
+    credit = add_txn(conn, b, "credit", amount=40_000, date="2026-02-06", narration="TEST CREDIT")
+    add_link(conn, a, b, 40_000, own, credit, "confirmed")
+    set_category(conn, bill, "credit_card_payment", "rule")
+    set_category(conn, grocer, "groceries", "rule")
+    set_category(conn, by_hand, "groceries", "manual")
+    conn.close()
+    return path
+
+
+def category_report(path: Path) -> measure.Counts:
+    conn = open_read_only(str(path))
+    try:
+        return measure.categories(conn, parse_categories(CURRENT_RULES), parse_categories(PROPOSED_RULES))
+    finally:
+        conn.close()
+
+
+def test_the_categories_report_counts_rows_per_category_before_and_after(categorised: Path) -> None:
+    got = category_report(categorised)
+    assert got["rows"] == 7 and got["hand_set_rows"] == 1
+    assert {k: v for k, v in got.items() if k.startswith("rows before ")} == {
+        "rows before credit_card_payment": 1, "rows before groceries": 2, "rows before none": 4}
+    assert {k: v for k, v in got.items() if k.startswith("rows after ")} == {
+        "rows after credit_card_payment": 1, "rows after groceries": 2, "rows after fund_transfers": 2,
+        "rows after none": 2}
+
+
+def test_the_categories_report_counts_the_rows_that_would_move(categorised: Path) -> None:
+    got = category_report(categorised)
+    assert got["rows_that_change"] == 2
+    assert {k: v for k, v in got.items() if k.startswith("moved ")} == {"moved none to fund_transfers": 2}
+
+
+def test_a_hand_set_row_keeps_its_category_and_a_confirmed_transfer_is_no_spend(categorised: Path) -> None:
+    got = category_report(categorised)
+    assert got["rows after groceries"] == 2  # the grocer and the hand-set NEFT row
+    assert got["spend_paise before 2026-01"] == 20_000 and got["spend_paise after 2026-01"] == 30_000
+    assert got["spend_paise before 2026-02"] == got["spend_paise after 2026-02"] == 42_000
+
+
+def test_the_categories_report_prints_and_saves_numbers_only(categorised: Path, tmp_path: Path,
+                                                             capsys: pytest.CaptureFixture[str]) -> None:
+    rules = tmp_path / "proposed.yaml"
+    rules.write_text(PROPOSED_RULES, encoding="utf-8")
+    out = tmp_path / "out"
+    before = categorised.read_bytes()
+    assert measure.main(["categories", "--db", str(categorised), "--rules", str(rules), "--out", str(out)]) == 0
+    shown = capsys.readouterr().out
+    saved = (out / f"measure-{date.today().isoformat()}.json").read_text(encoding="utf-8")
+    for text in (shown, saved):
+        assert "GROCER" not in text and "PERSON" not in text and "CARD BILL" not in text
+    assert "moved none to fund_transfers: 2" in shown and "categories" in json.loads(saved)
+    assert categorised.read_bytes() == before
+
+
+def test_the_categories_report_needs_a_proposed_file(categorised: Path, tmp_path: Path,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    assert measure.main(["categories", "--db", str(categorised), "--out", str(tmp_path / "out")]) == 1
+    assert "--rules" in capsys.readouterr().out
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("categories: [", encoding="utf-8")
+    assert measure.main(["categories", "--db", str(categorised), "--rules", str(broken), "--out", str(tmp_path / "out")]) == 1
+    assert "broken.yaml" in capsys.readouterr().out and not (tmp_path / "out").exists()
