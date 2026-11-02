@@ -22,7 +22,7 @@ tests. It talks only to the backend's `/api` and makes no other network call (fo
 | `src/app/models/` | Types that mirror the API responses one-to-one |
 | `src/app/pages/<name>/` | One folder per screen: component, template, styles and spec. `pages/settings` changes the password (`POST /api/auth/password`): a 403 is a wrong current password and keeps you logged in; a 401 there is the session ending, so it opens the login box like any write. It also holds the optional recovery code (`pages/settings/recovery-code.*`, `/api/settings/recovery`): turning it on asks for the current password (a 403 is a wrong one, a 429 a wait) and shows the code once, kept only in the component until "I have stored it" and never in browser storage; turning it off needs no password. The login page has the other half: "Use a recovery code" in the forgot-password fold swaps the form for the code and a new password (`POST /api/auth/recovery/use`; a 401 there is a wrong code, so the form handles it). A wrong code and a wrong password share one wait on the page, and a good code starts no session: the page goes back to the log in |
 | `src/app/shared/` | Pieces more than one screen uses: transaction list and detail dialog, link and similar-rows panels, money and date formatting, badge, icon |
-| `src/app/testing/` | Fixtures that build API responses for specs |
+| `src/app/testing/` | Fixtures that build API responses for specs. `font-sizes.spec.ts` reads the style sources and fails on a raw px `font-size` outside its list of today's places (the list only shrinks); `node-fs.d.ts` types the few Node calls it needs |
 | `src/styles.scss`, `src/styles/_controls.scss` | The colour tokens (hex values only here) and the controls every page shares |
 
 ## Commands
