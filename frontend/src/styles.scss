@@ -187,9 +187,8 @@ router-outlet + * {
   animation: ft-fade-in 150ms var(--ft-ease);
 }
 
-// Every amount: mono, tabular, never wrapped.
-.ft-mono {
-  font-family: var(--ft-font-mono);
+// Every amount: the body face with equal-width digits, never wrapped.
+.ft-amount {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

@@ -78,7 +78,7 @@ function barPath(x: number, y: number, length: number): string {
         @if (b.path) {
           <path [class]="b.id" [attr.d]="b.path"><title>{{ b.label }}: {{ b.text }}</title></path>
         }
-        <text class="value ft-mono" [attr.x]="b.valueX" [attr.y]="b.y + 15">{{ b.text }}</text>
+        <text class="value ft-amount" [attr.x]="b.valueX" [attr.y]="b.y + 15">{{ b.text }}</text>
       }
     </svg>
   `,

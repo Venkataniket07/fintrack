@@ -7,7 +7,7 @@ export type MoneyTone = 'income' | 'expense' | 'none';
 @Component({
   selector: 'app-money',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'ft-mono', '[attr.data-tone]': 'tone()' },
+  host: { class: 'ft-amount', '[attr.data-tone]': 'tone()' },
   styles: `
     :host([data-tone='income']) {
       color: var(--ft-income);

@@ -1,14 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 
-// Text sizes come from the type variables, so one change moves every page. Each file below still sets
-// some sizes in px; the count may only go down, and a file not listed may set none.
-const TODAY: Record<string, number> = {
-  'styles/_controls.scss': 6,
-};
-
 // styles.scss is where the type variables are defined.
 const DEFINES_THE_SIZES = 'styles.scss';
-const RAW_PX = /font-size:\s*[0-9.]+px/g;
+const RAW_PX = /font-size:\s*[0-9.]+px/;
 
 function sources(dir: string, root = dir): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -19,32 +13,13 @@ function sources(dir: string, root = dir): string[] {
   });
 }
 
-function rawSizes(): Record<string, number> {
-  const root = `${process.cwd()}/src`;
-  const found: Record<string, number> = {};
-  for (const file of sources(root)) {
-    if (file === DEFINES_THE_SIZES) continue;
-    const count = readFileSync(`${root}/${file}`, 'utf8').match(RAW_PX)?.length ?? 0;
-    if (count) found[file] = count;
-  }
-  return found;
-}
-
+// Text sizes come from the type variables, so one change moves every page.
 describe('font sizes in the styles', () => {
-  const found = rawSizes();
-
-  it('sets no raw px size in a file that is not listed', () => {
-    const unlisted = Object.keys(found).filter((file) => !(file in TODAY));
-    expect(unlisted).toEqual([]);
-  });
-
-  it('sets no more raw px sizes than a listed file already does', () => {
-    const grown = Object.entries(found).filter(([file, count]) => count > (TODAY[file] ?? 0));
-    expect(grown).toEqual([]);
-  });
-
-  it('lists only files that still set raw px sizes, with their current count', () => {
-    const stale = Object.entries(TODAY).filter(([file, count]) => found[file] !== count);
-    expect(stale).toEqual([]);
+  it('sets no raw px size outside the file that defines them', () => {
+    const root = `${process.cwd()}/src`;
+    const raw = sources(root).filter(
+      (file) => file !== DEFINES_THE_SIZES && RAW_PX.test(readFileSync(`${root}/${file}`, 'utf8')),
+    );
+    expect(raw).toEqual([]);
   });
 });
