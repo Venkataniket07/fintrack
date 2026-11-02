@@ -7,7 +7,7 @@ button {
   gap: 6px;
   min-height: 40px;
   padding: 0 16px;
-  border: 1px solid var(--mat-sys-outline);
+  border: 1px solid var(--ft-control);
   border-radius: 8px;
   background: transparent;
   color: var(--ft-text);
@@ -62,7 +62,7 @@ select,
 textarea {
   min-height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--mat-sys-outline);
+  border: 1px solid var(--ft-control);
   border-radius: 8px;
   background: var(--ft-ground);
   color: var(--ft-text);
@@ -265,7 +265,7 @@ input[type='file'] {
     min-height: 30px;
     margin: 0 12px 0 0;
     padding: 0 14px;
-    border: 1px solid var(--mat-sys-outline);
+    border: 1px solid var(--ft-control);
     border-radius: 999px;
     background: transparent;
     color: var(--ft-text);

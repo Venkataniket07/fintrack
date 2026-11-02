@@ -1,7 +1,6 @@
 // Dark theme: black page, one step lighter per card, white for actions; each colour has one job.
 // The hex values live only in this file; components use the variables.
 // Fonts are bundled from @fontsource (see angular.json): the app makes no network calls.
-@use '@angular/material' as mat;
 @use '@angular/cdk' as cdk;
 @use 'styles/controls';
 
@@ -10,23 +9,6 @@
 
 html {
   height: 100%;
-  @include mat.theme(
-    (
-      color: (
-        theme-type: dark,
-        primary: mat.$yellow-palette,
-        tertiary: mat.$cyan-palette,
-      ),
-      typography: (
-        plain-family: ('IBM Plex Sans', 'Segoe UI', system-ui, sans-serif),
-        brand-family: ('IBM Plex Sans', 'Segoe UI', system-ui, sans-serif),
-        regular-weight: 400,
-        medium-weight: 500,
-        bold-weight: 600,
-      ),
-      density: 0,
-    )
-  );
 
   // Surfaces, darkest to lightest. A card is one step lighter than the page, not outlined.
   --ft-ground: #000000;
@@ -117,38 +99,12 @@ html {
   --ft-dur-base: 200ms;
   --ft-dur-slow: 300ms;
   --ft-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-
-  // Material system colours follow the tokens above.
-  --mat-sys-background: var(--ft-ground);
-  --mat-sys-surface: var(--ft-ground);
-  --mat-sys-surface-dim: var(--ft-sidebar);
-  --mat-sys-surface-bright: var(--ft-raised);
-  --mat-sys-surface-container-lowest: var(--ft-sidebar);
-  --mat-sys-surface-container-low: var(--ft-ground);
-  --mat-sys-surface-container: var(--ft-card);
-  --mat-sys-surface-container-high: var(--ft-raised);
-  --mat-sys-surface-container-highest: var(--ft-selected);
-  --mat-sys-on-background: var(--ft-text);
-  --mat-sys-on-surface: var(--ft-text);
-  --mat-sys-on-surface-variant: var(--ft-text-2);
-  --mat-sys-outline: var(--ft-control);
-  --mat-sys-outline-variant: var(--ft-border);
-  --mat-sys-primary: var(--ft-accent);
-  --mat-sys-on-primary: var(--ft-on-accent);
-  --mat-sys-primary-container: var(--ft-selected);
-  --mat-sys-on-primary-container: var(--ft-text);
-  --mat-sys-secondary-container: var(--ft-selected);
-  --mat-sys-on-secondary-container: var(--ft-text);
-  --mat-sys-tertiary: var(--ft-select);
-  --mat-sys-on-tertiary: #000000;
-  --mat-sys-error: var(--ft-expense);
-  --mat-sys-on-error: #000000;
 }
 
 body {
   color-scheme: dark;
-  background-color: var(--mat-sys-background);
-  color: var(--mat-sys-on-surface);
+  background-color: var(--ft-ground);
+  color: var(--ft-text);
   font: var(--ft-fw-regular) var(--ft-fs-body) / var(--ft-lh-body) var(--ft-font);
   // Light text on black looks heavier than it is; this keeps the strokes as drawn. Equal-width digits
   // keep every column of figures aligned.
