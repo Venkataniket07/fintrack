@@ -14,6 +14,7 @@ from calendar import monthrange
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Literal
 
 from app import coverage
 
@@ -186,13 +187,18 @@ def missed_windows(last_date: str, cadence: str, due_day: int | None, today: dat
         out.append(window)
 
 
-PAID, DUE, MISSED, NO_STATEMENT, UPCOMING = "paid", "due", "missed", "no_statement", "upcoming"
+State = Literal["paid", "due", "missed", "no_statement", "upcoming"]
+PAID: State = "paid"
+DUE: State = "due"
+MISSED: State = "missed"
+NO_STATEMENT: State = "no_statement"
+UPCOMING: State = "upcoming"
 
 
 @dataclass(frozen=True)
 class Occurrence:
     date: str  # ISO: the last payment, or the day an expected payment is due
-    state: str  # paid | due | missed | no_statement | upcoming
+    state: State
 
 
 def occurrences(last_date: str, cadence: str, due_day: int | None, today: date,

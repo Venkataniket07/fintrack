@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app import coverage
-from app.recurring import AmountGroup, Row, changing_amount_groups, detect, missed_windows, timing
+from app.recurring import MISSED, AmountGroup, Occurrence, Row, changing_amount_groups, detect, occurrences, timing
 from app.repo import recurring as repo
 from app.repo.db import Connection, transaction
 from app.repo.recurring import Saved, SeriesRow
@@ -32,28 +32,34 @@ class UnknownSeries(SeriesError):
 class SeriesView:
     series: SeriesRow
     next_due: str | None  # None for a dismissed series, or one with no rows left
-    missed: int  # payments that were due since the last one, grace included
+    missed: int  # payments that were due since the last one, grace included; `expected` says which are really missed
     drift_paise: int | None  # the newest other amount paid since, minus the expected one
     drift_date: str | None
+    expected: tuple[Occurrence, ...]  # the last payment and each expected one after it; empty when there is none
 
 
 def today() -> date:
     return date.today()
 
 
-def _view(conn: Connection, s: SeriesRow, now: date) -> SeriesView:
+def _ranges(conn: Connection) -> dict[int, tuple[coverage.Range, ...]]:
+    return {c.account_id: c.ranges for c in history.account_coverage(conn)}
+
+
+def _view(conn: Connection, s: SeriesRow, now: date, ranges: dict[int, tuple[coverage.Range, ...]]) -> SeriesView:
     if s.status == "dismissed" or s.last_date is None:
-        return SeriesView(s, None, 0, None, None)
+        return SeriesView(s, None, 0, None, None, ())
     other = repo.latest_other(conn, s)
     paid = max(s.last_date, other.txn_date) if other else s.last_date  # a payment at a new amount was still made
     t = timing(paid, s.cadence, s.due_day, now)
     drift = other.amount_paise - s.expected_amount_paise if other else None
-    return SeriesView(s, t.next_due if t else None, t.missed if t else 0, drift, other.txn_date if other else None)
+    states = tuple(occurrences(paid, s.cadence, s.due_day, now, ranges.get(s.account_id, ())))
+    return SeriesView(s, t.next_due if t else None, t.missed if t else 0, drift, other.txn_date if other else None, states)
 
 
 def listing(conn: Connection, status: str | None = None) -> list[SeriesView]:
-    now = today()
-    return [_view(conn, s, now) for s in repo.list_series(conn, status)]
+    now, ranges = today(), _ranges(conn)
+    return [_view(conn, s, now, ranges) for s in repo.list_series(conn, status)]
 
 
 def decide(conn: Connection, series_id: int, status: str) -> SeriesView:
@@ -68,7 +74,7 @@ def decide(conn: Connection, series_id: int, status: str) -> SeriesView:
             repo.set_status(conn, series_id, status)
     s = repo.get_series(conn, series_id)
     assert s is not None
-    return _view(conn, s, today())
+    return _view(conn, s, today(), _ranges(conn))
 
 
 def run_detector(conn: Connection) -> Saved:
@@ -114,16 +120,12 @@ class MissedCheck:
 def missed_check(conn: Connection) -> MissedCheck:
     """How many "missed" series are really unknown: a payment can only be called missed if a statement covers
     every day it could have fallen on."""
-    now = today()
-    ranges = {c.account_id: c.ranges for c in history.account_coverage(conn)}
     shown = unchecked = 0
     for v in listing(conn):
         if not v.missed or v.series.last_date is None:
             continue
         shown += 1
-        paid = max(v.series.last_date, v.drift_date or "")
-        windows = missed_windows(paid, v.series.cadence, v.series.due_day, now)
-        if all(coverage.uncovered(ranges.get(v.series.account_id, ()), a.isoformat(), b.isoformat()) for a, b in windows):
+        if all(o.state != MISSED for o in v.expected):
             unchecked += 1
     return MissedCheck(shown, unchecked)
 

@@ -4,10 +4,16 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.api.deps import Conn
+from app.recurring import State
 from app.services import recurring as service  # importing it registers the detector's import and undo hooks
 from app.services.recurring import SeriesError, SeriesView
 
 router = APIRouter(prefix="/api/recurring", tags=["recurring"])
+
+
+class ExpectedOut(BaseModel):
+    date: str  # ISO: the last payment, or the day an expected one is due (a guess when due_day is null)
+    state: State
 
 
 class SeriesOut(BaseModel):
@@ -25,9 +31,10 @@ class SeriesOut(BaseModel):
     first_date: str | None
     last_date: str | None
     next_due: str | None  # the first expected date not yet missed; the day is only a guess when due_day is null
-    missed: int  # payments due since the last one that did not come
+    missed: int  # payments due since the last one that did not come, whether or not a statement covers the date
     drift_paise: int | None  # a newer payment at another amount, minus the expected amount
     drift_date: str | None
+    expected: list[ExpectedOut]  # the last payment (paid), then each expected one; empty for a dismissed series
 
 
 class SeriesListOut(BaseModel):
@@ -40,7 +47,8 @@ def _out(v: SeriesView) -> SeriesOut:
         id=s.id, account_id=s.account_id, account_name=s.account_name, party_id=s.party_id, party_name=s.party_name,
         direction=s.direction, cadence=s.cadence, due_day=s.due_day, expected_amount_paise=s.expected_amount_paise,
         status=s.status, occurrences=s.occurrences, first_date=s.first_date, last_date=s.last_date,
-        next_due=v.next_due, missed=v.missed, drift_paise=v.drift_paise, drift_date=v.drift_date)
+        next_due=v.next_due, missed=v.missed, drift_paise=v.drift_paise, drift_date=v.drift_date,
+        expected=[ExpectedOut(date=o.date, state=o.state) for o in v.expected])
 
 
 def _refuse(e: SeriesError) -> HTTPException:

@@ -144,7 +144,9 @@ def test_a_series_is_listed_with_its_names_rows_and_dates(client: TestClient, db
         "id": sid, "account_id": acct, "account_name": "Test Savings One", "party_id": loan,
         "party_name": "Test Loan Company", "direction": "debit", "cadence": "monthly", "due_day": 5,
         "expected_amount_paise": 1_500_000, "status": "suggested", "occurrences": 3, "first_date": "2026-01-05",
-        "last_date": "2026-03-05", "next_due": "2026-05-05", "missed": 1, "drift_paise": None, "drift_date": None}
+        "last_date": "2026-03-05", "next_due": "2026-05-05", "missed": 1, "drift_paise": None, "drift_date": None,
+        "expected": [{"date": "2026-03-05", "state": "paid"}, {"date": "2026-04-05", "state": "no_statement"},
+                     {"date": "2026-05-05", "state": "upcoming"}]}
 
 
 def test_the_list_filters_by_status_and_puts_suggestions_first(client: TestClient, db: sqlite3.Connection) -> None:
