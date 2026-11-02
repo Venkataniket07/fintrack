@@ -173,14 +173,15 @@ export class TxList implements OnInit {
       changed: () => this.changed.emit(),
       reload: () => this.reload(true),
     };
-    const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${t.id}"]`);
     this.dialog.open(TxDetail, {
       data,
       injector: this.injector,
-      panelClass: 'ft-dialog',
+      panelClass: ['ft-dialog', 'ft-sheet'],
       backdropClass: 'ft-dialog-backdrop',
       ariaLabelledBy: 'tx-detail-title',
-      restoreFocus: opener ?? true,
+      // Found when the dialog closes, not now: the list may have been drawn again behind it, and the button
+      // that opened it is then a new element.
+      restoreFocus: `[data-open="${t.id}"]`,
     });
   }
 

@@ -29,7 +29,7 @@
       (keydown.escape)="cancel($event)"
     >
       <option value="" selected>Choose a category</option>
-      @for (c of cats.categories(); track c.key) {
+      @for (c of choices(); track c.key) {
         <option [value]="c.key">{{ c.label }}</option>
       }
     </select>

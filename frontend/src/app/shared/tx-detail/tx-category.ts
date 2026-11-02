@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   effect,
   inject,
   signal,
@@ -34,6 +35,15 @@ export class TxCategory {
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
   protected readonly unsaved = this.session.unsaved;
+  // Two categories can share a label, one for each side of the money (Rent paid, Rent received): the list offers
+  // the one that fits the row, so the two never look alike.
+  protected readonly choices = computed(() => {
+    const side = this.row().direction === 'debit' ? 'expense' : 'income';
+    const all = this.cats.categories();
+    return all.filter(
+      (c) => !all.some((o) => o !== c && o.label === c.label && o.kind === side && c.kind !== side),
+    );
+  });
 
   protected readonly editing = signal(false);
   protected readonly saving = signal(false);

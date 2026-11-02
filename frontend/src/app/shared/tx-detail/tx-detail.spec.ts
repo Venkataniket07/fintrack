@@ -162,6 +162,33 @@ describe('TxDetail', () => {
       expect(block.querySelector('app-icon')).not.toBeNull();
     });
 
+    it('offers only the Rent that fits the side of the row: paid on a debit, received on a credit', () => {
+      const RENTS = [
+        category({ key: 'rent', label: 'Rent', kind: 'expense' }),
+        category({ key: 'rent_received', label: 'Rent', kind: 'income' }),
+        category({ key: 'salary', label: 'Salary', kind: 'income' }),
+      ];
+      const choices = (row: Transaction) => {
+        open(row);
+        TestBed.inject(CategoriesService).categories.set(RENTS);
+        changeCategory().click();
+        tick();
+        const options = [...categoryList()!.querySelectorAll('option')].map((o) => [o.value, o.textContent?.trim()]);
+        TestBed.inject(Dialog).closeAll();
+        return options;
+      };
+      expect(choices(txn({ direction: 'debit' }))).toEqual([
+        ['', 'Choose a category'],
+        ['rent', 'Rent'],
+        ['salary', 'Salary'],
+      ]);
+      expect(choices(txn({ direction: 'credit' }))).toEqual([
+        ['', 'Choose a category'],
+        ['rent_received', 'Rent'],
+        ['salary', 'Salary'],
+      ]);
+    });
+
     it('opens a category list only when asked, and sends nothing', () => {
       open();
       expect(categoryList()).toBeNull();

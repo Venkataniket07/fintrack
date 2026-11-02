@@ -577,6 +577,50 @@ describe('TxList', () => {
       expect(document.activeElement).toBe(open);
     });
 
+    it('opens as a bottom sheet on a phone: its panel is the shared sheet panel', () => {
+      show([txn()]);
+      rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
+      http.expectOne('/api/people').flush({ items: [] });
+      tick();
+      const pane = document.querySelector('.cdk-overlay-pane')!;
+      expect(pane.classList.contains('ft-dialog')).toBe(true);
+      expect(pane.classList.contains('ft-sheet')).toBe(true);
+    });
+
+    it('closes on Escape and gives the focus back to the row’s button', async () => {
+      show([txn()]);
+      const open = rows()[0].querySelector<HTMLButtonElement>('button.open')!;
+      open.focus();
+      open.click();
+      http.expectOne('/api/people').flush({ items: [] });
+      tick();
+      detail()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      tick();
+      await fixture.whenStable();
+      expect(detail()).toBeNull();
+      expect(document.activeElement).toBe(open);
+    });
+
+    it('gives the focus to the row’s new button when the list was drawn again behind the dialog', async () => {
+      show([txn({ id: 7 })]);
+      const open = rows()[0].querySelector<HTMLButtonElement>('button.open')!;
+      open.focus();
+      open.click();
+      http.expectOne('/api/people').flush({ items: [] });
+      tick();
+      // the rows are gone for a moment and come back as new elements
+      fixture.componentInstance.filter.set({ ...NO_FILTER, category: 'food' });
+      settle();
+      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn({ id: 7 })]));
+      settle();
+      const redrawn = rows()[0].querySelector<HTMLButtonElement>('button.open')!;
+      expect(redrawn).not.toBe(open);
+      buttonIn(detail()!, 'Close')!.click();
+      tick();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(redrawn);
+    });
+
     function changeCategory(key: string) {
       rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
       http.expectOne('/api/people').flush({ items: [] });
