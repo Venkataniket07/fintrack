@@ -44,14 +44,14 @@ button {
   }
 
   &.small {
-    min-height: 32px;
+    min-height: var(--ft-control-height);
     padding: 0 10px;
     font-size: var(--ft-fs-label);
   }
 
   // A dense action inside a table row or a list.
   &.link {
-    min-height: 24px;
+    min-height: var(--ft-control-height);
     padding: 0 8px;
     font-size: var(--ft-fs-small);
   }

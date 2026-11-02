@@ -95,7 +95,7 @@ button {
 
 // The account name is the row's button: it opens the account's details.
 button.open {
-  min-height: 24px;
+  min-height: var(--ft-control-height);
   padding: 0;
   border: 0;
   background: none;

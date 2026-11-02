@@ -191,7 +191,7 @@ button {
 
 // A line opens its rows: the label is a button that looks like text until it is hovered or focused.
 button.line {
-  min-height: 28px;
+  min-height: var(--ft-control-height);
   margin-left: -8px;
   padding: 0 8px;
   border-color: transparent;
