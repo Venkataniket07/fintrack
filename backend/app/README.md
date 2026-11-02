@@ -39,7 +39,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 ## Data dependencies
 - `backend/banks/*.yaml`: one profile per bank (`detect` patterns, columns, date format, PDF and header hints).
   Adding a bank means adding a profile.
-- `backend/categories.yaml`: categories, tried top to bottom, first match wins. A file with a mistake does not stop
+- `backend/categories.yaml`: categories, tried top to bottom, first match wins. `fund_transfers` is last: it takes every NEFT, RTGS or IMPS debit that no keyword matched, until the user confirms it as a transfer. A file with a mistake does not stop
   the app: at startup it is set aside, logged, and no rules run (new rows stay uncategorised, manual categories are
   kept) until it is fixed and reloaded; `GET /api/categories/problem` says why and the shell shows it on every
   page. `POST /api/categories/reload` replaces the rules only when the new file is valid.

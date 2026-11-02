@@ -26,7 +26,7 @@ FIXTURE_ROWS = [
     ("ATW-000123-TEST BRANCH ATM CASH WITHDRAWAL", "debit", "cash_withdrawal"),
     ("ACH D- BAJAJ FINANCE LTD-EMI 001", "debit", "loan_emi"),
     ("UPI-ZOMATO-ZOMATO@HDFCBANK-HDFC0000001-428157026991-ORDER", "debit", "food_dining"),
-    ("IMPS-428200000001-TEST USER ONE-INDB-XXXXXXX1234-SELF TRANSFER", "debit", None),  # no rule sets a transfer
+    ("IMPS-428200000001-TEST USER ONE-INDB-XXXXXXX1234-SELF TRANSFER", "debit", "fund_transfers"),  # until it is confirmed as a transfer
     ("UPI-AMAZON PAY-AMAZONPAY@APL-UTIB0000001-428157026992-ORDER", "debit", "shopping"),
     ("INT.PD:01-04-2026 TO 30-06-2026", "credit", "interest"),
     ("UPI-BIGBASKET-BIGBASKET@ICICI-ICIC0000001-428157026993-GROCERY", "debit", "groceries"),
@@ -37,7 +37,7 @@ FIXTURE_ROWS = [
     ("UBIN0000001/TEST SENDER ONE/XXXXX11111/sender1@axl/UPI/426100000001/Rent share", "credit", None),
     ("HDFC0000001/ZOMATO/XXXXX22222/zomato@hdfcbank/UPI/426100000002/UPI", "debit", "food_dining"),
     ("CASH DEP/TESTBRANCH/Deposit by SELF", "credit", "cash_deposit"),
-    ("Txn Amt. 1,00,000.00 Charges. .59 /NEFT/ABCD/TESTN0000001 9876543210/Test Person//Fund Transfer", "debit", None),
+    ("Txn Amt. 1,00,000.00 Charges. .59 /NEFT/ABCD/TESTN0000001 9876543210/Test Person//Fund Transfer", "debit", "fund_transfers"),
     ("NACH0000000000000001 CANFIN HOMES LTD DEP TFR", "debit", "loan_emi"),
     ("UTIB0000001/CRED Club/XXXXX33333/cred.club@axisb/UPI/426100000003/Payment", "debit", "credit_card_payment"),
     ("INTEREST CREDIT", "credit", "interest"),
@@ -76,14 +76,14 @@ def test_fixture_rows(cats: Categories, text: str, direction: str, expected: str
     ("UPI-TEST LANDLORD-LANDLORD1@OKAXIS-UTIB0000001-428157027010-RENT", "debit", None),
     ("UBIN0000001/TEST SENDER ONE/XXXXX11111/sender1@axl/UPI/426100000010/Rent share", "credit", None),
     ("DEP TFR   IMPS/412300000010/TESTONE-XX001-TBNK/EMI 00001 TESTBR", "credit", None),
-    ("IMPS-428200000010-TEST PERSON TWO-UBIN-XXXXXXX2222-EMI JULY", "debit", None),
+    ("IMPS-428200000010-TEST PERSON TWO-UBIN-XXXXXXX2222-EMI JULY", "debit", "fund_transfers"),
     ("UPI-TEST PERSON TWO-PERSON2@OKSBI-SBIN0000001-428157027011-SWIGGY DINNER", "debit", None),
     # cash deposits are cash moving in, not income
     ("CASH DEP/TESTBRANCH/Deposit by SELF", "credit", "cash_deposit"),
     ("CSH DEP (CDM)   CDM0000001TESTBR", "credit", "cash_deposit"),
     # an amount inside the narration is text: "Charges" there is not a bank charge
     ("Txn Amt. 3,35,350.00 Charges. 5.90 /NEFT/ABCD/TESTN0000002 9876543210/Test Person//Fund Transfer", "debit",
-     None),
+     "fund_transfers"),
     # a column header that leaked into a row is not a transaction of any kind
     ("Date Transaction Details Debits Credits Balance", "debit", None),
     ("Date Narration Chq./Ref.No. Value Dt Withdrawal Amt. Deposit Amt. Closing Balance", "credit", None),
@@ -160,3 +160,22 @@ categories:
 ])
 def test_an_ach_credit_is_a_dividend(cats: Categories, text: str, direction: str, expected: str | None) -> None:
     assert key(cats, text, direction) == expected
+
+
+@pytest.mark.parametrize("text", ["NEFT DR-TEST0000001-TEST PERSON ONE-NOTE", "RTGS DR-TEST0000001-TEST PERSON ONE-NOTE",
+                                  "IMPS-412345678901-TEST PERSON ONE-TEST-XXXX1234-NOTE"])
+def test_a_bank_transfer_debit_that_no_keyword_matches_is_a_fund_transfer(cats: Categories, text: str) -> None:
+    assert key(cats, text, "debit") == "fund_transfers"
+
+
+def test_a_bank_transfer_debit_with_a_matching_keyword_keeps_its_category(cats: Categories) -> None:
+    assert key(cats, "NEFT DR-TEST0000001-HDFC LIFE INSURANCE-NOTE", "debit") == "insurance"
+
+
+def test_fund_transfers_is_for_bank_transfer_debits_only(cats: Categories) -> None:
+    assert key(cats, "UPI-TEST PERSON-TEST@YBL-YESB0YBLUPI-428157026990-NOTE", "debit") is None
+    assert key(cats, "NEFT CR-ACME0000001-TEST PERSON ONE-TEST USER ONE-NOTE", "credit") is None  # not a refund
+
+
+def test_fund_transfers_is_the_last_category(cats: Categories) -> None:
+    assert cats.items[-1].key == "fund_transfers"

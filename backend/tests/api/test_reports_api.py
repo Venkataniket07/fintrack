@@ -363,3 +363,15 @@ def test_rent_paid_is_a_spend_and_rent_received_is_income(client: TestClient, db
     assert (body["expense"]["total_paise"], body["income"]["total_paise"]) == (900, 1500)
     assert lines(body["expense"]) == {"rent": (1, 900)} and lines(body["income"]) == {"rent_received": (1, 1500)}
     assert body["expense"]["lines"][0]["label"] == body["income"]["lines"][0]["label"] == "Rent"
+
+
+def test_a_confirmed_transfer_stays_out_of_spends_whatever_its_category(client: TestClient,
+                                                                       db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")
+    own = row(db, a, "debit", 5000, category="fund_transfers", note="own")
+    back = row(db, b, "credit", 5000, note="back")
+    add_link(db, a, b, 5000, own, back, "confirmed")
+    other = row(db, a, "debit", 800, category="fund_transfers", note="other")
+    body = summary(client)
+    assert lines(body["expense"]) == {"fund_transfers": (1, 800)} and other
+    assert body["excluded"]["lines"][0]["reason"] == "confirmed_transfer"

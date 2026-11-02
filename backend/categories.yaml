@@ -11,7 +11,8 @@
 # Categories are tried top to bottom and the first match wins, so put the specific ones first.
 # A keyword may appear in one category only. A row no rule matches is left uncategorised.
 
-# A credit from a counterparty that matches an expense category (a merchant) is a refund.
+# A credit from a counterparty whose name matches an expense category's keywords (a merchant) is a refund; a
+# category that takes a whole channel does not make a credit a refund.
 refund_category: refund
 
 categories:
@@ -163,3 +164,10 @@ categories:
   - key: government_taxes
     label: Government and taxes
     kind: expense
+
+  # Last, so a category whose keywords match a transfer wins first. Money sent to another person, or your own
+  # money in a bank transfer until you confirm it as a transfer.
+  - key: fund_transfers
+    label: Fund transfers
+    kind: expense
+    channels: [NEFT, RTGS, IMPS]

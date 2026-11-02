@@ -214,7 +214,9 @@ def categorize(n: Narration, direction: str, cats: Categories) -> tuple[str | No
     for c in cats.items:
         if direction in _SIDES[c.kind] and _matches(c, n.channel, subject):
             return c.key, "rule"
+    # Money back from a merchant: its name is in an expense category. A category that takes a whole channel says
+    # nothing about the merchant, so a bank-transfer credit is not a refund.
     if direction == "credit" and cats.refund_key is not None and any(
-            c.kind == "expense" and _matches(c, n.channel, subject) for c in cats.items):
-        return cats.refund_key, "rule"  # money back from a merchant
+            c.kind == "expense" and _matches(c, None, subject) for c in cats.items):
+        return cats.refund_key, "rule"
     return None, "none"
