@@ -130,3 +130,10 @@ def test_the_eight_relabelled_categories_use_the_new_names() -> None:
         "food_dining": "Food and drinks", "groceries": "Grocery", "bills_utilities": "Bills",
         "health": "Health and wellness", "loan_emi": "Loans", "gifts_donations": "Donations",
         "investments": "Investment", "credit_card_payment": "Credit card bill"}
+
+
+def test_apps_exams_and_government_are_spend_categories_chosen_by_hand() -> None:
+    cats = {c.key: c for c in load_categories().items}
+    for key in ("apps_software", "exam_fees", "government_taxes"):
+        assert cats[key].kind == "expense" and not cats[key].exclude_from_spend, key
+        assert (cats[key].keywords, cats[key].channels) == ((), ()), key

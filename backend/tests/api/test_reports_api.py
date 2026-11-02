@@ -339,3 +339,15 @@ def test_the_report_writes_nothing(client: TestClient, db: sqlite3.Connection) -
     before = [count(db, n) for n in tables]
     summary(client)
     assert [count(db, n) for n in tables] == before
+
+
+@pytest.mark.parametrize("key,label", [("apps_software", "Apps and software"), ("exam_fees", "Exam fees"),
+                                       ("government_taxes", "Government and taxes")])
+def test_a_category_set_by_hand_counts_in_spends(client: TestClient, db: sqlite3.Connection, key: str,
+                                                 label: str) -> None:
+    acc = add_account(db)
+    t = row(db, acc, "debit", 700)
+    assert client.patch(f"/api/transactions/{t}", json={"category_key": key}).status_code == 200
+    got = summary(client)["expense"]
+    assert got["total_paise"] == 700
+    assert [(ln["key"], ln["label"], ln["count"]) for ln in got["lines"]] == [(key, label, 1)]

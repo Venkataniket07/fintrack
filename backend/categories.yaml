@@ -150,3 +150,13 @@ categories:
     label: Donations
     kind: expense
     keywords: [giveindia, ketto, milaap, donation, charity]
+  # Chosen by hand until keywords are agreed for them.
+  - key: apps_software
+    label: Apps and software
+    kind: expense
+  - key: exam_fees
+    label: Exam fees
+    kind: expense
+  - key: government_taxes
+    label: Government and taxes
+    kind: expense
