@@ -118,7 +118,7 @@ def test_lines_carry_the_category_label_and_are_largest_first(client: TestClient
     row(db, acc, "debit", 100, category="food_dining")
     row(db, acc, "debit", 900, category="groceries")
     got = summary(client)["expense"]["lines"]
-    assert [(ln["key"], ln["label"]) for ln in got] == [("groceries", "Groceries"), ("food_dining", "Food & Dining")]
+    assert [(ln["key"], ln["label"]) for ln in got] == [("groceries", "Grocery"), ("food_dining", "Food and drinks")]
 
 
 def test_a_row_with_no_category_is_uncategorised_on_its_side(client: TestClient, db: sqlite3.Connection) -> None:

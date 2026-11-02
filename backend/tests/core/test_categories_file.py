@@ -107,3 +107,26 @@ def test_shipped_everyday_categories_for_payments_to_people() -> None:
         assert cats[key].kind == "expense", key
         assert not cats[key].exclude_from_spend, key
     assert (cats["professional_services"].keywords, cats["professional_services"].channels) == ((), ())
+
+
+KEYS_BEFORE_THE_NEW_LIST = [
+    "cash_withdrawal", "cash_deposit", "auto_sweep", "credit_card_payment", "self_transfer", "tax_tds",
+    "bank_charges", "interest", "salary", "dividend", "refund", "investments", "loan_emi", "insurance", "rent",
+    "groceries", "food_dining", "transport", "travel", "bills_utilities", "entertainment", "health", "education",
+    "shopping", "personal_care", "home_services", "professional_services", "gifts_donations",
+]
+
+
+def test_every_key_from_before_the_new_list_still_exists() -> None:
+    """A stored row names its category by key, so a key that went would leave rows with no category."""
+    keys = {c.key for c in load_categories().items}
+    assert set(KEYS_BEFORE_THE_NEW_LIST) <= keys
+
+
+def test_the_eight_relabelled_categories_use_the_new_names() -> None:
+    labels = {c.key: c.label for c in load_categories().items}
+    assert {k: labels[k] for k in ("food_dining", "groceries", "bills_utilities", "health", "loan_emi",
+                                   "gifts_donations", "investments", "credit_card_payment")} == {
+        "food_dining": "Food and drinks", "groceries": "Grocery", "bills_utilities": "Bills",
+        "health": "Health and wellness", "loan_emi": "Loans", "gifts_donations": "Donations",
+        "investments": "Investment", "credit_card_payment": "Credit card bill"}

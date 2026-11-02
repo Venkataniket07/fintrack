@@ -32,7 +32,7 @@ categories:
     keywords: [sweep tfr]  # SBI MOD: savings into the user's own deposit, never spend
     exclude_from_spend: true
   - key: credit_card_payment
-    label: Credit card payment
+    label: Credit card bill
     kind: transfer
     keywords: [cred, credit card, creditcard, cc payment, billdesk cc]
     exclude_from_spend: true  # the card's own purchases are the spend
@@ -73,12 +73,12 @@ categories:
 
   # --- investments and commitments ---
   - key: investments
-    label: Investments
+    label: Investment
     kind: investment
     keywords: [zerodha, groww, upstox, mutual fund, sip, kuvera, iccl, indian clearing, nsdl, ppf, nps,
                bse star, coindcx, coinswitch]
   - key: loan_emi
-    label: Loan / EMI
+    label: Loans
     kind: expense
     keywords: [emi, loan, home loan, housing finance, bajaj finance, canfin homes, can fin homes]
   - key: insurance
@@ -92,12 +92,12 @@ categories:
 
   # --- spending ---
   - key: groceries  # before food_dining: "Swiggy Instamart" is groceries
-    label: Groceries
+    label: Grocery
     kind: expense
     keywords: [bigbasket, blinkit, zepto, dmart, grofers, instamart, reliance fresh, more retail, jiomart,
                grocery, supermarket, kirana]
   - key: food_dining
-    label: Food & Dining
+    label: Food and drinks
     kind: expense
     keywords: [swiggy, zomato, restaurant, cafe, dominos, mcdonald, mcdonalds, kfc, starbucks, pizza,
                biryani, dunzo]
@@ -111,7 +111,7 @@ categories:
     kind: expense
     keywords: [makemytrip, goibibo, cleartrip, indigo, air india, vistara, yatra, oyo, airlines]
   - key: bills_utilities
-    label: Bills & Utilities
+    label: Bills
     kind: expense
     keywords: [electricity, bescom, tneb, msedcl, tsspdcl, tgspdcl, airtel, jio, vodafone, bsnl, broadband,
                recharge, fibernet, tata play, dth, gas bill, piped gas, mahanagar gas, indane, water bill, bbps,
@@ -121,7 +121,7 @@ categories:
     kind: expense
     keywords: [netflix, spotify, hotstar, prime video, bookmyshow, youtube, sonyliv, zee5, google play]
   - key: health
-    label: Health
+    label: Health and wellness
     kind: expense
     keywords: [pharmacy, apollo, medplus, 1mg, pharmeasy, hospital, clinic, diagnostic, diagnostics, netmeds,
                medical]
@@ -147,6 +147,6 @@ categories:
     label: Professional services
     kind: expense  # fees to a doctor, lawyer, accountant, tutor: usually a person's name, so chosen by hand
   - key: gifts_donations
-    label: Gifts & donations
+    label: Donations
     kind: expense
     keywords: [giveindia, ketto, milaap, donation, charity]
