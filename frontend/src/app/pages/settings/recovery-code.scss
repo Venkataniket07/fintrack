@@ -27,7 +27,7 @@ p {
   border: 1px solid var(--ft-border);
   border-radius: 8px;
   background: var(--ft-raised);
-  font-size: 20px;
+  font-size: var(--ft-fs-title);
   font-weight: 600;
   letter-spacing: 0.08em;
   overflow-wrap: anywhere;
