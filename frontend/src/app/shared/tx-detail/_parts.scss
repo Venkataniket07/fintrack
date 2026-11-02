@@ -46,6 +46,13 @@
   }
 }
 
+@mixin saved {
+  .saved {
+    color: var(--ft-healthy);
+    font-size: var(--ft-fs-label);
+  }
+}
+
 @mixin who-name {
   .who-name {
     font-weight: 500;

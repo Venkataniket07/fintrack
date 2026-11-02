@@ -32,6 +32,7 @@ export class TxPerson {
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
   protected readonly unsaved = this.session.unsaved;
+  protected readonly saved = this.session.saved;
 
   protected readonly editing = signal(false);
   protected readonly saving = signal(false);
@@ -95,28 +96,30 @@ export class TxPerson {
 
   private save(id: number | null) {
     if (this.saving()) return;
-    const { svc, row, unsaved } = this.session;
+    const { svc, row, unsaved, saved } = this.session;
     this.saving.set(true);
     this.problem.set('');
     unsaved.set(null);
+    saved.set(null);
     svc.setPerson(row().id, id).subscribe({
-      next: (saved) => {
+      next: (done) => {
         this.saving.set(false);
-        this.session.put(saved);
+        this.session.put(done);
+        this.session.saved.set('person');
         this.editing.set(false);
         this.offers.current.set(null);
         this.session.clearMessages();
         this.session.refocus(this.host.nativeElement, 'change-person');
-        if (id === null || saved.person_name === null) {
+        if (id === null || done.person_name === null) {
           this.session.notice.set(
-            `Cleared the person on the row of ${formatIsoDate(saved.txn_date)}.`,
+            `Cleared the person on the row of ${formatIsoDate(done.txn_date)}.`,
           );
           return;
         }
         this.session.notice.set(
-          `Set ${saved.person_name} on the row of ${formatIsoDate(saved.txn_date)}.`,
+          `Set ${done.person_name} on the row of ${formatIsoDate(done.txn_date)}.`,
         );
-        this.offers.lookUp({ kind: 'person', id, label: saved.person_name });
+        this.offers.lookUp({ kind: 'person', id, label: done.person_name });
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);

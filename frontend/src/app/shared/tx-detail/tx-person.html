@@ -24,6 +24,9 @@
         Clear person
       </button>
     }
+    @if (saved() === 'person') {
+      <span class="saved">Saved</span>
+    }
   </div>
   @if (editing()) {
     @switch (people.state()) {

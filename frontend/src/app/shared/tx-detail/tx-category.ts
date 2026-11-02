@@ -35,6 +35,7 @@ export class TxCategory {
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
   protected readonly unsaved = this.session.unsaved;
+  protected readonly saved = this.session.saved;
   // Two categories can share a label, one for each side of the money (Rent paid, Rent received): the list offers
   // the one that fits the row, so the two never look alike.
   protected readonly choices = computed(() => {
@@ -79,19 +80,21 @@ export class TxCategory {
 
   private save(key: string) {
     if (this.saving()) return;
-    const { svc, row, unsaved } = this.session;
+    const { svc, row, unsaved, saved } = this.session;
     this.saving.set(true);
     this.problem.set('');
     unsaved.set(null);
+    saved.set(null);
     svc.setCategory(row().id, key).subscribe({
-      next: (saved) => {
+      next: (done) => {
         this.saving.set(false);
-        this.session.put(saved);
+        this.session.put(done);
+        this.session.saved.set('category');
         this.editing.set(false);
         this.offers.current.set(null);
         this.session.clearMessages();
         this.session.notice.set(
-          `Set ${this.cats.label(key)} on the row of ${formatIsoDate(saved.txn_date)}.`,
+          `Set ${this.cats.label(key)} on the row of ${formatIsoDate(done.txn_date)}.`,
         );
         this.session.refocus(this.host.nativeElement, 'change-category');
         this.offers.lookUp({ kind: 'category', key, label: this.cats.label(key) });

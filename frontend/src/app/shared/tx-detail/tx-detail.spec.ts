@@ -666,6 +666,9 @@ describe('TxDetail', () => {
       type(noteBox(), 'abc');
       expect(text()).toContain('3 / 500');
       expect(noteBox().getAttribute('maxlength')).toBe('500');
+      TestBed.inject(Dialog).closeAll(); // closing sends what was typed
+      tick();
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'abc' }));
     });
 
     it('saves the trimmed note for that row, and says so', () => {
@@ -890,6 +893,112 @@ describe('TxDetail', () => {
       svc.items.set([]);
       tick();
       expect(d().querySelector('h2')?.textContent).toContain('Test Shop Two');
+    });
+  });
+
+  describe('saving as you go', () => {
+    const saved = () => [...d().querySelectorAll('.saved')].map((e) => flat(e.closest('section')?.querySelector('h3')));
+    const unauthorized = { status: 401, statusText: 'Unauthorized' };
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => vi.useRealTimers());
+
+    it('saves the note by itself after a pause in typing, and says Saved', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      vi.advanceTimersByTime(799);
+      http.expectNone('/api/transactions/1');
+      vi.advanceTimersByTime(1);
+      const req = http.expectOne('/api/transactions/1');
+      expect(req.request.body).toEqual({ note: 'Test note text' });
+      req.flush(txn({ id: 1, note: 'Test note text' }));
+      tick();
+      expect(notice()).toContain('Note saved.');
+      expect(saved()).toEqual(['Note']);
+    });
+
+    it('waits again while typing goes on, and sends the last text once', () => {
+      open();
+      type(noteBox(), 'Test');
+      vi.advanceTimersByTime(500);
+      type(noteBox(), 'Test note');
+      vi.advanceTimersByTime(500);
+      http.expectNone('/api/transactions/1');
+      vi.advanceTimersByTime(300);
+      const req = http.expectOne('/api/transactions/1');
+      expect(req.request.body).toEqual({ note: 'Test note' });
+      req.flush(txn({ id: 1, note: 'Test note' }));
+    });
+
+    it('does not send a note again by itself after a refusal, only on Retry, once', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      vi.advanceTimersByTime(800);
+      http.expectOne('/api/transactions/1').flush({ detail: 'Log in first.' }, unauthorized);
+      tick();
+      expect(alert()).toContain('Not saved');
+      expect(saved()).toEqual([]);
+      vi.advanceTimersByTime(60_000);
+      http.expectNone('/api/transactions/1');
+      buttonIn(d(), 'Retry')!.click();
+      tick();
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
+      vi.advanceTimersByTime(60_000);
+      http.expectNone('/api/transactions/1');
+    });
+
+    it('sends what was typed if the dialog is closed within the pause', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      const req = http.expectOne('/api/transactions/1');
+      expect(req.request.body).toEqual({ note: 'Test note text' });
+      req.flush(txn({ id: 1, note: 'Test note text' }));
+      vi.advanceTimersByTime(5_000);
+      http.expectNone('/api/transactions/1');
+    });
+
+    it('sends nothing when the dialog is closed with nothing typed', () => {
+      open();
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    it('lets Save note send at once, and the pause does not send it again', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      buttonIn(d(), 'Save note')!.click();
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
+      vi.advanceTimersByTime(5_000);
+      http.expectNone('/api/transactions/1');
+    });
+
+    it('says Saved beside the category once it is saved, and takes it away when something else is typed', () => {
+      open();
+      changeCategory().click();
+      tick();
+      choose(categoryList()!, 'refund');
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'refund', category_source: 'manual' }));
+      http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
+      tick();
+      expect(saved()).toEqual(['Category']);
+      type(noteBox(), 'Test');
+      expect(saved()).toEqual([]);
+      vi.advanceTimersByTime(800);
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test' }));
+    });
+
+    it('says Saved beside the person once it is saved', () => {
+      open();
+      changePerson().click();
+      tick();
+      choose(personList()!, '1');
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, person_id: 1, person_name: 'Test Person One' }));
+      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      tick();
+      expect(saved()).toEqual(['Person']);
     });
   });
 

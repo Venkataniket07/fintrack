@@ -19,6 +19,9 @@
     >
       Change
     </button>
+    @if (saved() === 'category') {
+      <span class="saved">Saved</span>
+    }
   </div>
   @if (editing()) {
     <select

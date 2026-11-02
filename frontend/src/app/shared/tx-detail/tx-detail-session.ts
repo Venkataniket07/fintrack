@@ -41,6 +41,8 @@ export class TxDetailSession {
   });
   readonly date = computed(() => formatIsoDate(this.row().txn_date));
   readonly notice = signal(''); // announced after a save
+  // The part just saved, shown as "Saved" beside it until anything else is changed.
+  readonly saved = signal<Part | null>(null);
   readonly undoLink = signal<number | null>(null); // the link just made, which Undo removes
   readonly undoProblem = signal('');
   // The part whose save the ended session refused, and how to send it once more. Nothing sends it by itself.
