@@ -1,0 +1,169 @@
+import { Dialog, DIALOG_DATA } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { DialogFrame, FRAME_CONFIG } from './dialog-frame';
+import { Icon } from './icon';
+
+export type InfoTopic =
+  'dashboard' | 'transactions' | 'recurring' | 'transfers' | 'people' | 'accounts' | 'settings';
+
+interface Info {
+  title: string;
+  lead: string;
+  steps: readonly string[];
+  note: string;
+}
+
+// What each page is for, in plain words. It stands in for the sub-headers and explainer paragraphs on the pages.
+export const INFO: Readonly<Record<InfoTopic, Info>> = {
+  dashboard: {
+    title: 'About the Dashboard',
+    lead: 'Your money for the dates you pick: what went out, what came in and what you put into investments.',
+    steps: [
+      'Pick the dates at the top. The arrows move one period back or forward.',
+      'Press Spends, Income or Invested. The ring and the chart below change to match.',
+      'Press a category to see its transactions.',
+    ],
+    note: 'A total is only as complete as the statements you imported. The Statements imported card shows the months that are missing.',
+  },
+  transactions: {
+    title: 'About Transactions',
+    lead: 'Every row from your bank statements, newest first.',
+    steps: [
+      'Use the dates, the chips and the search to find rows.',
+      'Press a row to open it. You can change its category, add a note or link a person.',
+      'Review shows the rows that still need a look.',
+    ],
+    note: 'Notes and changes save by themselves.',
+  },
+  recurring: {
+    title: 'About Recurring',
+    lead: 'Payments that come again and again, such as rent, a subscription or a SIP, and whether this month’s one has come.',
+    steps: [
+      'The app looks for the same payee and amount at regular gaps and suggests it under “Looks recurring?”.',
+      'You say yes or no. Nothing is added by itself.',
+      'Each payment is Paid, Due, Missed, Upcoming or No statement.',
+    ],
+    note: 'Missed means a statement covers that date and the payment is not in it. No statement means we cannot tell, because that statement is not imported yet. Find repeats again looks for new ones.',
+  },
+  transfers: {
+    title: 'About Transfers',
+    lead: 'Money you moved between your own accounts. It looks like a spend in one account and income in the other, so the app looks for the pair.',
+    steps: [
+      'Find transfers looks for a payment out and a payment in with the same amount, a few days apart.',
+      'Each suggestion has a score out of 100. The points beside it show why.',
+      'Confirm it and both rows leave your spends and income.',
+    ],
+    note: 'Until you confirm, both rows still count. Possible misses are pairs with no proof. Your answers help check the matcher; a Yes links them.',
+  },
+  people: {
+    title: 'About People & payees',
+    lead: 'A payee is the name on a row. A person is who you know it to be.',
+    steps: [
+      'Link a payee’s rows to a person, for example everything paid to “A Rao” to Asha Rao.',
+      'When two names look like the same person or business, the app offers to merge them. You decide, and you can undo it.',
+      'Find matches looks for new offers.',
+    ],
+    note: 'A person never changes category totals. Totals here include transfers and investments.',
+  },
+  accounts: {
+    title: 'About Accounts',
+    lead: 'The bank accounts you import statements for.',
+    steps: [
+      'Add an account, then import its statements.',
+      'The balance check compares each statement with its running balance.',
+      'If a UPI ID shows up on your own transfers, we ask whether it is yours.',
+    ],
+    note: 'A UPI ID you say is yours helps the matcher find transfers between your accounts. It never counts a person’s ID.',
+  },
+  settings: {
+    title: 'About Settings',
+    lead: 'How you sign in, how long a session lasts and your backups.',
+    steps: [
+      'Pick an area on the left.',
+      'Every button opens a small window. Nothing changes until you confirm there.',
+    ],
+    note: 'Your data stays on this computer.',
+  },
+};
+
+// The "i" button next to a page title.
+@Component({
+  selector: 'app-info',
+  imports: [Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    button {
+      width: 36px;
+      min-height: 36px;
+      padding: 0;
+      justify-content: center;
+      border-color: transparent;
+      color: var(--ft-text-2);
+    }
+  `,
+  template: `
+    <button type="button" [attr.aria-label]="label()" aria-haspopup="dialog" (click)="open($event)">
+      <app-icon name="info" />
+    </button>
+  `,
+})
+export class InfoButton {
+  readonly topic = input.required<InfoTopic>();
+  private readonly dialogs = inject(Dialog);
+
+  protected label() {
+    return INFO[this.topic()].title;
+  }
+
+  protected open(e: Event) {
+    this.dialogs.open(InfoDialog, {
+      ...FRAME_CONFIG,
+      restoreFocus: e.currentTarget instanceof HTMLElement ? e.currentTarget : true,
+      data: INFO[this.topic()],
+    });
+  }
+}
+
+@Component({
+  selector: 'app-info-dialog',
+  imports: [DialogFrame],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    p {
+      margin: 0;
+    }
+    .lead {
+      margin-bottom: 16px;
+    }
+    h3 {
+      margin: 16px 0 8px;
+      font-size: 14px;
+    }
+    ol {
+      margin: 0;
+      padding-left: 20px;
+    }
+    li + li {
+      margin-top: 6px;
+    }
+    .note {
+      color: var(--ft-text-2);
+    }
+  `,
+  template: `
+    <app-dialog-frame [title]="info.title">
+      <p class="lead">{{ info.lead }}</p>
+      <h3>How it works</h3>
+      <ol>
+        @for (step of info.steps; track $index) {
+          <li>{{ step }}</li>
+        }
+      </ol>
+      <h3>Good to know</h3>
+      <p class="note">{{ info.note }}</p>
+    </app-dialog-frame>
+  `,
+})
+export class InfoDialog {
+  protected readonly info = inject<Info>(DIALOG_DATA);
+}

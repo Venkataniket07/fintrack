@@ -57,6 +57,16 @@ describe('App shell', () => {
     http.expectOne('/api/health');
   });
 
+  it('keeps one status region for the note after a save, and none while logged out', () => {
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('app-snackbar [role="status"]').length).toBe(1);
+    http.expectOne('/api/health');
+    TestBed.inject(AuthService).expire();
+    fixture.detectChanges();
+    expect(root.querySelector('app-snackbar')).toBeNull();
+  });
+
   it('has a top bar whose logo goes to the Dashboard', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;

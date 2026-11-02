@@ -231,3 +231,43 @@ details.fold {
     border-radius: 0;
   }
 }
+
+// A popup that is a bottom sheet on a phone: it sits on the bottom edge with round top corners.
+@media (max-width: 640px) {
+  .cdk-global-overlay-wrapper:has(.ft-sheet) {
+    align-items: flex-end;
+  }
+
+  .ft-sheet.ft-dialog {
+    width: 100vw;
+    max-height: 90dvh;
+    border-radius: 16px 16px 0 0;
+  }
+}
+
+// The file picker is a pill button inside the field.
+input[type='file'] {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  color: var(--ft-text-2);
+  cursor: pointer;
+
+  &::file-selector-button {
+    min-height: 30px;
+    margin: 0 12px 0 0;
+    padding: 0 14px;
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ft-text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 120ms;
+  }
+
+  &::file-selector-button:hover {
+    background: var(--ft-raised);
+  }
+}
