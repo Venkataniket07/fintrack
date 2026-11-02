@@ -15,6 +15,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from app import coverage
+
 MIN_ROWS = 3
 MIN_ROWS_YEARLY = 2  # a yearly premium is seen once a year
 MIN_ROWS_WEEKLY = 4
@@ -163,21 +165,55 @@ def timing(last_date: str, cadence: str, due_day: int | None, today: date) -> Ti
         missed += 1
 
 
+def _window(due: date, latest: date) -> tuple[date, date]:
+    """The first and last day an expected payment could fall on, grace included: a fixed day gives its due date
+    onward, a day that varies gives the whole month."""
+    return (due if latest == due else due.replace(day=1)), latest + timedelta(days=GRACE_DAYS)
+
+
 def missed_windows(last_date: str, cadence: str, due_day: int | None, today: date) -> list[tuple[date, date]]:
-    """For each payment `timing` counts as missed, the first and last day it could have fallen on, grace
-    included: a fixed day gives its due date onward, a day that varies gives the whole month. Empty when
-    nothing is missed or `last_date` is not a real date."""
+    """For each payment `timing` counts as missed, the first and last day it could have fallen on (see `_window`).
+    Empty when nothing is missed or `last_date` is not a real date."""
     try:
         last = date.fromisoformat(last_date)
     except ValueError:
         return []
     out: list[tuple[date, date]] = []
     while True:
-        due, latest = _expected(last, cadence, due_day, len(out) + 1)
-        end = latest + timedelta(days=GRACE_DAYS)
-        if today <= end:
+        window = _window(*_expected(last, cadence, due_day, len(out) + 1))
+        if today <= window[1]:
             return out
-        out.append((due if latest == due else due.replace(day=1), end))
+        out.append(window)
+
+
+PAID, DUE, MISSED, NO_STATEMENT, UPCOMING = "paid", "due", "missed", "no_statement", "upcoming"
+
+
+@dataclass(frozen=True)
+class Occurrence:
+    date: str  # ISO: the last payment, or the day an expected payment is due
+    state: str  # paid | due | missed | no_statement | upcoming
+
+
+def occurrences(last_date: str, cadence: str, due_day: int | None, today: date,
+                ranges: tuple[coverage.Range, ...]) -> list[Occurrence]:
+    """The last payment (paid), then each expected payment after it up to the first one still to come, which is due
+    from its first possible day and upcoming before. One that is past its grace days is missed only when a statement
+    covers every day it could have fallen on: otherwise the statements cannot say, so it is no statement. `ranges` are
+    the account's covered dates (`coverage.build`). Empty when `last_date` is not a real date."""
+    try:
+        last = date.fromisoformat(last_date)
+    except ValueError:
+        return []
+    out = [Occurrence(last_date, PAID)]
+    while True:
+        due, latest = _expected(last, cadence, due_day, len(out))
+        start, end = _window(due, latest)
+        if today <= end:
+            out.append(Occurrence(due.isoformat(), DUE if today >= start else UPCOMING))
+            return out
+        unseen = coverage.uncovered(ranges, start.isoformat(), end.isoformat())
+        out.append(Occurrence(due.isoformat(), NO_STATEMENT if unseen else MISSED))
 
 
 @dataclass(frozen=True)
