@@ -351,3 +351,15 @@ def test_a_category_set_by_hand_counts_in_spends(client: TestClient, db: sqlite3
     got = summary(client)["expense"]
     assert got["total_paise"] == 700
     assert [(ln["key"], ln["label"], ln["count"]) for ln in got["lines"]] == [(key, label, 1)]
+
+
+def test_rent_paid_is_a_spend_and_rent_received_is_income(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    paid = row(db, acc, "debit", 900)
+    received = row(db, acc, "credit", 1500)
+    assert client.patch(f"/api/transactions/{paid}", json={"category_key": "rent"}).status_code == 200
+    assert client.patch(f"/api/transactions/{received}", json={"category_key": "rent_received"}).status_code == 200
+    body = summary(client)
+    assert (body["expense"]["total_paise"], body["income"]["total_paise"]) == (900, 1500)
+    assert lines(body["expense"]) == {"rent": (1, 900)} and lines(body["income"]) == {"rent_received": (1, 1500)}
+    assert body["expense"]["lines"][0]["label"] == body["income"]["lines"][0]["label"] == "Rent"

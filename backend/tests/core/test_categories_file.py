@@ -137,3 +137,10 @@ def test_apps_exams_and_government_are_spend_categories_chosen_by_hand() -> None
     for key in ("apps_software", "exam_fees", "government_taxes"):
         assert cats[key].kind == "expense" and not cats[key].exclude_from_spend, key
         assert (cats[key].keywords, cats[key].channels) == ((), ()), key
+
+
+def test_rent_received_is_an_income_category_chosen_by_hand_that_shares_the_label_rent() -> None:
+    cats = {c.key: c for c in load_categories().items}
+    received = cats["rent_received"]
+    assert (received.kind, received.label, received.keywords, received.channels) == ("income", "Rent", (), ())
+    assert cats["rent"].label == received.label and cats["rent"].kind == "expense"

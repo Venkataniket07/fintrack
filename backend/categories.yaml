@@ -70,6 +70,9 @@ categories:
     label: Refund
     kind: income
     keywords: [refund, reversal, cashback, rev]
+  - key: rent_received  # the same label as rent, on the income side; no rule can tell which a row is
+    label: Rent
+    kind: income
 
   # --- investments and commitments ---
   - key: investments
