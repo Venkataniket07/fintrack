@@ -2,7 +2,7 @@
 
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from app.narration import Narration
 from app.repo.db import clean_name, utc_now
@@ -192,6 +192,13 @@ def find_person_by_name(conn: sqlite3.Connection, name: str) -> Person | None:
 
 
 @dataclass(frozen=True)
+class LinkedPerson:
+    person_id: int
+    name: str
+    rows: int  # rows of the payee that were given to this person
+
+
+@dataclass(frozen=True)
 class PartyStat:
     id: int
     kind: str
@@ -200,6 +207,7 @@ class PartyStat:
     debit_paise: int
     credit_paise: int
     aliases: int
+    linked: tuple[LinkedPerson, ...] = ()  # the people the payee's rows were given to, most rows first
 
 
 def _like(word: str) -> str:
@@ -233,7 +241,20 @@ def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int
         " AND (? IS NOT NULL OR NOT EXISTS (SELECT 1 FROM link_save s WHERE s.payee_id = p.id AND s.kind = 'mine'"
         " AND s.undone_at IS NULL))" + _WORD_TERM * len(words) + " ORDER BY lower(p.name), p.id",
         (kind, kind, party_id, party_id, party_id, *[_like(w) for w in words for _ in range(4)]))
-    return [PartyStat(*r) for r in rows]
+    stats = [PartyStat(*r) for r in rows]
+    linked = _linked_people(conn)
+    return [replace(s, linked=linked.get(s.id, ())) for s in stats]
+
+
+def _linked_people(conn: sqlite3.Connection) -> dict[int, tuple[LinkedPerson, ...]]:
+    """For each payee, the people some of its rows were given to. A row whose payee is the person is not a link."""
+    found: dict[int, list[LinkedPerson]] = {}
+    for payee, person, name, n in conn.execute(
+            'SELECT t.party_id, t.person_id, q.name, COUNT(*) FROM "transaction" t JOIN party q ON q.id = t.person_id'
+            " WHERE t.person_id IS NOT NULL AND t.party_id IS NOT NULL AND t.party_id <> t.person_id"
+            " GROUP BY t.party_id, t.person_id ORDER BY t.party_id, COUNT(*) DESC, lower(q.name), q.id"):
+        found.setdefault(payee, []).append(LinkedPerson(person, name, n))
+    return {k: tuple(v) for k, v in found.items()}
 
 
 def find_person_by_name_except(conn: sqlite3.Connection, name: str, party_id: int) -> Person | None:

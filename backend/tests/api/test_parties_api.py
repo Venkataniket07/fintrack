@@ -60,7 +60,7 @@ def test_parties_are_listed_by_name_with_rows_and_totals(client: TestClient, db:
     assert [p["name"] for p in items] == ["Amy Test", "Self", "zed Test"]
     assert next(p for p in items if p["id"] == amy) == {
         "id": amy, "kind": "person", "name": "Amy Test", "count": 3, "debit_paise": 12445, "credit_paise": 5000,
-        "aliases": 2}
+        "aliases": 2, "linked": []}
     assert next(p for p in items if p["id"] == zed)["count"] == 0
 
 

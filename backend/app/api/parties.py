@@ -11,6 +11,12 @@ from app.services.parties import PartyError
 router = APIRouter(prefix="/api/parties", tags=["parties"])
 
 
+class LinkedPersonOut(BaseModel):
+    person_id: int
+    name: str
+    rows: int  # rows of this payee given to the person
+
+
 class PartyOut(BaseModel):
     id: int
     kind: str  # self | person | merchant | institution
@@ -19,6 +25,7 @@ class PartyOut(BaseModel):
     debit_paise: int  # raw totals of those rows; nothing is left out here
     credit_paise: int
     aliases: int
+    linked: list[LinkedPersonOut] = []  # the people this payee's rows were given to, most rows first
 
 
 class MergedOut(PartyOut):
@@ -80,7 +87,8 @@ class MergeIn(BaseModel):
 
 def _out(p: PartyStat) -> PartyOut:
     return PartyOut(id=p.id, kind=p.kind, name=p.name, count=p.count, debit_paise=p.debit_paise,
-                    credit_paise=p.credit_paise, aliases=p.aliases)
+                    credit_paise=p.credit_paise, aliases=p.aliases,
+                    linked=[LinkedPersonOut(**vars(x)) for x in p.linked])
 
 
 def _refuse(e: PartyError) -> HTTPException:
