@@ -56,6 +56,16 @@ class NameSuggestionsOut(BaseModel):
     total: int
 
 
+class PersonFitOut(BaseModel):
+    person_id: int
+    name: str
+    matched: str  # name: the person's own name; linked_row: a name on a row already given to them
+
+
+class PersonFitsOut(BaseModel):
+    items: list[PersonFitOut]
+
+
 class LinkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     person_id: int
@@ -115,6 +125,16 @@ def link_rows(payee: Annotated[list[int], Query()], conn: Conn) -> LinkRowsOut:
         LinkRowOut(id=t.row.id, payee_id=t.row.payee_id, payee_name=t.row.payee_name, txn_date=t.row.txn_date,
                    direction=t.row.direction, amount_paise=t.row.amount_paise, narration=t.row.narration,
                    person_id=t.row.person_id, person_name=t.row.person_name, hand_set=t.hand_set) for t in rows])
+
+
+@router.get("/row-suggestions/{txn_id}", response_model=PersonFitsOut)
+def row_suggestions(txn_id: int, conn: Conn) -> PersonFitsOut:
+    """The people whose name this row carries, for its popup. Suggests only; a save is what links."""
+    try:
+        fits = service.person_suggestions_for_row(conn, txn_id)
+    except PersonError as e:
+        raise _refuse(e) from None
+    return PersonFitsOut(items=[PersonFitOut(person_id=f.person_id, name=f.name, matched=f.matched) for f in fits])
 
 
 @router.get("/{person_id}/name-suggestions", response_model=NameSuggestionsOut)

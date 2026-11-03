@@ -83,6 +83,37 @@ def _row_name(narration: str) -> str:
     return names.normalise(parse(narration).name or "")
 
 
+class UnknownRow(PersonError):
+    code = "unknown_row"
+    status = 404
+
+
+@dataclass(frozen=True)
+class PersonFit:
+    person_id: int
+    name: str
+    matched: str  # name: the person's own name; linked_row: a name on a row already given to them
+
+
+def person_suggestions_for_row(conn: Connection, txn_id: int) -> list[PersonFit]:
+    """The people whose name a row carries, by the rule of `name_suggestions` seen from the row: its cleaned name
+    equals the person's name or a name on a row given to them. Nothing for a row that has a person or whose person the
+    user chose (even "nobody"), or one that names nobody. Two people with one name are both suggested. Changes nothing."""
+    t = transactions.get_transaction(conn, txn_id)
+    if t is None:
+        raise UnknownRow("That row no longer exists. Reload the list.")
+    name = _row_name(t.narration)
+    if t.person_id is not None or t.person_source is not None or len(name.replace(" ", "")) < _MIN_NAME:
+        return []
+    by_id = {p.id: p for p in parties.list_people(conn)}
+    fits: dict[int, PersonFit] = {p.id: PersonFit(p.id, p.name, "name")
+                                  for p in by_id.values() if names.normalise(p.name) == name}
+    for person_id, narration in transactions.person_narrations_containing(conn, max(name.split(), key=len)):
+        if person_id in by_id and person_id not in fits and _row_name(narration) == name:
+            fits[person_id] = PersonFit(person_id, by_id[person_id].name, "linked_row")
+    return sorted(fits.values(), key=lambda f: (names.normalise(f.name), f.person_id))
+
+
 def name_suggestions(conn: Connection, person_id: int, limit: int = 50, offset: int = 0) -> NameSuggestions:
     """Rows nobody has been given whose name, cleaned (case, spaces, dots, titles), equals the person's own name or a
     name on a row already given to them. A looser fit (an initial, a typo) is not listed. Rows whose person the user

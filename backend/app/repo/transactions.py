@@ -458,6 +458,15 @@ def narrations_of_person(conn: sqlite3.Connection, person_id: int) -> list[str]:
     return [r[0] for r in conn.execute('SELECT DISTINCT narration FROM "transaction" WHERE person_id = ?', (person_id,))]
 
 
+def person_narrations_containing(conn: sqlite3.Connection, text: str) -> list[tuple[int, str]]:
+    """(person id, narration) of the rows given to a person whose narration contains `text` in any case, each pair
+    once. A coarse filter: the caller checks each narration's parsed name."""
+    rows = conn.execute(
+        'SELECT DISTINCT person_id, narration FROM "transaction"'
+        " WHERE person_id IS NOT NULL AND upper(narration) LIKE ? ESCAPE '\\'", (f"%{_like(text.upper())}%",))
+    return [(r[0], r[1]) for r in rows]
+
+
 def unassigned_rows_containing(conn: sqlite3.Connection, text: str) -> list[NameRow]:
     """Rows nobody has been given and whose person the user did not choose (not even "nobody"), whose narration
     contains `text` in any case. A coarse filter: the caller checks each row's parsed narration."""
