@@ -9,7 +9,7 @@
   "reportUnusedExpression": "error",
   "reportUnusedImport": "error",
   "reportUnusedVariable": "error",
-  "reportPossiblyUnbound": "error",
+  "reportPossiblyUnboundVariable": "error",
   "reportOptionalMemberAccess": "error",
   "reportOptionalSubscript": "error",
   "reportOptionalOperand": "error",
