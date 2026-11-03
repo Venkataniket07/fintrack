@@ -2,12 +2,15 @@
   <div>
     <h1>People</h1>
     <p class="lede">
-      The people you know. Payees are listed apart, on their own tab: give a payee's rows to a person with Add person,
-      or merge two payees that are one. The amounts are all the transactions given to each; nothing is left out here.
+      The people you know. Payees are listed apart, on their own tab: give a payee's rows to a
+      person with Add person, or merge two payees that are one. The amounts are all the transactions
+      given to each; nothing is left out here.
     </p>
   </div>
   <div class="head-tools">
-    <button type="button" class="primary" (click)="addPerson($any($event.currentTarget))">Add person</button>
+    <button type="button" class="primary" (click)="addPerson($any($event.currentTarget))">
+      Add person
+    </button>
   </div>
 </header>
 
@@ -54,7 +57,9 @@
           </div>
           @for (o of svc.offers(); track o.source.id) {
             <div class="offer">
-              <div class="ot">“{{ o.source.name }}” and “{{ o.target.name }}” may be one business</div>
+              <div class="ot">
+                “{{ o.source.name }}” and “{{ o.target.name }}” may be one business
+              </div>
               <p class="sub">Both are old payees of {{ o.business_name }}.</p>
               <div class="actions">
                 <button
@@ -67,7 +72,9 @@
                 </button>
                 <button
                   type="button"
-                  [attr.aria-label]="'Keep “' + o.source.name + '” and “' + o.target.name + '” apart'"
+                  [attr.aria-label]="
+                    'Keep “' + o.source.name + '” and “' + o.target.name + '” apart'
+                  "
                   [disabled]="keeping() !== null"
                   (click)="keepApart(o)"
                 >
@@ -135,7 +142,10 @@
         <div class="wrap">
           <table class="ft-table">
             <caption class="sr-only">
-              {{ tab() === 'people' ? 'People' : 'Payees' }} with the number of transactions and raw totals given to each
+              {{
+                tab() === 'people' ? 'People' : 'Payees'
+              }}
+              with the number of transactions and raw totals given to each
             </caption>
             <thead>
               <tr>
@@ -161,29 +171,51 @@
                   @if (tab() === 'payees') {
                     <td class="linked">
                       @for (l of p.linked; track l.person_id) {
-                        <span>{{ l.name }}, {{ l.rows }} {{ l.rows === 1 ? 'transaction' : 'transactions' }}</span>
+                        <span
+                          >{{ l.name }}, {{ l.rows }}
+                          {{ l.rows === 1 ? 'transaction' : 'transactions' }}</span
+                        >
                       } @empty {
                         <span class="sub">Nobody yet</span>
                       }
                     </td>
                   }
                   <td class="row-actions">
-                    <button type="button" [attr.data-open]="p.id" [attr.aria-label]="'Rename ' + p.name" (click)="rename(p)">
-                      Rename
-                    </button>
-                    @if (p.kind === 'person') {
-                      <button type="button" [attr.aria-label]="'Link payees to ' + p.name" (click)="linkPayees(p)">
-                        Link payees…
+                    <div class="row-buttons">
+                      <button
+                        type="button"
+                        [attr.data-open]="p.id"
+                        [attr.aria-label]="'Rename ' + p.name"
+                        (click)="rename(p)"
+                      >
+                        Rename
                       </button>
-                    }
-                    @if (p.kind === 'person') {
-                      <button type="button" [attr.aria-label]="'Rows that carry ' + p.name + '’s name'" (click)="nameMatches(p)">
-                        Name matches…
+                      @if (p.kind === 'person') {
+                        <button
+                          type="button"
+                          [attr.aria-label]="'Link payees to ' + p.name"
+                          (click)="linkPayees(p)"
+                        >
+                          Link payees…
+                        </button>
+                      }
+                      @if (p.kind === 'person') {
+                        <button
+                          type="button"
+                          [attr.aria-label]="'Rows that carry ' + p.name + '’s name'"
+                          (click)="nameMatches(p)"
+                        >
+                          Name matches…
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Merge ' + p.name + ' into another'"
+                        (click)="merge(p)"
+                      >
+                        Merge…
                       </button>
-                    }
-                    <button type="button" [attr.aria-label]="'Merge ' + p.name + ' into another'" (click)="merge(p)">
-                      Merge…
-                    </button>
+                    </div>
                   </td>
                 </tr>
               }
