@@ -130,11 +130,12 @@ describe('Dashboard page', () => {
   });
 
   describe('what is left out and what is pending', () => {
-    it('lists the left-out rows with money out and money in, not netted', () => {
+    it('lists the left-out rows with debit and credit, not netted', () => {
       show();
       const t = table('Rows left out of the totals');
       expect(rowTexts(t)[0]).toContain('Confirmed transfers');
       expect(rowTexts(t)[0]).toContain('Between your own accounts, confirmed by you');
+      expect([...t.querySelectorAll('thead th')].map((h) => h.textContent?.trim())).toEqual(['Left out', 'Rows', 'Debit', 'Credit']);
       const total = [...t.querySelectorAll('tfoot td')].map((c) => c.textContent?.trim());
       expect(t.querySelector('tfoot th')?.textContent).toBe('Total left out');
       expect(total).toEqual(['2', '₹2,500.00', '₹2,500.00']);
@@ -390,7 +391,7 @@ describe('Dashboard page', () => {
       show();
       const d = fold('Left out of the totals');
       expect(d.open).toBe(false);
-      expect(sum(d)).toBe('Left out of the totals 2 rows left out · money out ₹2,500.00 · money in ₹2,500.00');
+      expect(sum(d)).toBe('Left out of the totals 2 rows left out · debit ₹2,500.00 · credit ₹2,500.00');
       expect(d.querySelector('table')).not.toBeNull();
     });
 
@@ -526,7 +527,7 @@ describe('Dashboard page', () => {
     it('asks only for confirmed transfers on the confirmed-transfer line, and shows both sides', () => {
       show();
       openLine(table('Rows left out of the totals'), 'Confirmed transfers', '&transfer=confirmed', 2);
-      expect(flat(dialog())).toContain('2 rows · money out ₹2,500.00 · money in ₹2,500.00');
+      expect(flat(dialog())).toContain('2 rows · debit ₹2,500.00 · credit ₹2,500.00');
       expect(dialog()!.querySelectorAll('table.rows tbody tr:not(.day)').length).toBe(2);
     });
 
@@ -534,7 +535,7 @@ describe('Dashboard page', () => {
       const line = { reason: 'category' as const, key: 'groceries', label: 'Groceries', count: 1, debit_paise: 5_000, credit_paise: 0 };
       show(summary({ excluded: { count: 1, debit_paise: 5_000, credit_paise: 0, lines: [line] } }));
       openLine(table('Rows left out of the totals'), 'Groceries', '&category=groceries&transfer=not_confirmed', 1);
-      expect(flat(dialog())).toContain('1 row · money out ₹50.00 · money in ₹0.00');
+      expect(flat(dialog())).toContain('1 row · debit ₹50.00 · credit ₹0.00');
     });
 
     it('closes with the Close button and leaves the totals alone when nothing changed', () => {

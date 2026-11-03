@@ -130,7 +130,7 @@ export class Dashboard implements OnInit {
     this.openRows(
       {
         title: l.label,
-        figures: `${this.rows(l.count)} · money out ${formatInr(l.debit_paise)} · money in ${formatInr(l.credit_paise)}`,
+        figures: `${this.rows(l.count)} · debit ${formatInr(l.debit_paise)} · credit ${formatInr(l.credit_paise)}`,
         filter: excludedLineFilter(l, s.date_from, s.date_to),
       },
       s.date_from,
@@ -179,7 +179,7 @@ export class Dashboard implements OnInit {
   protected readonly leftOutSummary = computed(() => {
     const e = this.svc.summary()?.excluded;
     if (!e) return '';
-    return `${this.rows(e.count)} left out · money out ${formatInr(e.debit_paise)} · money in ${formatInr(e.credit_paise)}`;
+    return `${this.rows(e.count)} left out · debit ${formatInr(e.debit_paise)} · credit ${formatInr(e.credit_paise)}`;
   });
 
   // Notes on the dates no statement covers. The days after the last statement are normal only for a period

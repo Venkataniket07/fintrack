@@ -121,7 +121,7 @@ describe('Recurring page', () => {
       expect(fact('Test Lender One', 'Account')).toBe('Test Account One');
       expect(fact('Test Lender One', 'Next due')).toBe('05 May 2026');
       expect(fact('Test Lender One', 'Seen')).toBe('6 payments, 05 Nov 2025 to 05 Apr 2026');
-      expect(flat(card('Test Lender One'))).toContain('Money out (debit)');
+      expect(flat(card('Test Lender One'))).toContain('Debit');
     });
 
     it('says a day of 29 to 31 means the last day of a shorter month', () => {
@@ -145,9 +145,9 @@ describe('Recurring page', () => {
       expect(fact('Test Lender One', 'Next due')).toBe('27 Apr 2026');
     });
 
-    it('marks a credit as money in', () => {
+    it('marks a credit as Credit', () => {
       show([series({ direction: 'credit' })]);
-      expect(flat(card('Test Lender One'))).toContain('Money in (credit)');
+      expect(flat(card('Test Lender One'))).toContain('Credit');
     });
 
     it('says how many payments were missed, in words', () => {
