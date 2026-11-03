@@ -1,0 +1,217 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { MergePreview, Party } from '../../models/party';
+import { FRAME_CONFIG } from '../../shared/dialog-frame';
+import { Snackbar } from '../../shared/snackbar';
+import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
+import { party } from '../../testing/party-fixture';
+import { txn } from '../../testing/transaction-fixture';
+import { MergeReview, MergeReviewData } from './merge-review';
+
+describe('Merge review', () => {
+  let http: HttpTestingController;
+
+  const source = () => party({ id: 5, name: 'Test Shop Old', count: 4, debit_paise: 39600 });
+  const target = () => party({ id: 9, name: 'Test Shop', count: 9, debit_paise: 89100 });
+  const kindLabel = (k: Party['kind']) => (k === 'person' ? 'Person' : 'Payee');
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
+    tick();
+    http.verify();
+  });
+
+  const dlg = () => document.querySelector('app-merge-review') as HTMLElement;
+  const rowsOf = (id: number) =>
+    http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === String(id));
+  const page = (id: number, total: number, dates: string[]) => ({
+    items: dates.map((d, i) =>
+      txn({ id: id * 100 + i, txn_date: d, payee_id: id, narration: `UPI-TEST SHOP-${d}`, amount_paise: 9900 }),
+    ),
+    total,
+    limit: 3,
+    offset: 0,
+  });
+  const NONE: MergePreview = { series_before: 0, series_after: 0, shared: [] };
+  const SHARED: MergePreview = {
+    series_before: 2,
+    series_after: 1,
+    shared: [
+      {
+        account_id: 1,
+        account_name: 'Test Account One',
+        direction: 'debit',
+        cadence: 'monthly',
+        amount_paise: 9900,
+        source_status: 'confirmed',
+        target_status: 'confirmed',
+      },
+    ],
+  };
+
+  function data(over: Partial<MergeReviewData> = {}): MergeReviewData {
+    return {
+      source: source(),
+      target: target(),
+      title: '“Test Shop Old” and “Test Shop” may be one business',
+      why: 'Both are old payees of Test Shop.',
+      kindLabel,
+      ...over,
+    };
+  }
+
+  // Opens the review and answers its reads.
+  function open(preview: MergePreview | 'fail' = NONE, over: Partial<MergeReviewData> = {}) {
+    const d = data(over);
+    TestBed.inject(Dialog).open(MergeReview, { ...FRAME_CONFIG, data: d });
+    tick();
+    const p = http.expectOne('/api/parties/5/merge-preview?into=9');
+    if (preview === 'fail') p.flush('down', { status: 500, statusText: 'Server Error' });
+    else p.flush(preview);
+    if (d.source.kind !== 'person') rowsOf(5).flush(page(5, 4, ['2025-12-23', '2025-11-23', '2025-10-23']));
+    if (d.target.kind !== 'person') rowsOf(9).flush(page(9, 9, ['2026-09-23', '2026-08-23', '2026-07-23']));
+    tick();
+  }
+
+  it('is a popup titled with the question, and says why it was offered', () => {
+    open();
+    expect(flat(dlg().closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
+      '“Test Shop Old” and “Test Shop” may be one business',
+    );
+    expect(flat(dlg())).toContain('Both are old payees of Test Shop.');
+  });
+
+  it('shows both sides with their type, row count, total and the newest rows', () => {
+    open();
+    const sides = [...dlg().querySelectorAll('.side')];
+    expect(sides.map((s) => flat(s.querySelector('h3')))).toEqual(['Test Shop Old', 'Test Shop']);
+    expect(flat(sides[0].querySelector('.meta'))).toBe('Payee · 4 rows · ₹396.00');
+    expect(flat(sides[1].querySelector('.meta'))).toBe('Payee · 9 rows · ₹891.00');
+    const first = [...sides[0].querySelectorAll('.lrow')].map((r) => flat(r));
+    expect(first.length).toBe(3);
+    expect(first[0]).toContain('23 Dec 2025');
+    expect(first[0]).toContain('UPI-TEST SHOP-2025-12-23');
+    expect(first[0]).toContain('₹99.00');
+    expect(flat(sides[0])).toContain('and 1 more row');
+    expect(flat(sides[1])).toContain('and 6 more rows');
+  });
+
+  it('asks for three rows of each payee, and changes nothing', () => {
+    TestBed.inject(Dialog).open(MergeReview, { ...FRAME_CONFIG, data: data() });
+    tick();
+    const reads: TestRequest[] = [rowsOf(5), rowsOf(9)];
+    expect(reads.map((r) => [r.request.method, r.request.params.get('limit')])).toEqual([
+      ['GET', '3'],
+      ['GET', '3'],
+    ]);
+    http.expectOne('/api/parties/5/merge-preview?into=9');
+  });
+
+  it('lists no rows for a person, whose rows are not payee rows', () => {
+    open(NONE, { source: party({ id: 5, kind: 'person', name: 'Test Person', count: 2 }) });
+    expect(flat(dlg().querySelectorAll('.side')[0])).toContain('Rows given to a person are listed under Transactions.');
+  });
+
+  describe('the recurring payments', () => {
+    it('says there is no change when neither has one', () => {
+      open(NONE);
+      expect(flat(dlg().querySelector('.recprev'))).toContain('Recurring payments: no change');
+      expect(dlg().querySelector('.recprev input[type="checkbox"]')).toBeNull();
+      expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(false);
+    });
+
+    it('says how many there are before and after, and what is shared', () => {
+      open(SHARED);
+      const t = flat(dlg().querySelector('.recprev'));
+      expect(t).toContain('Recurring payments: 2 become 1');
+      expect(t).toContain('₹99.00 monthly');
+      expect(t).toContain('Test Account One');
+      expect(t).toContain('Your totals do not change.');
+    });
+
+    it('needs the yes to a shared recurring payment before it can be confirmed', () => {
+      open(SHARED);
+      const box = dlg().querySelector<HTMLInputElement>('.recprev input[type="checkbox"]')!;
+      expect(flat(box.closest('label'))).toBe('Count them as one recurring payment');
+      expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(true);
+      box.click();
+      tick();
+      expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(false);
+    });
+
+    it('cannot be confirmed while the check failed, and offers to try it again', () => {
+      open('fail');
+      expect(flat(dlg().querySelector('[role="alert"]'))).toContain('Could not check the recurring payments');
+      expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(true);
+      buttonIn(dlg(), 'Try again')!.click();
+      http.expectOne('/api/parties/5/merge-preview?into=9').flush(NONE);
+      tick();
+      expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(false);
+    });
+  });
+
+  describe('Confirm merge', () => {
+    it('merges, closes, says so and offers Undo that brings the payee back', () => {
+      open();
+      buttonIn(dlg(), 'Confirm merge')!.click();
+      const req = http.expectOne('/api/parties/5/merge');
+      expect(req.request.body).toEqual({ into: 9 });
+      req.flush({ ...target(), count: 13, merge_id: 4 });
+      tick();
+      expect(document.querySelector('app-merge-review')).toBeNull();
+      const bar = TestBed.inject(Snackbar);
+      expect(bar.current()?.text).toBe('Merged Test Shop Old into Test Shop.');
+      bar.undo();
+      const undo = http.expectOne('/api/parties/merges/4/undo');
+      expect(undo.request.method).toBe('POST');
+      undo.flush({ source_id: 5, restored: 4, kept: [] });
+      http.expectOne('/api/parties').flush({ items: [] });
+      expect(bar.current()?.text).toBe('Merge undone.');
+    });
+
+    it('sends the yes to a shared recurring payment', () => {
+      open(SHARED);
+      dlg().querySelector<HTMLInputElement>('.recprev input[type="checkbox"]')!.click();
+      tick();
+      buttonIn(dlg(), 'Confirm merge')!.click();
+      const req = http.expectOne('/api/parties/5/merge');
+      expect(req.request.body).toEqual({ into: 9, accept_shared_series: true });
+      req.flush({ ...target(), merge_id: 4 });
+    });
+
+    it('stays open and says why when the server refuses', () => {
+      open();
+      buttonIn(dlg(), 'Confirm merge')!.click();
+      http
+        .expectOne('/api/parties/5/merge')
+        .flush(
+          { detail: { code: 'series_clash', message: 'Both have the same recurring payment.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+      tick();
+      expect(flat(dlg().querySelector('[role="alert"]'))).toContain('Both have the same recurring payment.');
+      expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(false);
+    });
+
+    it('does nothing until Confirm merge is pressed', () => {
+      open();
+      http.expectNone('/api/parties/5/merge');
+    });
+  });
+
+  it('closes with Cancel and merges nothing', () => {
+    open();
+    buttonIn(dlg(), 'Cancel')!.click();
+    tick();
+    expect(document.querySelector('app-merge-review')).toBeNull();
+    http.expectNone('/api/parties/5/merge');
+  });
+});

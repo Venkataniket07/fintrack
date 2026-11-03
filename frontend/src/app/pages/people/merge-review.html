@@ -1,0 +1,74 @@
+<app-dialog-frame [title]="data.title">
+  <p class="why">{{ data.why }} Check the rows on both sides first.</p>
+
+  <div class="sides">
+    @for (s of sides(); track s.party.id) {
+      <section class="side" [attr.aria-labelledby]="'merge-side-' + s.party.id">
+        <h3 id="merge-side-{{ s.party.id }}">{{ s.party.name }}</h3>
+        <div class="meta">
+          {{ data.kindLabel(s.party.kind) }} · {{ s.party.count }} {{ s.party.count === 1 ? 'row' : 'rows' }} ·
+          {{ amounts(s.party) }}
+        </div>
+        @if (isPerson(s)) {
+          <p class="sub">Rows given to a person are listed under Transactions.</p>
+        } @else if (s.failed) {
+          <p class="sub" role="alert">The rows could not be loaded.</p>
+        } @else {
+          @for (t of s.rows; track t.id) {
+            <div class="lrow">
+              <span>
+                <span>{{ t.txn_date | isoDate }}</span><br />
+                <span class="sub code">{{ t.narration }}</span>
+              </span>
+              <app-money
+                [paise]="t.direction === 'debit' ? -t.amount_paise : t.amount_paise"
+                [signed]="true"
+                [tone]="t.direction === 'debit' ? 'expense' : 'income'"
+              />
+            </div>
+          }
+          @if (more(s) > 0) {
+            <p class="sub">and {{ more(s) }} more {{ more(s) === 1 ? 'row' : 'rows' }}</p>
+          }
+        }
+      </section>
+    }
+  </div>
+
+  <div class="recprev">
+    @if (previewFailed()) {
+      <p role="alert">Could not check the recurring payments.</p>
+      <button type="button" (click)="loadPreview()">Try again</button>
+    } @else if (preview(); as p) {
+      @if (p.series_before === p.series_after) {
+        <div class="head">Recurring payments: no change</div>
+        <p class="sub">
+          {{ p.series_before === 0 ? 'Neither has one.' : p.series_before + ' before, ' + p.series_after + ' after.' }}
+          Your totals do not change.
+        </p>
+      } @else {
+        <div class="head">Recurring payments: {{ p.series_before }} become {{ p.series_after }}</div>
+        @for (x of p.shared; track $index) {
+          <div class="fig">
+            <app-money [paise]="x.amount_paise" /> {{ cadence(x.cadence) }} · {{ x.account_name }}
+          </div>
+        }
+        <p class="sub">After the merge it is one recurring payment. Your totals do not change.</p>
+      }
+      @if (p.shared.length > 0) {
+        <label class="check">
+          <input type="checkbox" [checked]="accepted()" (change)="accept($event)" />
+          Count them as one recurring payment
+        </label>
+      }
+    } @else {
+      <p class="sub" role="status">Checking the recurring payments…</p>
+    }
+  </div>
+
+  <p class="error" role="alert">{{ error() }}</p>
+  <div class="actions">
+    <button type="button" class="primary" [disabled]="!canConfirm()" (click)="confirm()">Confirm merge</button>
+    <button type="button" (click)="ref.close(false)">Cancel</button>
+  </div>
+</app-dialog-frame>
