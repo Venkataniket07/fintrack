@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
 from app.api.deps import Conn
@@ -88,9 +88,11 @@ def _refuse(e: PartyError) -> HTTPException:
 
 
 @router.get("", response_model=PartiesOut)
-def list_parties(conn: Conn, kind: Literal["self", "person", "merchant", "institution"] | None = None) -> PartiesOut:
-    """Every party, or those of one kind, by name."""
-    return PartiesOut(items=[_out(p) for p in service.listing(conn, kind)])
+def list_parties(conn: Conn, kind: Literal["self", "person", "merchant", "institution"] | None = None,
+                 q: Annotated[str | None, Query(max_length=200)] = None) -> PartiesOut:
+    """Every party, or those of one kind, by name. `q` keeps those whose name, UPI IDs or row narrations contain every
+    word of it, in any case."""
+    return PartiesOut(items=[_out(p) for p in service.listing(conn, kind, q)])
 
 
 @router.get("/same-business", response_model=SameBusinessListOut)

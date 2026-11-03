@@ -88,8 +88,8 @@ class Unmerged:
     kept: list[Moved]  # changed since the merge, so left with the target
 
 
-def listing(conn: Connection, kind: str | None = None) -> list[PartyStat]:
-    return parties.party_stats(conn, kind)
+def listing(conn: Connection, kind: str | None = None, text: str | None = None) -> list[PartyStat]:
+    return parties.party_stats(conn, kind, text=text)
 
 
 def _get(conn: Connection, party_id: int) -> Party:

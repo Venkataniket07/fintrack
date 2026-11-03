@@ -202,11 +202,28 @@ class PartyStat:
     aliases: int
 
 
-def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int | None = None) -> list[PartyStat]:
+def _like(word: str) -> str:
+    """`word` as a literal inside a LIKE pattern (ESCAPE '\\')."""
+    return "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+_WORD_TERM = (
+    " AND (p.name LIKE ? ESCAPE '\\'"
+    " OR EXISTS (SELECT 1 FROM party_alias a WHERE a.party_id = p.id AND a.value LIKE ? ESCAPE '\\')"
+    ' OR EXISTS (SELECT 1 FROM "transaction" t WHERE t.party_id = p.id AND t.narration LIKE ? ESCAPE \'\\\')'
+    ' OR EXISTS (SELECT 1 FROM "transaction" t WHERE t.person_id = p.id AND t.narration LIKE ? ESCAPE \'\\\'))'
+)
+
+
+def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int | None = None,
+                text: str | None = None) -> list[PartyStat]:
     """Parties by name (any case) with their row counts and raw debit and credit totals, optionally of one kind
     or just one party. A row counts for its payee and for its person, once each, however they were set. A payee
     marked as the user's own is left out of a listing, but asked for by id it is still found. A merged party is
-    never found."""
+    never found. `text` keeps the parties that match every word of it, each in the name, a UPI ID or other alias, or
+    the narration of a row they are payee or person of; the narration is looked at on its own index, and only when
+    the name and aliases did not match."""
+    words = (text or "").split()
     rows = conn.execute(
         f"SELECT p.id, p.kind, p.name, {_as_payee()} + COALESCE(pr.n, 0),"
         f" {_as_payee(_SUM, _DEBIT)} + COALESCE(pr.debit, 0), {_as_payee(_SUM, _CREDIT)} + COALESCE(pr.credit, 0),"
@@ -214,8 +231,8 @@ def party_stats(conn: sqlite3.Connection, kind: str | None = None, party_id: int
         f" FROM party p LEFT JOIN {_AS_PERSON} pr ON pr.pid = p.id WHERE p.merged_into_id IS NULL"
         " AND (? IS NULL OR p.kind = ?) AND (? IS NULL OR p.id = ?)"
         " AND (? IS NOT NULL OR NOT EXISTS (SELECT 1 FROM link_save s WHERE s.payee_id = p.id AND s.kind = 'mine'"
-        " AND s.undone_at IS NULL)) ORDER BY lower(p.name), p.id",
-        (kind, kind, party_id, party_id, party_id))
+        " AND s.undone_at IS NULL))" + _WORD_TERM * len(words) + " ORDER BY lower(p.name), p.id",
+        (kind, kind, party_id, party_id, party_id, *[_like(w) for w in words for _ in range(4)]))
     return [PartyStat(*r) for r in rows]
 
 
