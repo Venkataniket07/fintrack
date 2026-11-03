@@ -3,12 +3,14 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, Subscription, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
 import { Series, SeriesList } from './models/recurring';
+import { WaitingService } from './waiting.service';
 
 // Payments that repeat, as the detector found them. It only suggests: each confirm and dismiss is one call the
 // user's click makes, and the server answers with the series as it now stands (next due, missed, drift).
 @Injectable({ providedIn: 'root' })
 export class RecurringService {
   private readonly http = inject(HttpClient);
+  private readonly waiting = inject(WaitingService);
 
   readonly items = signal<Series[]>([]);
   readonly state = signal<LoadState>('loading');
@@ -41,6 +43,11 @@ export class RecurringService {
   private decide(id: number, verb: 'confirm' | 'dismiss'): Observable<Series> {
     return this.http
       .post<Series>(`/api/recurring/${id}/${verb}`, null)
-      .pipe(tap((s) => this.items.update((list) => list.map((x) => (x.id === s.id ? s : x)))));
+      .pipe(
+        tap((s) => {
+          this.items.update((list) => list.map((x) => (x.id === s.id ? s : x)));
+          this.waiting.load();
+        }),
+      );
   }
 }

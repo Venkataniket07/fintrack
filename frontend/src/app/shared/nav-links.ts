@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NAV, NAV_SETUP } from '../app.routes';
+import { WaitingService } from '../waiting.service';
 import { Icon } from './icon';
 
 // The sidebar's links, also shown in the menu sheet on narrow screens.
@@ -45,6 +46,18 @@ import { Icon } from './icon';
         color: var(--ft-text);
       }
 
+      .cnt {
+        margin-left: auto;
+        min-width: 22px;
+        padding: 0 7px;
+        border-radius: 999px;
+        background: var(--ft-selected);
+        color: var(--ft-text);
+        font-size: var(--ft-fs-small);
+        line-height: 22px;
+        text-align: center;
+      }
+
       &.active {
         background: var(--ft-selected);
         color: var(--ft-text);
@@ -66,6 +79,10 @@ import { Icon } from './icon';
         >
           <app-icon [name]="item.icon" />
           <span>{{ item.label }}</span>
+          @if (waiting(item.path); as n) {
+            <span class="cnt">{{ n }}</span>
+            <span class="sr-only"> waiting for a decision</span>
+          }
         </a>
       }
     </nav>
@@ -89,4 +106,11 @@ export class NavLinks {
   protected readonly main = NAV;
   protected readonly setup = NAV_SETUP;
   readonly chosen = output<void>();
+  private readonly counts = inject(WaitingService).counts;
+
+  // How many suggestions wait on this page; People has none.
+  protected waiting(path: string): number {
+    const c = this.counts();
+    return path === 'recurring' ? c.recurring : path === 'transfers' ? c.transfers : 0;
+  }
 }

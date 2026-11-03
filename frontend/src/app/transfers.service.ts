@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, Subscription } from 'rxjs';
+import { Observable, Subscription, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
 import {
   ManualLinkBody,
@@ -13,6 +13,7 @@ import {
   TransferPage,
   TransferStatus,
 } from './models/transfer';
+import { WaitingService } from './waiting.service';
 
 export const TRANSFER_PAGE_SIZE = 50;
 const NO_COUNTS: TransferCounts = { suggested: 0, confirmed: 0, rejected: 0 };
@@ -22,6 +23,7 @@ const NO_COUNTS: TransferCounts = { suggested: 0, confirmed: 0, rejected: 0 };
 @Injectable({ providedIn: 'root' })
 export class TransfersService {
   private readonly http = inject(HttpClient);
+  private readonly waiting = inject(WaitingService);
 
   readonly items = signal<TransferLink[]>([]);
   readonly total = signal(0);
@@ -77,29 +79,29 @@ export class TransfersService {
 
   // Look for new suggestions. Nothing is confirmed.
   match(): Observable<MatchResult> {
-    return this.http.post<MatchResult>('/api/transfers/match', null);
+    return this.http.post<MatchResult>('/api/transfers/match', null).pipe(tap(() => this.waiting.load()));
   }
 
   confirm(id: number): Observable<TransferLink> {
-    return this.http.post<TransferLink>(`/api/transfers/${id}/confirm`, null);
+    return this.http.post<TransferLink>(`/api/transfers/${id}/confirm`, null).pipe(tap(() => this.waiting.load()));
   }
 
   // Remembered: the matcher does not offer this pair again, until it is restored.
   reject(id: number): Observable<TransferLink> {
-    return this.http.post<TransferLink>(`/api/transfers/${id}/reject`, null);
+    return this.http.post<TransferLink>(`/api/transfers/${id}/reject`, null).pipe(tap(() => this.waiting.load()));
   }
 
   // A matcher link goes back to being a suggestion (`link` is it); one made by hand is removed (`link` null).
   unlink(id: number): Observable<{ link: TransferLink | null }> {
-    return this.http.post<{ link: TransferLink | null }>(`/api/transfers/${id}/unlink`, null);
+    return this.http.post<{ link: TransferLink | null }>(`/api/transfers/${id}/unlink`, null).pipe(tap(() => this.waiting.load()));
   }
 
   restore(id: number): Observable<TransferLink> {
-    return this.http.post<TransferLink>(`/api/transfers/${id}/restore`, null);
+    return this.http.post<TransferLink>(`/api/transfers/${id}/restore`, null).pipe(tap(() => this.waiting.load()));
   }
 
   // The user's own link, confirmed at once. Refused with `already_linked` while the row is in another link.
   linkManually(body: ManualLinkBody): Observable<TransferLink> {
-    return this.http.post<TransferLink>('/api/transfers', body);
+    return this.http.post<TransferLink>('/api/transfers', body).pipe(tap(() => this.waiting.load()));
   }
 }

@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { RecurringService } from './recurring.service';
 import { series } from './testing/series-fixture';
+import { WaitingService } from './waiting.service';
 
 describe('RecurringService', () => {
   let svc: RecurringService;
@@ -45,6 +46,13 @@ describe('RecurringService', () => {
     expect(first.cancelled).toBe(true);
     http.expectOne('/api/recurring').flush({ items: [series({ id: 7 })] });
     expect(svc.items().map((s) => s.id)).toEqual([7]);
+  });
+
+  it('asks the sidebar to count again after a decision', () => {
+    TestBed.inject(WaitingService).start();
+    svc.dismiss(2).subscribe();
+    http.expectOne('/api/recurring/2/dismiss').flush(series({ id: 2, status: 'dismissed' }));
+    http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0 });
   });
 
   it('confirms with a bodyless POST and swaps in the series the server answers with', () => {

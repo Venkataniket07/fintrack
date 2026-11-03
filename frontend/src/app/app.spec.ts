@@ -76,6 +76,34 @@ describe('App shell', () => {
     http.expectOne('/api/health');
   });
 
+  describe('waiting counts', () => {
+    const link = (root: HTMLElement, label: string) =>
+      [...root.querySelectorAll('nav[aria-label="Main"] a')].find((a) => a.textContent?.includes(label))!;
+
+    it('are asked for once logged in, and shown beside Recurring and Transfers only when above 0', () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      http.expectOne('/api/waiting').flush({ recurring: 3, transfers: 0 });
+      fixture.detectChanges();
+      expect(link(root, 'Recurring').querySelector('.cnt')?.textContent?.trim()).toBe('3');
+      expect(link(root, 'Recurring').textContent).toContain('waiting for a decision');
+      expect(link(root, 'Transfers').querySelector('.cnt')).toBeNull();
+      expect(link(root, 'People').querySelector('.cnt')).toBeNull();
+      http.expectOne('/api/health');
+    });
+
+    it('are asked for again after each page change', async () => {
+      const fixture = render();
+      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0 });
+      http.expectOne('/api/health');
+      await TestBed.inject(Router).navigateByUrl('/backup');
+      fixture.detectChanges();
+      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 1 });
+      fixture.detectChanges();
+      expect(link(fixture.nativeElement, 'Transfers').querySelector('.cnt')?.textContent?.trim()).toBe('1');
+    });
+  });
+
   describe('search', () => {
     const box = (root: HTMLElement) =>
       root.querySelector<HTMLInputElement>('header [role="search"] input[type="search"]')!;

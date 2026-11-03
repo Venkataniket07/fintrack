@@ -12,7 +12,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { AuthService, safeNext } from './auth.service';
 import { CategoriesService } from './categories.service';
 import { HealthService } from './health.service';
@@ -24,6 +25,7 @@ import { ApiStatus } from './shared/api-status';
 import { Icon } from './shared/icon';
 import { NavLinks } from './shared/nav-links';
 import { SnackbarHost } from './shared/snackbar';
+import { WaitingService } from './waiting.service';
 
 // A tab hidden for less than this has not slept; a short look away is not worth a request.
 const WAKE_AFTER_MS = 30_000;
@@ -42,6 +44,7 @@ export class App implements OnInit {
   protected readonly cats = inject(CategoriesService);
   private readonly router = inject(Router);
   private readonly relogin = inject(ReloginService);
+  private readonly waiting = inject(WaitingService);
   private readonly dialog = inject(Dialog);
   private readonly doc = inject(DOCUMENT);
   private readonly profile = viewChild<ElementRef<HTMLElement>>('profile');
@@ -54,6 +57,21 @@ export class App implements OnInit {
     // The rules file is checked once a session exists; the answer comes from a route that needs one.
     effect(() => {
       if (this.auth.loggedIn()) untracked(() => this.cats.loadProblem());
+    });
+    // The sidebar's counts follow the session, and are read again after each page change.
+    effect(() => {
+      const loggedIn = this.auth.loggedIn();
+      untracked(() => {
+        if (loggedIn) {
+          this.waiting.start();
+          this.waiting.load();
+        } else {
+          this.waiting.stop();
+        }
+      });
+    });
+    this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
+      if (e instanceof NavigationEnd) this.waiting.load();
     });
     inject(SessionSync).listen((event) => this.heard(event));
     const onVisibility = () => this.visibility();
