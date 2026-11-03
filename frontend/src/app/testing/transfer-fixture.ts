@@ -22,7 +22,7 @@ export function link(over: Partial<TransferLink> = {}): TransferLink {
       transaction: txn({ id: 11, account_id: 2, direction: 'credit', amount_paise: 250_000, txn_date: '2026-03-11', narration: 'IMPS-TEST CREDIT NARRATION' }),
     }),
     reasons: [
-      { code: 'amount', text: 'Same amount.', points: 30 },
+      { code: 'amount', text: 'Same amount.', points: 40 },
       { code: 'date', text: '1 day apart.', points: 20 },
       { code: 'own_name', text: 'Debit narration names one of your own names.', points: 20 },
     ],

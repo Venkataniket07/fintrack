@@ -132,7 +132,27 @@
 
   ul {
     margin: 0;
-    padding-left: 20px;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    gap: 12px;
+    padding: 2px 0;
+  }
+
+  .pts {
+    flex: none;
+    min-width: 3ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .total {
+    margin: 4px 0 0;
+    color: var(--ft-text-2);
+    font-size: var(--ft-fs-small);
   }
 }
 

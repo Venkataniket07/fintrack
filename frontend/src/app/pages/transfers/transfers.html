@@ -161,9 +161,17 @@
               <h3>Why</h3>
               <ul>
                 @for (r of l.reasons; track r.code) {
-                  <li>{{ r.text }}</li>
+                  <li>
+                    @if (l.score !== null) {
+                      <b class="pts" [attr.aria-label]="pointsLabel(r.points)">{{ pointsText(r.points) }}</b>
+                    }
+                    <span class="why">{{ r.text }}</span>
+                  </li>
                 }
               </ul>
+              @if (total(l); as t) {
+                <p class="total">{{ t }}</p>
+              }
             </div>
             <div class="actions">
               @switch (l.status) {

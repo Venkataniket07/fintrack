@@ -210,6 +210,28 @@ export class Transfers implements OnInit {
     return '';
   }
 
+  // A reason's points with their sign: "+30", "−10", "0".
+  protected pointsText(points: number): string {
+    return points > 0 ? `+${points}` : points < 0 ? `−${-points}` : '0';
+  }
+
+  protected pointsLabel(points: number): string {
+    const n = Math.abs(points);
+    const unit = n === 1 ? 'point' : 'points';
+    return points > 0 ? `${n} ${unit} added` : points < 0 ? `${n} ${unit} taken away` : 'No points';
+  }
+
+  // The reasons' points add up to the match strength, which is held between 0 and 100. Nothing is said for a link
+  // made by hand, which has no strength, or if the points and the strength ever disagree.
+  protected total(l: TransferLink): string {
+    if (l.score === null) return '';
+    const sum = l.reasons.reduce((n, r) => n + r.points, 0);
+    if (Math.max(0, Math.min(100, sum)) !== l.score) return '';
+    if (sum > 100) return `The points add up to ${sum}, and 100 of 100 is the most it can be.`;
+    if (sum < 0) return `The points add up to −${-sum}, and 0 of 100 is the least it can be.`;
+    return `The points add up to ${sum} of 100.`;
+  }
+
   // Names the row, so a screen reader hears which of many buttons it is on.
   protected label(verb: string, l: TransferLink): string {
     const t = l.debit.transaction ?? l.credit.transaction;

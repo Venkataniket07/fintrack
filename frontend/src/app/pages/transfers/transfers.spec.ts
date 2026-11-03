@@ -118,7 +118,7 @@ describe('Transfers page', () => {
       expect(card).toContain('Your cash account has no statement.');
       expect(card).not.toContain('No statement rows for this account.');
       expect(card).not.toContain('Balance as of');
-      expect([...cards()[0].querySelectorAll('.evidence li')].map((li) => li.textContent?.trim())).toEqual([
+      expect([...cards()[0].querySelectorAll('.evidence li .why')].map((li) => li.textContent?.trim())).toEqual([
         'ATM withdrawal: this debit may be cash moved to your cash account.',
       ]);
     });
@@ -167,6 +167,73 @@ describe('Transfers page', () => {
   });
 
   describe('a suggestion', () => {
+    describe('the points beside each reason', () => {
+      const points = (card: Element) => [...card.querySelectorAll('.evidence li .pts')].map((p) => p.textContent?.trim());
+      const total = (card: Element) => card.querySelector('.evidence .total')?.textContent?.replace(/\s+/g, ' ').trim();
+
+      it('shows what each reason added, with its sign, beside its words', () => {
+        show([link()]);
+        expect(points(cards()[0])).toEqual(['+40', '+20', '+20']);
+        const first = cards()[0].querySelector('.evidence li')!;
+        expect(first.querySelector('.pts')?.textContent?.trim()).toBe('+40');
+        expect(first.querySelector('.why')?.textContent?.trim()).toBe('Same amount.');
+      });
+
+      it('adds up to the match strength shown on the card', () => {
+        const l = link();
+        show([l]);
+        const sum = l.reasons.reduce((n, r) => n + r.points, 0);
+        expect(sum).toBe(l.score);
+        expect(total(cards()[0])).toBe('The points add up to 80 of 100.');
+      });
+
+      it('shows a reason that took points away with a minus sign', () => {
+        show([link({ score: 60, reasons: [
+          { code: 'amount', text: 'Same amount.', points: 70 },
+          { code: 'rivals', text: 'Another row fits as well.', points: -10 },
+        ] })]);
+        expect(points(cards()[0])).toEqual(['+70', '−10']);
+        expect(total(cards()[0])).toBe('The points add up to 60 of 100.');
+      });
+
+      it('says when the points add up to more than 100, and that 100 is the most', () => {
+        show([link({ score: 100, reasons: [
+          { code: 'amount', text: 'Same amount.', points: 70 },
+          { code: 'date', text: 'Same day.', points: 50 },
+        ] })]);
+        expect(total(cards()[0])).toBe('The points add up to 120, and 100 of 100 is the most it can be.');
+      });
+
+      it('says when the points add up to less than 0, and that 0 is the least', () => {
+        show([link({ score: 0, reasons: [
+          { code: 'amount', text: 'Same amount.', points: 5 },
+          { code: 'rivals', text: 'Another row fits as well.', points: -20 },
+        ] })]);
+        expect(total(cards()[0])).toBe('The points add up to −15, and 0 of 100 is the least it can be.');
+      });
+
+      it('shows a reason that adds nothing as 0', () => {
+        show([sweepLink({ score: 0 })]);
+        expect(points(cards()[0])).toEqual(['0']);
+      });
+
+      it('shows no points on a link you made by hand, which has no match strength', () => {
+        show([link({ source: 'manual', score: null, status: 'suggested', reasons: [{ code: 'manual', text: 'You linked these two.', points: 0 }] })]);
+        expect(cards()[0].querySelector('.evidence .pts')).toBeNull();
+        expect(cards()[0].querySelector('.evidence .total')).toBeNull();
+        expect(cards()[0].textContent).toContain('You linked these two.');
+      });
+
+      it('reads the sign aloud, since a plus or a dash is easy to miss', () => {
+        show([link({ score: 60, reasons: [
+          { code: 'amount', text: 'Same amount.', points: 70 },
+          { code: 'rivals', text: 'Another row fits as well.', points: -10 },
+        ] })]);
+        const labels = [...cards()[0].querySelectorAll('.evidence li .pts')].map((p) => p.getAttribute('aria-label'));
+        expect(labels).toEqual(['70 points added', '10 points taken away']);
+      });
+    });
+
     it('marks the debit leg as out and the credit leg as in', () => {
       show([link()]);
       const legs = [...cards()[0].querySelectorAll('section.leg')];
@@ -195,7 +262,7 @@ describe('Transfers page', () => {
       expect(card).toContain('Test Current');
       expect(card).toContain('11 Mar 2026');
       expect(card).toContain('IMPS-TEST CREDIT NARRATION');
-      expect([...cards()[0].querySelectorAll('.evidence li')].map((li) => li.textContent?.trim())).toEqual([
+      expect([...cards()[0].querySelectorAll('.evidence li .why')].map((li) => li.textContent?.trim())).toEqual([
         'Same amount.',
         '1 day apart.',
         'Debit narration names one of your own names.',
