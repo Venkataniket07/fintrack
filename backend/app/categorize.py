@@ -172,7 +172,7 @@ _problem: FileProblem | None = None
 
 def active_categories() -> Categories:
     """The categories in force: read from the file on first use, replaced only by a good reload. A file
-    that cannot be used is set aside: no rules run (new rows stay uncategorised, manual categories are
+    that cannot be used is set aside: no rules run (new rows stay untagged, manual categories are
     kept) and `categories_problem()` says why, until a good reload."""
     global _active, _problem
     if _active is None:

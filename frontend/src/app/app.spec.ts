@@ -221,7 +221,7 @@ describe('App shell', () => {
       expect(banner(fixture)?.getAttribute('role')).toBe('alert');
       const text = banner(fixture)?.textContent ?? '';
       expect(text).toContain("categories.yaml has a problem on line 42: unknown kind 'spend'");
-      expect(text).toContain('new rows stay uncategorised');
+      expect(text).toContain('new rows stay untagged');
       expect(text).toContain('restart');
     });
 
