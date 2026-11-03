@@ -1,11 +1,22 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { Subscription } from 'rxjs';
 import { Party, PartyKind, SameBusiness } from '../../models/party';
 import { PartiesService } from '../../parties.service';
 import { Badge } from '../../shared/badge';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
+import { AddPerson } from './add-person';
 import { MergeParty, MergePartyData } from './merge-party';
 import { MergeReview, MergeReviewData } from './merge-review';
 import { RenameParty, RenamePartyData } from './rename-party';
@@ -19,11 +30,12 @@ const KIND_LABEL: Record<PartyKind, string> = {
 
 // The list shows this many at a time; hundreds of payees are reached through the search.
 const PAGE = 25;
+const PAUSE_MS = 250;
 
-type KindFilter = PartyKind | 'all';
+type Tab = 'people' | 'payees';
 
-// Everyone money went to or came from, as the importer grouped them. A payee that is really a person is merged
-// into that person here. Your own party is not listed: it is not renamed or merged.
+// The people you know, and, apart from them, the payees the importer found. A payee's rows are given to a person
+// with Add person or Link payees; a payee that is really another payee is merged. Your own party is not listed.
 @Component({
   selector: 'app-people',
   imports: [Badge, EmptyState, Money],
@@ -36,23 +48,44 @@ export class People implements OnInit {
   private readonly dialogs = inject(Dialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly kind = signal<KindFilter>('all');
-  protected readonly query = signal('');
+  protected readonly tab = signal<Tab>('people');
+  protected readonly peopleQuery = signal('');
+  protected readonly payeeQuery = signal('');
   protected readonly limit = signal(PAGE);
+  // What the API found for the words typed in the payee search; null while the box is empty.
+  private readonly payeeFound = signal<Party[] | null>(null);
+  protected readonly searching = signal(false);
+  protected readonly searchFailed = signal(false);
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private lookup: Subscription | undefined;
 
   private readonly others = computed(() => this.svc.parties().filter((p) => p.kind !== 'self'));
   protected readonly total = computed(() => this.others().length);
-  // Only the kinds that exist are offered.
-  protected readonly kinds = computed(() => {
-    const present = new Set(this.others().map((p) => p.kind));
-    return (['person', 'merchant', 'institution'] as const).filter((k) => present.has(k));
+  private readonly persons = computed(() => this.others().filter((p) => p.kind === 'person'));
+  private readonly payees = computed(() => this.others().filter((p) => p.kind !== 'person'));
+  protected readonly peopleCount = computed(() => this.persons().length);
+  protected readonly payeeCount = computed(() => this.payees().length);
+
+  protected readonly visiblePeople = computed(() => {
+    const q = this.peopleQuery().trim().toLowerCase();
+    return this.persons().filter((p) => p.name.toLowerCase().includes(q));
   });
-  protected readonly visible = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    const k = this.kind();
-    return this.others().filter((p) => (k === 'all' || p.kind === k) && p.name.toLowerCase().includes(q));
+  // The API's answer, kept up to date with renames and merges made since it came.
+  protected readonly visiblePayees = computed(() => {
+    const found = this.payeeFound();
+    if (found === null) return this.payees();
+    const byId = new Map(this.others().map((p) => [p.id, p]));
+    return found.map((f) => byId.get(f.id)).filter((p): p is Party => !!p && p.kind !== 'person');
   });
+  protected readonly visible = computed(() => (this.tab() === 'people' ? this.visiblePeople() : this.visiblePayees()));
   protected readonly shown = computed(() => this.visible().slice(0, this.limit()));
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.timer);
+      this.lookup?.unsubscribe();
+    });
+  }
 
   ngOnInit() {
     this.svc.load();
@@ -63,22 +96,53 @@ export class People implements OnInit {
     return KIND_LABEL[kind];
   }
 
-  protected plural(kind: PartyKind): string {
-    return kind === 'person' ? 'People' : kind === 'merchant' ? 'Payees' : 'Institutions';
-  }
-
-  protected setKind(e: Event) {
-    this.kind.set((e.target as HTMLSelectElement).value as KindFilter);
+  protected setTab(tab: Tab) {
+    this.tab.set(tab);
     this.limit.set(PAGE);
   }
 
-  protected search(e: Event) {
-    this.query.set((e.target as HTMLInputElement).value);
+  protected searchPeople(e: Event) {
+    this.peopleQuery.set((e.target as HTMLInputElement).value);
     this.limit.set(PAGE);
+  }
+
+  // Name, UPI IDs and narrations are searched by the API, once typing stops. An older answer never replaces a newer one.
+  protected searchPayees(e: Event) {
+    const text = (e.target as HTMLInputElement).value;
+    this.payeeQuery.set(text);
+    this.limit.set(PAGE);
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.lookFor(text), PAUSE_MS);
+  }
+
+  private lookFor(text: string) {
+    this.lookup?.unsubscribe();
+    this.searchFailed.set(false);
+    if (!text.trim()) {
+      this.payeeFound.set(null);
+      this.searching.set(false);
+      return;
+    }
+    this.searching.set(true);
+    this.lookup = this.svc.search(text).subscribe({
+      next: (list) => {
+        this.payeeFound.set(list);
+        this.searching.set(false);
+      },
+      error: () => {
+        this.payeeFound.set(null);
+        this.searching.set(false);
+        this.searchFailed.set(true);
+      },
+    });
   }
 
   protected more() {
     this.limit.update((n) => n + PAGE);
+  }
+
+  protected addPerson(opener: HTMLElement) {
+    this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, restoreFocus: opener });
   }
 
   protected rename(p: Party) {
@@ -92,7 +156,7 @@ export class People implements OnInit {
     const data: MergePartyData = {
       party: p,
       candidates,
-      noTarget: 'There is no other person to merge into. Add the person from a transaction first.',
+      noTarget: 'There is no other person to merge into. Add the person first.',
       kindLabel: (k) => KIND_LABEL[k],
       opener: this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`) ?? undefined,
     };

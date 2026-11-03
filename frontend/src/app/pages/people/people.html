@@ -1,10 +1,14 @@
 <header class="head">
-  <h1>People &amp; payees</h1>
-  <p class="lede">
-    Each person or payee here is one counterparty, whatever way a bank wrote it. If one counterparty
-    appears twice, merge the duplicate into the right one. The amounts are all the rows given to the
-    party; nothing is left out here.
-  </p>
+  <div>
+    <h1>People</h1>
+    <p class="lede">
+      The people you know. Payees are listed apart, on their own tab: give a payee's rows to a person with Add person,
+      or merge two payees that are one. The amounts are all the rows given to each; nothing is left out here.
+    </p>
+  </div>
+  <div class="head-tools">
+    <button type="button" class="primary" (click)="addPerson($any($event.currentTarget))">Add person</button>
+  </div>
 </header>
 
 <p class="notice" aria-live="polite">{{ svc.notice() }}</p>
@@ -28,12 +32,21 @@
       <app-empty-state
         icon="people"
         heading="No people or payees yet"
-        message="They appear when you import statements."
+        message="Payees appear when you import statements. You can add a person at any time."
         actionLabel="Go to Import"
         actionLink="/imports"
       />
     } @else {
-      @if (svc.offers().length > 0) {
+      <nav class="tabs" aria-label="Show">
+        <button type="button" [attr.aria-pressed]="tab() === 'people'" (click)="setTab('people')">
+          People ({{ peopleCount() }})
+        </button>
+        <button type="button" [attr.aria-pressed]="tab() === 'payees'" (click)="setTab('payees')">
+          Payees ({{ payeeCount() }})
+        </button>
+      </nav>
+
+      @if (tab() === 'payees' && svc.offers().length > 0) {
         <section class="offers card" aria-labelledby="offers-title">
           <div class="card-h">
             <h2 id="offers-title">May be one</h2>
@@ -59,31 +72,62 @@
       }
 
       <div class="filters">
-        <div class="field">
-          <label for="people-search">Search by name</label>
-          <input id="people-search" type="search" autocomplete="off" [value]="query()" (input)="search($event)" />
-        </div>
-        @if (kinds().length > 1) {
+        @if (tab() === 'people') {
           <div class="field">
-            <label for="people-kind">Show</label>
-            <select id="people-kind" [value]="kind()" (change)="setKind($event)">
-              <option value="all" [selected]="kind() === 'all'">Everyone</option>
-              @for (k of kinds(); track k) {
-                <option [value]="k" [selected]="kind() === k">{{ plural(k) }}</option>
-              }
-            </select>
+            <label for="people-search">Search people by name</label>
+            <input
+              id="people-search"
+              type="search"
+              autocomplete="off"
+              [value]="peopleQuery()"
+              (input)="searchPeople($event)"
+            />
+          </div>
+        } @else {
+          <div class="field wide">
+            <label for="payee-search">Search payees by name, UPI ID or narration</label>
+            <input
+              id="payee-search"
+              type="search"
+              autocomplete="off"
+              [value]="payeeQuery()"
+              (input)="searchPayees($event)"
+            />
           </div>
         }
       </div>
-      <p class="sub" aria-live="polite">Showing {{ shown().length }} of {{ visible().length }}</p>
+
+      @if (searching()) {
+        <p class="sub" role="status">Searching…</p>
+      } @else if (searchFailed()) {
+        <p class="sub" role="alert">Could not search the payees. The whole list is shown.</p>
+      } @else {
+        <p class="sub" aria-live="polite">Showing {{ shown().length }} of {{ visible().length }}</p>
+      }
 
       @if (visible().length === 0) {
-        <p class="none">Nobody matches. Clear the search or choose Everyone.</p>
+        @if (tab() === 'people') {
+          <p class="none">
+            {{
+              peopleCount() === 0
+                ? 'No people yet. Use Add person to create one and choose the payees that are theirs.'
+                : 'Nobody matches. Clear the search.'
+            }}
+          </p>
+        } @else {
+          <p class="none">
+            {{
+              payeeCount() === 0
+                ? 'No payees yet. They appear when you import statements.'
+                : 'No payee matches. Try other words from the name, the UPI ID or the narration.'
+            }}
+          </p>
+        }
       } @else {
         <div class="wrap">
           <table class="ft-table">
             <caption class="sr-only">
-              People and payees with the rows and raw totals given to each
+              {{ tab() === 'people' ? 'People' : 'Payees' }} with the rows and raw totals given to each
             </caption>
             <thead>
               <tr>

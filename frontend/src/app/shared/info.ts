@@ -59,9 +59,9 @@ export const INFO: Readonly<Record<InfoTopic, Info>> = {
     title: 'About People & payees',
     lead: 'A payee is the name on a row. A person is who you know it to be.',
     steps: [
-      'Link a payee’s rows to a person, for example everything paid to “A Rao” to Asha Rao.',
-      'When two names look like the same person or business, the app offers to merge them. You decide, and you can undo it.',
-      'Find matches looks for new offers.',
+      'Add person makes a person. In the same form, tick the payees that are theirs, for example everything paid to “A Rao” for Asha Rao. Search them by name, UPI ID or narration.',
+      'Payees are on their own tab, with the same search.',
+      'When two payees look like one business, May be one offers to merge them. You decide, and you can undo it.',
     ],
     note: 'A person never changes category totals. Totals here include transfers and investments.',
   },

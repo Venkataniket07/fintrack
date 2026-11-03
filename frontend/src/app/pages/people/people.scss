@@ -3,6 +3,30 @@
   max-width: 960px;
 }
 
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+
+  .lede {
+    max-width: 72ch;
+  }
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+
+  button[aria-pressed='true'] {
+    border-color: var(--ft-accent);
+    background: var(--ft-selected);
+  }
+}
+
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -11,6 +35,11 @@
 
   .field {
     min-width: 200px;
+  }
+
+  .wide {
+    flex: 1 1 360px;
+    max-width: 560px;
   }
 }
 
