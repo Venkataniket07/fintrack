@@ -40,6 +40,22 @@ class LinkRowsOut(BaseModel):
     items: list[LinkRowOut]
 
 
+class NameSuggestionOut(BaseModel):
+    id: int
+    payee_id: int | None
+    payee_name: str | None
+    txn_date: str  # ISO date
+    direction: str  # debit | credit
+    amount_paise: int
+    narration: str
+    matched: str  # name: the person's own name; linked_row: a name on a row already given to them
+
+
+class NameSuggestionsOut(BaseModel):
+    items: list[NameSuggestionOut]  # one page, newest first
+    total: int
+
+
 class LinkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     person_id: int
@@ -99,6 +115,21 @@ def link_rows(payee: Annotated[list[int], Query()], conn: Conn) -> LinkRowsOut:
         LinkRowOut(id=t.row.id, payee_id=t.row.payee_id, payee_name=t.row.payee_name, txn_date=t.row.txn_date,
                    direction=t.row.direction, amount_paise=t.row.amount_paise, narration=t.row.narration,
                    person_id=t.row.person_id, person_name=t.row.person_name, hand_set=t.hand_set) for t in rows])
+
+
+@router.get("/{person_id}/name-suggestions", response_model=NameSuggestionsOut)
+def name_suggestions(person_id: int, conn: Conn, limit: Annotated[int, Query(ge=1, le=200)] = 50,
+                     offset: Annotated[int, Query(ge=0)] = 0) -> NameSuggestionsOut:
+    """Rows nobody has been given whose cleaned name equals the person's name or a name on their rows. Changes nothing;
+    a save is what links them."""
+    try:
+        got = service.name_suggestions(conn, person_id, limit, offset)
+    except PersonError as e:
+        raise _refuse(e) from None
+    return NameSuggestionsOut(total=got.total, items=[
+        NameSuggestionOut(id=s.row.id, payee_id=s.row.payee_id, payee_name=s.row.payee_name, txn_date=s.row.txn_date,
+                          direction=s.row.direction, amount_paise=s.row.amount_paise, narration=s.row.narration,
+                          matched=s.matched) for s in got.items])
 
 
 def _refuse(e: PersonError) -> HTTPException:

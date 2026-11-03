@@ -442,6 +442,33 @@ def link_rows(conn: sqlite3.Connection, payee_ids: Sequence[int]) -> list[LinkRo
     return sorted(out, key=lambda r: (r.txn_date, r.id), reverse=True)
 
 
+@dataclass(frozen=True)
+class NameRow:
+    id: int
+    payee_id: int | None
+    payee_name: str | None
+    txn_date: str
+    direction: str
+    amount_paise: int
+    narration: str
+
+
+def narrations_of_person(conn: sqlite3.Connection, person_id: int) -> list[str]:
+    """The narrations of the rows given to a person, each once."""
+    return [r[0] for r in conn.execute('SELECT DISTINCT narration FROM "transaction" WHERE person_id = ?', (person_id,))]
+
+
+def unassigned_rows_containing(conn: sqlite3.Connection, text: str) -> list[NameRow]:
+    """Rows nobody has been given and whose person the user did not choose (not even "nobody"), whose narration
+    contains `text` in any case. A coarse filter: the caller checks each row's parsed narration."""
+    rows = conn.execute(
+        "SELECT t.id, t.party_id, p.name, t.txn_date, t.direction, t.amount_paise, t.narration"
+        ' FROM "transaction" t LEFT JOIN party p ON p.id = t.party_id'
+        " WHERE t.person_id IS NULL AND t.person_source IS NULL AND upper(t.narration) LIKE ? ESCAPE '\\'",
+        (f"%{_like(text.upper())}%",))
+    return [NameRow(*r) for r in rows]
+
+
 def rows_without_party(conn: sqlite3.Connection, import_id: int | None = None) -> list[Transaction]:
     """Rows the resolver has not given a payee yet, oldest id first; only the rows
     `import_id` carries when given. Ordered by id so a one-off pass and a fresh import see rows alike."""

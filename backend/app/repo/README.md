@@ -9,7 +9,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 |---|---|
 | `db.py` | The one place a connection is opened: `connect()`, `transaction()`, migrations, value checks (`require_paise`, `utc_now`) |
 | `moves.py` | Data moves that run with a migration, in its transaction (`AFTER[7]`: the person field) |
-| `transactions.py` | Writing an import and its rows (deduplicated per account); filtered reads; category, note and party edits; the rows of chosen payees for the link screen (`link_rows`) |
+| `transactions.py` | Writing an import and its rows (deduplicated per account); filtered reads; category, note and party edits; the rows of chosen payees for the link screen (`link_rows`); the narrations of a person's rows and the rows nobody has been given that contain a word (`narrations_of_person`, `unassigned_rows_containing`) |
 | `imports.py` | Import history, undo, and the opening and closing figures coverage is built from |
 | `transfers.py` | Transfer links: the rows a matcher may pair, writing links, deciding them |
 | `recurring.py` | Rows a detector may read, writing suggested series, deciding series |
