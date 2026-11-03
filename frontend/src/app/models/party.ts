@@ -9,6 +9,13 @@ export interface Party {
   debit_paise: number; // raw totals of those rows; nothing is left out here
   credit_paise: number;
   aliases: number;
+  linked: LinkedPerson[]; // the people some of this payee's rows were given to, most rows first
+}
+
+export interface LinkedPerson {
+  person_id: number;
+  name: string;
+  rows: number; // rows of this payee given to that person
 }
 
 export interface PartyList {

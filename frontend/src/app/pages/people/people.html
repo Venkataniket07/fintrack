@@ -136,6 +136,9 @@
                 <th scope="col" class="num">Rows</th>
                 <th scope="col" class="num">Debits</th>
                 <th scope="col" class="num">Credits</th>
+                @if (tab() === 'payees') {
+                  <th scope="col">Given to</th>
+                }
                 <th scope="col"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -147,6 +150,15 @@
                   <td class="num">{{ p.count }}</td>
                   <td class="num"><app-money [paise]="p.debit_paise" /></td>
                   <td class="num"><app-money [paise]="p.credit_paise" /></td>
+                  @if (tab() === 'payees') {
+                    <td class="linked">
+                      @for (l of p.linked; track l.person_id) {
+                        <span>{{ l.name }}, {{ l.rows }} {{ l.rows === 1 ? 'row' : 'rows' }}</span>
+                      } @empty {
+                        <span class="sub">Nobody yet</span>
+                      }
+                    </td>
+                  }
                   <td class="row-actions">
                     <button type="button" [attr.data-open]="p.id" [attr.aria-label]="'Rename ' + p.name" (click)="rename(p)">
                       Rename

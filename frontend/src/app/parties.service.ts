@@ -52,7 +52,7 @@ export class PartiesService {
     return this.http.post<Person>('/api/people', { name }, { observe: 'response' }).pipe(
       map((res) => {
         const p = res.body as Person;
-        const party: Party = { id: p.id, kind: 'person', name: p.name, count: p.count, debit_paise: 0, credit_paise: 0, aliases: 0 };
+        const party: Party = { id: p.id, kind: 'person', name: p.name, count: p.count, debit_paise: 0, credit_paise: 0, aliases: 0, linked: [] };
         return { party, created: res.status === 201 };
       }),
       tap(({ party, created }) => {

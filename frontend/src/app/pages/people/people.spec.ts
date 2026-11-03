@@ -188,6 +188,37 @@ describe('People page', () => {
       expect(text()).toContain('Showing 2 of 2');
     });
 
+    describe('who the rows were given to', () => {
+      const givenTo = (name: string) => [...rowOf(name).querySelectorAll('td.linked span')].map((x) => flat(x));
+
+      it('has a column for it on the Payees tab and not on the People tab', () => {
+        show([amy(), shop()]);
+        expect(root().querySelector('thead')?.textContent).not.toContain('Given to');
+        goTo('Payees');
+        expect(flat(root().querySelector('thead'))).toContain('Given to');
+      });
+
+      it('names each person and how many rows were given to them', () => {
+        show([
+          party({ id: 1, name: 'Test Shop', count: 5, linked: [{ person_id: 2, name: 'Amy Test', rows: 3 }, { person_id: 3, name: 'Bob Test', rows: 1 }] }),
+        ]);
+        goTo('Payees');
+        expect(givenTo('Test Shop')).toEqual(['Amy Test, 3 rows', 'Bob Test, 1 row']);
+      });
+
+      it('says nobody yet when no row was given to a person', () => {
+        show([shop()]);
+        goTo('Payees');
+        expect(givenTo('Test Shop')).toEqual(['Nobody yet']);
+      });
+
+      it('keeps the other columns where they were', () => {
+        show([party({ id: 1, name: 'Test Shop', count: 4, debit_paise: 123450, linked: [{ person_id: 2, name: 'Amy Test', rows: 4 }] })]);
+        goTo('Payees');
+        expect(cells('Test Shop')).toEqual(['Test Shop', 'Payee', '4', formatInr(123450), formatInr(0)]);
+      });
+    });
+
     it('is a separate list: switching back shows the people again', () => {
       show([amy(), shop()]);
       goTo('Payees');
