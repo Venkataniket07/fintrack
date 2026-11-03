@@ -98,3 +98,5 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **Row kinds.** `GET /api/transactions?kind=` keeps spend, income, invest or transfer by the same rules as the
   totals above, so the four kinds together hold every row once. `review` is the rows that still need a decision:
   no category, a flag, or only a suggested transfer, and no confirmed one.
+- **One payee.** `GET /api/transactions?party_id=` keeps the rows whose payee is that party (not the person set on
+  the row); it combines with every other filter.

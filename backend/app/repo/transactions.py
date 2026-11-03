@@ -213,6 +213,7 @@ class TxnFilter:
     transfer: str | None = None  # see TRANSFER_FILTERS: the row's live transfer link
     direction: str | None = None  # debit | credit
     kind: str | None = None  # see KINDS; the two key lists below say which categories each rule means
+    party_id: int | None = None  # the payee on the row, not the person
     left_out_keys: tuple[str, ...] = ()  # categories the report totals leave out of spend
     invest_keys: tuple[str, ...] = ()  # investment categories
 
@@ -236,6 +237,9 @@ def _where(f: TxnFilter) -> tuple[str, list[object]]:
     if f.account_id is not None:
         terms.append("account_id = ?")
         params.append(f.account_id)
+    if f.party_id is not None:
+        terms.append("party_id = ?")
+        params.append(f.party_id)
     if f.date_from is not None:
         terms.append("txn_date >= ?")
         params.append(f.date_from)
