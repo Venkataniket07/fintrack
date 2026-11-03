@@ -49,18 +49,16 @@
         </button>
       </nav>
 
-      @if (tab() === 'payees' && svc.offers().length > 0) {
+      @if (offersHere().length > 0) {
         <section class="offers card" aria-labelledby="offers-title">
           <div class="card-h">
             <h2 id="offers-title">May be one</h2>
-            <app-badge tone="neutral">{{ svc.offers().length }} to review</app-badge>
+            <app-badge tone="neutral">{{ offersHere().length }} to review</app-badge>
           </div>
-          @for (o of svc.offers(); track o.source.id) {
+          @for (o of offersHere(); track offerKey(o)) {
             <div class="offer">
-              <div class="ot">
-                “{{ o.source.name }}” and “{{ o.target.name }}” may be one business
-              </div>
-              <p class="sub">Both are old payees of {{ o.business_name }}.</p>
+              <div class="ot">{{ offerTitle(o) }}</div>
+              <p class="sub">{{ offerWhy(o) }}</p>
               <div class="actions">
                 <button
                   type="button"

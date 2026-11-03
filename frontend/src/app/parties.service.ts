@@ -1,8 +1,18 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, map, tap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
-import { KeptApart, Merged, MergePreview, Party, PartyList, SameBusiness, SameBusinessList, Unmerged } from './models/party';
+import {
+  KeptApart,
+  Merged,
+  MergePreview,
+  Offer,
+  Party,
+  PartyList,
+  SameBusinessList,
+  SimilarNameList,
+  Unmerged,
+} from './models/party';
 import { LinkRow, LinkRowList, LinkSaved, LinkUndone, NameSuggestionPage, Person } from './models/person';
 import { PeopleService } from './people.service';
 import { WaitingService } from './waiting.service';
@@ -17,8 +27,9 @@ export class PartiesService {
   readonly parties = signal<Party[]>([]);
   readonly state = signal<LoadState>('loading');
   readonly notice = signal('');
-  // Payees of one known business that were made apart, each offered for a merge. 'idle' until the page asks.
-  readonly offers = signal<SameBusiness[]>([]);
+  // Payees of one known business that were made apart, and payees whose names fit, each offered for a merge. 'idle'
+  // until the page asks.
+  readonly offers = signal<Offer[]>([]);
   readonly offersState = signal<LoadState | 'idle'>('idle');
 
   load() {
@@ -99,15 +110,19 @@ export class PartiesService {
 
   loadOffers() {
     this.offersState.set('loading');
-    this.http.get<SameBusinessList>('/api/parties/same-business').subscribe({
-      next: (list) => {
-        this.offers.set(list.items);
-        this.offersState.set('ready');
-      },
-      error: () => {
+    // Both are read together, and a failure of either is a failure: a card that shows one kind and not the other would
+    // count wrong. Each catches its own, so neither request is cancelled by the other.
+    forkJoin({
+      business: this.http.get<SameBusinessList>('/api/parties/same-business').pipe(catchError(() => of(null))),
+      names: this.http.get<SimilarNameList>('/api/parties/similar-names').pipe(catchError(() => of(null))),
+    }).subscribe(({ business, names }) => {
+      if (business === null || names === null) {
         this.offers.set([]);
         this.offersState.set('error');
-      },
+        return;
+      }
+      this.offers.set([...business.items, ...names.items]);
+      this.offersState.set('ready');
     });
   }
 
@@ -154,7 +169,7 @@ export class PartiesService {
     );
   }
 
-  private isPair(o: SameBusiness, a: number, b: number): boolean {
+  private isPair(o: Offer, a: number, b: number): boolean {
     return (o.source.id === a && o.target.id === b) || (o.source.id === b && o.target.id === a);
   }
 

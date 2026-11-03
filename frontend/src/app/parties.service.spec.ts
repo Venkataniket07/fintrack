@@ -100,13 +100,34 @@ describe('PartiesService', () => {
     it('loads the payees that may be one business, from the same-business route', () => {
       service.loadOffers();
       http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9), offer(6, 9)] });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
       expect(service.offers().map((o) => o.source.id)).toEqual([5, 6]);
       expect(service.offersState()).toBe('ready');
+    });
+
+    it('adds the payees whose names fit, after the business offers, from the similar-names route', () => {
+      service.loadOffers();
+      http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9)] });
+      http
+        .expectOne('/api/parties/similar-names')
+        .flush({ items: [{ level: 2, source: party({ id: 7, name: 'R Kumar' }), target: party({ id: 8, name: 'Ravi Kumar' }) }] });
+      expect(service.offers().map((o) => o.source.id)).toEqual([5, 7]);
+      expect(service.offers()[1]).toMatchObject({ level: 2 });
+      expect(service.offersState()).toBe('ready');
+    });
+
+    it('shows no offers at all, and says so, when only the name offers cannot be loaded', () => {
+      service.loadOffers();
+      http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9)] });
+      http.expectOne('/api/parties/similar-names').flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.offers()).toEqual([]);
+      expect(service.offersState()).toBe('error');
     });
 
     it('shows no offers, and says so, when they cannot be loaded', () => {
       service.loadOffers();
       http.expectOne('/api/parties/same-business').flush('down', { status: 500, statusText: 'Server Error' });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
       expect(service.offers()).toEqual([]);
       expect(service.offersState()).toBe('error');
     });
@@ -135,6 +156,7 @@ describe('PartiesService', () => {
       http.expectOne('/api/parties/5/merge').flush({ ...party({ id: 9 }), merge_id: 4 });
       expect(service.offers().map((o) => o.source.id)).toEqual([6]);
       http.expectOne('/api/parties/same-business').flush({ items: [offer(6, 9)] });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
     });
 
     it('keeps a pair apart: the offers for it go, the others stay, and the offers are read again', () => {
@@ -148,6 +170,7 @@ describe('PartiesService', () => {
       req.flush({ id: 5, other: 9 });
       expect(service.offers().map((o) => o.source.id)).toEqual([6]);
       http.expectOne('/api/parties/same-business').flush({ items: [offer(6, 9)] });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
     });
 
     it('takes a kept-apart pair back, and reads the offers again so it is offered', () => {
@@ -157,6 +180,7 @@ describe('PartiesService', () => {
       expect(req.request.method).toBe('DELETE');
       req.flush({ id: 5, other: 9 });
       http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9)] });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
       expect(service.offers().length).toBe(1);
     });
 
@@ -183,6 +207,7 @@ describe('PartiesService', () => {
       req.flush({ source_id: 5, restored: 7, kept: [] });
       http.expectOne('/api/parties').flush({ items: [] });
       http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9)] });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
       expect(service.offers().length).toBe(1);
     });
   });

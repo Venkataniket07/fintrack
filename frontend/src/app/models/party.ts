@@ -30,6 +30,21 @@ export interface SameBusiness {
   target: Party;
 }
 
+// One payee offered for a merge into another of the same kind because their names fit. Level 1 is the same name once
+// cleaned; level 2 is the same words in another order, initials or one letter off.
+export interface SimilarName {
+  level: 1 | 2;
+  source: Party; // merged into the target if the user says yes
+  target: Party;
+}
+
+export interface SimilarNameList {
+  items: SimilarName[];
+}
+
+// What the "May be one" card offers: a known business, or names that fit.
+export type Offer = SameBusiness | SimilarName;
+
 // The answer to "keep these two apart", or to taking it back.
 export interface KeptApart {
   id: number;

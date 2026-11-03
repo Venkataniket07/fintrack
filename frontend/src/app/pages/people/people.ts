@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
-import { Party, PartyKind, SameBusiness } from '../../models/party';
+import { Offer, Party, PartyKind } from '../../models/party';
 import { PartiesService, partyReason } from '../../parties.service';
 import { Badge } from '../../shared/badge';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
@@ -29,6 +29,14 @@ const KIND_LABEL: Record<PartyKind, string> = {
   person: 'Person',
   merchant: 'Payee',
   institution: 'Institution',
+};
+
+// What a pair of the same kind may be one of, for an offer made from their names.
+const NOUN: Record<PartyKind, string> = {
+  self: 'person',
+  person: 'person',
+  merchant: 'payee',
+  institution: 'institution',
 };
 
 // The list shows this many at a time; hundreds of payees are reached through the search.
@@ -83,6 +91,10 @@ export class People implements OnInit {
     const byId = new Map(this.others().map((p) => [p.id, p]));
     return found.map((f) => byId.get(f.id)).filter((p): p is Party => !!p && p.kind !== 'person');
   });
+  // A pair of people shows with the people, a pair of payees with the payees.
+  protected readonly offersHere = computed(() =>
+    this.svc.offers().filter((o) => (o.source.kind === 'person') === (this.tab() === 'people')),
+  );
   protected readonly visible = computed(() => (this.tab() === 'people' ? this.visiblePeople() : this.visiblePayees()));
   protected readonly shown = computed(() => this.visible().slice(0, this.limit()));
 
@@ -181,12 +193,12 @@ export class People implements OnInit {
     this.dialogs.open<boolean>(MergeParty, this.options(data, p.id));
   }
 
-  protected review(o: SameBusiness, opener: HTMLElement) {
+  protected review(o: Offer, opener: HTMLElement) {
     const data: MergeReviewData = {
       source: o.source,
       target: o.target,
-      title: `“${o.source.name}” and “${o.target.name}” may be one business`,
-      why: `Both are old payees of ${o.business_name}.`,
+      title: this.offerTitle(o),
+      why: this.offerWhy(o),
       kindLabel: (k) => KIND_LABEL[k],
       canKeepApart: true,
     };
@@ -194,7 +206,23 @@ export class People implements OnInit {
   }
 
   // "These two are not one business", straight from the card; Undo offers the pair again.
-  protected keepApart(o: SameBusiness) {
+  protected offerTitle(o: Offer): string {
+    const what = 'business_name' in o ? 'business' : NOUN[o.source.kind];
+    return `“${o.source.name}” and “${o.target.name}” may be one ${what}`;
+  }
+
+  protected offerWhy(o: Offer): string {
+    if ('business_name' in o) return `Both are old payees of ${o.business_name}.`;
+    return o.level === 1
+      ? 'The names are the same once case, spaces and titles are ignored.'
+      : 'The names are close: the same words in another order, initials, or one letter off.';
+  }
+
+  protected offerKey(o: Offer): string {
+    return `${o.source.id}-${o.target.id}`;
+  }
+
+  protected keepApart(o: Offer) {
     if (this.keeping() !== null) return;
     this.keeping.set(o.source.id);
     this.svc.keepApart(o.source.id, o.target.id).subscribe({
