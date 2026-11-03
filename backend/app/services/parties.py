@@ -5,6 +5,7 @@ hidden, with a record of what moved."""
 from dataclasses import dataclass
 
 from app.entities import Entities, active_entities, match_entity
+from app.names import Candidate, suggest_pairs
 from app.narration import Narration
 from app.repo import links, parties
 from app.repo.db import Connection, transaction
@@ -199,9 +200,14 @@ def same_business_suggestions(conn: Connection) -> list[SameBusiness]:
     business's own payee when it has one, else the payee with the most rows (the older on a tie). A pair the user kept
     apart is not offered. Writes nothing and merges nothing; the user's yes is `merge`. A payee whose names and UPI IDs point at two businesses is left out,
     as is a person, since a merge never takes a person into a shop."""
+    return _business_offers(conn)[0]
+
+
+def _business_offers(conn: Connection) -> tuple[list[SameBusiness], dict[int, str]]:
+    """The offers, and the business of every payee in a group of two or more, a pair kept apart included."""
     known = active_entities()
     if not known.items:
-        return []
+        return [], {}
     payees = {p.id: p for kind in ("merchant", "institution") for p in parties.party_stats(conn, kind)}
     groups: dict[str, dict[int, PartyStat]] = {}
     for p in payees.values():
@@ -210,6 +216,7 @@ def same_business_suggestions(conn: Connection) -> list[SameBusiness]:
             groups.setdefault(next(iter(keys)), {})[p.id] = p
     apart = parties.apart_pairs(conn)
     found: list[SameBusiness] = []
+    members: dict[int, str] = {}
     for e in known.items:
         group = groups.get(e.key, {})
         holder = parties.find_party_by_entity_key(conn, e.key)
@@ -217,12 +224,46 @@ def same_business_suggestions(conn: Connection) -> list[SameBusiness]:
             group[holder.id] = payees[holder.id]
         if len(group) < 2:
             continue
+        members.update({pid: e.key for pid in group})
         target = payees[holder.id] if holder is not None and holder.id in group else min(
             group.values(), key=lambda p: (-p.count, p.id))
         found += [SameBusiness(e.key, e.name, p, target)
                   for p in sorted(group.values(), key=lambda p: (p.name.lower(), p.id))
                   if p.id != target.id and (min(p.id, target.id), max(p.id, target.id)) not in apart]
+    return found, members
+
+
+@dataclass(frozen=True)
+class SimilarName:
+    level: int  # 1 the same name after cleaning; 2 reordered, initials or a typo
+    source: PartyStat  # would be merged into the target
+    target: PartyStat
+
+
+def similar_name_suggestions(conn: Connection, one_business: dict[int, str] | None = None) -> list[SimilarName]:
+    """Payees of one kind (people, shops or banks) whose names fit, each pair offered for a merge into the one with
+    more rows (the older on a tie). Left out: a pair the user kept apart, your own party and payees marked as yours,
+    and two payees of one known business, which the business offers cover. Writes nothing and merges nothing; the
+    user's yes is `merge`. `one_business` is the second part of `_business_offers` when the caller has it."""
+    if one_business is None:
+        one_business = _business_offers(conn)[1]
+    stats = {p.id: p for p in parties.party_stats(conn)}
+    apart = parties.apart_pairs(conn)
+    found: list[SimilarName] = []
+    for pair in suggest_pairs([Candidate(p.id, p.kind, p.name) for p in stats.values()]):
+        low, high = stats[pair.low_id], stats[pair.high_id]
+        key = one_business.get(low.id)
+        if (low.id, high.id) in apart or (key is not None and key == one_business.get(high.id)):
+            continue
+        source, target = (low, high) if (-low.count, low.id) > (-high.count, high.id) else (high, low)
+        found.append(SimilarName(pair.level, source, target))
     return found
+
+
+def offers_waiting(conn: Connection) -> int:
+    """How many merge offers wait for the user: by business and by name. For the sidebar count."""
+    business, one_business = _business_offers(conn)
+    return len(business) + len(similar_name_suggestions(conn, one_business))
 
 
 def keep_apart(conn: Connection, party_id: int, other_id: int) -> None:

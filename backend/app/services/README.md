@@ -87,7 +87,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   names as a new row would be (`match_entity`), and offers every payee of a business that has several, each into one
   target: the business's own payee, else the one with most rows (the older on a tie). A payee that fits two
   businesses, a person and one marked as yours are left out. It writes nothing; the yes is the ordinary merge, with
-  its preview and Undo. `keep_apart` stores the answer "not one business" (`party_apart`, migration 014) and the pair is no longer offered; a merge by hand is still allowed, and `undo_keep_apart` offers the pair again. `waiting.counts` counts the offers left as `people`.
+  its preview and Undo. `keep_apart` stores the answer "not one business" (`party_apart`, migration 014) and the pair is no longer offered; a merge by hand is still allowed, and `undo_keep_apart` offers the pair again. `similar_name_suggestions` also offers pairs of one kind (people, shops, banks) whose names fit (`names.suggest_pairs`, level 1 and 2), each into the one with more rows (the older on a tie); a pair kept apart, and two payees of one known business (the offers above cover them, even where that pair was kept apart), are left out. `waiting.counts` counts both kinds of offer left as `people`: about 350 ms on 3,300 invented payees.
 - **A person changes no total.** The category still says what a payment was for; the person says who.
 - **Payee and person are two fields.** A row's payee (`party_id`) is who the narration names, found by the
   resolver and never set by hand; its person (`person_id`, `person_source` manual or link) is the user's.

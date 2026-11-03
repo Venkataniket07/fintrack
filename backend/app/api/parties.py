@@ -84,6 +84,16 @@ class SameBusinessListOut(BaseModel):
     items: list[SameBusinessOut]
 
 
+class SimilarNameOut(BaseModel):
+    level: int  # 1 the same name after cleaning; 2 reordered, initials or a typo
+    source: PartyOut  # merged into the target if the user says yes
+    target: PartyOut
+
+
+class SimilarNameListOut(BaseModel):
+    items: list[SimilarNameOut]
+
+
 class RenameIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
@@ -120,6 +130,15 @@ def same_business(conn: Conn) -> SameBusinessListOut:
     return SameBusinessListOut(items=[
         SameBusinessOut(business_key=s.business_key, business_name=s.business_name, source=_out(s.source),
                         target=_out(s.target)) for s in service.same_business_suggestions(conn)])
+
+
+@router.get("/similar-names", response_model=SimilarNameListOut)
+def similar_names(conn: Conn) -> SimilarNameListOut:
+    """Payees of one kind whose names fit, each pair with the payee it would merge into. A pair already offered as one
+    business is left out. Nothing is merged: say yes with the merge route."""
+    return SimilarNameListOut(items=[
+        SimilarNameOut(level=s.level, source=_out(s.source), target=_out(s.target))
+        for s in service.similar_name_suggestions(conn)])
 
 
 @router.patch("/{party_id}", response_model=PartyOut)
