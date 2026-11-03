@@ -122,6 +122,13 @@ export class App implements OnInit {
     });
   }
 
+  // Enter opens Transactions with the words typed; blank text does nothing.
+  protected search(event: Event, box: HTMLInputElement) {
+    event.preventDefault();
+    const q = box.value.trim();
+    if (q) void this.router.navigate(['/transactions'], { queryParams: { q } });
+  }
+
   protected closeProfile() {
     this.profileOpen.set(false);
     this.profileButton()?.nativeElement.focus();

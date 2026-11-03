@@ -7,6 +7,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
 import { KindFilter, TransactionFilter } from '../../models/transaction';
@@ -39,6 +42,12 @@ export class Transactions {
   protected readonly accounts = inject(AccountsService);
   protected readonly cats = inject(CategoriesService);
   private readonly counts = inject(TransactionsService);
+  private readonly router = inject(Router);
+  // The words the top bar's search put in the address; the address is where they live.
+  private readonly searched = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map((p) => (p.get('q') ?? '').trim())),
+    { initialValue: '' },
+  );
 
   protected readonly today = todayIso();
   private readonly month = this.rangeOf(thisMonth(this.today));
@@ -50,7 +59,7 @@ export class Transactions {
   // Anything chosen apart from the range: what Clear filters takes away.
   protected readonly active = computed(() => {
     const f = this.filter();
-    return f.account_id !== null || f.category !== '' || f.kind !== '';
+    return f.account_id !== null || f.category !== '' || f.kind !== '' || !!f.q;
   });
   // The review count follows the range and the account, not the chip or the category.
   private readonly reviewFilter = computed<TransactionFilter>(
@@ -74,6 +83,12 @@ export class Transactions {
     effect(() => {
       const f = this.reviewFilter();
       untracked(() => this.countReview(f));
+    });
+    effect(() => {
+      const q = this.searched();
+      untracked(() => {
+        if ((this.filter().q ?? '') !== q) this.set({ q });
+      });
     });
   }
 
@@ -102,6 +117,9 @@ export class Transactions {
 
   protected clear() {
     this.filter.update((f) => ({ ...NO_FILTER, date_from: f.date_from, date_to: f.date_to }));
+    if (this.searched()) {
+      void this.router.navigate([], { queryParams: { q: null }, queryParamsHandling: 'merge' });
+    }
   }
 
   protected pickAccount(e: Event) {

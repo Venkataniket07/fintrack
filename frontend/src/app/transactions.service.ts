@@ -45,6 +45,8 @@ export function filterParams(
   if (f.direction) p = p.set('direction', f.direction);
   if (f.kind) p = p.set('kind', f.kind);
   if (f.party_id != null) p = p.set('party_id', f.party_id);
+  const words = (f.q ?? '').trim().split(/\s+/).join(' ');
+  if (words) p = p.set('q', words);
   return p;
 }
 

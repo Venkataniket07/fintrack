@@ -75,4 +75,5 @@ export interface TransactionFilter {
   direction: DirectionFilter;
   kind: KindFilter;
   party_id?: number | null; // the payee on the row, not the person; left out for all
+  q?: string; // words typed by the user; the rows keep each in the payee, person, note or narration
 }

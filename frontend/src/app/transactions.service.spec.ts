@@ -47,6 +47,16 @@ describe('TransactionsService', () => {
       expect(query({ category: UNCATEGORISED })).toBe('limit=50&offset=0&uncategorised=true');
     });
 
+    it('sends the words to search for, trimmed, and nothing when they are blank', () => {
+      expect(query({ q: '  chai  chaat ' })).toBe('limit=50&offset=0&q=chai%20chaat');
+      expect(query({ q: '   ' })).toBe('limit=50&offset=0');
+      expect(query({ q: '' })).toBe('limit=50&offset=0');
+    });
+
+    it('sends the payee of a row when asked for one', () => {
+      expect(query({ party_id: 7 })).toBe('limit=50&offset=0&party_id=7');
+    });
+
     it('sends the page size it is given', () => {
       expect(filterParams(NO_FILTER, 75, 25).toString()).toBe('limit=25&offset=75');
     });

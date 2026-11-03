@@ -51,6 +51,9 @@
       }
     </select>
   </div>
+  @if (filter().q; as q) {
+    <p class="searching" role="status">Rows matching “{{ q }}”</p>
+  }
   @if (active()) {
     <button type="button" (click)="clear()">Clear filters</button>
   }

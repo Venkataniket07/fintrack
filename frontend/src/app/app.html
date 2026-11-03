@@ -7,6 +7,18 @@
       <span>FinTrack</span>
     </a>
 
+    <form class="search" role="search" (submit)="search($event, box)">
+      <label for="top-search" class="sr-only">Search transactions</label>
+      <app-icon name="search" />
+      <input
+        #box
+        id="top-search"
+        type="search"
+        placeholder="Search payee or note"
+        autocomplete="off"
+      />
+    </form>
+
     <div class="top-right">
       <div #profile class="profile-wrap" (keydown.escape)="closeProfile()">
         <button

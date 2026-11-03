@@ -76,6 +76,38 @@ describe('App shell', () => {
     http.expectOne('/api/health');
   });
 
+  describe('search', () => {
+    const box = (root: HTMLElement) =>
+      root.querySelector<HTMLInputElement>('header [role="search"] input[type="search"]')!;
+
+    function search(text: string) {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      box(root).value = text;
+      box(root).dispatchEvent(new Event('input'));
+      root.querySelector('header [role="search"]')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      http.expectOne('/api/health');
+      return go;
+    }
+
+    it('is a labelled box in the top bar', () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(box(root).placeholder).toBe('Search payee or note');
+      expect(root.querySelector('header [role="search"] label')?.textContent).toContain('Search transactions');
+      http.expectOne('/api/health');
+    });
+
+    it('opens Transactions with the words typed when Enter is pressed', () => {
+      expect(search('  chai  ')).toHaveBeenCalledWith(['/transactions'], { queryParams: { q: 'chai' } });
+    });
+
+    it('does nothing for blank text', () => {
+      expect(search('   ')).not.toHaveBeenCalled();
+    });
+  });
+
   describe('profile menu', () => {
     const button = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('header .profile')!;
 

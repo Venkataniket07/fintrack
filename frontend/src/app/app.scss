@@ -70,6 +70,29 @@
   font-size: var(--ft-fs-section);
 }
 
+.search {
+  position: relative;
+  flex: 0 1 280px;
+  margin: 0 16px 0 auto;
+
+  app-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--ft-text-2);
+    pointer-events: none;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--ft-control-height);
+    padding: 0 14px 0 40px;
+    border-radius: 999px;
+  }
+}
+
 .top-right {
   display: flex;
   align-items: center;
@@ -211,5 +234,12 @@ main {
 
   main {
     padding: 20px 16px;
+  }
+}
+
+// As in the approved mockup, the search box is left out when the menu button takes over.
+@media (max-width: 900px) {
+  .search {
+    display: none;
   }
 }
