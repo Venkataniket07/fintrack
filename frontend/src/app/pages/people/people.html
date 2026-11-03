@@ -3,7 +3,7 @@
     <h1>People</h1>
     <p class="lede">
       The people you know. Payees are listed apart, on their own tab: give a payee's rows to a person with Add person,
-      or merge two payees that are one. The amounts are all the rows given to each; nothing is left out here.
+      or merge two payees that are one. The amounts are all the transactions given to each; nothing is left out here.
     </p>
   </div>
   <div class="head-tools">
@@ -135,13 +135,13 @@
         <div class="wrap">
           <table class="ft-table">
             <caption class="sr-only">
-              {{ tab() === 'people' ? 'People' : 'Payees' }} with the rows and raw totals given to each
+              {{ tab() === 'people' ? 'People' : 'Payees' }} with the number of transactions and raw totals given to each
             </caption>
             <thead>
               <tr>
                 <th scope="col">Name</th>
                 <th scope="col">Type</th>
-                <th scope="col" class="num">Rows</th>
+                <th scope="col" class="num">Transactions</th>
                 <th scope="col" class="num">Debits</th>
                 <th scope="col" class="num">Credits</th>
                 @if (tab() === 'payees') {
@@ -161,7 +161,7 @@
                   @if (tab() === 'payees') {
                     <td class="linked">
                       @for (l of p.linked; track l.person_id) {
-                        <span>{{ l.name }}, {{ l.rows }} {{ l.rows === 1 ? 'row' : 'rows' }}</span>
+                        <span>{{ l.name }}, {{ l.rows }} {{ l.rows === 1 ? 'transaction' : 'transactions' }}</span>
                       } @empty {
                         <span class="sub">Nobody yet</span>
                       }

@@ -121,6 +121,18 @@ describe('People page', () => {
     });
   });
 
+  describe('the count column', () => {
+    it('is headed Transactions, on both tabs, and not Rows', () => {
+      show([amy(), shop()]);
+      const heads = () => [...root().querySelectorAll('thead th')].map((h) => flat(h));
+      expect(heads()).toContain('Transactions');
+      expect(heads()).not.toContain('Rows');
+      goTo('Payees');
+      expect(heads()).toContain('Transactions');
+      expect(heads()).not.toContain('Rows');
+    });
+  });
+
   describe('People tab', () => {
     it('shows each person with rows and the raw debit and credit totals, and no payee', () => {
       show([me(), amy(), shop()]);
@@ -217,12 +229,12 @@ describe('People page', () => {
         expect(flat(root().querySelector('thead'))).toContain('Given to');
       });
 
-      it('names each person and how many rows were given to them', () => {
+      it('names each person and how many transactions were given to them', () => {
         show([
           party({ id: 1, name: 'Test Shop', count: 5, linked: [{ person_id: 2, name: 'Amy Test', rows: 3 }, { person_id: 3, name: 'Bob Test', rows: 1 }] }),
         ]);
         goTo('Payees');
-        expect(givenTo('Test Shop')).toEqual(['Amy Test, 3 rows', 'Bob Test, 1 row']);
+        expect(givenTo('Test Shop')).toEqual(['Amy Test, 3 transactions', 'Bob Test, 1 transaction']);
       });
 
       it('says nobody yet when no row was given to a person', () => {
