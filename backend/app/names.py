@@ -94,14 +94,36 @@ class Pair:
     high_name: str
 
 
+def _block_keys(name: str) -> set[tuple]:
+    """Keys such that two names that `fit` at level 1 or 2 always share one, so only names sharing a key need `fit`.
+    The same words in any order; the same initials with one full word shared; one letter apart (every name with one
+    letter taken out, and the name itself)."""
+    parts = normalise(name).split()
+    if not parts:
+        return set()
+    keys: set[tuple] = {("words", tuple(sorted(parts)))}
+    initials = tuple(sorted(w[0] for w in parts))
+    keys |= {("initials", initials, w) for w in parts if len(w) > 1}
+    text = " ".join(parts)
+    if len(text.replace(" ", "")) >= _MIN_TYPO_LETTERS:  # a shorter name never fits by a typo
+        keys |= {("typo", text)} | {("typo", text[:i] + text[i + 1:]) for i in range(len(text))}
+    return keys
+
+
 def suggest_pairs(parties: Sequence[Candidate]) -> list[Pair]:
     """Pairs of the same kind that may be one: level 1 first, then 2, by name. Every pair is listed once. A reason to
-    ask the user, nothing more. Each kind is compared with itself, so the work grows with the square of the largest
-    kind."""
+    ask the user, nothing more. Names are only compared with names that share a block key, so a few thousand payees
+    take a fraction of a second; comparing everyone with everyone took a minute at 3,000."""
     found: list[Pair] = []
     for kind in _MERGEABLE_KINDS:
         of_kind = sorted((p for p in parties if p.kind == kind), key=lambda p: p.id)
-        for a, b in combinations(of_kind, 2):
+        blocks: dict[tuple, list[int]] = {}
+        for i, p in enumerate(of_kind):
+            for key in _block_keys(p.name):
+                blocks.setdefault(key, []).append(i)
+        candidates = {pair for block in blocks.values() for pair in combinations(block, 2)}
+        for i, j in sorted(candidates):
+            a, b = of_kind[i], of_kind[j]
             level = fit(a.name, b.name)
             if level in _SHOWN_LEVELS:
                 found.append(Pair(a.id, b.id, kind, level, a.name, b.name))

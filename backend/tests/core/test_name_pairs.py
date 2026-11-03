@@ -1,8 +1,12 @@
 """Which payees may be one: pairs of the same kind at level 1 or 2, never level 3. All names are invented."""
 
+import random
+from itertools import combinations
+
 import pytest
 
-from app.names import Candidate, Pair, suggest_pairs
+from app import names
+from app.names import Candidate, Pair, fit, suggest_pairs
 
 
 def pairs(*items: tuple[int, str, str]) -> list[tuple[int, int, int]]:
@@ -15,6 +19,10 @@ def pairs(*items: tuple[int, str, str]) -> list[tuple[int, int, int]]:
     ("person", "Ravi Kumar", "Kumar Ravi", 2),
     ("person", "R Kumar", "Ravi Kumar", 2),
     ("person", "Ravina Shah", "Ravina Shha", 2),
+    ("person", "Ravina Shah", "Ravina Shaah", 2),  # a letter more, found from the shorter name
+    ("person", "Ravina Shah", "Ravina Sha", 2),
+    ("person", "Ravinas", "Ravina", 2),  # nothing but the typo links them
+    ("person", "R K", "K R", 2),  # no full word, so only the order links them
     ("merchant", "Test Grocer One", "test grocer one", 1),
     ("merchant", "Test Bakery Cafe", "Test Cafe Bakery", 2),
     ("merchant", "Test Dairy", "Test Daiyr", 2),
@@ -72,3 +80,50 @@ def test_the_same_input_in_another_order_gives_the_same_list() -> None:
     items = [(n, "person", name) for n, name in enumerate(
         ["Ravi Kumar", "Kumar Ravi", "R Kumar", "Meena Iyer", "meena iyer", "Asha Rao"], start=1)]
     assert pairs(*items) == pairs(*reversed(items))
+
+
+# The search must give what comparing every name with every other would give, only faster.
+def _everyone_with_everyone(items: list[Candidate]) -> list[tuple[int, int, int]]:
+    found = []
+    for kind in ("person", "merchant", "institution"):
+        for a, b in combinations(sorted((c for c in items if c.kind == kind), key=lambda c: c.id), 2):
+            if (level := fit(a.name, b.name)) in (1, 2):
+                found.append((a.name.lower(), a.id, b.id, level))
+    return sorted((i, j, level) for _, i, j, level in found)
+
+
+def _invented_names(seed: int, count: int) -> list[Candidate]:
+    rng = random.Random(seed)
+    firsts = ["ravi", "ravina", "asha", "meena", "kiran", "anil", "neha", "rahul"]
+    lasts = ["kumar", "shah", "iyer", "rao", "nair", "patel", "singh"]
+    out = []
+    for i in range(count):
+        first, last = rng.choice(firsts), rng.choice(lasts)
+        name = rng.choice([
+            f"{first} {last}", f"{last} {first}", f"{first[0]} {last}", f"{first} {last[0]}",
+            f"mr. {first} {last}", f"{first.upper()}  {last}", f"{first[:-1]}{rng.choice('xyz')} {last}",
+            f"{first} {last[:-2]}{last[-1]}{last[-2]}", f"{first} {rng.choice(lasts)}", f"{first}", f"{first} {last} {rng.choice(lasts)}",
+            f"{first[0]} {last[0]} {rng.choice(lasts)}", "",
+        ])
+        out.append(Candidate(i + 1, rng.choice(["person", "person", "merchant", "institution", "self"]), name))
+    return out
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_the_search_gives_what_comparing_every_name_with_every_other_gives(seed: int) -> None:
+    items = _invented_names(seed, 140)
+    assert sorted((p.low_id, p.high_id, p.level) for p in suggest_pairs(items)) == _everyone_with_everyone(items)
+
+
+def test_the_search_does_not_compare_every_name_with_every_other(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+
+    def counted(a: str, b: str) -> int | None:
+        calls.append(1)
+        return fit(a, b)
+
+    monkeypatch.setattr(names, "fit", counted)
+    items = [Candidate(i, "merchant", f"test shop {i} {'abcdefghij'[i % 10]}{'klmnopqrst'[i // 10 % 10]}")
+             for i in range(600)]
+    suggest_pairs(items)
+    assert len(calls) < 600 * 599 // 2 // 20
