@@ -85,4 +85,64 @@ describe('PartiesService', () => {
     http.expectOne('/api/parties/1/merge').flush(two()[1]);
     http.expectOne('/api/people').flush({ items: [] });
   });
+
+  describe('merge offers', () => {
+    const offer = (sourceId: number, targetId: number) => ({
+      business_key: 'test_shop',
+      business_name: 'Test Shop',
+      source: party({ id: sourceId, name: `Test Shop Old ${sourceId}`, count: 3 }),
+      target: party({ id: targetId, name: 'Test Shop', count: 9 }),
+    });
+
+    it('loads the payees that may be one business, from the same-business route', () => {
+      service.loadOffers();
+      http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9), offer(6, 9)] });
+      expect(service.offers().map((o) => o.source.id)).toEqual([5, 6]);
+      expect(service.offersState()).toBe('ready');
+    });
+
+    it('shows no offers, and says so, when they cannot be loaded', () => {
+      service.loadOffers();
+      http.expectOne('/api/parties/same-business').flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.offers()).toEqual([]);
+      expect(service.offersState()).toBe('error');
+    });
+
+    it('asks what a merge would do to the recurring payments, and changes nothing', () => {
+      let got: unknown;
+      service.preview(5, 9).subscribe((p) => (got = p));
+      const req = http.expectOne('/api/parties/5/merge-preview?into=9');
+      expect(req.request.method).toBe('GET');
+      req.flush({ series_before: 3, series_after: 2, shared: [] });
+      expect(got).toEqual({ series_before: 3, series_after: 2, shared: [] });
+    });
+
+    it('sends the yes to a shared recurring payment only when it was given', () => {
+      service.merge(5, 9, true).subscribe();
+      const req = http.expectOne('/api/parties/5/merge');
+      expect(req.request.body).toEqual({ into: 9, accept_shared_series: true });
+      req.flush({ ...party({ id: 9 }), merge_id: 4 });
+    });
+
+    it('takes a merged payee out of the offers and loads them again', () => {
+      service.parties.set([party({ id: 5 }), party({ id: 9 })]);
+      service.offers.set([offer(5, 9), offer(6, 9)]);
+      service.offersState.set('ready');
+      service.merge(5, 9).subscribe();
+      http.expectOne('/api/parties/5/merge').flush({ ...party({ id: 9 }), merge_id: 4 });
+      expect(service.offers().map((o) => o.source.id)).toEqual([6]);
+      http.expectOne('/api/parties/same-business').flush({ items: [offer(6, 9)] });
+    });
+
+    it('undoes a merge by its number, then reloads the list and the offers', () => {
+      service.offersState.set('ready');
+      service.undoMerge(4).subscribe();
+      const req = http.expectOne('/api/parties/merges/4/undo');
+      expect(req.request.method).toBe('POST');
+      req.flush({ source_id: 5, restored: 7, kept: [] });
+      http.expectOne('/api/parties').flush({ items: [] });
+      http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9)] });
+      expect(service.offers().length).toBe(1);
+    });
+  });
 });

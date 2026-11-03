@@ -14,3 +14,43 @@ export interface Party {
 export interface PartyList {
   items: Party[];
 }
+
+// One payee offered for a merge into another because both belong to one known business.
+export interface SameBusiness {
+  business_key: string;
+  business_name: string;
+  source: Party; // merged into the target if the user says yes
+  target: Party;
+}
+
+export interface SameBusinessList {
+  items: SameBusiness[];
+}
+
+// A recurring payment both payees have: after the merge it is the target's.
+export interface SharedSeries {
+  account_id: number;
+  account_name: string;
+  direction: 'debit' | 'credit';
+  cadence: string;
+  amount_paise: number;
+  source_status: string;
+  target_status: string;
+}
+
+export interface MergePreview {
+  series_before: number;
+  series_after: number;
+  shared: SharedSeries[];
+}
+
+// The target with its new totals, and the number to undo the merge with.
+export interface Merged extends Party {
+  merge_id: number;
+}
+
+export interface Unmerged {
+  source_id: number;
+  restored: number;
+  kept: { kind: string; ref_id: number }[]; // changed since the merge, so left with the target
+}
