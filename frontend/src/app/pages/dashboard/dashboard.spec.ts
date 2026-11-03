@@ -458,7 +458,9 @@ describe('Dashboard page', () => {
       http.expectOne('/api/people').flush({ items: [] });
       tick();
       typeInto(document.querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
-      buttonIn(document.querySelector('app-tx-detail')!, 'Save note')!.click();
+      // Closing the row sends what was typed.
+      buttonIn(document.querySelector('app-tx-detail')!, 'Close')!.click();
+      tick();
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
       tick();
     }

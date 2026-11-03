@@ -14,6 +14,7 @@ import { account } from '../../testing/account-fixture';
 import { buttonIn, choose, flat, tick, type } from '../../testing/dialog-helpers';
 import { category, person, similarRows, txn } from '../../testing/transaction-fixture';
 import { link } from '../../testing/transfer-fixture';
+import { Snackbar } from '../snackbar';
 import { TransactionsService } from '../../transactions.service';
 import { TxDetail } from './tx-detail';
 
@@ -55,6 +56,8 @@ describe('TxDetail', () => {
   const categoryList = () => d().querySelector<HTMLSelectElement>('select[aria-label^="Category for"]');
   const personList = () => d().querySelector<HTMLSelectElement>('#d-person-pick');
   const noteBox = () => d().querySelector<HTMLTextAreaElement>('#d-note-text')!;
+  // The note is sent when typing has stopped for the pause; these specs fake the timers for that.
+  const pause = () => vi.advanceTimersByTime(800);
   const checks = () => [...(panel()?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])];
   const applyButton = () => panel()!.querySelector<HTMLButtonElement>('button.apply')!;
 
@@ -651,11 +654,14 @@ describe('TxDetail', () => {
   });
 
   describe('note', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => vi.useRealTimers());
+
     it('starts empty with a counter, and cannot save nothing', () => {
       open();
       expect(noteBox().value).toBe('');
       expect(text()).toContain('0 / 500');
-      expect(buttonIn(d(), 'Save note')!.disabled).toBe(true);
+      expect(button('Save note')).toBeUndefined();
       expect(button('Clear note')).toBeUndefined();
     });
 
@@ -664,7 +670,7 @@ describe('TxDetail', () => {
       expect(noteBox().value).toBe('Test note text');
       expect(text()).toContain('14 / 500');
       expect(button('Clear note')).toBeDefined();
-      expect(buttonIn(d(), 'Save note')!.disabled).toBe(true); // nothing changed yet
+      expect(button('Save note')).toBeUndefined();
     });
 
     it('counts what is typed and stops at 500 characters', () => {
@@ -680,7 +686,7 @@ describe('TxDetail', () => {
     it('saves the trimmed note for that row, and says so', () => {
       open();
       type(noteBox(), '  Test note text  ');
-      buttonIn(d(), 'Save note')!.click();
+      pause();
       const patch = http.expectOne('/api/transactions/1');
       expect(patch.request.method).toBe('PATCH');
       expect(patch.request.body).toEqual({ note: 'Test note text' });
@@ -707,14 +713,14 @@ describe('TxDetail', () => {
     it('clears a note by saving a blank one', () => {
       open(txn({ note: 'Test note text' }));
       type(noteBox(), '   ');
-      buttonIn(d(), 'Save note')!.click();
+      pause();
       expect(http.expectOne('/api/transactions/1').request.body).toEqual({ note: null });
     });
 
     it('shows the API’s reason when the note is refused and keeps what was typed', () => {
       open();
       type(noteBox(), 'Test note text');
-      buttonIn(d(), 'Save note')!.click();
+      pause();
       http
         .expectOne('/api/transactions/1')
         .flush(
@@ -727,14 +733,21 @@ describe('TxDetail', () => {
       expect(changed).not.toHaveBeenCalled();
     });
 
-    it('does not send twice while a request is out', () => {
+    it('sends once for one pause, and not again until something more is typed', () => {
       open();
       type(noteBox(), 'Test note text');
-      const save = buttonIn(d(), 'Save note')!;
-      save.click();
+      pause();
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
       tick();
-      expect(save.disabled).toBe(true);
-      save.click();
+      vi.advanceTimersByTime(5_000);
+      http.expectNone('/api/transactions/1');
+    });
+
+    it('has no Save note button: the note saves itself', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      expect(button('Save note')).toBeUndefined();
+      pause();
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
     });
   });
@@ -972,13 +985,50 @@ describe('TxDetail', () => {
       http.expectNone((r) => r.method === 'PATCH');
     });
 
-    it('lets Save note send at once, and the pause does not send it again', () => {
+    it('tells the user by a snackbar when the note sent on closing is refused for want of a session', () => {
       open();
       type(noteBox(), 'Test note text');
-      buttonIn(d(), 'Save note')!.click();
-      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
-      vi.advanceTimersByTime(5_000);
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      http.expectOne('/api/transactions/1').flush({ detail: 'Log in first.' }, unauthorized);
+      expect(TestBed.inject(Snackbar).current()?.text).toBe(
+        'Your last note was not saved because you were logged out. Open the row and type it again.',
+      );
       http.expectNone('/api/transactions/1');
+    });
+
+    it('gives the reason by a snackbar when the note sent on closing is refused for another reason', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      http
+        .expectOne('/api/transactions/1')
+        .flush(
+          { detail: { code: 'note_too_long', message: 'A note can have at most 500 characters.' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      expect(TestBed.inject(Snackbar).current()?.text).toBe(
+        'Your last note was not saved. A note can have at most 500 characters.',
+      );
+    });
+
+    it('says nothing by snackbar when the note sent on closing is saved', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
+      expect(TestBed.inject(Snackbar).current()).toBeNull();
+    });
+
+    it('does not use the snackbar for a refusal while the dialog is open', () => {
+      open();
+      type(noteBox(), 'Test note text');
+      pause();
+      http.expectOne('/api/transactions/1').flush({ detail: 'Log in first.' }, unauthorized);
+      tick();
+      expect(TestBed.inject(Snackbar).current()).toBeNull();
     });
 
     it('says Saved beside the category once it is saved, and takes it away when something else is typed', () => {
@@ -1009,6 +1059,9 @@ describe('TxDetail', () => {
   });
 
   describe('when the session ended under a save', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => vi.useRealTimers());
+
     const unauthorized = { status: 401, statusText: 'Unauthorized' };
     const refuse = (url: string) => {
       http.expectOne(url).flush({ detail: 'Log in first.' }, unauthorized);
@@ -1018,7 +1071,7 @@ describe('TxDetail', () => {
     it('keeps the typed note, says Not saved with a Retry, and sends nothing by itself', () => {
       open();
       type(noteBox(), 'Test note text');
-      buttonIn(d(), 'Save note')!.click();
+      pause();
       refuse('/api/transactions/1');
       expect(alert()).toContain('Not saved');
       expect(buttonIn(d(), 'Retry')).toBeDefined();
@@ -1030,7 +1083,7 @@ describe('TxDetail', () => {
     it('sends the note once more on Retry, and only once', () => {
       open();
       type(noteBox(), 'Test note text');
-      buttonIn(d(), 'Save note')!.click();
+      pause();
       refuse('/api/transactions/1');
       buttonIn(d(), 'Retry')!.click();
       tick();
@@ -1047,7 +1100,7 @@ describe('TxDetail', () => {
     it('offers Retry again when the second try is also refused', () => {
       open();
       type(noteBox(), 'Test note text');
-      buttonIn(d(), 'Save note')!.click();
+      pause();
       refuse('/api/transactions/1');
       buttonIn(d(), 'Retry')!.click();
       tick();
@@ -1059,7 +1112,7 @@ describe('TxDetail', () => {
     it('offers no Retry for a refusal that has a reason of its own', () => {
       open();
       type(noteBox(), 'Test note text');
-      buttonIn(d(), 'Save note')!.click();
+      pause();
       http
         .expectOne('/api/transactions/1')
         .flush(

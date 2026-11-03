@@ -7,14 +7,17 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Snackbar } from '../snackbar';
+import { importFailure } from '../../imports.service';
 import { TxDetailSession } from './tx-detail-session';
 
 export const NOTE_MAX = 500;
 // How long typing stops before the note is saved.
 export const NOTE_PAUSE_MS = 800;
 
-// The user's own note on the row. It is saved by itself a moment after typing stops, or at once with Save note,
-// or when the dialog closes. A refused save is not sent again by itself: what was typed stays, with a Retry.
+// The user's own note on the row. It is saved by itself a moment after typing stops, or when the dialog closes.
+// A refused save is not sent again by itself: while the dialog is open what was typed stays, with a Retry; a note
+// sent on closing has no dialog left to show that in, so the snackbar says it was not saved.
 @Component({
   selector: 'app-tx-note',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,6 +26,7 @@ export const NOTE_PAUSE_MS = 800;
 })
 export class TxNote {
   private readonly session = inject(TxDetailSession);
+  private readonly snackbar = inject(Snackbar);
 
   protected readonly noteMax = NOTE_MAX;
   protected readonly row = this.session.row;
@@ -35,10 +39,12 @@ export class TxNote {
   protected readonly problem = signal('');
   protected readonly changed = computed(() => this.draft().trim() !== (this.row().note ?? ''));
   private pause: ReturnType<typeof setTimeout> | undefined;
+  private closed = false;
 
   constructor() {
     // Closing the dialog within the pause must not lose what was typed.
     inject(DestroyRef).onDestroy(() => {
+      this.closed = true;
       if (this.pause !== undefined) this.save();
     });
   }
@@ -86,8 +92,19 @@ export class TxNote {
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        this.session.failed('note', err, this.problem, () => this.send(note));
+        if (this.closed) this.lost(err);
+        else this.session.failed('note', err, this.problem, () => this.send(note));
       },
     });
+  }
+
+  // The dialog is gone, so nothing can offer Retry: say what happened and where the text went.
+  private lost(err: HttpErrorResponse) {
+    const failure = importFailure(err);
+    this.snackbar.show(
+      failure.code === 'not_signed_in'
+        ? 'Your last note was not saved because you were logged out. Open the row and type it again.'
+        : `Your last note was not saved. ${failure.message}`,
+    );
   }
 }

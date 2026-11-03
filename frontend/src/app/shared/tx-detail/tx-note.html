@@ -12,14 +12,6 @@
     ></textarea>
   </div>
   <div class="actions">
-    <button
-      type="button"
-      class="small primary"
-      [disabled]="saving() || !changed()"
-      (click)="save()"
-    >
-      Save note
-    </button>
     @if (row().note) {
       <button type="button" class="small" [disabled]="saving()" (click)="clear()">
         Clear note
