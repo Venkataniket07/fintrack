@@ -142,6 +142,24 @@ describe('People page', () => {
       expect(root().querySelector('button[aria-label^="Link payees"]')).toBeNull();
     });
 
+    it('has a Name matches button on each person, and none on a payee', () => {
+      show([amy(), shop()]);
+      expect(buttonIn(rowOf('Amy Test'), 'Name matches…')!.getAttribute('aria-label')).toBe('Rows that carry Amy Test’s name');
+      goTo('Payees');
+      expect(buttonIn(rowOf('Test Shop'), 'Name matches…')).toBeUndefined();
+    });
+
+    it('opens the rows that carry the person’s name, asking the API for them', () => {
+      show([amy()]);
+      buttonIn(rowOf('Amy Test'), 'Name matches…')!.click();
+      tick();
+      http.expectOne((r) => r.url === '/api/people/2/name-suggestions').flush({ items: [], total: 0 });
+      tick();
+      expect(flat(dialog('app-name-matches')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
+        'Rows that carry Amy Test’s name',
+      );
+    });
+
     it('opens the popup for that person, with their name in the title', () => {
       show([amy(), shop()]);
       buttonIn(rowOf('Amy Test'), 'Link payees…')!.click();

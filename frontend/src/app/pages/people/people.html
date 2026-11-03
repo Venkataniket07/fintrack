@@ -176,6 +176,11 @@
                         Link payees…
                       </button>
                     }
+                    @if (p.kind === 'person') {
+                      <button type="button" [attr.aria-label]="'Rows that carry ' + p.name + '’s name'" (click)="nameMatches(p)">
+                        Name matches…
+                      </button>
+                    }
                     <button type="button" [attr.aria-label]="'Merge ' + p.name + ' into another'" (click)="merge(p)">
                       Merge…
                     </button>

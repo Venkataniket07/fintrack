@@ -20,6 +20,7 @@ import { Money } from '../../shared/money';
 import { Snackbar } from '../../shared/snackbar';
 import { AddPerson, AddPersonData } from './add-person';
 import { MergeParty, MergePartyData } from './merge-party';
+import { NameMatches, NameMatchesData } from './name-matches';
 import { MergeReview, MergeReviewData } from './merge-review';
 import { RenameParty, RenamePartyData } from './rename-party';
 
@@ -154,6 +155,12 @@ export class People implements OnInit {
     const data: AddPersonData = { person: p };
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
     this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, data, restoreFocus: opener ?? true });
+  }
+
+  protected nameMatches(p: Party) {
+    const data: NameMatchesData = { person: p };
+    const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
+    this.dialogs.open<boolean>(NameMatches, { ...FRAME_CONFIG, data, restoreFocus: opener ?? true });
   }
 
   protected rename(p: Party) {

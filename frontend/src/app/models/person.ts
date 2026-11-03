@@ -27,6 +27,24 @@ export interface LinkRowList {
   items: LinkRow[];
 }
 
+// A row nobody has been given whose cleaned name equals the person's name or a name on their rows. Mirrors
+// GET /api/people/{id}/name-suggestions.
+export interface NameSuggestion {
+  id: number;
+  payee_id: number | null;
+  payee_name: string | null;
+  txn_date: string;
+  direction: 'debit' | 'credit';
+  amount_paise: number;
+  narration: string;
+  matched: 'name' | 'linked_row'; // the person's own name, or a name on a row already given to them
+}
+
+export interface NameSuggestionPage {
+  items: NameSuggestion[];
+  total: number;
+}
+
 export interface LinkSaved {
   save_id: number | null; // null when nothing needed changing
   linked: number;

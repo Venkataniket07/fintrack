@@ -1,0 +1,86 @@
+<app-dialog-frame [title]="'Rows that carry ' + person.name + '’s name'">
+  <form (submit)="submit($event)" novalidate>
+    <p class="sub">
+      These rows have no person, and the name in their narration is the same as {{ person.name }}’s
+      once case, dots and titles are ignored. Tick the ones that are them. Nothing is linked until
+      you press the button, and one Undo takes it back. Rows whose person you chose by hand are
+      never listed.
+    </p>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="sub" role="status">Looking for rows…</p>
+      }
+      @case ('error') {
+        <p role="alert">
+          Could not load the rows. Check that the local API is running, then try again.
+        </p>
+        <div class="actions">
+          <button type="button" (click)="load()">Try again</button>
+        </div>
+      }
+      @default {
+        @if (items().length === 0) {
+          <p class="none">No row carries this name.</p>
+        } @else {
+          <div class="bar">
+            <button type="button" (click)="toggleAll()">
+              {{ allTicked() ? 'Clear ticks' : 'Tick all shown' }}
+            </button>
+            <span class="sub" aria-live="polite"
+              >Showing {{ items().length }} of {{ total() }}</span
+            >
+          </div>
+          <ul class="matches">
+            @for (i of items(); track i.id) {
+              <li class="match">
+                <label>
+                  <input type="checkbox" [checked]="isTicked(i)" (change)="toggle(i)" />
+                  <span class="what">
+                    <span class="date">{{ i.txn_date | isoDate }}</span>
+                    <span class="sub code">{{ i.narration }}</span>
+                    <span class="sub">{{ why(i) }}</span>
+                  </span>
+                  <app-money
+                    [paise]="i.direction === 'debit' ? -i.amount_paise : i.amount_paise"
+                    [signed]="true"
+                    [tone]="i.direction === 'debit' ? 'expense' : 'income'"
+                  />
+                </label>
+              </li>
+            }
+          </ul>
+          @if (items().length < total()) {
+            <button type="button" class="more" [disabled]="loadingMore()" (click)="more()">
+              Show more
+            </button>
+          }
+        }
+      }
+    }
+
+    <p class="error" role="alert">{{ error() }}</p>
+
+    @if (ask(); as n) {
+      <div class="ask" role="group" aria-label="Rows left over">
+        <p>
+          {{ n }} more {{ n === 1 ? 'row uses' : 'rows use' }} the same UPI IDs as the rows you
+          ticked. Link them too from now on?
+        </p>
+        <div class="actions">
+          <button type="button" class="primary" (click)="answer(true)">
+            Yes, link them too from now on
+          </button>
+          <button type="button" (click)="answer(false)">No, only these rows</button>
+        </div>
+      </div>
+    } @else {
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="count() === 0 || busy()">
+          {{ label() }}
+        </button>
+        <button type="button" (click)="ref.close(false)">Cancel</button>
+      </div>
+    }
+  </form>
+</app-dialog-frame>

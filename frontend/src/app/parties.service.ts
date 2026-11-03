@@ -3,7 +3,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
 import { KeptApart, Merged, MergePreview, Party, PartyList, SameBusiness, SameBusinessList, Unmerged } from './models/party';
-import { LinkRow, LinkRowList, LinkSaved, LinkUndone, Person } from './models/person';
+import { LinkRow, LinkRowList, LinkSaved, LinkUndone, NameSuggestionPage, Person } from './models/person';
 import { PeopleService } from './people.service';
 import { WaitingService } from './waiting.service';
 
@@ -74,6 +74,13 @@ export class PartiesService {
 
   // Give the ticked rows to a person. A 409 `unticked_rows` is the warning: nothing was written; send again with the
   // answer in `linkFuture`.
+  // Rows nobody has been given that carry this person's name, newest first, a page at a time. Nothing is changed.
+  nameSuggestions(personId: number, offset = 0): Observable<NameSuggestionPage> {
+    return this.http.get<NameSuggestionPage>(`/api/people/${personId}/name-suggestions`, {
+      params: { limit: 50, offset },
+    });
+  }
+
   saveLink(personId: number, txnIds: number[], linkFuture?: boolean): Observable<LinkSaved> {
     const body: Record<string, unknown> = { person_id: personId, txn_ids: txnIds };
     if (linkFuture !== undefined) body['link_future'] = linkFuture;
