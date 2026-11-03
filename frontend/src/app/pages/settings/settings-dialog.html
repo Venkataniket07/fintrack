@@ -1,46 +1,62 @@
-<app-dialog-frame title="Settings">
-<p class="quiet lede">How you sign in to FinTrack on this computer.</p>
-
-<section class="card" aria-labelledby="password-title">
-  <h2 id="password-title">Password</h2>
-  <p class="quiet">Change your password. Other logins end; this one stays.</p>
-
-  <form novalidate (submit)="submit($event)">
-    <div class="field">
-      <label for="current-password">Current password</label>
-      <input #current id="current-password" type="password" autocomplete="current-password" />
-    </div>
-    <div class="field">
-      <label for="new-password">New password</label>
-      <input #first id="new-password" type="password" autocomplete="new-password" aria-describedby="password-rule" />
-      <span id="password-rule" class="sub">8 to 256 characters.</span>
-    </div>
-    <div class="field">
-      <label for="new-password-again">New password again</label>
-      <input #second id="new-password-again" type="password" autocomplete="new-password" />
-    </div>
-    <p class="error" role="alert" [hidden]="!error()">
-      {{ error() }}
-      @if (unsaved()) {
-        · <button type="button" class="link" (click)="send()">Retry</button>
-      }
-    </p>
-    @if (done()) {
-      <p class="notice" role="status">Password changed. Other logins have ended; this one stays.</p>
+<app-dialog-frame title="Settings" [wide]="true">
+<div class="layout">
+  <nav aria-label="Settings areas">
+    @for (a of areas; track a.id) {
+      <button type="button" [attr.aria-current]="area() === a.id ? 'page' : null" (click)="area.set(a.id)">
+        {{ a.label }}
+      </button>
     }
-    <div class="actions">
-      <button type="submit" class="primary" [disabled]="busy() || waiting()">Change password</button>
+  </nav>
+
+  <div class="areas">
+    <!-- Both areas stay in the page, in one grid cell: a half-typed password survives a look at the other one, and the
+         popup keeps the height of the taller area instead of resizing at every click. -->
+    <div class="area" [class.closed]="area() !== 'security'" [attr.inert]="area() !== 'security' ? '' : null">
+      <section aria-labelledby="password-title">
+        <h3 id="password-title">Password</h3>
+        <p class="quiet">Change your password. Other logins end; this one stays.</p>
+
+        <form novalidate (submit)="submit($event)">
+          <div class="field">
+            <label for="current-password">Current password</label>
+            <input #current id="current-password" type="password" autocomplete="current-password" />
+          </div>
+          <div class="field">
+            <label for="new-password">New password</label>
+            <input #first id="new-password" type="password" autocomplete="new-password" aria-describedby="password-rule" />
+            <span id="password-rule" class="sub">8 to 256 characters.</span>
+          </div>
+          <div class="field">
+            <label for="new-password-again">New password again</label>
+            <input #second id="new-password-again" type="password" autocomplete="new-password" />
+          </div>
+          <p class="error" role="alert" [hidden]="!error()">
+            {{ error() }}
+            @if (unsaved()) {
+              · <button type="button" class="link" (click)="send()">Retry</button>
+            }
+          </p>
+          @if (done()) {
+            <p class="notice" role="status">Password changed. Other logins have ended; this one stays.</p>
+          }
+          <div class="actions">
+            <button type="submit" class="primary" [disabled]="busy() || waiting()">Change password</button>
+          </div>
+        </form>
+      </section>
+
+      <section aria-labelledby="recovery-title">
+        <h3 id="recovery-title">Recovery code</h3>
+        <app-recovery-code />
+      </section>
     </div>
-  </form>
-</section>
 
-<section class="card" aria-labelledby="recovery-title">
-  <h2 id="recovery-title">Recovery code · optional</h2>
-  <app-recovery-code />
-</section>
-
-<section class="card" aria-labelledby="session-title">
-  <h2 id="session-title">Session</h2>
-  <app-session-limits />
-</section>
+    <div class="area" [class.closed]="area() !== 'sessions'" [attr.inert]="area() !== 'sessions' ? '' : null">
+      <section aria-labelledby="session-title">
+        <h3 id="session-title">Session limits</h3>
+        <app-session-limits />
+      </section>
+    </div>
+  </div>
+</div>
 </app-dialog-frame>

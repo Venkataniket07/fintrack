@@ -73,7 +73,9 @@ describe('Settings popup', () => {
   });
 
   it('has a labelled field for each password and the rule', () => {
-    const labels = [...root().querySelectorAll('#password-title ~ form label')].map((l) => l.textContent?.trim());
+    const labels = [...root().querySelectorAll('section[aria-labelledby="password-title"] form label')].map((l) =>
+      l.textContent?.trim(),
+    );
     expect(labels).toEqual(['Current password', 'New password', 'New password again']);
     for (const id of ['current-password', 'new-password', 'new-password-again']) {
       expect(field(id).type).toBe('password');
@@ -86,12 +88,58 @@ describe('Settings popup', () => {
   });
 
   it('has the password section first, then the recovery code and the session limits, each a labelled section', () => {
-    const titles = [...root().querySelectorAll('section[aria-labelledby] h2')].map((h) => h.textContent?.trim());
-    expect(titles).toEqual(['Password', 'Recovery code · optional', 'Session']);
+    const titles = [...root().querySelectorAll('section[aria-labelledby] h3')].map((h) => h.textContent?.trim());
+    expect(titles).toEqual(['Password', 'Recovery code', 'Session limits']);
     for (const s of root().querySelectorAll('section[aria-labelledby]')) {
       const id = s.getAttribute('aria-labelledby') ?? '';
       expect(s.querySelector(`#${id}`)).not.toBeNull();
     }
+  });
+
+  describe('areas', () => {
+    const areaButtons = () => [...root().querySelectorAll<HTMLButtonElement>('nav[aria-label="Settings areas"] button')];
+    const section = (titleId: string) => root().querySelector<HTMLElement>(`section[aria-labelledby="${titleId}"]`)!;
+    const shown = (titleId: string) => section(titleId).closest('[inert]') === null;
+
+    it('lists Security and Sessions, with Security open', () => {
+      expect(areaButtons().map((b) => b.textContent?.trim())).toEqual(['Security', 'Sessions']);
+      expect(areaButtons().map((b) => b.getAttribute('aria-current'))).toEqual(['page', null]);
+    });
+
+    it('shows the password and the recovery code under Security and the session limits under Sessions only', () => {
+      expect([shown('password-title'), shown('recovery-title'), shown('session-title')]).toEqual([true, true, false]);
+      areaButtons()[1].click();
+      fixture.detectChanges();
+      expect([shown('password-title'), shown('recovery-title'), shown('session-title')]).toEqual([false, false, true]);
+      expect(areaButtons().map((b) => b.getAttribute('aria-current'))).toEqual([null, 'page']);
+    });
+
+    it('keeps the closed area in the layout, invisible and inert, so the popup does not change size', () => {
+      const closed = () => root().querySelectorAll('.area.closed');
+      expect(root().querySelector('[hidden].area')).toBeNull();
+      expect(closed().length).toBe(1);
+      expect(closed()[0].hasAttribute('inert')).toBe(true);
+      areaButtons()[1].click();
+      fixture.detectChanges();
+      expect(root().querySelector('[hidden].area')).toBeNull();
+      expect(closed().length).toBe(1);
+      expect(closed()[0].querySelector('#password-title')).not.toBeNull();
+      expect(closed()[0].hasAttribute('inert')).toBe(true);
+    });
+
+    it('keeps what was typed in the password fields while another area is open', () => {
+      fill('the old one', 'a new password', 'a new password');
+      areaButtons()[1].click();
+      fixture.detectChanges();
+      areaButtons()[0].click();
+      fixture.detectChanges();
+      expect(field('current-password').value).toBe('the old one');
+      expect(field('new-password').value).toBe('a new password');
+    });
+
+    it('is a wide popup, so the list of areas sits beside the section', () => {
+      expect(root().querySelector('app-dialog-frame')?.classList.contains('wide')).toBe(true);
+    });
   });
 
   it('asks for the current password instead of sending without it', () => {

@@ -23,8 +23,14 @@ const MAX_LENGTH = 256;
   styleUrl: './settings-dialog.scss',
   templateUrl: './settings-dialog.html',
 })
-// Opened from the profile menu; the password, the recovery code and the session limits.
+// Opened from the profile menu; the password and the recovery code under Security, the session limits under Sessions.
 export class SettingsDialog {
+  protected readonly areas = [
+    { id: 'security', label: 'Security' },
+    { id: 'sessions', label: 'Sessions' },
+  ] as const;
+  protected readonly area = signal<'security' | 'sessions'>('security');
+
   private readonly auth = inject(AuthService);
   private readonly current = viewChild.required<ElementRef<HTMLInputElement>>('current');
   private readonly first = viewChild.required<ElementRef<HTMLInputElement>>('first');

@@ -2,24 +2,71 @@
   display: block;
 }
 
-.lede {
-  margin: 0 0 12px;
+// The list of areas takes what its longest name needs; the section gets the rest, up to a width a form reads well at.
+.layout {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
 }
 
-.card {
+nav {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 12px;
-  padding: 16px;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
+  gap: 2px;
 
-  h2 {
+  button {
+    justify-content: flex-start;
+    min-height: var(--ft-control-height);
+    padding: 0 14px;
+    border-color: transparent;
+    border-radius: var(--ft-radius-control);
+    color: var(--ft-text-2);
+
+    &:hover:not(:disabled) {
+      color: var(--ft-text);
+    }
+
+    &[aria-current='page'],
+    &[aria-current='page']:hover:not(:disabled) {
+      background: var(--ft-selected);
+      color: var(--ft-text);
+    }
+  }
+}
+
+// Every area sits in the same cell, so the popup is as tall as the tallest one whichever is open. A closed area is
+// invisible and, being inert, out of the tab order and the screen reader's reach.
+.areas {
+  display: grid;
+  min-width: 0;
+}
+
+.area {
+  grid-area: 1 / 1;
+  min-width: 0;
+
+  &.closed {
+    visibility: hidden;
+  }
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 440px;
+
+  + section {
+    margin-top: 32px;
+    padding-top: 32px;
+    border-top: 1px solid var(--ft-border);
+  }
+
+  h3 {
     margin: 0;
     font-size: var(--ft-fs-section);
+    line-height: var(--ft-lh-section);
   }
 
   p {
@@ -35,10 +82,22 @@ form {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  align-self: stretch;
   margin-top: 8px;
 }
 
 .notice {
   margin: 0;
+}
+
+@media (max-width: 640px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  nav {
+    flex-direction: row;
+    gap: 6px;
+    overflow-x: auto;
+  }
 }

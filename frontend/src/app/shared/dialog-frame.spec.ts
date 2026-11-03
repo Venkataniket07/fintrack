@@ -12,6 +12,12 @@ import { DialogFrame, FRAME_CONFIG } from './dialog-frame';
 })
 class Host {}
 
+@Component({
+  imports: [DialogFrame],
+  template: `<app-dialog-frame title="Wide one" [wide]="true"><p>The form</p></app-dialog-frame>`,
+})
+class WideHost {}
+
 describe('DialogFrame', () => {
   let dialogs: Dialog;
   const panel = () => document.querySelector<HTMLElement>('.cdk-dialog-container');
@@ -47,6 +53,16 @@ describe('DialogFrame', () => {
     expect(panel()).toBeNull();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+
+  it('is the normal width unless it asks to be wide', () => {
+    open();
+    const frame = document.querySelector<HTMLElement>('app-dialog-frame')!;
+    expect(frame.classList.contains('wide')).toBe(false);
+    dialogs.closeAll();
+    dialogs.open(WideHost, { ...FRAME_CONFIG });
+    tick();
+    expect(document.querySelector('app-dialog-frame')?.classList.contains('wide')).toBe(true);
   });
 
   it('is a bottom sheet on a phone through a class the stylesheet reads', () => {

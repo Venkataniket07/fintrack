@@ -184,14 +184,14 @@ describe('App shell', () => {
         return { fixture, root };
       }
 
-      it('closes the menu and opens the Settings popup with its three sections', async () => {
+      it('closes the menu and opens the Settings popup with its three sections in two areas', async () => {
         const { fixture, root } = await openSettings();
         fixture.detectChanges();
         expect(root.querySelector('[role="menu"]')).toBeNull();
         expect(popup()?.closest('[role="dialog"]')).not.toBeNull();
         expect(popup()?.querySelector('#dialog-frame-title')?.textContent?.trim()).toBe('Settings');
-        const titles = [...popup()!.querySelectorAll('section h2')].map((h) => h.textContent?.trim());
-        expect(titles).toEqual(['Password', 'Recovery code · optional', 'Session']);
+        const titles = [...popup()!.querySelectorAll('section h3')].map((h) => h.textContent?.trim());
+        expect(titles).toEqual(['Password', 'Recovery code', 'Session limits']);
         http.match(() => true);
         root.remove();
       });

@@ -15,10 +15,14 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
   selector: 'app-dialog-frame',
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.wide]': 'wide()' },
   styles: `
     :host {
       display: block;
       width: min(520px, calc(100vw - 32px));
+    }
+    :host(.wide) {
+      width: min(800px, calc(100vw - 32px));
     }
     header {
       display: flex;
@@ -42,7 +46,8 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
       padding: 12px 24px 24px;
     }
     @media (max-width: 640px) {
-      :host {
+      :host,
+      :host(.wide) {
         width: 100vw;
       }
     }
@@ -59,5 +64,7 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
 })
 export class DialogFrame {
   readonly title = input.required<string>();
+  // For a popup that has a list of areas beside its content.
+  readonly wide = input(false);
   protected readonly ref = inject(DialogRef);
 }
