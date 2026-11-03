@@ -1,0 +1,56 @@
+@if (transfers.ownUpiState() === 'error') {
+  <section class="own-upi" aria-labelledby="own-upi-title">
+    <h2 id="own-upi-title">Is this your own UPI ID?</h2>
+    <p class="error" role="alert">
+      Could not load your UPI IDs. Check that the local API is running, then try again.
+    </p>
+    <div class="actions">
+      <button type="button" (click)="reload()">Retry</button>
+    </div>
+  </section>
+} @else if (transfers.ownUpiIds().length) {
+  <section class="own-upi" aria-labelledby="own-upi-title">
+    <details class="fold">
+      <summary>
+        <h2 id="own-upi-title">Is this your own UPI ID?</h2>
+        <span class="sum">
+          {{ transfers.ownUpiIds().length }}
+          {{ transfers.ownUpiIds().length === 1 ? 'UPI ID' : 'UPI IDs' }} to confirm
+        </span>
+      </summary>
+      @for (o of transfers.ownUpiIds(); track o.alias_id) {
+        <div class="suggestion">
+          <p [id]="'own-upi-' + o.alias_id">
+            Is <strong>{{ o.vpa }}</strong> your own UPI ID? It is named on {{ seen(o) }} between
+            your accounts, the last on {{ o.last_date | isoDate }}. It is held by the payee
+            <strong>{{ o.payee_name }}</strong
+            >, which keeps it either way. If it is yours, FinTrack will count it as a sign that two
+            rows are a move between your own accounts. Nothing is linked without your say-so.
+          </p>
+          <div class="actions">
+            <button
+              type="button"
+              class="primary"
+              [disabled]="busyId() !== null"
+              [attr.aria-describedby]="'own-upi-' + o.alias_id"
+              (click)="answer(o, 'yes')"
+            >
+              Yes, it’s mine
+            </button>
+            <button
+              type="button"
+              [disabled]="busyId() !== null"
+              [attr.aria-describedby]="'own-upi-' + o.alias_id"
+              (click)="answer(o, 'no')"
+            >
+              No, it isn’t mine
+            </button>
+          </div>
+          @if (problem()?.id === o.alias_id) {
+            <p class="error" role="alert">{{ problem()?.message }}</p>
+          }
+        </div>
+      }
+    </details>
+  </section>
+}

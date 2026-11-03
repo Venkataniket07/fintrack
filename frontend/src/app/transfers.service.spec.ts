@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { link, missedPage, missedPair, transferPage } from './testing/transfer-fixture';
+import { link, missedPage, missedPair, ownUpiId, transferPage } from './testing/transfer-fixture';
 import { TransfersService } from './transfers.service';
 import { WaitingService } from './waiting.service';
 
@@ -156,6 +156,50 @@ describe('TransfersService', () => {
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual({ debit_transaction_id: 4, credit_transaction_id: 5, answer: 'no' });
       req.flush({ link: null, answered: 1 });
+    });
+  });
+
+  describe('own UPI IDs', () => {
+    const IDS = '/api/transfers/own-upi-ids';
+
+    it('loads the UPI IDs to ask about', () => {
+      service.loadOwnUpiIds();
+      expect(service.ownUpiState()).toBe('loading');
+      http.expectOne(IDS).flush({ items: [ownUpiId()] });
+      expect(service.ownUpiState()).toBe('ready');
+      expect(service.ownUpiIds().map((o) => o.vpa)).toEqual(['test.user@testbank']);
+    });
+
+    it('reports an error when a normal load fails, and keeps the list during a quiet one', () => {
+      service.loadOwnUpiIds();
+      http.expectOne(IDS).flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.ownUpiState()).toBe('error');
+      service.loadOwnUpiIds();
+      http.expectOne(IDS).flush({ items: [ownUpiId()] });
+      service.loadOwnUpiIds(true);
+      http.expectOne(IDS).flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.ownUpiState()).toBe('ready');
+      expect(service.ownUpiIds().length).toBe(1);
+    });
+
+    it('an answer posts the alias and the answer, and takes only that ID off the list once it is saved', () => {
+      service.loadOwnUpiIds();
+      http.expectOne(IDS).flush({ items: [ownUpiId(), ownUpiId({ alias_id: 22, vpa: 'second@testbank' })] });
+      service.answerOwnUpiId(21, 'yes').subscribe();
+      const req = http.expectOne(`${IDS}/answer`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ alias_id: 21, answer: 'yes' });
+      expect(service.ownUpiIds().length).toBe(2);
+      req.flush({ save_id: 4 });
+      expect(service.ownUpiIds().map((o) => o.alias_id)).toEqual([22]);
+    });
+
+    it('leaves the list alone when the answer is refused', () => {
+      service.loadOwnUpiIds();
+      http.expectOne(IDS).flush({ items: [ownUpiId()] });
+      service.answerOwnUpiId(21, 'no').subscribe({ error: () => undefined });
+      http.expectOne(`${IDS}/answer`).flush({}, { status: 409, statusText: 'Conflict' });
+      expect(service.ownUpiIds().length).toBe(1);
     });
   });
 });

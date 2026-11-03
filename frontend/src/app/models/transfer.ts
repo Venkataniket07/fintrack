@@ -82,3 +82,22 @@ export interface MissedAnswerResult {
   link: TransferLink | null; // the link a "yes" made; null for "no"
   answered: number;
 }
+
+// A UPI ID named on rows of confirmed transfers that the user has not said anything about.
+export interface OwnUpiId {
+  alias_id: number;
+  vpa: string;
+  payee_id: number; // the payee that holds it; it keeps it whatever the answer
+  payee_name: string;
+  transfers: number; // confirmed transfers with a row that names it
+  last_date: string;
+}
+
+export interface OwnUpiIdList {
+  items: OwnUpiId[];
+}
+
+// `save_id` is what undoes a "yes"; a "no" has none.
+export interface OwnUpiIdAnswered {
+  save_id: number | null;
+}

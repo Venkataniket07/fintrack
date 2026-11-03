@@ -4,7 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Account } from '../../models/account';
+import { OwnUpiId } from '../../models/transfer';
 import { account } from '../../testing/account-fixture';
+import { ownUpiId } from '../../testing/transfer-fixture';
 import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
 import { Accounts } from './accounts';
 
@@ -41,8 +43,10 @@ describe('Accounts page', () => {
     fixture.detectChanges();
   }
 
-  function show(accounts: Account[]) {
+  function show(accounts: Account[], upiIds: OwnUpiId[] = []) {
     http.expectOne('/api/accounts').flush(accounts);
+    fixture.detectChanges();
+    for (const r of http.match('/api/transfers/own-upi-ids')) r.flush({ items: upiIds });
     fixture.detectChanges();
   }
 
@@ -529,6 +533,19 @@ describe('Accounts page', () => {
       ]);
       expect(text()).not.toContain('Is this your name?');
       expect(button('Yes, that’s me')).toBeUndefined();
+    });
+  });
+
+  describe('own UPI IDs', () => {
+    it('asks about the UPI IDs after the question about the name', () => {
+      show([suggested()], [ownUpiId()]);
+      const folds = [...root().querySelectorAll('details.fold summary')].map((s) => flat(s));
+      expect(folds).toEqual(['Is this your name? 1 name to confirm', 'Is this your own UPI ID? 1 UPI ID to confirm']);
+    });
+
+    it('asks nothing when no account is shown', () => {
+      show([]);
+      expect(text()).not.toContain('UPI ID');
     });
   });
 });
