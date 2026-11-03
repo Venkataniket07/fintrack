@@ -1,6 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Party } from './models/party';
 import { PartiesService, partyReason } from './parties.service';
 import { PeopleService } from './people.service';
 import { party } from './testing/party-fixture';
@@ -143,6 +144,127 @@ describe('PartiesService', () => {
       http.expectOne('/api/parties').flush({ items: [] });
       http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9)] });
       expect(service.offers().length).toBe(1);
+    });
+  });
+
+  describe('adding a person', () => {
+    it('posts the name and lists the new person, by name, with nothing yet', () => {
+      service.parties.set(two());
+      let got: unknown;
+      service.addPerson('Alpha Person').subscribe((r) => (got = r));
+      const req = http.expectOne('/api/people');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ name: 'Alpha Person' });
+      req.flush({ id: 7, name: 'Alpha Person', count: 0 }, { status: 201, statusText: 'Created' });
+      expect(got).toMatchObject({ created: true, party: { id: 7, kind: 'person', name: 'Alpha Person' } });
+      expect(service.parties().map((p) => p.name)).toEqual(['Alpha Person', 'Test Person', 'Test Shop']);
+      expect(service.notice()).toBe('Added Alpha Person.');
+    });
+
+    it('does not list a name that was already there twice, and says so', () => {
+      service.parties.set(two());
+      let created = true;
+      service.addPerson('test person').subscribe((r) => (created = r.created));
+      http.expectOne('/api/people').flush({ id: 2, name: 'Test Person', count: 1 }, { status: 200, statusText: 'OK' });
+      expect(created).toBe(false);
+      expect(service.parties().length).toBe(2);
+      expect(service.notice()).toBe('Test Person is already in your people.');
+    });
+
+    it('reloads the people a row can be given once they were loaded', () => {
+      TestBed.inject(PeopleService).state.set('ready');
+      service.addPerson('Alpha Person').subscribe();
+      http.expectOne('/api/people').flush({ id: 7, name: 'Alpha Person', count: 0 }, { status: 201, statusText: 'Created' });
+      http.expectOne('/api/people').flush({ items: [] });
+    });
+
+    it('leaves the list and the notice alone when it is refused', () => {
+      service.parties.set(two());
+      service.addPerson(' ').subscribe({ error: () => undefined });
+      http
+        .expectOne('/api/people')
+        .flush({ detail: { code: 'bad_name', message: 'Type the person’s name.' } }, { status: 400, statusText: 'Bad Request' });
+      expect(service.parties()).toEqual(two());
+      expect(service.notice()).toBe('');
+    });
+  });
+
+  describe('linking payees to a person', () => {
+    const linkRow = (id: number, payeeId: number, handSet = false) => ({
+      id,
+      payee_id: payeeId,
+      payee_name: `Test Payee ${payeeId}`,
+      txn_date: '2026-02-03',
+      direction: 'debit',
+      amount_paise: 9900,
+      narration: `UPI-TEST PAYEE ${payeeId}`,
+      person_id: null,
+      person_name: null,
+      hand_set: handSet,
+    });
+
+    it('asks for the rows of the chosen payees, one query value each, and changes nothing', () => {
+      let rows: unknown[] = [];
+      service.linkRows([5, 9]).subscribe((r) => (rows = r));
+      const req = http.expectOne('/api/people/link-rows?payee=5&payee=9');
+      expect(req.request.method).toBe('GET');
+      req.flush({ items: [linkRow(1, 5), linkRow(2, 9)] });
+      expect(rows.length).toBe(2);
+    });
+
+    it('saves the ticked rows for a person, and sends the answer to the unticked-rows warning only when given', () => {
+      service.saveLink(7, [1, 2]).subscribe();
+      const first = http.expectOne('/api/people/links');
+      expect(first.request.body).toEqual({ person_id: 7, txn_ids: [1, 2] });
+      first.flush({ save_id: 3, linked: 2, already: 0, skipped_hand_set: 0, owners_set: 1 });
+      http.expectOne('/api/parties').flush({ items: [] });
+
+      service.saveLink(7, [1, 2], true).subscribe();
+      const again = http.expectOne('/api/people/links');
+      expect(again.request.body).toEqual({ person_id: 7, txn_ids: [1, 2], link_future: true });
+      again.flush({ save_id: 4, linked: 2, already: 0, skipped_hand_set: 0, owners_set: 1 });
+      http.expectOne('/api/parties').flush({ items: [] });
+    });
+
+    it('reloads the list after a save, since the person now has rows', () => {
+      service.saveLink(7, [1]).subscribe();
+      http.expectOne('/api/people/links').flush({ save_id: 3, linked: 1, already: 0, skipped_hand_set: 0, owners_set: 0 });
+      http.expectOne('/api/parties').flush({ items: [party({ id: 7, kind: 'person', name: 'Test Person', count: 1 })] });
+      expect(service.parties()[0].count).toBe(1);
+    });
+
+    it('does not reload the list when a save is refused', () => {
+      service.saveLink(7, [1]).subscribe({ error: () => undefined });
+      http
+        .expectOne('/api/people/links')
+        .flush({ detail: { code: 'unticked_rows', message: 'More rows.', count: 3 } }, { status: 409, statusText: 'Conflict' });
+    });
+
+    it('undoes a save by its number and reloads the list', () => {
+      service.undoLink(3).subscribe();
+      const req = http.expectOne('/api/people/links/3/undo');
+      expect(req.request.method).toBe('POST');
+      req.flush({ restored: 2, kept: 0, owners_removed: 1 });
+      http.expectOne('/api/parties').flush({ items: [] });
+    });
+  });
+
+  describe('searching', () => {
+    it('asks the API for the parties that match the words, and does not touch the list on screen', () => {
+      service.parties.set(two());
+      let found: Party[] = [];
+      service.search('paint tin').subscribe((r) => (found = r));
+      const req = http.expectOne((r) => r.url === '/api/parties' && r.params.get('q') === 'paint tin');
+      req.flush({ items: [two()[0]] });
+      expect(found.map((p) => p.name)).toEqual(['Test Shop']);
+      expect(service.parties()).toEqual(two());
+    });
+
+    it('sends no q for blank text', () => {
+      service.search('   ').subscribe();
+      const req = http.expectOne('/api/parties');
+      expect(req.request.params.has('q')).toBe(false);
+      req.flush({ items: [] });
     });
   });
 });

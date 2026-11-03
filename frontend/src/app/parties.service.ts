@@ -1,8 +1,9 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
 import { Merged, MergePreview, Party, PartyList, SameBusiness, SameBusinessList, Unmerged } from './models/party';
+import { LinkRow, LinkRowList, LinkSaved, LinkUndone, Person } from './models/person';
 import { PeopleService } from './people.service';
 
 // Every party (person, payee, institution) with its rows and raw totals, for the People page: rename and merge.
@@ -38,6 +39,53 @@ export class PartiesService {
         this.refreshPeople();
       }),
     );
+  }
+
+  // The parties that match every word, in the name, a UPI ID or a row's narration. The list on screen is not changed.
+  search(text: string): Observable<Party[]> {
+    const q = text.trim().replace(/\s+/g, ' ');
+    return this.http.get<PartyList>('/api/parties', { params: q ? { q } : {} }).pipe(map((l) => l.items));
+  }
+
+  // A name already there, in any case, is that person: the API answers 200 with the one it has.
+  addPerson(name: string): Observable<{ party: Party; created: boolean }> {
+    return this.http.post<Person>('/api/people', { name }, { observe: 'response' }).pipe(
+      map((res) => {
+        const p = res.body as Person;
+        const party: Party = { id: p.id, kind: 'person', name: p.name, count: p.count, debit_paise: 0, credit_paise: 0, aliases: 0 };
+        return { party, created: res.status === 201 };
+      }),
+      tap(({ party, created }) => {
+        if (created) this.parties.update((list) => byName([...list, party]));
+        this.notice.set(created ? `Added ${party.name}.` : `${party.name} is already in your people.`);
+        this.refreshPeople();
+      }),
+    );
+  }
+
+  // The rows of the chosen payees, newest first, to tick. Nothing is changed.
+  linkRows(payeeIds: number[]): Observable<LinkRow[]> {
+    return this.http
+      .get<LinkRowList>('/api/people/link-rows', { params: { payee: payeeIds.map(String) } })
+      .pipe(map((l) => l.items));
+  }
+
+  // Give the ticked rows to a person. A 409 `unticked_rows` is the warning: nothing was written; send again with the
+  // answer in `linkFuture`.
+  saveLink(personId: number, txnIds: number[], linkFuture?: boolean): Observable<LinkSaved> {
+    const body: Record<string, unknown> = { person_id: personId, txn_ids: txnIds };
+    if (linkFuture !== undefined) body['link_future'] = linkFuture;
+    return this.http.post<LinkSaved>('/api/people/links', body).pipe(tap(() => this.afterLinkChange()));
+  }
+
+  undoLink(saveId: number): Observable<LinkUndone> {
+    return this.http.post<LinkUndone>(`/api/people/links/${saveId}/undo`, {}).pipe(tap(() => this.afterLinkChange()));
+  }
+
+  // The people's row counts and totals moved, and a row's person may have too.
+  private afterLinkChange() {
+    this.load();
+    this.refreshPeople();
   }
 
   loadOffers() {
