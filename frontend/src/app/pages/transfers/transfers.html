@@ -150,11 +150,11 @@
             </div>
             <div class="pair">
               <ng-container
-                *ngTemplateOutlet="leg; context: { $implicit: l.debit, kind: 'Money out (debit)', dir: 'out' }"
+                *ngTemplateOutlet="leg; context: { $implicit: l.debit, kind: 'Debit', dir: 'out' }"
               />
               <span class="arrow" aria-hidden="true">→</span>
               <ng-container
-                *ngTemplateOutlet="leg; context: { $implicit: l.credit, kind: 'Money in (credit)', dir: 'in' }"
+                *ngTemplateOutlet="leg; context: { $implicit: l.credit, kind: 'Credit', dir: 'in' }"
               />
             </div>
             <div class="evidence">

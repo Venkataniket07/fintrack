@@ -87,6 +87,8 @@ export class Transfers implements OnInit {
     if (tab) this.shown.set(tab.status);
     this.accounts.load();
     this.svc.load(this.listed());
+    // Opening on the pairs tab loads them there; any other tab still shows how many are open.
+    if (this.shown() !== 'misses') this.svc.loadMisses();
   }
 
   protected show(status: Tab) {
@@ -109,7 +111,9 @@ export class Transfers implements OnInit {
   }
 
   protected tabLabel(t: { status: Tab; label: string }): string {
-    return t.status === 'misses' ? t.label : `${t.label} (${this.svc.counts()[t.status]})`;
+    if (t.status !== 'misses') return `${t.label} (${this.svc.counts()[t.status]})`;
+    // Not known yet, or not loaded: no count rather than a wrong 0.
+    return this.svc.missesState() === 'ready' ? `${t.label} (${this.svc.misses().items.length})` : t.label;
   }
 
   protected plural(n: number, one: string, many: string): string {

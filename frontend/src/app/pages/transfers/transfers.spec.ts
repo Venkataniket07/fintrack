@@ -4,12 +4,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Account } from '../../models/account';
-import { TransferLink, TransferPage, TransferStatus } from '../../models/transfer';
+import { MissedPair, TransferLink, TransferPage, TransferStatus } from '../../models/transfer';
 import { account } from '../../testing/account-fixture';
 import { cashInLink, cashOutLink, link, missedPage, missedPair, sweepLink, transferPage } from '../../testing/transfer-fixture';
 import { Transfers } from './transfers';
 
 const url = (status: TransferStatus, offset = 0) => `/api/transfers?status=${status}&limit=50&offset=${offset}`;
+const MISSES = '/api/transfers/possible-misses';
 
 describe('Transfers page', () => {
   let http: HttpTestingController;
@@ -32,9 +33,17 @@ describe('Transfers page', () => {
   const button = (label: string) => [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
   const cards = () => [...root().querySelectorAll('li.link')];
 
-  function show(items: TransferLink[], status: TransferStatus = 'suggested', accounts: Account[] = [], over: Partial<TransferPage> = {}) {
+  // The page also asks for the pairs it could not offer, to put their count on the tab.
+  function show(
+    items: TransferLink[],
+    status: TransferStatus = 'suggested',
+    accounts: Account[] = [],
+    over: Partial<TransferPage> = {},
+    misses: MissedPair[] = [],
+  ) {
     http.expectOne('/api/accounts').flush(accounts);
     http.expectOne(url(status)).flush(transferPage(items, over));
+    http.expectOne(MISSES).flush(missedPage(misses));
     fixture.detectChanges();
   }
 
@@ -70,6 +79,7 @@ describe('Transfers page', () => {
 
     it('shows a plain error with a working retry', () => {
       http.expectOne('/api/accounts').flush([]);
+      http.expectOne(MISSES).flush(missedPage([]));
       http.expectOne(url('suggested')).flush('down', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not load the transfers');
@@ -116,7 +126,7 @@ describe('Transfers page', () => {
     it('shows a cash deposit coming from the cash account on the debit side', () => {
       show([cashInLink()], 'suggested', [account(), cashAccount()]);
       const legs = [...cards()[0].querySelectorAll('section.leg')].map((l) => l.textContent?.replace(/\s+/g, ' ').trim());
-      expect(legs[0]).toContain('Money out (debit)');
+      expect(cards()[0].querySelector('section.leg h3')?.textContent).toBe('Debit');
       expect(legs[0]).toContain('Test Cash');
       expect(legs[0]).toContain('Your cash account has no statement.');
       expect(legs[1]).toContain('CSH DEP (CDM) TEST BRANCH');
@@ -169,11 +179,19 @@ describe('Transfers page', () => {
       const card = cards()[0].textContent?.replace(/\s+/g, ' ') ?? '';
       expect(card).toContain('₹2,500.00');
       expect(card).toContain('Match strength 80 of 100');
-      expect(card).toContain('Money out (debit)');
+      expect([...cards()[0].querySelectorAll('section.leg h3')].map((h) => h.textContent?.trim())).toEqual([
+        'Debit',
+        'Credit',
+      ]);
+      expect([...cards()[0].querySelectorAll('section.leg')].map((l) => l.getAttribute('aria-label'))).toEqual([
+        'Debit leg',
+        'Credit leg',
+      ]);
+      expect(card).not.toContain('Money out');
+      expect(card).not.toContain('Money in');
       expect(card).toContain('Test Savings');
       expect(card).toContain('10 Mar 2026');
       expect(card).toContain('IMPS-TEST DEBIT NARRATION');
-      expect(card).toContain('Money in (credit)');
       expect(card).toContain('Test Current');
       expect(card).toContain('11 Mar 2026');
       expect(card).toContain('IMPS-TEST CREDIT NARRATION');
@@ -336,26 +354,65 @@ describe('Transfers page', () => {
   describe('possible misses', () => {
     const LIST = '/api/transfers/possible-misses';
 
-    it('has a tab between Suggested and Confirmed, labelled without a count', () => {
+    const tabs = () => [...root().querySelectorAll('nav.tabs button')].map((b) => b.textContent?.trim());
+    // Open pairs that differ by their rows, so each is its own card.
+    const pairs = (n: number) =>
+      Array.from({ length: n }, (_, i) => {
+        const p = missedPair();
+        return {
+          ...p,
+          debit: { ...p.debit, transaction: { ...p.debit.transaction!, id: 100 + i } },
+          credit: { ...p.credit, transaction: { ...p.credit.transaction!, id: 200 + i } },
+        };
+      });
+
+    it('has a tab between Suggested and Confirmed, with the count of pairs still to answer', () => {
       show([]);
-      const tabs = [...root().querySelectorAll('nav.tabs button')].map((b) => b.textContent?.trim());
-      expect(tabs).toEqual(['Suggested (0)', 'Possible misses', 'Confirmed (0)', 'Rejected (0)']);
+      expect(tabs()).toEqual(['Suggested (0)', 'Possible misses (0)', 'Confirmed (0)', 'Rejected (0)']);
+    });
+
+    it('counts the open pairs on the tab before it is opened', () => {
+      show([], 'suggested', [], {}, pairs(3));
+      expect(tabs()[1]).toBe('Possible misses (3)');
+    });
+
+    it('leaves the count off when the pairs cannot be loaded, rather than saying 0', () => {
+      http.expectOne('/api/accounts').flush([]);
+      http.expectOne(url('suggested')).flush(transferPage([]));
+      http.expectOne(MISSES).flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(tabs()[1]).toBe('Possible misses');
+    });
+
+    it('keeps the count on the tab while the pairs are reloaded on opening it, and follows each answer', () => {
+      show([], 'suggested', [], {}, pairs(2));
+      button('Possible misses (2)')!.click();
+      fixture.detectChanges();
+      expect(tabs()[1]).toBe('Possible misses (2)');
+      http.expectOne(MISSES).flush(missedPage(pairs(2)));
+      fixture.detectChanges();
+      button('No')!.click();
+      http.expectOne('/api/transfers/possible-misses/answer').flush({ link: null, answered: 1 });
+      http.expectOne(MISSES).flush(missedPage(pairs(2).slice(1), { answered: 1 }));
+      http.expectOne(url('suggested')).flush(transferPage([])); // an answer refreshes the other tabs' counts
+      fixture.detectChanges();
+      expect(tabs()[1]).toBe('Possible misses (1)');
     });
 
     it('opens the pairs without asking for another page of links', () => {
       show([link()]);
-      button('Possible misses')!.click();
+      button('Possible misses (0)')!.click();
       fixture.detectChanges();
       http.expectOne(LIST).flush(missedPage([missedPair()]));
       fixture.detectChanges();
-      expect(button('Possible misses')!.getAttribute('aria-pressed')).toBe('true');
+      expect(button('Possible misses (1)')!.getAttribute('aria-pressed')).toBe('true');
       expect(root().querySelectorAll('li.miss').length).toBe(1);
       expect(root().querySelector('li.link')).toBeNull();
     });
 
     it('a Yes refreshes the counts, and going back to Suggested loads the links again', () => {
       show([link()]);
-      button('Possible misses')!.click();
+      button('Possible misses (0)')!.click();
       fixture.detectChanges();
       http.expectOne(LIST).flush(missedPage([missedPair()]));
       fixture.detectChanges();
@@ -371,7 +428,7 @@ describe('Transfers page', () => {
 
     it('Find transfers on this tab reloads the suggestions and not the pairs', () => {
       show([]);
-      button('Possible misses')!.click();
+      button('Possible misses (0)')!.click();
       fixture.detectChanges();
       http.expectOne(LIST).flush(missedPage([]));
       fixture.detectChanges();
@@ -463,6 +520,7 @@ describe('Transfers page opened from a link', () => {
     const harness = await open('?status=confirmed');
     http.expectOne('/api/accounts').flush([]);
     http.expectOne(url('confirmed')).flush(transferPage([link({ status: 'confirmed' })]));
+    http.expectOne(MISSES).flush(missedPage([]));
     harness.detectChanges();
     const selected = harness.routeNativeElement!.querySelector('nav.tabs [aria-pressed="true"]');
     expect(selected?.textContent).toContain('Confirmed');
@@ -482,6 +540,7 @@ describe('Transfers page opened from a link', () => {
     const harness = await open('?status=bogus');
     http.expectOne('/api/accounts').flush([]);
     http.expectOne(url('suggested')).flush(transferPage([]));
+    http.expectOne(MISSES).flush(missedPage([]));
     harness.detectChanges();
     expect(harness.routeNativeElement!.querySelector('nav.tabs [aria-pressed="true"]')?.textContent).toContain('Suggested');
   });

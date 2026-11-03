@@ -55,7 +55,8 @@ export class PossibleMisses implements OnInit {
   });
 
   ngOnInit() {
-    this.svc.loadMisses();
+    // Already loaded for the tab's count: refresh without taking the pairs off the screen.
+    this.svc.loadMisses(this.svc.missesState() === 'ready');
   }
 
   protected reload() {
