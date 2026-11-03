@@ -1,0 +1,80 @@
+<app-dialog-frame title="Add person">
+  <form (submit)="submit($event)" novalidate>
+    <div class="field">
+      <label for="new-person-name">Name</label>
+      <input
+        id="new-person-name"
+        type="text"
+        autocomplete="off"
+        maxlength="100"
+        [value]="name()"
+        [disabled]="started()"
+        (input)="typeName($event)"
+      />
+    </div>
+
+    <fieldset class="payees">
+      <legend>Payees to link <span class="sub">· optional</span></legend>
+      <p class="sub">
+        Everything paid to or received from a chosen payee is given to this person. Rows whose person you chose by hand are
+        left alone, and one Undo takes the link back.
+      </p>
+      <div class="field">
+        <label for="payee-search">Search payees by name, UPI ID or narration</label>
+        <input id="payee-search" type="search" autocomplete="off" [value]="search()" (input)="typeSearch($event)" />
+      </div>
+
+      @if (chosen().length > 0) {
+        <div class="chosen" aria-live="polite">
+          <ul>
+            @for (c of chosen(); track c.id) {
+              <li>
+                {{ c.name }}
+                <button type="button" class="x" [attr.aria-label]="'Remove ' + c.name" (click)="toggle(c)">×</button>
+              </li>
+            }
+          </ul>
+          <p class="sub">{{ chosen().length }} {{ chosen().length === 1 ? 'payee' : 'payees' }} will be linked</p>
+        </div>
+      }
+
+      @if (shown().length === 0) {
+        <p class="payee-none sub">No payee matches.</p>
+      } @else {
+        <ul class="payee-list">
+          @for (p of shown(); track p.id) {
+            <li>
+              <label>
+                <input type="checkbox" [checked]="isChosen(p)" (change)="toggle(p)" />
+                {{ p.name }} · {{ p.count }} {{ p.count === 1 ? 'row' : 'rows' }}
+              </label>
+            </li>
+          }
+        </ul>
+        @if (hidden() > 0) {
+          <p class="sub">{{ hidden() }} more. Type more of the name, UPI ID or narration to narrow the list.</p>
+        }
+      }
+    </fieldset>
+
+    <p class="error" role="alert">{{ error() }}</p>
+
+    @if (ask(); as n) {
+      <div class="ask" role="group" aria-label="Rows left over">
+        <p>
+          {{ n }} more {{ n === 1 ? 'row uses' : 'rows use' }} the same UPI IDs as the rows you are linking. Link them too
+          from now on?
+        </p>
+        <div class="actions">
+          <button type="button" class="primary" (click)="answer(true)">Yes, link them too from now on</button>
+          <button type="button" (click)="answer(false)">No, only these rows</button>
+        </div>
+      </div>
+    } @else {
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="!canCreate()">Create person</button>
+        <button type="button" (click)="ref.close(false)">Cancel</button>
+      </div>
+    }
+  </form>
+</app-dialog-frame>
