@@ -19,6 +19,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `recurring.py` | Runs the detector; the user's confirm and dismiss; due dates, missed payments, drift; the state of each expected payment against the account's statement coverage (a payment no statement covers is "no statement", never "missed"); which "missed" series no statement can confirm; bills that change amount and are in no series |
 | `transactions.py` | Listing, category/note/person edits, rows that look like one |
 | `categories.py` | Re-runs the rules over stored rows; reloads `categories.yaml` |
+| `waiting.py` | Counts the suggestions that wait for a decision (suggested recurring series, suggested transfers); counts only, nothing is applied |
 | `accounts.py`, `reports.py`, `backup.py`, `auth.py` | Accounts; the period summary; CSV, zip and JSON export and load; the password and sessions |
 
 ## Key flows

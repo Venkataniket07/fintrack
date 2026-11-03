@@ -96,6 +96,12 @@ def list_series(conn: sqlite3.Connection, status: str | None = None) -> list[Ser
     return [SeriesRow(*r) for r in cur]
 
 
+def count_series(conn: sqlite3.Connection, status: str) -> int:
+    """How many live series have this status, without reading their rows."""
+    return conn.execute("SELECT count(*) FROM recurring_series WHERE dropped_into_id IS NULL AND status = ?",
+                        (status,)).fetchone()[0]
+
+
 def get_series(conn: sqlite3.Connection, series_id: int) -> SeriesRow | None:
     r = conn.execute(_SERIES + _LIVE + " AND s.id = ?" + _SERIES_GROUP, (series_id,)).fetchone()
     return SeriesRow(*r) if r else None
