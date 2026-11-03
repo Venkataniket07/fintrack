@@ -45,7 +45,7 @@ describe('App shell', () => {
     const navs = [...root.querySelectorAll('nav')];
     expect(navs.map((n) => n.getAttribute('aria-label'))).toEqual(['Main', 'Set up']);
     expect(names(navs[0])).toEqual(['Transactions', 'Recurring', 'Transfers', 'People']);
-    expect(names(navs[1])).toEqual(['Accounts', 'Import a statement', 'Back up now', 'Settings']);
+    expect(names(navs[1])).toEqual(['Accounts', 'Import a statement', 'Back up now']);
     http.expectOne('/api/health');
   });
 
@@ -53,7 +53,7 @@ describe('App shell', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
     const hrefs = [...root.querySelectorAll('nav[aria-label="Set up"] a')].map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/accounts', '/imports', '/backup', '/settings']);
+    expect(hrefs).toEqual(['/accounts', '/imports', '/backup']);
     http.expectOne('/api/health');
   });
 
@@ -148,8 +148,56 @@ describe('App shell', () => {
       button(root).click();
       fixture.detectChanges();
       expect(button(root).getAttribute('aria-expanded')).toBe('true');
-      expect(root.querySelector('[role="menu"] [role="menuitem"]')?.textContent?.trim()).toBe('Log out');
+      const items = [...root.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => i.textContent?.trim());
+      expect(items).toEqual(['Settings', 'Log out']);
       http.expectOne('/api/health');
+    });
+
+    describe('Settings item', () => {
+      const popup = () => document.querySelector('app-settings-dialog');
+      const settingsItem = (root: HTMLElement) =>
+        [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) => i.textContent?.trim() === 'Settings')!;
+
+      afterEach(() => popup()?.closest('.cdk-overlay-pane')?.remove());
+
+      async function openSettings() {
+        const fixture = render();
+        const root = fixture.nativeElement as HTMLElement;
+        document.body.appendChild(root);
+        button(root).focus();
+        button(root).click();
+        fixture.detectChanges();
+        settingsItem(root).click();
+        // The popup's code loads on first use.
+        await vi.waitFor(() => expect(popup()).not.toBeNull());
+        tick();
+        http.expectOne('/api/health');
+        return { fixture, root };
+      }
+
+      it('closes the menu and opens the Settings popup with its three sections', async () => {
+        const { fixture, root } = await openSettings();
+        fixture.detectChanges();
+        expect(root.querySelector('[role="menu"]')).toBeNull();
+        expect(popup()?.closest('[role="dialog"]')).not.toBeNull();
+        expect(popup()?.querySelector('#dialog-frame-title')?.textContent?.trim()).toBe('Settings');
+        const titles = [...popup()!.querySelectorAll('section h2')].map((h) => h.textContent?.trim());
+        expect(titles).toEqual(['Password', 'Recovery code · optional', 'Session']);
+        http.match(() => true);
+        root.remove();
+      });
+
+      it('closes on Escape and gives focus back to the profile button', async () => {
+        const { fixture, root } = await openSettings();
+        http.match(() => true);
+        popup()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+        tick();
+        await fixture.whenStable();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(popup()).toBeNull();
+        expect(document.activeElement).toBe(button(root));
+        root.remove();
+      });
     });
 
     it('closes on Escape and gives focus back to the button', () => {
@@ -194,7 +242,7 @@ describe('App shell', () => {
       expect(sheet()?.closest('[role="dialog"]')?.getAttribute('aria-label')).toBe('Menu');
       const sheetNames = [...sheet()!.querySelectorAll('a')].map((a) => a.textContent?.trim());
       expect(sheetNames).toEqual([
-        'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts', 'Import a statement', 'Back up now', 'Settings',
+        'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts', 'Import a statement', 'Back up now',
       ]);
       http.expectOne('/api/health');
     });

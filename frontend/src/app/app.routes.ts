@@ -20,7 +20,6 @@ export const NAV_SETUP: readonly NavItem[] = [
   { path: 'accounts', label: 'Accounts', icon: 'accounts' },
   { path: 'imports', label: 'Import a statement', icon: 'upload' },
   { path: 'backup', label: 'Back up now', icon: 'download' },
-  { path: 'settings', label: 'Settings', icon: 'gear' },
 ];
 
 export const routes: Routes = [
@@ -41,7 +40,6 @@ export const routes: Routes = [
       { path: 'imports/history', title: 'Import history', loadComponent: () => import('./pages/history/history').then((m) => m.ImportHistory) },
       { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports/imports').then((m) => m.Imports) },
       { path: 'backup', title: 'Backup', loadComponent: () => import('./pages/backup/backup').then((m) => m.Backup) },
-      { path: 'settings', title: 'Settings', loadComponent: () => import('./pages/settings/settings').then((m) => m.Settings) },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

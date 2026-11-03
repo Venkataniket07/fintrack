@@ -1,33 +1,33 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
-import { RouterTestingHarness } from '@angular/router/testing';
+import { DialogRef } from '@angular/cdk/dialog';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { AuthService } from '../../auth.service';
 import { SESSION_CHANNEL } from '../../session-sync';
 import { FakeSessionChannel } from '../../testing/session-channel';
-import { Settings } from './settings';
+import { SettingsDialog } from './settings-dialog';
 
-describe('Settings page', () => {
+describe('Settings popup', () => {
   let http: HttpTestingController;
-  let harness: RouterTestingHarness;
+  let fixture: ComponentFixture<SettingsDialog>;
+  const close = vi.fn();
   const forbidden = { status: 403, statusText: 'Forbidden' };
   const noContent = { status: 204, statusText: 'No Content' };
 
-  beforeEach(async () => {
+  beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([{ path: 'settings', component: Settings }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SESSION_CHANNEL, useValue: new FakeSessionChannel() },
+        { provide: DialogRef, useValue: { close } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(AuthService).status.set({ password_set: true, logged_in: true });
-    harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/settings', Settings);
+    fixture = TestBed.createComponent(SettingsDialog);
+    fixture.detectChanges();
     http.expectOne('/api/settings/recovery').flush({ on: false, created_at: null });
     http.expectOne('/api/settings/session').flush({
       idle_seconds: 600,
@@ -39,7 +39,7 @@ describe('Settings page', () => {
       idle_default: 600,
       max_default: 43200,
     });
-    harness.detectChanges();
+    fixture.detectChanges();
   });
 
   afterEach(() => {
@@ -47,7 +47,7 @@ describe('Settings page', () => {
     vi.useRealTimers();
   });
 
-  const root = () => harness.routeNativeElement as HTMLElement;
+  const root = () => fixture.nativeElement as HTMLElement;
   const field = (id: string) => root().querySelector(`#${id}`) as HTMLInputElement;
   const submitButton = () => root().querySelector('button[type="submit"]') as HTMLButtonElement;
   const alert = () => root().querySelector('[role="alert"]')?.textContent?.replace(/\s+/g, ' ').trim();
@@ -62,11 +62,17 @@ describe('Settings page', () => {
   function submit(current = 'the old one', first = 'a new password', second = first) {
     fill(current, first, second);
     submitButton().click();
-    harness.detectChanges();
+    fixture.detectChanges();
   }
 
-  it('is a page titled Settings with a labelled field for each password and the rule', () => {
-    expect(root().querySelector('h1')?.textContent?.trim()).toBe('Settings');
+  it('is a popup titled Settings with a Close button, and no page heading', () => {
+    expect(root().querySelector('#dialog-frame-title')?.textContent?.trim()).toBe('Settings');
+    expect(root().querySelector('h1')).toBeNull();
+    (root().querySelector('button[aria-label="Close"]') as HTMLButtonElement).click();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it('has a labelled field for each password and the rule', () => {
     const labels = [...root().querySelectorAll('#password-title ~ form label')].map((l) => l.textContent?.trim());
     expect(labels).toEqual(['Current password', 'New password', 'New password again']);
     for (const id of ['current-password', 'new-password', 'new-password-again']) {
@@ -111,7 +117,7 @@ describe('Settings page', () => {
     const req = http.expectOne('/api/auth/password');
     expect(req.request.body).toEqual({ current: 'the old one', new: 'a new password' });
     req.flush(null, noContent);
-    harness.detectChanges();
+    fixture.detectChanges();
     expect(status()).toBe('Password changed. Other logins have ended; this one stays.');
     expect(field('current-password').value).toBe('');
     expect(field('new-password').value).toBe('');
@@ -122,7 +128,7 @@ describe('Settings page', () => {
   it('forgets the success message when you start another change', () => {
     submit('the old one', 'a new password');
     http.expectOne('/api/auth/password').flush(null, noContent);
-    harness.detectChanges();
+    fixture.detectChanges();
     submit('', 'another one here');
     expect(status()).toBeUndefined();
   });
@@ -130,7 +136,7 @@ describe('Settings page', () => {
   it('shows a wrong current password, empties that field only, and does not log you out', () => {
     submit('not the one', 'a new password');
     http.expectOne('/api/auth/password').flush({ detail: 'Wrong password.' }, forbidden);
-    harness.detectChanges();
+    fixture.detectChanges();
     expect(alert()).toBe('Wrong password.');
     expect(field('current-password').value).toBe('');
     expect(field('new-password').value).toBe('a new password');
@@ -147,10 +153,10 @@ describe('Settings page', () => {
         { detail: 'Wrong password. Too many attempts: try again in 30 seconds.' },
         { ...forbidden, headers: { 'Retry-After': '30' } },
       );
-    harness.detectChanges();
+    fixture.detectChanges();
     expect(submitButton().disabled).toBe(true);
     vi.advanceTimersByTime(30_000);
-    harness.detectChanges();
+    fixture.detectChanges();
     expect(submitButton().disabled).toBe(false);
   });
 
@@ -162,7 +168,7 @@ describe('Settings page', () => {
         { detail: 'Too many attempts. Try again in 30 seconds.' },
         { status: 429, statusText: 'Too Many Requests', headers: { 'Retry-After': '30' } },
       );
-    harness.detectChanges();
+    fixture.detectChanges();
     expect(alert()).toBe('Too many attempts. Try again in 30 seconds.');
     expect(submitButton().disabled).toBe(true);
   });
@@ -176,7 +182,7 @@ describe('Settings page', () => {
   it('says so when the API cannot be reached', () => {
     submit();
     http.expectOne('/api/auth/password').error(new ProgressEvent('error'), { status: 0 });
-    harness.detectChanges();
+    fixture.detectChanges();
     expect(alert()).toContain('Could not reach the local API');
   });
 
@@ -186,7 +192,7 @@ describe('Settings page', () => {
     it('says Not saved, keeps every typed field and offers Retry', () => {
       submit('the old one', 'a new password');
       http.expectOne('/api/auth/password').flush({ detail: 'Log in first.' }, ended);
-      harness.detectChanges();
+      fixture.detectChanges();
       expect(alert()).toBe('Not saved · Retry');
       expect(field('current-password').value).toBe('the old one');
       expect(field('new-password').value).toBe('a new password');
@@ -196,14 +202,14 @@ describe('Settings page', () => {
     it('sends the change once more on Retry, and only then', () => {
       submit('the old one', 'a new password');
       http.expectOne('/api/auth/password').flush({ detail: 'Log in first.' }, ended);
-      harness.detectChanges();
+      fixture.detectChanges();
       http.expectNone('/api/auth/password');
       (root().querySelector('[role="alert"] button') as HTMLButtonElement).click();
-      harness.detectChanges();
+      fixture.detectChanges();
       const again = http.expectOne('/api/auth/password');
       expect(again.request.body).toEqual({ current: 'the old one', new: 'a new password' });
       again.flush(null, noContent);
-      harness.detectChanges();
+      fixture.detectChanges();
       expect(status()).toBe('Password changed. Other logins have ended; this one stays.');
     });
   });

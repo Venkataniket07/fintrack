@@ -22,6 +22,7 @@ import { ReloginService } from './relogin';
 import { SessionEvent, SessionSync } from './session-sync';
 import { SessionWarning } from './session-warning';
 import { ApiStatus } from './shared/api-status';
+import { FRAME_CONFIG } from './shared/dialog-frame';
 import { Icon } from './shared/icon';
 import { NavLinks } from './shared/nav-links';
 import { SnackbarHost } from './shared/snackbar';
@@ -145,6 +146,14 @@ export class App implements OnInit {
     event.preventDefault();
     const q = box.value.trim();
     if (q) void this.router.navigate(['/transactions'], { queryParams: { q } });
+  }
+
+  // The popup loads when first wanted. Focus goes back to the profile button, which stays on screen after the menu closes.
+  protected async openSettings() {
+    const button = this.profileButton()?.nativeElement;
+    this.profileOpen.set(false);
+    const { SettingsDialog } = await import('./pages/settings/settings-dialog');
+    this.dialog.open(SettingsDialog, { ...FRAME_CONFIG, restoreFocus: button ?? true });
   }
 
   protected closeProfile() {

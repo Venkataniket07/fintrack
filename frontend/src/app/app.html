@@ -34,6 +34,7 @@
         </button>
         @if (profileOpen()) {
           <div class="profile-menu" role="menu">
+            <button type="button" role="menuitem" (click)="openSettings()">Settings</button>
             <button type="button" role="menuitem" (click)="logout()">Log out</button>
           </div>
         }

@@ -9,6 +9,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { AuthService, authFailure } from '../../auth.service';
+import { DialogFrame } from '../../shared/dialog-frame';
 import { RecoveryCodeForm } from './recovery-code';
 import { SessionLimitsForm } from './session-limits';
 
@@ -16,13 +17,14 @@ const MIN_LENGTH = 8;
 const MAX_LENGTH = 256;
 
 @Component({
-  selector: 'app-settings',
-  imports: [RecoveryCodeForm, SessionLimitsForm],
+  selector: 'app-settings-dialog',
+  imports: [DialogFrame, RecoveryCodeForm, SessionLimitsForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './settings.scss',
-  templateUrl: './settings.html',
+  styleUrl: './settings-dialog.scss',
+  templateUrl: './settings-dialog.html',
 })
-export class Settings {
+// Opened from the profile menu; the password, the recovery code and the session limits.
+export class SettingsDialog {
   private readonly auth = inject(AuthService);
   private readonly current = viewChild.required<ElementRef<HTMLInputElement>>('current');
   private readonly first = viewChild.required<ElementRef<HTMLInputElement>>('first');
