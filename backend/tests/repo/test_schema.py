@@ -10,7 +10,7 @@ from tests.repo.conftest import NOW, SCHEMA, add_account, add_import, add_party,
 
 TABLES = {"party", "party_alias", "account", "import", "transaction", "import_transaction", "transfer_link",
           "recurring_series", "recurring_series_txn", "account_snapshot", "review_label", "app_auth", "session", "app_setting",
-          "link_save", "clue_owner", "link_save_row", "clue_owner_prev", "party_merge", "party_merge_item"}
+          "link_save", "clue_owner", "link_save_row", "clue_owner_prev", "party_merge", "party_merge_item", "party_apart"}
 
 
 def tables(conn: sqlite3.Connection) -> set[str]:

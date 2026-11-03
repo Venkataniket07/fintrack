@@ -87,7 +87,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   names as a new row would be (`match_entity`), and offers every payee of a business that has several, each into one
   target: the business's own payee, else the one with most rows (the older on a tie). A payee that fits two
   businesses, a person and one marked as yours are left out. It writes nothing; the yes is the ordinary merge, with
-  its preview and Undo. There is no "keep apart" memory yet, so an offer comes back until it is merged.
+  its preview and Undo. `keep_apart` stores the answer "not one business" (`party_apart`, migration 014) and the pair is no longer offered; a merge by hand is still allowed, and `undo_keep_apart` offers the pair again. `waiting.counts` counts the offers left as `people`.
 - **A person changes no total.** The category still says what a payment was for; the person says who.
 - **Payee and person are two fields.** A row's payee (`party_id`) is who the narration names, found by the
   resolver and never set by hand; its person (`person_id`, `person_source` manual or link) is the user's.

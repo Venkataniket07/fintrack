@@ -39,6 +39,8 @@ take a connection and return dataclasses or plain values. They hold no business 
   Migration 012 adds `recurring_series.dropped_into_id`: a series a merge folded into another is kept, hidden, with the
   one it joined, so Undo can bring it back. `recurring.list_series`, `get_series` and `save_suggestions` skip a folded
   series, and `save_suggestions` never deletes a series another was folded into.
+  Migration 014 adds `party_apart`: a pair of payees the user kept apart (lower id first, one row per pair, dropped with
+  either payee), read by `parties.apart_pairs` so the pair is not offered for a merge again.
   Migration 013 rebuilds `review_label` so an answer is either about a pair of rows or about a UPI ID (`alias_id`),
   never both; the answers already there are copied with their ids.
   `parties.move_party` writes those entries and `parties.mark_merged` hides the source; `restore_moved` and
@@ -57,7 +59,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 
 ## Data dependencies
 Tables: `party`, `party_alias`, `account`, `import`, `transaction`, `import_transaction`, `transfer_link`,
-`recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `link_save`, `clue_owner`, `link_save_row`, `clue_owner_prev`, `party_merge`, `party_merge_item`, `app_auth`,
+`recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `link_save`, `clue_owner`, `link_save_row`, `clue_owner_prev`, `party_merge`, `party_merge_item`, `party_apart`, `app_auth`,
 `session`, `app_setting`.
 `review_label` holds the user's yes/no answers on what the app asked about (an answer key for measuring): on a pair of
 rows, one per pair and kind, which goes with its rows when an import is undone (`transfers.labelled_pairs`,

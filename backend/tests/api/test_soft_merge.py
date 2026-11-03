@@ -189,7 +189,9 @@ WALKED: dict[str, Callable[[sqlite3.Connection, int, int], list[int]]] = {
 NOT_QUERIES = {"get_self_party", "create_party", "rename_party", "normalise_alias", "add_alias", "narration_keys",
                "list_aliases", "find_alias", "shared_series", "count_series", "move_party", "mark_merged", "resolve",
                # the merge log: it names the merged source on purpose
-               "get_merge", "has_later_merge", "restore_moved", "finish_merge"}
+               "get_merge", "has_later_merge", "restore_moved", "finish_merge",
+               # the answers "not one business": they hold ids, and the offers that read them skip a merged payee
+               "keep_apart", "undo_keep_apart", "are_apart", "apart_pairs"}
 
 
 def test_every_query_that_returns_a_party_skips_a_merged_one(client: TestClient, db: sqlite3.Connection) -> None:

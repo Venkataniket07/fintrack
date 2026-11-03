@@ -69,6 +69,11 @@ class LaterMerge(PartyError):
     status = 409
 
 
+class NotApart(PartyError):
+    code = "not_apart"
+    status = 404
+
+
 @dataclass(frozen=True)
 class Merged:
     stat: PartyStat  # the target, now holding everything
@@ -191,8 +196,8 @@ def _business_keys(conn: Connection, party_id: int, known: Entities) -> set[str]
 
 def same_business_suggestions(conn: Connection) -> list[SameBusiness]:
     """Payees that belong to one known business but were made apart, each offered for a merge into one target: the
-    business's own payee when it has one, else the payee with the most rows (the older on a tie). Writes nothing and
-    merges nothing; the user's yes is `merge`. A payee whose names and UPI IDs point at two businesses is left out,
+    business's own payee when it has one, else the payee with the most rows (the older on a tie). A pair the user kept
+    apart is not offered. Writes nothing and merges nothing; the user's yes is `merge`. A payee whose names and UPI IDs point at two businesses is left out,
     as is a person, since a merge never takes a person into a shop."""
     known = active_entities()
     if not known.items:
@@ -203,6 +208,7 @@ def same_business_suggestions(conn: Connection) -> list[SameBusiness]:
         keys = _business_keys(conn, p.id, known)
         if len(keys) == 1:
             groups.setdefault(next(iter(keys)), {})[p.id] = p
+    apart = parties.apart_pairs(conn)
     found: list[SameBusiness] = []
     for e in known.items:
         group = groups.get(e.key, {})
@@ -214,8 +220,25 @@ def same_business_suggestions(conn: Connection) -> list[SameBusiness]:
         target = payees[holder.id] if holder is not None and holder.id in group else min(
             group.values(), key=lambda p: (-p.count, p.id))
         found += [SameBusiness(e.key, e.name, p, target)
-                  for p in sorted(group.values(), key=lambda p: (p.name.lower(), p.id)) if p.id != target.id]
+                  for p in sorted(group.values(), key=lambda p: (p.name.lower(), p.id))
+                  if p.id != target.id and (min(p.id, target.id), max(p.id, target.id)) not in apart]
     return found
+
+
+def keep_apart(conn: Connection, party_id: int, other_id: int) -> None:
+    """The user's answer "these are not one business" on an offer. Only the offer is hidden: the two can still be merged
+    by hand. Refuses what a merge refuses (the same payee twice, an unknown or merged one, your own party, a payee
+    marked as yours). Saying it again changes nothing."""
+    with transaction(conn):
+        _check_mergeable(conn, party_id, other_id)
+        parties.keep_apart(conn, party_id, other_id)
+
+
+def undo_keep_apart(conn: Connection, party_id: int, other_id: int) -> None:
+    """Take the answer back, so the pair can be offered again."""
+    with transaction(conn):
+        if not parties.undo_keep_apart(conn, party_id, other_id):
+            raise NotApart("These two were not kept apart.")
 
 
 def undo_merge(conn: Connection, merge_id: int) -> Unmerged:

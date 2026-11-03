@@ -1,5 +1,5 @@
 """`GET /api/waiting` says how many things wait for a decision, for the sidebar: recurring series suggested and not
-yet confirmed, and transfers suggested and not yet confirmed. Decided ones, and a series a merge folded into another,
+yet confirmed, transfers suggested and not yet confirmed, and payees offered for a merge. Decided ones, and a series a merge folded into another,
 are not counted. Invented data."""
 
 import sqlite3
@@ -25,7 +25,7 @@ def test_needs_a_session(anon: TestClient) -> None:
 def test_nothing_waits_in_an_empty_database(client: TestClient) -> None:
     r = client.get("/api/waiting")
     assert r.status_code == 200
-    assert r.json() == {"recurring": 0, "transfers": 0}
+    assert r.json() == {"recurring": 0, "transfers": 0, "people": 0}
 
 
 def test_counts_only_suggested_series(client: TestClient, db: sqlite3.Connection) -> None:
@@ -46,5 +46,5 @@ def test_counts_only_suggested_transfers(client: TestClient, db: sqlite3.Connect
     assert client.get("/api/waiting").json()["transfers"] == 2
 
 
-def test_people_have_no_count(client: TestClient) -> None:
-    assert set(client.get("/api/waiting").json()) == {"recurring", "transfers"}
+def test_the_count_has_a_key_for_people(client: TestClient) -> None:
+    assert set(client.get("/api/waiting").json()) == {"recurring", "transfers", "people"}

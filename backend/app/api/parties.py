@@ -28,6 +28,16 @@ class PartyOut(BaseModel):
     linked: list[LinkedPersonOut] = []  # the people this payee's rows were given to, most rows first
 
 
+class KeepApartIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    other: int  # the payee it is not one business with
+
+
+class KeptApartOut(BaseModel):
+    id: int
+    other: int
+
+
 class MergedOut(PartyOut):
     merge_id: int  # for the Undo
 
@@ -142,6 +152,26 @@ def merge_party(party_id: int, body: MergeIn, conn: Conn) -> MergedOut:
     except PartyError as e:
         raise _refuse(e) from None
     return MergedOut(**_out(done.stat).model_dump(), merge_id=done.merge_id)
+
+
+@router.post("/{party_id}/keep-apart", response_model=KeptApartOut)
+def keep_apart(party_id: int, body: KeepApartIn, conn: Conn) -> KeptApartOut:
+    """"These two are not one business": the pair is not offered for a merge again. A merge by hand is still allowed."""
+    try:
+        service.keep_apart(conn, party_id, body.other)
+    except PartyError as e:
+        raise _refuse(e) from None
+    return KeptApartOut(id=party_id, other=body.other)
+
+
+@router.delete("/{party_id}/keep-apart/{other_id}", response_model=KeptApartOut)
+def undo_keep_apart(party_id: int, other_id: int, conn: Conn) -> KeptApartOut:
+    """Take the answer back, so the pair can be offered again."""
+    try:
+        service.undo_keep_apart(conn, party_id, other_id)
+    except PartyError as e:
+        raise _refuse(e) from None
+    return KeptApartOut(id=party_id, other=other_id)
 
 
 @router.post("/merges/{merge_id}/undo", response_model=UnmergedOut)

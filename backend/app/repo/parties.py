@@ -305,6 +305,29 @@ _MOVED = (
 )
 
 
+def keep_apart(conn: sqlite3.Connection, a: int, b: int) -> bool:
+    """Remember that two payees are not one business. True when this is new; the order of the two does not matter."""
+    low, high = min(a, b), max(a, b)
+    return conn.execute("INSERT OR IGNORE INTO party_apart (low_id, high_id, created_at) VALUES (?, ?, ?)",
+                        (low, high, utc_now())).rowcount == 1
+
+
+def undo_keep_apart(conn: sqlite3.Connection, a: int, b: int) -> bool:
+    """Take the answer back, so the pair can be offered again. True when there was one."""
+    return conn.execute("DELETE FROM party_apart WHERE low_id = ? AND high_id = ?",
+                        (min(a, b), max(a, b))).rowcount == 1
+
+
+def are_apart(conn: sqlite3.Connection, a: int, b: int) -> bool:
+    return conn.execute("SELECT 1 FROM party_apart WHERE low_id = ? AND high_id = ?",
+                        (min(a, b), max(a, b))).fetchone() is not None
+
+
+def apart_pairs(conn: sqlite3.Connection) -> set[tuple[int, int]]:
+    """Every pair kept apart, as (lower id, higher id)."""
+    return {(r[0], r[1]) for r in conn.execute("SELECT low_id, high_id FROM party_apart")}
+
+
 def move_party(conn: sqlite3.Connection, source_id: int, target_id: int) -> int:
     """Point everything of the source at the target and write down what moved: aliases (kept as they are), rows as
     payee and as person (their sources stay, so a manual choice stays manual), the UPI IDs the source owns and
