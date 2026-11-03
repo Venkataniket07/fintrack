@@ -56,6 +56,7 @@ describe('TxDetail past payments', () => {
       ariaLabelledBy: 'tx-detail-title',
     });
     http.expectOne('/api/people').flush({ items: [] });
+    http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
     tick();
   }
 

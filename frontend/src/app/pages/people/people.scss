@@ -80,17 +80,17 @@ td {
 
 .row-actions {
   text-align: right;
-}
 
-// The buttons wrap onto a second line when the table is narrow, so the name and the figures keep their room.
-.row-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
+  // The buttons wrap onto a second line when the table is narrow, so the name and the figures keep their room.
+  .row-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
 
   button {
-    min-height: 36px;
+    min-height: var(--ft-control-height);
     padding-inline: 12px;
     white-space: nowrap;
   }

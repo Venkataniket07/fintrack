@@ -457,6 +457,7 @@ describe('Dashboard page', () => {
     function saveNoteOnFirstRow() {
       dialog()!.querySelector<HTMLButtonElement>('button.open')!.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       typeInto(document.querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
       // Closing the row sends what was typed.

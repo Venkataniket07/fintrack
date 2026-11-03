@@ -21,3 +21,40 @@
 .field {
   align-self: stretch;
 }
+
+.suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--ft-border);
+  border-left: 3px solid var(--ft-accent);
+  border-radius: 8px;
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .sub {
+    color: var(--ft-text-2);
+    font-size: var(--ft-fs-small);
+  }
+}

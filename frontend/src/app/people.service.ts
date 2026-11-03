@@ -1,8 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, tap } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
-import { PeopleList, Person } from './models/person';
+import { PeopleList, Person, PersonFit, PersonFitList } from './models/person';
 
 // The persons a row can be given. A person is a field on the row, not a category: totals stay by category.
 @Injectable({ providedIn: 'root' })
@@ -21,6 +21,11 @@ export class PeopleService {
       },
       error: () => this.state.set('error'),
     });
+  }
+
+  // The people whose name a row carries. Nothing is changed; a failure gives none, since this only helps.
+  fitsFor(txnId: number): Observable<PersonFit[]> {
+    return this.http.get<PersonFitList>(`/api/people/row-suggestions/${txnId}`).pipe(map((l) => l.items));
   }
 
   // A name already there, in any case, comes back as that person, so the list never holds it twice.

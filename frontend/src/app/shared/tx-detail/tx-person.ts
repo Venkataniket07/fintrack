@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { PersonFit } from '../../models/person';
 import { PeopleService } from '../../people.service';
 import { formatIsoDate } from '../date';
 import { SimilarPanel } from '../similar-panel/similar-panel';
@@ -39,10 +40,28 @@ export class TxPerson {
   protected readonly problem = signal('');
   protected readonly newName = signal('');
 
+  // The people whose name the row carries, while the row has none. Asked once; a failure just shows none.
+  protected readonly fits = signal<PersonFit[]>([]);
+
   private readonly editor = viewChild<ElementRef<HTMLSelectElement>>('personEditor');
 
   constructor() {
     effect(() => this.editor()?.nativeElement.focus());
+    if (this.row().person_id === null) {
+      this.people.fitsFor(this.row().id).subscribe({
+        next: (list) => this.fits.set(list),
+        error: () => this.fits.set([]),
+      });
+    }
+  }
+
+  protected why(f: PersonFit): string {
+    return f.matched === 'name' ? 'Same name as the person' : 'Same name as a row already given to them';
+  }
+
+  // The suggestion's yes is the same save as choosing the person from the list, for this row only.
+  protected accept(f: PersonFit) {
+    this.save(f.person_id);
   }
 
   protected retry() {
@@ -105,6 +124,7 @@ export class TxPerson {
       next: (done) => {
         this.saving.set(false);
         this.session.put(done);
+        this.fits.set([]);
         this.session.saved.set('person');
         this.editing.set(false);
         this.offers.current.set(null);

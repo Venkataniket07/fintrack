@@ -542,6 +542,7 @@ describe('TxList', () => {
       expect(detail()).toBeNull();
       rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       expect(detail()).not.toBeNull();
       expect(flat(detail())).toContain('UPI-TEST FULL NARRATION');
@@ -552,6 +553,7 @@ describe('TxList', () => {
       show([txn()]);
       rows()[0].querySelector<HTMLElement>('td.category')!.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       expect(document.querySelectorAll('app-tx-detail').length).toBe(1);
     });
@@ -560,6 +562,7 @@ describe('TxList', () => {
       show([txn()]);
       rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       expect(document.querySelectorAll('app-tx-detail').length).toBe(1);
     });
@@ -570,6 +573,7 @@ describe('TxList', () => {
       open.focus();
       open.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       buttonIn(detail()!, 'Close')!.click();
       tick();
@@ -581,6 +585,7 @@ describe('TxList', () => {
       show([txn()]);
       rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       const pane = document.querySelector('.cdk-overlay-pane')!;
       expect(pane.classList.contains('ft-dialog')).toBe(true);
@@ -593,6 +598,7 @@ describe('TxList', () => {
       open.focus();
       open.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       detail()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
       tick();
@@ -607,6 +613,7 @@ describe('TxList', () => {
       open.focus();
       open.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       // the rows are gone for a moment and come back as new elements
       fixture.componentInstance.filter.set({ ...NO_FILTER, category: 'food' });
@@ -624,6 +631,7 @@ describe('TxList', () => {
     function changeCategory(key: string) {
       rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
       http.expectOne('/api/people').flush({ items: [] });
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       detail()!.querySelector<HTMLButtonElement>('[data-change-category]')!.click();
       tick();

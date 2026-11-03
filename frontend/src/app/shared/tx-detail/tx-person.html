@@ -28,6 +28,30 @@
       <span class="saved">Saved</span>
     }
   </div>
+  @if (fits().length > 0 && !row().person_name) {
+    <div class="suggest">
+      <p>
+        The name on this row fits {{ fits().length === 1 ? fits()[0].name : 'these people' }}. Nothing is set until you
+        say so.
+      </p>
+      <ul>
+        @for (f of fits(); track f.person_id) {
+          <li>
+            <span>{{ f.name }} <span class="sub">· {{ why(f) }}</span></span>
+            <button
+              type="button"
+              class="small"
+              [disabled]="saving()"
+              [attr.aria-label]="'Yes, it is ' + f.name"
+              (click)="accept(f)"
+            >
+              Yes, it is {{ f.name }}
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+  }
   @if (editing()) {
     @switch (people.state()) {
       @case ('error') {
@@ -70,14 +94,14 @@
         </form>
       }
     }
-    @if (problem()) {
-      <p class="error" role="alert">
-        {{ problem() }}
-        @if (unsaved() === 'person') {
-          · <button type="button" class="link" (click)="retry()">Retry</button>
-        }
-      </p>
-    }
+  }
+  @if (problem()) {
+    <p class="error" role="alert">
+      {{ problem() }}
+      @if (unsaved() === 'person') {
+        · <button type="button" class="link" (click)="retry()">Retry</button>
+      }
+    </p>
   }
   @if (offers.current(); as o) {
     @if (o.kind === 'person') {

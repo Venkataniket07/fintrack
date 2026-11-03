@@ -45,6 +45,17 @@ export interface NameSuggestionPage {
   total: number;
 }
 
+// A person whose name a row carries. Mirrors GET /api/people/row-suggestions/{id}.
+export interface PersonFit {
+  person_id: number;
+  name: string;
+  matched: 'name' | 'linked_row'; // the person's own name, or a name on a row already given to them
+}
+
+export interface PersonFitList {
+  items: PersonFit[];
+}
+
 export interface LinkSaved {
   save_id: number | null; // null when nothing needed changing
   linked: number;

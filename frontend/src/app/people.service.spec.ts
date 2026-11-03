@@ -62,4 +62,14 @@ describe('PeopleService', () => {
     expect(failed).toBe(true);
     expect(service.people().length).toBe(1);
   });
+
+  it('asks which people a row’s name fits, and changes nothing', () => {
+    let got: unknown;
+    service.fitsFor(7).subscribe((f) => (got = f));
+    const req = http.expectOne('/api/people/row-suggestions/7');
+    expect(req.request.method).toBe('GET');
+    req.flush({ items: [{ person_id: 1, name: 'Test Person One', matched: 'name' }] });
+    expect(got).toEqual([{ person_id: 1, name: 'Test Person One', matched: 'name' }]);
+    expect(service.people()).toEqual([]);
+  });
 });

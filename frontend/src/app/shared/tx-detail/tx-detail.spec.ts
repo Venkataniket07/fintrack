@@ -7,7 +7,7 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
-import { Person } from '../../models/person';
+import { Person, PersonFit } from '../../models/person';
 import { PeopleService } from '../../people.service';
 import { Transaction } from '../../models/transaction';
 import { account } from '../../testing/account-fixture';
@@ -62,7 +62,7 @@ describe('TxDetail', () => {
   const applyButton = () => panel()!.querySelector<HTMLButtonElement>('button.apply')!;
 
   // Opens the dialog for a row the list holds; the dialog asks for the people on start.
-  function open(row: Transaction = txn(), people: Person[] = PEOPLE) {
+  function open(row: Transaction = txn(), people: Person[] = PEOPLE, fits: PersonFit[] | 'fail' = []) {
     svc.items.set([row]);
     TestBed.inject(AccountsService).accounts.set([account(), account({ id: 2, name: 'Test Current' })]);
     TestBed.inject(CategoriesService).categories.set(CATS);
@@ -72,6 +72,12 @@ describe('TxDetail', () => {
       ariaLabelledBy: 'tx-detail-title',
     });
     http.expectOne('/api/people').flush({ items: people });
+    // A row with no person asks which people its name fits.
+    if (row.person_id === null) {
+      const ask = http.expectOne(`/api/people/row-suggestions/${row.id}`);
+      if (fits === 'fail') ask.flush('down', { status: 500, statusText: 'Server Error' });
+      else ask.flush({ items: fits });
+    }
     // A row with a payee asks for the payee's other payments; these specs are not about them.
     if (row.payee_id !== null) {
       http
@@ -423,6 +429,70 @@ describe('TxDetail', () => {
     });
   });
 
+  describe('person suggestion', () => {
+    const fit = (id: number, name: string, matched: PersonFit['matched'] = 'name'): PersonFit => ({
+      person_id: id,
+      name,
+      matched,
+    });
+    const block = () => d().querySelector('[aria-labelledby="d-person"]') as HTMLElement;
+    const suggestion = () => block().querySelector('.suggest');
+
+    it('is not asked for a row that already has a person', () => {
+      open(txn({ person_id: 1, person_name: 'Test Person One' }));
+      http.expectNone((r) => r.url.startsWith('/api/people/row-suggestions'));
+    });
+
+    it('shows nothing when no person fits', () => {
+      open(txn());
+      expect(suggestion()).toBeNull();
+    });
+
+    it('names the person the row’s name fits, and why', () => {
+      open(txn(), PEOPLE, [fit(1, 'Test Person One')]);
+      expect(flat(suggestion())).toContain('The name on this row fits Test Person One');
+      expect(flat(suggestion())).toContain('Same name as the person');
+      expect(buttonIn(block(), 'Yes, it is Test Person One')).toBeDefined();
+    });
+
+    it('lists every person when two share the name, and links nobody', () => {
+      open(txn(), PEOPLE, [fit(1, 'Test Person One'), fit(2, 'Test Person One', 'linked_row')]);
+      expect(block().querySelectorAll('.suggest li').length).toBe(2);
+      expect(flat(block().querySelectorAll('.suggest li')[1])).toContain('Same name as a row already given to them');
+      http.expectNone('/api/transactions/1');
+    });
+
+    it('sets the person on this row only when the button is pressed, and the suggestion goes', () => {
+      open(txn(), PEOPLE, [fit(2, 'Test Person Two')]);
+      buttonIn(block(), 'Yes, it is Test Person Two')!.click();
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.body).toEqual({ person_id: 2 });
+      patch.flush(txn({ id: 1, person_id: 2, person_name: 'Test Person Two' }));
+      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      tick();
+      expect(suggestion()).toBeNull();
+      expect(flat(block())).toContain('Test Person Two');
+      expect(notice()).toContain('Set Test Person Two on the row of 05 Mar 2026.');
+    });
+
+    it('keeps the suggestion and says why when the save is refused', () => {
+      open(txn(), PEOPLE, [fit(2, 'Test Person Two')]);
+      buttonIn(block(), 'Yes, it is Test Person Two')!.click();
+      http
+        .expectOne('/api/transactions/1')
+        .flush({ detail: { code: 'unknown_person', message: 'That person does not exist.' } }, { status: 400, statusText: 'Bad Request' });
+      tick();
+      expect(suggestion()).not.toBeNull();
+      expect(alert()).toContain('That person does not exist.');
+    });
+
+    it('shows no suggestion, and no error, when it cannot be read', () => {
+      open(txn(), PEOPLE, 'fail');
+      expect(suggestion()).toBeNull();
+      expect(d().querySelector('[role="alert"]')).toBeNull();
+    });
+  });
+
   describe('person', () => {
     const personBlock = () => flat(d().querySelector('[aria-labelledby="d-person"]'));
 
@@ -461,6 +531,7 @@ describe('TxDetail', () => {
         injector: TestBed.inject(Injector),
       });
       http.expectOne('/api/people').flush('down', { status: 500, statusText: 'Server Error' });
+      http.expectOne('/api/people/row-suggestions/1').flush({ items: [] });
       tick();
       changePerson().click();
       tick();
