@@ -59,3 +59,39 @@ td {
 .more {
   margin-top: 16px;
 }
+
+.offers {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--ft-border);
+  border-radius: 12px;
+  background: var(--ft-card);
+
+  .card-h {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    h2 {
+      margin: 0;
+      font-size: var(--ft-fs-section);
+    }
+  }
+
+  .offer {
+    padding: 12px 0 0;
+    margin-top: 12px;
+    border-top: 1px solid var(--ft-border);
+
+    p {
+      margin: 4px 0 12px;
+      color: var(--ft-text-2);
+    }
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+}

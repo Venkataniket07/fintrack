@@ -25,6 +25,8 @@ describe('People page', () => {
 
   afterEach(() => {
     TestBed.inject(Dialog).closeAll();
+    // The offers are read beside the list; the tests about the list leave them unanswered.
+    http.match('/api/parties/same-business').forEach((r) => r.flush({ items: [] }));
     http.verify();
   });
 
@@ -204,50 +206,106 @@ describe('People page', () => {
       expect(optionsOf(dialog('app-merge-party')!)).toEqual(['Bob Test (Person, 0 rows)']);
     });
 
-    it('says what will move, before anything is sent, and that it cannot be undone', () => {
+    it('says what will move, before anything is sent, and that it can be undone', () => {
       show([amy(), shop()]);
       open('Test Shop', 'Merge…');
       const d = dialog('app-merge-party')!;
-      expect(buttonIn(d, 'Merge')!.disabled).toBe(true);
+      expect(buttonIn(d, 'Review merge')!.disabled).toBe(true);
       expect(d.querySelector('.warn')).toBeNull();
       choose(d.querySelector<HTMLSelectElement>('#merge-into')!, '2');
       const w = flat(d.querySelector('.warn'));
       expect(w).toContain('4 rows and 3 aliases move to Amy Test.');
       expect(w).toContain('Test Shop is removed. Amy Test keeps its name and type.');
-      expect(w).toContain('This cannot be undone.');
-      expect(buttonIn(d, 'Merge')!.disabled).toBe(false);
+      expect(w).toContain('You see both sides first, and can undo it right after.');
+      expect(w).not.toContain('cannot be undone');
+      expect(buttonIn(d, 'Review merge')!.disabled).toBe(false);
     });
 
-    it('merges: the source row goes, the target shows its new totals', () => {
+    it('opens the review of both sides instead of merging, and merges only on Confirm there', () => {
       show([amy(), shop()]);
       open('Test Shop', 'Merge…');
       const d = dialog('app-merge-party')!;
       choose(d.querySelector<HTMLSelectElement>('#merge-into')!, '2');
-      buttonIn(d, 'Merge')!.click();
+      buttonIn(d, 'Review merge')!.click();
+      tick();
+      http.expectNone('/api/parties/1/merge');
+      expect(dialog('app-merge-party')).toBeNull();
+      const review = dialog('app-merge-review')!;
+      expect(flat(review.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
+        'Merge “Test Shop” into “Amy Test”',
+      );
+      http.expectOne('/api/parties/1/merge-preview?into=2').flush({ series_before: 0, series_after: 0, shared: [] });
+      http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '1').flush({ items: [], total: 4, limit: 3, offset: 0 });
+      tick();
+      buttonIn(review, 'Confirm merge')!.click();
       const req = http.expectOne('/api/parties/1/merge');
       expect(req.request.body).toEqual({ into: 2 });
-      req.flush({ ...amy(), count: 6, debit_paise: 124450, aliases: 4 });
+      req.flush({ ...amy(), count: 6, debit_paise: 124450, aliases: 4, merge_id: 7 });
       tick();
       fixture.detectChanges();
-      expect(dialog('app-merge-party')).toBeNull();
+      expect(dialog('app-merge-review')).toBeNull();
       expect(names()).toEqual(['Amy Test']);
       expect(cells('Amy Test')).toEqual(['Amy Test', 'Person', '6', formatInr(124450), formatInr(250000)]);
       expect(text()).toContain('Merged Test Shop into Amy Test.');
     });
+  });
 
-    it('keeps the dialog open and says why when the server refuses', () => {
-      show([amy(), shop()]);
-      open('Test Shop', 'Merge…');
-      const d = dialog('app-merge-party')!;
-      choose(d.querySelector<HTMLSelectElement>('#merge-into')!, '2');
-      buttonIn(d, 'Merge')!.click();
-      http
-        .expectOne('/api/parties/1/merge')
-        .flush({ detail: { code: 'series_clash', message: 'Both have the same recurring payment. Dismiss one of them first.' } }, { status: 409, statusText: 'Conflict' });
+  describe('May be one', () => {
+    const offer = (sourceId: number, sourceName: string) => ({
+      business_key: 'test_shop',
+      business_name: 'Test Shop',
+      source: party({ id: sourceId, name: sourceName, count: 3, debit_paise: 29700 }),
+      target: party({ id: 1, name: 'Test Shop', count: 4 }),
+    });
+    const card = () => root().querySelector('section.offers') as HTMLElement | null;
+
+    function showWith(offers: ReturnType<typeof offer>[]) {
+      http.expectOne('/api/parties').flush({ items: [shop(), amy()] });
+      http.expectOne('/api/parties/same-business').flush({ items: offers });
+      fixture.detectChanges();
+    }
+
+    it('is not shown when no payees may be one', () => {
+      showWith([]);
+      expect(card()).toBeNull();
+      expect(text()).not.toContain('May be one');
+    });
+
+    it('is not shown, and the list still works, when the offers cannot be loaded', () => {
+      http.expectOne('/api/parties').flush({ items: [shop(), amy()] });
+      http.expectOne('/api/parties/same-business').flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(card()).toBeNull();
+      expect(names()).toEqual(['Test Shop', 'Amy Test']);
+    });
+
+    it('lists each offer with how many are waiting and why it was made', () => {
+      showWith([offer(5, 'Test Shop Old One'), offer(6, 'Test Shop Old Two')]);
+      expect(flat(card()!.querySelector('h2'))).toBe('May be one');
+      expect(flat(card()!.querySelector('app-badge'))).toBe('2 to review');
+      const items = [...card()!.querySelectorAll('.offer')].map((o) => flat(o));
+      expect(items[0]).toContain('“Test Shop Old One” and “Test Shop” may be one business');
+      expect(items[0]).toContain('Both are old payees of Test Shop.');
+    });
+
+    it('opens the review of both sides for the offer chosen, and merges nothing', () => {
+      showWith([offer(5, 'Test Shop Old One')]);
+      buttonIn(card()!, 'Review both sides')!.click();
       tick();
-      expect(flat(d.querySelector('[role="alert"]'))).toContain('Both have the same recurring payment');
-      expect(names()).toEqual(['Amy Test', 'Test Shop']);
-      expect(buttonIn(d, 'Merge')!.disabled).toBe(false);
+      expect(flat(dialog('app-merge-review')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
+        '“Test Shop Old One” and “Test Shop” may be one business',
+      );
+      http.expectOne('/api/parties/5/merge-preview?into=1').flush({ series_before: 0, series_after: 0, shared: [] });
+      http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '5').flush({ items: [], total: 3, limit: 3, offset: 0 });
+      http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '1').flush({ items: [], total: 4, limit: 3, offset: 0 });
+      http.expectNone('/api/parties/5/merge');
+    });
+
+    it('names each button for its offer, so a screen reader can tell them apart', () => {
+      showWith([offer(5, 'Test Shop Old One')]);
+      expect(card()!.querySelector('button')!.getAttribute('aria-label')).toBe(
+        'Review “Test Shop Old One” and “Test Shop”',
+      );
     });
   });
 });

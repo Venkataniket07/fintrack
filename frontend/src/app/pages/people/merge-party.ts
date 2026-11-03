@@ -1,17 +1,18 @@
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { HttpErrorResponse } from '@angular/common/http';
+import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Party } from '../../models/party';
-import { PartiesService, partyReason } from '../../parties.service';
+import { FRAME_CONFIG } from '../../shared/dialog-frame';
+import { MergeReview, MergeReviewData } from './merge-review';
 
 export interface MergePartyData {
   party: Party;
   candidates: Party[]; // the parties it may be merged into
   noTarget: string; // what to say when there are none
   kindLabel: (kind: Party['kind']) => string;
+  opener?: HTMLElement; // gets focus back when the review closes
 }
 
-// Merge one party into another: its aliases and rows move, it is removed, and that cannot be undone.
+// Choose the party to merge into; the review of both sides follows, and nothing is merged until it is confirmed there.
 @Component({
   selector: 'app-merge-party',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,13 +45,12 @@ export interface MergePartyData {
                 </li>
                 <li>{{ party.name }} is removed. {{ into.name }} keeps its name and type.</li>
                 <li>Future imports of {{ party.name }}’s VPAs, account numbers and names land on {{ into.name }}.</li>
-                <li><strong>This cannot be undone.</strong></li>
+                <li>You see both sides first, and can undo it right after.</li>
               </ul>
             </div>
           }
-          <p class="error" role="alert">{{ error() }}</p>
           <div class="actions">
-            <button type="submit" class="primary" [disabled]="busy() || !chosen()">Merge</button>
+            <button type="submit" class="primary" [disabled]="!chosen()">Review merge</button>
             <button type="button" (click)="ref.close()">Cancel</button>
           </div>
         </form>
@@ -59,15 +59,13 @@ export interface MergePartyData {
   `,
 })
 export class MergeParty {
-  private readonly svc = inject(PartiesService);
+  private readonly dialog = inject(Dialog);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly data = inject<MergePartyData>(DIALOG_DATA);
   protected readonly party = this.data.party;
   protected readonly candidates = this.data.candidates;
 
   protected readonly target = signal('');
-  protected readonly busy = signal(false);
-  protected readonly error = signal('');
   protected readonly chosen = computed(() => this.candidates.find((c) => '' + c.id === this.target()) ?? null);
 
   protected pick(e: Event) {
@@ -77,15 +75,15 @@ export class MergeParty {
   protected submit(e: Event) {
     e.preventDefault();
     const into = this.chosen();
-    if (this.busy() || !into) return;
-    this.busy.set(true);
-    this.error.set('');
-    this.svc.merge(this.party.id, into.id).subscribe({
-      next: () => this.ref.close(true),
-      error: (err: HttpErrorResponse) => {
-        this.busy.set(false);
-        this.error.set(partyReason(err));
-      },
-    });
+    if (!into) return;
+    const review: MergeReviewData = {
+      source: this.party,
+      target: into,
+      title: `Merge “${this.party.name}” into “${into.name}”`,
+      why: 'You chose this merge.',
+      kindLabel: this.data.kindLabel,
+    };
+    this.ref.close(false);
+    this.dialog.open(MergeReview, { ...FRAME_CONFIG, data: review, restoreFocus: this.data.opener ?? true });
   }
 }

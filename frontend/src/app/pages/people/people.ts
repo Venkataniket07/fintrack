@@ -1,10 +1,13 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
-import { Party, PartyKind } from '../../models/party';
+import { Party, PartyKind, SameBusiness } from '../../models/party';
 import { PartiesService } from '../../parties.service';
+import { Badge } from '../../shared/badge';
+import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
 import { MergeParty, MergePartyData } from './merge-party';
+import { MergeReview, MergeReviewData } from './merge-review';
 import { RenameParty, RenamePartyData } from './rename-party';
 
 const KIND_LABEL: Record<PartyKind, string> = {
@@ -23,7 +26,7 @@ type KindFilter = PartyKind | 'all';
 // into that person here. Your own party is not listed: it is not renamed or merged.
 @Component({
   selector: 'app-people',
-  imports: [EmptyState, Money],
+  imports: [Badge, EmptyState, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './people.scss',
   templateUrl: './people.html',
@@ -53,6 +56,7 @@ export class People implements OnInit {
 
   ngOnInit() {
     this.svc.load();
+    this.svc.loadOffers();
   }
 
   protected label(kind: PartyKind): string {
@@ -90,8 +94,20 @@ export class People implements OnInit {
       candidates,
       noTarget: 'There is no other person to merge into. Add the person from a transaction first.',
       kindLabel: (k) => KIND_LABEL[k],
+      opener: this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`) ?? undefined,
     };
     this.dialogs.open<boolean>(MergeParty, this.options(data, p.id));
+  }
+
+  protected review(o: SameBusiness, opener: HTMLElement) {
+    const data: MergeReviewData = {
+      source: o.source,
+      target: o.target,
+      title: `“${o.source.name}” and “${o.target.name}” may be one business`,
+      why: `Both are old payees of ${o.business_name}.`,
+      kindLabel: (k) => KIND_LABEL[k],
+    };
+    this.dialogs.open(MergeReview, { ...FRAME_CONFIG, data, restoreFocus: opener });
   }
 
   private options(data: object, id: number) {

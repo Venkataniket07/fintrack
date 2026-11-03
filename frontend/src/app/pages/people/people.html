@@ -33,6 +33,31 @@
         actionLink="/imports"
       />
     } @else {
+      @if (svc.offers().length > 0) {
+        <section class="offers card" aria-labelledby="offers-title">
+          <div class="card-h">
+            <h2 id="offers-title">May be one</h2>
+            <app-badge tone="neutral">{{ svc.offers().length }} to review</app-badge>
+          </div>
+          @for (o of svc.offers(); track o.source.id) {
+            <div class="offer">
+              <div class="ot">“{{ o.source.name }}” and “{{ o.target.name }}” may be one business</div>
+              <p class="sub">Both are old payees of {{ o.business_name }}.</p>
+              <div class="actions">
+                <button
+                  type="button"
+                  class="primary"
+                  [attr.aria-label]="'Review “' + o.source.name + '” and “' + o.target.name + '”'"
+                  (click)="review(o, $any($event.currentTarget))"
+                >
+                  Review both sides
+                </button>
+              </div>
+            </div>
+          }
+        </section>
+      }
+
       <div class="filters">
         <div class="field">
           <label for="people-search">Search by name</label>
