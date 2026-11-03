@@ -44,6 +44,94 @@
         actionLink="/imports"
       />
     } @else {
+      @if (hasConfirmed()) {
+        <section class="month card" aria-labelledby="month-title">
+          <div class="strip">
+            <div class="lead">
+              <span class="kl">Due in {{ monthLabel }}</span>
+              <div class="kv"><app-money [paise]="figures().out.paise" /></div>
+              <div class="kd">
+                {{ figures().out.count }} {{ figures().out.count === 1 ? 'payment' : 'payments' }} out{{
+                  figures().incomeLeftOut ? ' · money in not included' : ''
+                }}
+              </div>
+            </div>
+            @for (f of stateFigures(); track f.label) {
+              <div>
+                <span class="kl">{{ f.label }}</span>
+                <div class="kv">{{ f.tally.count }}</div>
+                <div class="kd"><app-money [paise]="f.tally.paise" /></div>
+              </div>
+            }
+          </div>
+
+          <div class="card-h">
+            <h2 id="month-title">This month</h2>
+            <div class="views" role="group" aria-label="Show this month as">
+              <button type="button" [attr.aria-pressed]="monthView() === 'timeline'" (click)="monthView.set('timeline')">
+                Timeline
+              </button>
+              <button type="button" [attr.aria-pressed]="monthView() === 'table'" (click)="monthView.set('table')">
+                Table
+              </button>
+            </div>
+          </div>
+
+          @if (month().length === 0) {
+            <p class="none">Nothing is expected this month.</p>
+          } @else if (monthView() === 'timeline') {
+            <ol class="tl">
+              @for (e of timeline(); track e.key) {
+                @if (e.item; as i) {
+                  <li class="ti" [attr.data-state]="i.state">
+                    <div class="rmain">
+                      <span class="rt">{{ i.name }}</span>
+                      <span class="rs">{{ detail(i) }}</span>
+                    </div>
+                    <div class="ra">
+                      <app-money [paise]="i.amount_paise" [tone]="i.direction === 'credit' ? 'income' : 'none'" />
+                      <app-badge [tone]="tone(i)">{{ word(i) }}</app-badge>
+                    </div>
+                  </li>
+                } @else {
+                  <li class="today" [attr.aria-label]="'Today, ' + todayLong">Today · {{ todayShort }}</li>
+                }
+              }
+            </ol>
+          } @else {
+            <div class="wrap">
+              <table class="ft-table">
+                <caption class="sr-only">
+                  Payments expected in {{ monthLabel }}, by date
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Payment</th>
+                    <th scope="col">Account</th>
+                    <th scope="col" class="num">Amount</th>
+                    <th scope="col">State</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (i of month(); track i.seriesId + i.date) {
+                    <tr>
+                      <td>{{ i.date | isoDate }}</td>
+                      <td>{{ i.name }}</td>
+                      <td>{{ i.account }}</td>
+                      <td class="num">
+                        <app-money [paise]="i.amount_paise" [tone]="i.direction === 'credit' ? 'income' : 'none'" />
+                      </td>
+                      <td><app-badge [tone]="tone(i)">{{ word(i) }}</app-badge></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+      }
+
       <p class="totals">
         <strong>{{ counts().confirmed }}</strong>
         confirmed. <strong>{{ counts().suggested }}</strong>

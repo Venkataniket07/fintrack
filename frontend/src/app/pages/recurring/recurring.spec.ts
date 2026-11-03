@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 import { Occurrence, Series } from '../../models/recurring';
 import { formatInr } from '../../shared/inr';
 import { buttonIn, flat } from '../../testing/dialog-helpers';
@@ -12,7 +13,10 @@ describe('Recurring page', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<Recurring>;
 
+  // The page reads today from the clock; the months in the tests are fixed to this day.
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 27, 12));
     await TestBed.configureTestingModule({
       imports: [Recurring],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -22,7 +26,10 @@ describe('Recurring page', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    vi.useRealTimers();
+  });
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => flat(root());
@@ -320,6 +327,116 @@ describe('Recurring page', () => {
       tab('Confirmed (1)').click();
       fixture.detectChanges();
       expect(text()).not.toContain('Dismissed. It will not');
+    });
+  });
+
+  describe('this month', () => {
+    const at = (...pairs: [string, Occurrence['state']][]): Occurrence[] =>
+      pairs.map(([date, state]) => ({ date, state }));
+    const monthSeries = () => [
+      series({
+        id: 1, party_name: 'Test Landlord', status: 'confirmed', expected_amount_paise: 1_400_000,
+        expected: at(['2026-10-05', 'paid'], ['2026-11-05', 'upcoming']),
+      }),
+      series({
+        id: 2, party_name: 'Test Gym', status: 'confirmed', expected_amount_paise: 150_000,
+        expected: at(['2026-09-15', 'paid'], ['2026-10-15', 'missed'], ['2026-11-15', 'upcoming']),
+      }),
+      series({
+        id: 3, party_name: 'Test Phone', status: 'confirmed', expected_amount_paise: 59_900,
+        account_name: 'Test Account Two',
+        expected: at(['2026-09-12', 'paid'], ['2026-10-12', 'no_statement'], ['2026-11-12', 'upcoming']),
+      }),
+      series({
+        id: 4, party_name: 'Test Broadband', status: 'confirmed', expected_amount_paise: 110_000,
+        expected: at(['2026-09-27', 'paid'], ['2026-10-27', 'due'], ['2026-11-27', 'upcoming']),
+      }),
+      series({
+        id: 5, party_name: 'Test Video', status: 'confirmed', expected_amount_paise: 64_900,
+        expected: at(['2026-09-30', 'paid'], ['2026-10-31', 'upcoming']),
+      }),
+      series({
+        id: 6, party_name: 'Test Employer', direction: 'credit', status: 'confirmed', expected_amount_paise: 9_200_000,
+        expected: at(['2026-10-01', 'paid'], ['2026-11-01', 'upcoming']),
+      }),
+    ];
+    const section = () => root().querySelector('section.month') as HTMLElement;
+    const entries = () => [...section().querySelectorAll('.tl > li')];
+    const items = () => entries().filter((e) => e.classList.contains('ti'));
+    const item = (name: string) => items().find((e) => flat(e.querySelector('.rt')) === name)!;
+    const figure = (label: string) =>
+      [...section().querySelectorAll('.strip > div')].find((d) => flat(d.querySelector('.kl')) === label)!;
+    const view = (label: 'Timeline' | 'Table') => buttonIn(section().querySelector('.views')!, label)!;
+
+    it('shows nothing of it before there is a confirmed series', () => {
+      show([series()]);
+      expect(root().querySelector('section.month')).toBeNull();
+    });
+
+    it('lists this month by date with a Today line between what has passed and what is still to come', () => {
+      show(monthSeries());
+      expect(flat(section().querySelector('h2'))).toBe('This month');
+      expect(entries().map((e) => (e.classList.contains('today') ? 'TODAY' : flat(e.querySelector('.rt'))))).toEqual([
+        'Test Employer', 'Test Landlord', 'Test Phone', 'Test Gym', 'Test Broadband', 'TODAY', 'Test Video',
+      ]);
+      expect(flat(section().querySelector('.today'))).toBe('Today · 27 Oct');
+      expect(section().querySelector('.today')!.getAttribute('aria-label')).toBe('Today, 27 October');
+    });
+
+    it('names each state in words, so colour is never the only signal', () => {
+      show(monthSeries());
+      const word = (n: string) => flat(item(n).querySelector('app-badge'));
+      expect(word('Test Landlord')).toBe('Paid');
+      expect(word('Test Employer')).toBe('Received');
+      expect(word('Test Broadband')).toBe('Due');
+      expect(word('Test Video')).toBe('Upcoming');
+      expect(word('Test Gym')).toBe('Missed');
+      expect(word('Test Phone')).toBe('No statement');
+    });
+
+    it('tells Missed from No statement in its own words and in a different tone', () => {
+      show(monthSeries());
+      expect(flat(item('Test Gym'))).toContain('Test Account One’s statements cover this date and it is not there');
+      expect(flat(item('Test Phone'))).toContain('No statement covers this date in Test Account Two');
+      expect(item('Test Gym').querySelector('app-badge')!.getAttribute('data-tone')).toBe('expense');
+      expect(item('Test Phone').querySelector('app-badge')!.getAttribute('data-tone')).toBe('neutral');
+    });
+
+    it('leads with what goes out this month, and counts each state beside it', () => {
+      show(monthSeries());
+      const out = 1_400_000 + 150_000 + 59_900 + 110_000 + 64_900;
+      const parts = (label: string) => [...figure(label).children].map((c) => flat(c));
+      expect(parts('Due in October')).toEqual(['Due in October', formatInr(out), '5 payments out · money in not included']);
+      expect(parts('Paid')).toEqual(['Paid', '1', formatInr(1_400_000)]);
+      expect(parts('Due')).toEqual(['Due', '1', formatInr(110_000)]);
+      expect(parts('Missed')).toEqual(['Missed', '1', formatInr(150_000)]);
+      expect(parts('Upcoming')).toEqual(['Upcoming', '1', formatInr(64_900)]);
+      expect(parts('No statement')).toEqual(['No statement', '1', formatInr(59_900)]);
+    });
+
+    it('shows the same payments, dates, amounts and states as a table, when asked', () => {
+      show(monthSeries());
+      expect(view('Timeline').getAttribute('aria-pressed')).toBe('true');
+      expect(section().querySelector('table')).toBeNull();
+      const timeline = items().map((e) => [
+        flat(e.querySelector('.rt')),
+        flat(e.querySelector('app-money')),
+        flat(e.querySelector('app-badge')),
+      ]);
+      view('Table').click();
+      fixture.detectChanges();
+      expect(view('Table').getAttribute('aria-pressed')).toBe('true');
+      expect(section().querySelector('.tl')).toBeNull();
+      const rows = [...section().querySelectorAll('tbody tr')];
+      expect(rows.map((r) => [flat(r.children[1]), flat(r.children[3]), flat(r.children[4])])).toEqual(timeline);
+      expect(rows.map((r) => flat(r.children[0]))).toEqual([
+        '01 Oct 2026', '05 Oct 2026', '12 Oct 2026', '15 Oct 2026', '27 Oct 2026', '31 Oct 2026',
+      ]);
+    });
+
+    it('says so when nothing is expected this month', () => {
+      show([series({ status: 'confirmed', expected: at(['2026-09-05', 'paid'], ['2026-11-05', 'upcoming']) })]);
+      expect(flat(section())).toContain('Nothing is expected this month.');
     });
   });
 });
