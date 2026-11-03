@@ -17,6 +17,7 @@ export function series(over: Partial<Series> = {}): Series {
     last_date: '2026-04-05',
     next_due: '2026-05-05',
     missed: 0,
+    expected: [],
     drift_paise: null,
     drift_date: null,
     ...over,

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { Series } from '../../models/recurring';
+import { Occurrence, Series } from '../../models/recurring';
 import { formatInr } from '../../shared/inr';
 import { buttonIn, flat } from '../../testing/dialog-helpers';
 import { series } from '../../testing/series-fixture';
@@ -150,15 +150,39 @@ describe('Recurring page', () => {
       expect(flat(card('Test Lender One'))).toContain('Credit');
     });
 
+    const due = (...states: Occurrence['state'][]): Occurrence[] =>
+      states.map((state, i) => ({ date: `2026-0${i + 5}-05`, state }));
+
     it('says how many payments were missed, in words', () => {
-      show([series({ missed: 1 }), series({ id: 2, party_name: 'Test Lender Two', missed: 2 })]);
+      show([
+        series({ missed: 1, expected: due('missed') }),
+        series({ id: 2, party_name: 'Test Lender Two', missed: 2, expected: due('missed', 'missed') }),
+      ]);
       expect(flat(card('Test Lender One'))).toContain('1 payment missed');
       expect(flat(card('Test Lender Two'))).toContain('2 payments missed');
     });
 
     it('shows no missed marker when nothing was missed', () => {
-      show([emi()]);
+      show([series({ expected: due('paid', 'upcoming') })]);
       expect(flat(card('Test Lender One'))).not.toContain('missed');
+    });
+
+    it('does not call a payment missed where no statement covers its date; it says "No statement" in grey', () => {
+      show([series({ missed: 2, expected: due('no_statement', 'no_statement') })]);
+      const c = card('Test Lender One');
+      expect(flat(c)).not.toContain('missed');
+      const badge = [...c.querySelectorAll('app-badge')].find((b) => flat(b).includes('No statement'))!;
+      expect(flat(badge)).toBe('No statement for 2 payments');
+      expect(badge.getAttribute('data-tone')).toBe('neutral');
+    });
+
+    it('shows missed in red and no statement in grey side by side, each with its own count', () => {
+      show([series({ missed: 2, expected: due('paid', 'missed', 'no_statement') })]);
+      const badges = [...card('Test Lender One').querySelectorAll('app-badge')];
+      const missed = badges.find((b) => flat(b) === '1 payment missed')!;
+      const unknown = badges.find((b) => flat(b) === 'No statement for 1 payment')!;
+      expect(missed.getAttribute('data-tone')).toBe('expense');
+      expect(unknown.getAttribute('data-tone')).toBe('neutral');
     });
 
     it('shows drift with the amount paid, the date and what the new amount means', () => {

@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { Observable } from 'rxjs';
 import { importFailure } from '../../imports.service';
-import { Cadence, Series, SeriesStatus } from '../../models/recurring';
+import { Cadence, OccurrenceState, Series, SeriesStatus } from '../../models/recurring';
 import { RecurringService } from '../../recurring.service';
 import { Badge } from '../../shared/badge';
 import { IsoDatePipe } from '../../shared/date';
@@ -94,8 +94,9 @@ export class Recurring implements OnInit {
     return s.cadence !== 'weekly' && s.due_day === null;
   }
 
-  protected missedText(s: Series): string {
-    return `${s.missed} ${s.missed === 1 ? 'payment' : 'payments'} missed`;
+  // A payment is missed only where a statement covers its date; where none does, nothing can be said.
+  protected count(s: Series, state: OccurrenceState): number {
+    return s.expected.filter((o) => o.state === state).length;
   }
 
   protected driftText(s: Series): string {

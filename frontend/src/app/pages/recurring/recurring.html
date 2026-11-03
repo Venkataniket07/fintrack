@@ -97,8 +97,11 @@
                 <app-badge [tone]="s.direction === 'debit' ? 'expense' : 'income'">
                   {{ s.direction === 'debit' ? 'Debit' : 'Credit' }}
                 </app-badge>
-                @if (s.missed > 0) {
-                  <app-badge tone="expense">{{ missedText(s) }}</app-badge>
+                @if (count(s, 'missed'); as n) {
+                  <app-badge tone="expense">{{ n }} {{ n === 1 ? 'payment' : 'payments' }} missed</app-badge>
+                }
+                @if (count(s, 'no_statement'); as n) {
+                  <app-badge tone="neutral">No statement for {{ n }} {{ n === 1 ? 'payment' : 'payments' }}</app-badge>
                 }
                 @if (s.drift_paise !== null) {
                   <app-badge tone="accent">{{ driftText(s) }}</app-badge>
