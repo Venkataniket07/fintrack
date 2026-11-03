@@ -1,0 +1,12 @@
+@use 'parts';
+
+:host {
+  display: block;
+}
+
+@include parts.block;
+@include parts.hint;
+
+.block app-past-rows {
+  align-self: stretch;
+}

@@ -74,4 +74,5 @@ export interface TransactionFilter {
   transfer: TransferFilter;
   direction: DirectionFilter;
   kind: KindFilter;
+  party_id?: number | null; // the payee on the row, not the person; left out for all
 }

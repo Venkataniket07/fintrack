@@ -1,0 +1,18 @@
+@if (failed()) {
+  <section class="block" aria-labelledby="d-history">
+    <h3 id="d-history">Past payments</h3>
+    <p class="hint" role="alert">Past payments could not be loaded.</p>
+    <button type="button" class="small" (click)="load()">Try again</button>
+  </section>
+} @else if (count() > 0) {
+  <section class="block" aria-labelledby="d-history">
+    <h3 id="d-history">Past payments to {{ payee() }}</h3>
+    <p class="hint">{{ count() }} {{ count() === 1 ? 'row' : 'rows' }}</p>
+    <app-past-rows [rows]="others()" />
+    @if (count() > preview) {
+      <button type="button" class="small" (click)="showAll($any($event.currentTarget))">
+        Show all {{ count() }}
+      </button>
+    }
+  </section>
+}

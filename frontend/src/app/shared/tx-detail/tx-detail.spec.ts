@@ -69,6 +69,12 @@ describe('TxDetail', () => {
       ariaLabelledBy: 'tx-detail-title',
     });
     http.expectOne('/api/people').flush({ items: people });
+    // A row with a payee asks for the payee's other payments; these specs are not about them.
+    if (row.payee_id !== null) {
+      http
+        .expectOne((r) => r.params.get('party_id') === String(row.payee_id))
+        .flush({ items: [], total: 0, limit: 4, offset: 0 });
+    }
     tick();
   }
 

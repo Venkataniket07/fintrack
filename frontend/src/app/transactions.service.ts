@@ -44,6 +44,7 @@ export function filterParams(
   if (f.transfer) p = p.set('transfer', f.transfer);
   if (f.direction) p = p.set('direction', f.direction);
   if (f.kind) p = p.set('kind', f.kind);
+  if (f.party_id != null) p = p.set('party_id', f.party_id);
   return p;
 }
 
@@ -100,6 +101,13 @@ export class TransactionsService {
     return this.http
       .get<TransactionPage>('/api/transactions', { params: filterParams(filter, 0, 1) })
       .pipe(map((page) => page.total));
+  }
+
+  // One page of a payee's rows, newest first, apart from the list this service holds.
+  payeeRows(partyId: number, size: number, offset: number): Observable<TransactionPage> {
+    return this.http.get<TransactionPage>('/api/transactions', {
+      params: filterParams({ ...NO_FILTER, party_id: partyId }, offset, size),
+    });
   }
 
   // A saved row replaces its old self in the list without reloading it.

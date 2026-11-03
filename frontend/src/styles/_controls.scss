@@ -293,6 +293,13 @@ details.fold {
     max-height: 90dvh;
     border-radius: 16px 16px 0 0;
   }
+
+  // The second popup (all payments to a payee) fills the screen, so it stands in for the row's popup.
+  .ft-sheet.ft-dialog.ft-history {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
 }
 
 // The file picker is a pill button inside the field.

@@ -9,6 +9,7 @@ import { FLAG_TEXT } from '../row-text';
 import { TxCategory } from './tx-category';
 import { TxDetailOffers } from './tx-detail-offers';
 import { TxDetailSession } from './tx-detail-session';
+import { TxHistory } from './tx-history';
 import { TxNote } from './tx-note';
 import { TxPerson } from './tx-person';
 import { TxTransfer } from './tx-transfer';
@@ -22,7 +23,7 @@ export type { TxDetailData } from './tx-detail-session';
 // own part; they share the row and the line announced after a save through `TxDetailSession`.
 @Component({
   selector: 'app-tx-detail',
-  imports: [Icon, IsoDatePipe, Money, TxCategory, TxNote, TxPerson, TxTransfer],
+  imports: [Icon, IsoDatePipe, Money, TxCategory, TxHistory, TxNote, TxPerson, TxTransfer],
   providers: [TxDetailSession, TxDetailOffers],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-detail.scss',

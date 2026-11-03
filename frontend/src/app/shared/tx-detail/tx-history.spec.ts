@@ -1,0 +1,207 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Injector } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { AccountsService } from '../../accounts.service';
+import { CategoriesService } from '../../categories.service';
+import { Transaction } from '../../models/transaction';
+import { account } from '../../testing/account-fixture';
+import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
+import { txn } from '../../testing/transaction-fixture';
+import { TransactionsService } from '../../transactions.service';
+import { TxDetail } from './tx-detail';
+
+const HERE = txn({ id: 10, payee_id: 5, payee_name: 'Test Payee One', txn_date: '2026-03-05' });
+const past = (id: number, over: Partial<Transaction> = {}) =>
+  txn({
+    id,
+    payee_id: 5,
+    payee_name: 'Test Payee One',
+    txn_date: `2026-02-${String(30 - id).padStart(2, '0')}`,
+    ...over,
+  });
+
+describe('TxDetail past payments', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
+    http.verify();
+  });
+
+  const section = () => document.querySelector('app-tx-history') as HTMLElement | null;
+  const all = () => document.querySelector('app-tx-history-all') as HTMLElement | null;
+  const rows = (scope: ParentNode) => [...scope.querySelectorAll('.past-row')].map((r) => flat(r));
+
+  function open(row: Transaction = HERE) {
+    TestBed.inject(TransactionsService).items.set([row]);
+    TestBed.inject(AccountsService).accounts.set([
+      account(),
+      account({ id: 2, name: 'Test Current' }),
+    ]);
+    TestBed.inject(CategoriesService).categories.set([]);
+    TestBed.inject(Dialog).open(TxDetail, {
+      data: { row, changed: vi.fn(), reload: vi.fn() },
+      injector: TestBed.inject(Injector),
+      ariaLabelledBy: 'tx-detail-title',
+    });
+    http.expectOne('/api/people').flush({ items: [] });
+    tick();
+  }
+
+  // The payee's rows as the API returns them: newest first, this row among them.
+  function answer(items: Transaction[], total = items.length, offset = 0, limit = 4) {
+    const req = http.expectOne(
+      (r) => r.url === '/api/transactions' && r.params.get('party_id') === '5',
+    );
+    expect(req.request.params.get('limit')).toBe(String(limit));
+    expect(req.request.params.get('offset')).toBe(String(offset));
+    req.flush({ items, total, limit, offset });
+    tick();
+  }
+
+  it('asks for no past payments when the row has no payee', () => {
+    open(txn({ id: 10 }));
+    expect(section()?.querySelector('h3')).toBeFalsy();
+  });
+
+  it('lists the last three other payments to the payee, with their count', () => {
+    open();
+    answer([HERE, past(1), past(2), past(3)], 9);
+    expect(flat(section()!.querySelector('h3'))).toBe('Past payments to Test Payee One');
+    expect(flat(section())).toContain('8 rows');
+    expect(rows(section()!)).toHaveLength(3);
+    expect(rows(section()!)[0]).toContain('Test Savings');
+    expect(rows(section()!)[0]).toContain('No person');
+    expect(rows(section()!)[0]).toContain('−₹123.45');
+  });
+
+  it('shows the person a past row went to, and a credit as plus', () => {
+    open();
+    answer(
+      [
+        HERE,
+        past(1, {
+          person_name: 'Test Person One',
+          direction: 'credit',
+          amount_paise: 50_000,
+          account_id: 2,
+        }),
+      ],
+      2,
+    );
+    expect(rows(section()!)[0]).toContain('Test Person One');
+    expect(rows(section()!)[0]).toContain('Test Current');
+    expect(rows(section()!)[0]).toContain('+₹500.00');
+  });
+
+  it('does not list the open row among its own past payments', () => {
+    open();
+    answer([HERE, past(1)], 2);
+    expect(rows(section()!)).toHaveLength(1);
+    expect(flat(section())).toContain('1 row');
+  });
+
+  it('shows nothing when the payee has only this row', () => {
+    open();
+    answer([HERE], 1);
+    expect(section()?.querySelector('h3')).toBeNull();
+  });
+
+  it('offers no Show all when three or fewer others fit', () => {
+    open();
+    answer([HERE, past(1), past(2), past(3)], 4);
+    expect(buttonIn(section()!, 'Show all 3')).toBeUndefined();
+  });
+
+  it('says so when the history cannot be read, and tries again on request', () => {
+    open();
+    http
+      .expectOne((r) => r.params.get('party_id') === '5')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    tick();
+    expect(flat(section())).toContain('Past payments could not be loaded.');
+    buttonIn(section()!, 'Try again')!.click();
+    tick();
+    answer([HERE, past(1)], 2);
+    expect(rows(section()!)).toHaveLength(1);
+  });
+
+  describe('Show all', () => {
+    function openAll(total = 9) {
+      open();
+      answer([HERE, past(1), past(2), past(3)], total);
+      const button = buttonIn(section()!, `Show all ${total - 1}`)!;
+      button.focus();
+      button.click();
+      tick();
+      return button;
+    }
+
+    it('opens a second popup with every payment, the open row too', () => {
+      openAll();
+      answer([HERE, past(1), past(2), past(3), past(4)], 5, 0, 50);
+      expect(flat(all()!.querySelector('h2'))).toBe('All payments to Test Payee One');
+      expect(rows(all()!)).toHaveLength(5);
+      expect(flat(all())).toContain('5 rows');
+    });
+
+    it('Back closes it and gives the focus back to Show all, leaving the first popup open', () => {
+      const button = openAll();
+      answer([HERE, past(1)], 2, 0, 50);
+      buttonIn(all()!, 'Back')!.click();
+      tick();
+      expect(all()).toBeNull();
+      expect(document.querySelector('app-tx-detail')).not.toBeNull();
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('loads the next page on Show more, and drops the button when all are in', () => {
+      openAll(120);
+      const first = Array.from({ length: 50 }, (_, i) => past(i + 1));
+      answer(first, 120, 0, 50);
+      expect(rows(all()!)).toHaveLength(50);
+      buttonIn(all()!, 'Show more')!.click();
+      tick();
+      answer(
+        Array.from({ length: 50 }, (_, i) => past(i + 51)),
+        120,
+        50,
+        50,
+      );
+      expect(rows(all()!)).toHaveLength(100);
+      buttonIn(all()!, 'Show more')!.click();
+      tick();
+      answer(
+        Array.from({ length: 20 }, (_, i) => past(i + 101)),
+        120,
+        100,
+        50,
+      );
+      expect(rows(all()!)).toHaveLength(120);
+      expect(buttonIn(all()!, 'Show more')).toBeUndefined();
+    });
+
+    it('closes with Escape, back to the first popup', () => {
+      openAll();
+      answer([HERE, past(1)], 2, 0, 50);
+      // The CDK reads the key code, not the key name.
+      all()!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }),
+      );
+      tick();
+      expect(all()).toBeNull();
+      expect(document.querySelector('app-tx-detail')).not.toBeNull();
+    });
+  });
+});
