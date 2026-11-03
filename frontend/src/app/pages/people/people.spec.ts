@@ -134,6 +134,22 @@ describe('People page', () => {
       expect(root().querySelector('button[aria-label="Merge Amy Test into another"]')).not.toBeNull();
     });
 
+    it('has a Link payees button on each person, and none on a payee', () => {
+      show([amy(), shop()]);
+      expect(root().querySelector('button[aria-label="Link payees to Amy Test"]')).not.toBeNull();
+      goTo('Payees');
+      expect(root().querySelector('button[aria-label^="Link payees"]')).toBeNull();
+    });
+
+    it('opens the popup for that person, with their name in the title', () => {
+      show([amy(), shop()]);
+      buttonIn(rowOf('Amy Test'), 'Link payees…')!.click();
+      tick();
+      expect(flat(dialog('app-add-person')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
+        'Link payees to Amy Test',
+      );
+    });
+
     it('searches by name in any case', () => {
       show([amy(), bob()]);
       type(root().querySelector<HTMLInputElement>('#people-search')!, 'aMy');

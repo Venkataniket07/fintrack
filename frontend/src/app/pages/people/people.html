@@ -151,6 +151,11 @@
                     <button type="button" [attr.data-open]="p.id" [attr.aria-label]="'Rename ' + p.name" (click)="rename(p)">
                       Rename
                     </button>
+                    @if (p.kind === 'person') {
+                      <button type="button" [attr.aria-label]="'Link payees to ' + p.name" (click)="linkPayees(p)">
+                        Link payees…
+                      </button>
+                    }
                     <button type="button" [attr.aria-label]="'Merge ' + p.name + ' into another'" (click)="merge(p)">
                       Merge…
                     </button>

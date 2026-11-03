@@ -1,4 +1,4 @@
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -19,9 +19,13 @@ interface Made {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const isPayee = (p: Party) => p.kind === 'merchant' || p.kind === 'institution';
 
+export interface AddPersonData {
+  person: Party; // link payees to this existing person instead of adding one
+}
+
 // Add a person and, in the same popup, choose the payees that are theirs. On Create the person is added, then every
 // row of the chosen payees is given to them, except rows whose person the user chose by hand. One Undo takes the link
-// back; the person stays.
+// back; the person stays. Opened for a person who is already there, it only links.
 @Component({
   selector: 'app-add-person',
   imports: [DialogFrame],
@@ -33,6 +37,9 @@ export class AddPerson {
   private readonly svc = inject(PartiesService);
   private readonly bar = inject(Snackbar);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
+  protected readonly existing = inject<AddPersonData | null>(DIALOG_DATA, { optional: true })?.person ?? null;
+  protected readonly title = this.existing ? `Link payees to ${this.existing.name}` : 'Add person';
+  protected readonly action = this.existing ? 'Link payees' : 'Create person';
 
   protected readonly name = signal('');
   protected readonly search = signal('');
@@ -44,8 +51,8 @@ export class AddPerson {
   // How many rows the save left because they use a UPI ID of the rows linked; the user answers before it goes on.
   protected readonly ask = signal<number | null>(null);
 
-  private made: Made | null = null;
-  protected readonly started = signal(false); // the person exists; a retry links, it does not add again
+  private made: Made | null = this.existing && { id: this.existing.id, name: this.existing.name, created: false };
+  protected readonly started = signal(this.existing !== null); // the person exists; a retry links, it does not add again
   private rowIds: number[] | null = null;
   private handSet = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -105,7 +112,9 @@ export class AddPerson {
   }
 
   protected canCreate(): boolean {
-    return !this.busy() && (this.started() || this.name().trim().length > 0);
+    if (this.busy()) return false;
+    if (this.existing) return this.chosen().length > 0;
+    return this.started() || this.name().trim().length > 0;
   }
 
   protected submit(e: Event) {

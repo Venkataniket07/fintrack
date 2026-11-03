@@ -294,4 +294,46 @@ describe('Add person', () => {
     expect(document.querySelector('app-add-person')).toBeNull();
     http.expectNone('/api/people');
   });
+
+  describe('for a person who is already there', () => {
+    function openFor() {
+      TestBed.inject(Dialog).open(AddPerson, {
+        ...FRAME_CONFIG,
+        data: { person: party({ id: 2, kind: 'person', name: 'Test Person One', count: 2 }) },
+      });
+      tick();
+    }
+
+    it('is titled for the person, has no name field, and the button says Link payees', () => {
+      openFor();
+      expect(flat(dlg().closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe('Link payees to Test Person One');
+      expect(dlg().querySelector('#new-person-name')).toBeNull();
+      expect(buttonIn(dlg(), 'Link payees')).toBeDefined();
+      expect(buttonIn(dlg(), 'Create person')).toBeUndefined();
+    });
+
+    it('needs a payee ticked before it can link', () => {
+      openFor();
+      expect(buttonIn(dlg(), 'Link payees')!.disabled).toBe(true);
+      payeeBox('Test Shop').click();
+      tick();
+      expect(buttonIn(dlg(), 'Link payees')!.disabled).toBe(false);
+    });
+
+    it('does not add a person: it links the ticked payees to the one it was opened for, and says so', () => {
+      openFor();
+      payeeBox('Test Shop').click();
+      tick();
+      buttonIn(dlg(), 'Link payees')!.click();
+      http.expectNone('/api/people');
+      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1), linkRow(11, 1)] });
+      const save = http.expectOne('/api/people/links');
+      expect(save.request.body).toEqual({ person_id: 2, txn_ids: [10, 11] });
+      save.flush(saved(2));
+      http.expectOne('/api/parties').flush({ items: [] });
+      tick();
+      expect(document.querySelector('app-add-person')).toBeNull();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Linked 2 rows from 1 payee to Test Person One.');
+    });
+  });
 });

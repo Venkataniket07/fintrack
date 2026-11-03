@@ -16,7 +16,7 @@ import { Badge } from '../../shared/badge';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
-import { AddPerson } from './add-person';
+import { AddPerson, AddPersonData } from './add-person';
 import { MergeParty, MergePartyData } from './merge-party';
 import { MergeReview, MergeReviewData } from './merge-review';
 import { RenameParty, RenamePartyData } from './rename-party';
@@ -143,6 +143,12 @@ export class People implements OnInit {
 
   protected addPerson(opener: HTMLElement) {
     this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, restoreFocus: opener });
+  }
+
+  protected linkPayees(p: Party) {
+    const data: AddPersonData = { person: p };
+    const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
+    this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, data, restoreFocus: opener ?? true });
   }
 
   protected rename(p: Party) {

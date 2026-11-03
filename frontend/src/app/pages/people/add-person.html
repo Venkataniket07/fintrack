@@ -1,20 +1,22 @@
-<app-dialog-frame title="Add person">
+<app-dialog-frame [title]="title">
   <form (submit)="submit($event)" novalidate>
-    <div class="field">
-      <label for="new-person-name">Name</label>
-      <input
-        id="new-person-name"
-        type="text"
-        autocomplete="off"
-        maxlength="100"
-        [value]="name()"
-        [disabled]="started()"
-        (input)="typeName($event)"
-      />
-    </div>
+    @if (!existing) {
+      <div class="field">
+        <label for="new-person-name">Name</label>
+        <input
+          id="new-person-name"
+          type="text"
+          autocomplete="off"
+          maxlength="100"
+          [value]="name()"
+          [disabled]="started()"
+          (input)="typeName($event)"
+        />
+      </div>
+    }
 
     <fieldset class="payees">
-      <legend>Payees to link <span class="sub">· optional</span></legend>
+      <legend>Payees to link @if (!existing) {<span class="sub">· optional</span>}</legend>
       <p class="sub">
         Everything paid to or received from a chosen payee is given to this person. Rows whose person you chose by hand are
         left alone, and one Undo takes the link back.
@@ -72,7 +74,7 @@
       </div>
     } @else {
       <div class="actions">
-        <button type="submit" class="primary" [disabled]="!canCreate()">Create person</button>
+        <button type="submit" class="primary" [disabled]="!canCreate()">{{ action }}</button>
         <button type="button" (click)="ref.close(false)">Cancel</button>
       </div>
     }
