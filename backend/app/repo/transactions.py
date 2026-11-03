@@ -214,6 +214,7 @@ class TxnFilter:
     direction: str | None = None  # debit | credit
     kind: str | None = None  # see KINDS; the two key lists below say which categories each rule means
     party_id: int | None = None  # the payee on the row, not the person
+    text: str | None = None  # words typed by the user; each must be in the payee, person, note or narration
     left_out_keys: tuple[str, ...] = ()  # categories the report totals leave out of spend
     invest_keys: tuple[str, ...] = ()  # investment categories
 
@@ -240,6 +241,12 @@ def _where(f: TxnFilter) -> tuple[str, list[object]]:
     if f.party_id is not None:
         terms.append("party_id = ?")
         params.append(f.party_id)
+    for word in (f.text or "").split():
+        pattern = "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        terms.append("(narration LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\'"
+                     " OR party_id IN (SELECT id FROM party WHERE name LIKE ? ESCAPE '\\')"
+                     " OR person_id IN (SELECT id FROM party WHERE name LIKE ? ESCAPE '\\'))")
+        params.extend([pattern] * 4)
     if f.date_from is not None:
         terms.append("txn_date >= ?")
         params.append(f.date_from)

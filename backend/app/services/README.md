@@ -100,3 +100,6 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   no category, a flag, or only a suggested transfer, and no confirmed one.
 - **One payee.** `GET /api/transactions?party_id=` keeps the rows whose payee is that party (not the person set on
   the row); it combines with every other filter.
+- **Text search.** `GET /api/transactions?q=` keeps the rows where every word typed is in the payee name, the
+  person name, the note or the narration, in any case; `%` and `_` are plain characters. Words may match in
+  different fields.
