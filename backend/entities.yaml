@@ -60,3 +60,9 @@ entities:
     vpa_patterns: [tataaia*]
     keywords: [tata aia, tata aialife]
     aliases: [tata aia life insurance company, tata aialife insurancecompan]
+
+  - key: apple_media_services
+    name: Apple Media Services
+    type: merchant
+    vpa_patterns: [appleservices*]
+    keywords: [apple media services, apple mediaservices]

@@ -112,3 +112,23 @@ def test_the_shipped_list_knows_the_insurers_by_the_name_a_statement_prints(name
     known = read_entities(ENTITIES_FILE)
     assert isinstance(known, Entities)
     assert key(f"UPI-{name}-9000000007@TESTBANK-TEST0000001-612345678901-NOTE", known) == expected
+
+
+@pytest.mark.parametrize("narration", [
+    "UPI-APPLE MEDIA SERVICES-APPLESERVICES.BI MANDATE",  # the bank cut the UPI ID short
+    "UPI-APPLE MEDIA SERVICES-APPLESERVICES.BECUTION TEST",
+    "UPI-APPLE MEDIA SERVICES-APPLESERVICES.BDSI@TESTBANK-TEST0000001-612345678901-NOTE",
+    "UPI-AUTOPAY-APPLE MEDIASERVICES-APPLESERVICES.BDSI@TESTBANK-TEST0000001-612345678901-NOTE",
+])
+def test_the_shipped_list_gives_one_business_to_every_way_a_statement_prints_apple_media_services(
+    narration: str,
+) -> None:
+    known = read_entities(ENTITIES_FILE)
+    assert isinstance(known, Entities)
+    assert key(narration, known) == "apple_media_services"
+
+
+def test_the_shipped_list_does_not_take_another_apple_payee_for_it() -> None:
+    known = read_entities(ENTITIES_FILE)
+    assert isinstance(known, Entities)
+    assert key("UPI-APPLE ORCHARD FRUITS-ORCHARD1@TESTBANK-TEST0000001-612345678901-NOTE", known) is None

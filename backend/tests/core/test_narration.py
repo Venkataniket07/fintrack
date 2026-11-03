@@ -66,6 +66,11 @@ def test_channel(text: str, channel: str | None) -> None:
     ("UPI-RAVI KUMAR-RAVIK@OKAXIS-UTIB0000001-428157026990-RENT", "Ravi Kumar"),  # the note is not the name
     ("UPI-AUTOPAY-ICCL-ICCLMF@YBL-YESB0YBLUPI-428157027000-COLLECT REQUEST FR", "Autopay Iccl"),  # spans fields
     ("UPI-XXXXXXX4321-SBIN0000001-428157027004-RENT", None),  # paid to an account: no name, note ignored
+    # The bank cut the UPI ID short, so there is no "@": the handle and the text after it are not the name.
+    ("UPI-TEST SHOP SERVICES-SHOPSERVICES.BI MANDATE", "Test Shop Services"),
+    ("UPI-TEST SHOP SERVICES-SHOPSERVICES.BECUTION TEST", "Test Shop Services"),
+    ("UPI-TEST SHOP SERVICES-M.S.TRADERS", "Test Shop Services M S Traders"),  # a short first part is not a handle
+    ("UPI-SHOPSERVICES.BI MANDATE", "Shopservices Bi Mandate"),  # the first field is always the name
     ("KKBK0000001/HDFC Ergo General Insurance Co/XXXXX /hdfcergo.bdpg@hdfcbank/UPI/426100000007/Premium",
      "Hdfc Ergo General Insurance Co"),
     ("ACH D- BAJAJ FINANCE LTD-EMI 001", "Bajaj Finance Ltd"),

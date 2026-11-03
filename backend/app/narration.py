@@ -30,6 +30,8 @@ _TXN_AMT = re.compile(r"TXN AMT\.?[\d,. ]*CHARGES\.?[\d,. ]*")  # an amount insi
 _ACH_SIDE = re.compile(r"(?<![A-Z])ACH ([DC])(?![A-Z])")  # HDFC "ACH D-" is one word, like SBI "ACHDr"
 _IFSC = re.compile(r"(?<![A-Z0-9])[A-Z]{4}0[A-Z0-9]{6}")  # also when glued to the next word
 _VPA = re.compile(r"[A-Z0-9._-]+@[A-Z][A-Z0-9.]*")
+# A UPI ID the bank cut short before the "@" (`SHOPSERVICES.BI MANDATE`): a handle, a dot, then more text.
+_CUT_VPA = re.compile(r"^[A-Z0-9]{4,}\.[A-Z0-9]")
 _MASK = re.compile(r"(?<![A-Z0-9])X{2,}(\d*)(?![A-Z0-9])")
 _DASH_LAYOUT = re.compile(r"^[A-Z][A-Z ]{1,11}-")  # HDFC: UPI-, IMPS-, NEFT CR-, ACHD-, ATW-
 _POS = re.compile(r"^POS[ -]\S*\d\S*[ -](.+)$")
@@ -78,7 +80,7 @@ def _name(fields: list[str], spans: bool) -> str | None:
     parts: list[str] = []
     after_rail = False
     for f in fields:
-        if "@" in f or _MASK.search(f):
+        if "@" in f or _MASK.search(f) or (parts and _CUT_VPA.match(f)):
             break
         bank_code = after_rail and _BANK_CODE.fullmatch(f)  # `/NEFT/<bank code>/` before the name
         after_rail = f in RAILS

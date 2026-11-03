@@ -12,7 +12,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `header.py` | Holder name, masked account number, period, SBI MOD balance from the header block |
 | `chain.py`, `checks.py` | Row order from the running balance; balance breaks and row flags |
 | `money.py` | Cell text to integer paise via `Decimal`; Indian and plain formatting |
-| `narration.py` | Channel, cleaned counterparty name, VPA and account number from a narration |
+| `narration.py` | Channel, cleaned counterparty name, VPA and account number from a narration. In the `UPI-` layout a name can span fields, but stops at a UPI ID the bank cut short before the "@" (`HANDLE.TEXT`), so a changed statement format does not make a second payee |
 | `categorize.py` | Loads `backend/categories.yaml` and assigns a category per row |
 | `entities.py` | Loads `backend/entities.yaml`, the hand-edited list of known businesses, and matches a narration to one (`match_entity`, `business_key`) |
 | `names.py` | How close two names are (`fit`): the same after cleaning, the same words reordered, initials or one typo, or only the first name; `suggest_pairs` lists payees of the same kind that may be one (level 1 and 2 only; the user's own party never pairs). A reason to ask the user, never a decision |
