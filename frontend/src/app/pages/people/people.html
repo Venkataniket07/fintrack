@@ -65,6 +65,14 @@
                 >
                   Review both sides
                 </button>
+                <button
+                  type="button"
+                  [attr.aria-label]="'Keep “' + o.source.name + '” and “' + o.target.name + '” apart'"
+                  [disabled]="keeping() !== null"
+                  (click)="keepApart(o)"
+                >
+                  Keep apart
+                </button>
               </div>
             </div>
           }

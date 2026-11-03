@@ -52,7 +52,7 @@ describe('RecurringService', () => {
     TestBed.inject(WaitingService).start();
     svc.dismiss(2).subscribe();
     http.expectOne('/api/recurring/2/dismiss').flush(series({ id: 2, status: 'dismissed' }));
-    http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0 });
+    http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0, people: 0 });
   });
 
   it('confirms with a bodyless POST and swaps in the series the server answers with', () => {

@@ -108,9 +108,9 @@ export class NavLinks {
   readonly chosen = output<void>();
   private readonly counts = inject(WaitingService).counts;
 
-  // How many suggestions wait on this page; People has none.
+  // How many suggestions wait on this page.
   protected waiting(path: string): number {
     const c = this.counts();
-    return path === 'recurring' ? c.recurring : path === 'transfers' ? c.transfers : 0;
+    return path === 'recurring' ? c.recurring : path === 'transfers' ? c.transfers : path === 'people' ? c.people : 0;
   }
 }

@@ -30,6 +30,12 @@ export interface SameBusiness {
   target: Party;
 }
 
+// The answer to "keep these two apart", or to taking it back.
+export interface KeptApart {
+  id: number;
+  other: number;
+}
+
 export interface SameBusinessList {
   items: SameBusiness[];
 }

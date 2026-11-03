@@ -18,6 +18,7 @@ export interface MergeReviewData {
   title: string;
   why: string; // what made the app offer it, or what the user chose
   kindLabel: (kind: Party['kind']) => string;
+  canKeepApart?: boolean; // the app made this offer, so "Keep apart" answers it; a pair the user chose has none
 }
 
 const SHOWN = 3;
@@ -114,6 +115,30 @@ export class MergeReview implements OnInit {
 
   protected accept(e: Event) {
     this.accepted.set((e.target as HTMLInputElement).checked);
+  }
+
+  protected keepApart() {
+    if (this.busy()) return;
+    const { source, target } = this.data;
+    this.busy.set(true);
+    this.error.set('');
+    this.svc.keepApart(source.id, target.id).subscribe({
+      next: () => {
+        this.ref.close(true);
+        this.bar.show(`Kept apart. “${source.name}” and “${target.name}” will not be offered again.`, {
+          run: () =>
+            this.svc.undoKeepApart(source.id, target.id).subscribe({
+              next: () =>
+                this.bar.show(`Taken back. “${source.name}” and “${target.name}” may be offered again.`),
+              error: (e: HttpErrorResponse) => this.bar.show(partyReason(e)),
+            }),
+        });
+      },
+      error: (e: HttpErrorResponse) => {
+        this.busy.set(false);
+        this.error.set(partyReason(e));
+      },
+    });
   }
 
   protected confirm() {

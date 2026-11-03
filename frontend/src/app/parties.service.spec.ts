@@ -1,10 +1,12 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { Party } from './models/party';
 import { PartiesService, partyReason } from './parties.service';
 import { PeopleService } from './people.service';
 import { party } from './testing/party-fixture';
+import { WaitingService } from './waiting.service';
 
 describe('PartiesService', () => {
   let http: HttpTestingController;
@@ -133,6 +135,44 @@ describe('PartiesService', () => {
       http.expectOne('/api/parties/5/merge').flush({ ...party({ id: 9 }), merge_id: 4 });
       expect(service.offers().map((o) => o.source.id)).toEqual([6]);
       http.expectOne('/api/parties/same-business').flush({ items: [offer(6, 9)] });
+    });
+
+    it('keeps a pair apart: the offers for it go, the others stay, and the offers are read again', () => {
+      service.offers.set([offer(5, 9), offer(6, 9)]);
+      service.offersState.set('ready');
+      service.keepApart(5, 9).subscribe();
+      const req = http.expectOne('/api/parties/5/keep-apart');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ other: 9 });
+      expect(service.offers().length).toBe(2);
+      req.flush({ id: 5, other: 9 });
+      expect(service.offers().map((o) => o.source.id)).toEqual([6]);
+      http.expectOne('/api/parties/same-business').flush({ items: [offer(6, 9)] });
+    });
+
+    it('takes a kept-apart pair back, and reads the offers again so it is offered', () => {
+      service.offersState.set('ready');
+      service.undoKeepApart(5, 9).subscribe();
+      const req = http.expectOne('/api/parties/5/keep-apart/9');
+      expect(req.request.method).toBe('DELETE');
+      req.flush({ id: 5, other: 9 });
+      http.expectOne('/api/parties/same-business').flush({ items: [offer(5, 9)] });
+      expect(service.offers().length).toBe(1);
+    });
+
+    it('asks the sidebar to read its counts again after a merge, an undo, and a keep apart either way', () => {
+      const waiting = TestBed.inject(WaitingService);
+      const load = vi.spyOn(waiting, 'load');
+      service.keepApart(5, 9).subscribe();
+      http.expectOne('/api/parties/5/keep-apart').flush({ id: 5, other: 9 });
+      service.undoKeepApart(5, 9).subscribe();
+      http.expectOne('/api/parties/5/keep-apart/9').flush({ id: 5, other: 9 });
+      service.merge(5, 9).subscribe();
+      http.expectOne('/api/parties/5/merge').flush({ ...party({ id: 9 }), merge_id: 1 });
+      service.undoMerge(1).subscribe();
+      http.expectOne('/api/parties/merges/1/undo').flush({ source_id: 5, restored: 0, kept: [] });
+      http.expectOne('/api/parties').flush({ items: [] });
+      expect(load).toHaveBeenCalledTimes(4);
     });
 
     it('undoes a merge by its number, then reloads the list and the offers', () => {

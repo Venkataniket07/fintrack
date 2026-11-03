@@ -2,15 +2,17 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
-import { Merged, MergePreview, Party, PartyList, SameBusiness, SameBusinessList, Unmerged } from './models/party';
+import { KeptApart, Merged, MergePreview, Party, PartyList, SameBusiness, SameBusinessList, Unmerged } from './models/party';
 import { LinkRow, LinkRowList, LinkSaved, LinkUndone, Person } from './models/person';
 import { PeopleService } from './people.service';
+import { WaitingService } from './waiting.service';
 
 // Every party (person, payee, institution) with its rows and raw totals, for the People page: rename and merge.
 @Injectable({ providedIn: 'root' })
 export class PartiesService {
   private readonly http = inject(HttpClient);
   private readonly people = inject(PeopleService);
+  private readonly waiting = inject(WaitingService);
 
   readonly parties = signal<Party[]>([]);
   readonly state = signal<LoadState>('loading');
@@ -119,8 +121,34 @@ export class PartiesService {
         this.notice.set(`Merged ${source?.name ?? 'the party'} into ${target.name}.`);
         this.refreshPeople();
         this.refreshOffers();
+        this.waiting.load();
       }),
     );
+  }
+
+  // "These two are not one business": the pair is not offered again. A merge by hand is still possible.
+  keepApart(id: number, other: number): Observable<KeptApart> {
+    return this.http.post<KeptApart>(`/api/parties/${id}/keep-apart`, { other }).pipe(
+      tap(() => {
+        this.offers.update((list) => list.filter((o) => !this.isPair(o, id, other)));
+        this.refreshOffers();
+        this.waiting.load();
+      }),
+    );
+  }
+
+  // The pair may be offered again.
+  undoKeepApart(id: number, other: number): Observable<KeptApart> {
+    return this.http.delete<KeptApart>(`/api/parties/${id}/keep-apart/${other}`).pipe(
+      tap(() => {
+        this.refreshOffers();
+        this.waiting.load();
+      }),
+    );
+  }
+
+  private isPair(o: SameBusiness, a: number, b: number): boolean {
+    return (o.source.id === a && o.target.id === b) || (o.source.id === b && o.target.id === a);
   }
 
   // The merged payee shows again with what is still where the merge put it.
@@ -130,6 +158,7 @@ export class PartiesService {
         this.load();
         this.refreshOffers();
         this.refreshPeople();
+        this.waiting.load();
       }),
     );
   }

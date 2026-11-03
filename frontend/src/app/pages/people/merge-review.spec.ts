@@ -158,6 +158,56 @@ describe('Merge review', () => {
     });
   });
 
+  describe('Keep apart', () => {
+    it('is offered only when the app made the offer, not when the user chose the pair', () => {
+      open();
+      expect(buttonIn(dlg(), 'Keep apart')).toBeUndefined();
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      open(NONE, { canKeepApart: true });
+      expect(buttonIn(dlg(), 'Keep apart')).not.toBeUndefined();
+    });
+
+    it('remembers the pair, closes, says so and offers Undo that offers the pair again', () => {
+      open(NONE, { canKeepApart: true });
+      buttonIn(dlg(), 'Keep apart')!.click();
+      const req = http.expectOne('/api/parties/5/keep-apart');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ other: 9 });
+      req.flush({ id: 5, other: 9 });
+      tick();
+      expect(document.querySelector('app-merge-review')).toBeNull();
+      const bar = TestBed.inject(Snackbar);
+      expect(bar.current()?.text).toBe('Kept apart. “Test Shop Old” and “Test Shop” will not be offered again.');
+      bar.undo();
+      const undo = http.expectOne('/api/parties/5/keep-apart/9');
+      expect(undo.request.method).toBe('DELETE');
+      undo.flush({ id: 5, other: 9 });
+      expect(bar.current()?.text).toBe('Taken back. “Test Shop Old” and “Test Shop” may be offered again.');
+    });
+
+    it('merges nothing', () => {
+      open(NONE, { canKeepApart: true });
+      buttonIn(dlg(), 'Keep apart')!.click();
+      http.expectOne('/api/parties/5/keep-apart').flush({ id: 5, other: 9 });
+      http.expectNone('/api/parties/5/merge');
+    });
+
+    it('stays open and says why when the server refuses, and nothing else can be pressed meanwhile', () => {
+      open(NONE, { canKeepApart: true });
+      buttonIn(dlg(), 'Keep apart')!.click();
+      tick();
+      expect(buttonIn(dlg(), 'Keep apart')!.disabled).toBe(true);
+      expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(true);
+      http
+        .expectOne('/api/parties/5/keep-apart')
+        .flush({ detail: { code: 'marked_as_yours', message: 'A payee marked as yours is not merged.' } }, { status: 409, statusText: 'Conflict' });
+      tick();
+      expect(flat(dlg().querySelector('[role="alert"]'))).toContain('A payee marked as yours is not merged.');
+      expect(buttonIn(dlg(), 'Keep apart')!.disabled).toBe(false);
+    });
+  });
+
   describe('Confirm merge', () => {
     it('merges, closes, says so and offers Undo that brings the payee back', () => {
       open();

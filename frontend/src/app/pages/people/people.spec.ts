@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Party } from '../../models/party';
 import { formatInr } from '../../shared/inr';
+import { Snackbar } from '../../shared/snackbar';
 import { buttonIn, choose, flat, tick, type } from '../../testing/dialog-helpers';
 import { party } from '../../testing/party-fixture';
 import { People } from './people';
@@ -471,6 +472,7 @@ describe('People page', () => {
       http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '5').flush({ items: [], total: 3, limit: 3, offset: 0 });
       http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '1').flush({ items: [], total: 4, limit: 3, offset: 0 });
       http.expectNone('/api/parties/5/merge');
+      expect(buttonIn(dialog('app-merge-review')!, 'Keep apart')).not.toBeUndefined();
     });
 
     it('names each button for its offer, so a screen reader can tell them apart', () => {
@@ -478,6 +480,41 @@ describe('People page', () => {
       expect(card()!.querySelector('button')!.getAttribute('aria-label')).toBe(
         'Review “Test Shop Old One” and “Test Shop”',
       );
+      expect(buttonIn(card()!, 'Keep apart')!.getAttribute('aria-label')).toBe(
+        'Keep “Test Shop Old One” and “Test Shop” apart',
+      );
+    });
+
+    it('keeps a pair apart from the card: the offer goes, the count follows, and Undo offers it again', () => {
+      showWith([offer(5, 'Test Shop Old One'), offer(6, 'Test Shop Old Two')]);
+      buttonIn(card()!, 'Keep apart')!.click();
+      const req = http.expectOne('/api/parties/5/keep-apart');
+      expect(req.request.body).toEqual({ other: 1 });
+      req.flush({ id: 5, other: 1 });
+      http.expectOne('/api/parties/same-business').flush({ items: [offer(6, 'Test Shop Old Two')] });
+      fixture.detectChanges();
+      expect(flat(card()!.querySelector('app-badge'))).toBe('1 to review');
+      expect(flat(card()!)).not.toContain('Test Shop Old One');
+      const bar = TestBed.inject(Snackbar);
+      expect(bar.current()?.text).toBe('Kept apart. “Test Shop Old One” and “Test Shop” will not be offered again.');
+      bar.undo();
+      http.expectOne('/api/parties/5/keep-apart/1').flush({ id: 5, other: 1 });
+      http
+        .expectOne('/api/parties/same-business')
+        .flush({ items: [offer(5, 'Test Shop Old One'), offer(6, 'Test Shop Old Two')] });
+      fixture.detectChanges();
+      expect(flat(card()!.querySelector('app-badge'))).toBe('2 to review');
+    });
+
+    it('says why when the pair cannot be kept apart, and keeps the offer', () => {
+      showWith([offer(5, 'Test Shop Old One')]);
+      buttonIn(card()!, 'Keep apart')!.click();
+      http
+        .expectOne('/api/parties/5/keep-apart')
+        .flush({ detail: { code: 'unknown_party', message: 'That party no longer exists.' } }, { status: 404, statusText: 'Not Found' });
+      fixture.detectChanges();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('That party no longer exists.');
+      expect(card()!.querySelectorAll('.offer').length).toBe(1);
     });
   });
 });

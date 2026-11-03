@@ -69,6 +69,9 @@
   <p class="error" role="alert">{{ error() }}</p>
   <div class="actions">
     <button type="button" class="primary" [disabled]="!canConfirm()" (click)="confirm()">Confirm merge</button>
+    @if (data.canKeepApart) {
+      <button type="button" [disabled]="busy()" (click)="keepApart()">Keep apart</button>
+    }
     <button type="button" (click)="ref.close(false)">Cancel</button>
   </div>
 </app-dialog-frame>

@@ -88,20 +88,20 @@ describe('TransfersService', () => {
       TestBed.inject(WaitingService).start();
       service[method](7).subscribe();
       http.expectOne(url).flush(link({ id: 7 }));
-      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0 });
+      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0, people: 0 });
     });
 
     it('match, unlink and a manual link also ask the sidebar to count again', () => {
       TestBed.inject(WaitingService).start();
       service.match().subscribe();
       http.expectOne('/api/transfers/match').flush({ suggested: 0, sweeps: 0, cash: 0 });
-      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0 });
+      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0, people: 0 });
       service.unlink(7).subscribe();
       http.expectOne('/api/transfers/7/unlink').flush({ link: null });
-      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0 });
+      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0, people: 0 });
       service.linkManually({ transaction_id: 5, account_id: 9 }).subscribe();
       http.expectOne('/api/transfers').flush(link({ status: 'confirmed', source: 'manual' }));
-      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0 });
+      http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0, people: 0 });
     });
 
     it('unlink returns the suggestion it went back to, or null when the link was removed', () => {

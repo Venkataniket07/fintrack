@@ -9,13 +9,15 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { Party, PartyKind, SameBusiness } from '../../models/party';
-import { PartiesService } from '../../parties.service';
+import { PartiesService, partyReason } from '../../parties.service';
 import { Badge } from '../../shared/badge';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
+import { Snackbar } from '../../shared/snackbar';
 import { AddPerson, AddPersonData } from './add-person';
 import { MergeParty, MergePartyData } from './merge-party';
 import { MergeReview, MergeReviewData } from './merge-review';
@@ -47,6 +49,7 @@ export class People implements OnInit {
   protected readonly svc = inject(PartiesService);
   private readonly dialogs = inject(Dialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly bar = inject(Snackbar);
 
   protected readonly tab = signal<Tab>('people');
   protected readonly peopleQuery = signal('');
@@ -56,6 +59,8 @@ export class People implements OnInit {
   private readonly payeeFound = signal<Party[] | null>(null);
   protected readonly searching = signal(false);
   protected readonly searchFailed = signal(false);
+  // The offer being kept apart; its buttons wait for the answer.
+  protected readonly keeping = signal<number | null>(null);
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lookup: Subscription | undefined;
 
@@ -176,8 +181,31 @@ export class People implements OnInit {
       title: `“${o.source.name}” and “${o.target.name}” may be one business`,
       why: `Both are old payees of ${o.business_name}.`,
       kindLabel: (k) => KIND_LABEL[k],
+      canKeepApart: true,
     };
     this.dialogs.open(MergeReview, { ...FRAME_CONFIG, data, restoreFocus: opener });
+  }
+
+  // "These two are not one business", straight from the card; Undo offers the pair again.
+  protected keepApart(o: SameBusiness) {
+    if (this.keeping() !== null) return;
+    this.keeping.set(o.source.id);
+    this.svc.keepApart(o.source.id, o.target.id).subscribe({
+      next: () => {
+        this.keeping.set(null);
+        this.bar.show(`Kept apart. “${o.source.name}” and “${o.target.name}” will not be offered again.`, {
+          run: () =>
+            this.svc.undoKeepApart(o.source.id, o.target.id).subscribe({
+              next: () => this.bar.show(`Taken back. “${o.source.name}” and “${o.target.name}” may be offered again.`),
+              error: (e: HttpErrorResponse) => this.bar.show(partyReason(e)),
+            }),
+        });
+      },
+      error: (e: HttpErrorResponse) => {
+        this.keeping.set(null);
+        this.bar.show(partyReason(e));
+      },
+    });
   }
 
   private options(data: object, id: number) {
