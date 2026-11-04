@@ -36,6 +36,16 @@ def _out(lim: Limits) -> SessionLimitsOut:
         idle_default=config.SESSION_IDLE_SECONDS, max_default=config.SESSION_MAX_SECONDS)
 
 
+class PasswordOut(BaseModel):
+    changed_at: str | None
+
+
+@router.get("/password", response_model=PasswordOut)
+def get_password(conn: Conn) -> PasswordOut:
+    """When the password was last set or changed, for the Settings row. Never the password or its hash."""
+    return PasswordOut(changed_at=service.password_changed_at(conn))
+
+
 @router.get("/session", response_model=SessionLimitsOut)
 def get_session_limits(conn: Conn) -> SessionLimitsOut:
     return _out(service.limits(conn))

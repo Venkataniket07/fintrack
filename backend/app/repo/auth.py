@@ -100,6 +100,12 @@ def recovery_created_at(conn: sqlite3.Connection) -> str | None:
     return None if row is None else row[0]
 
 
+def password_changed_at(conn: sqlite3.Connection) -> str | None:
+    """When the password was last set or changed; None before setup."""
+    row = conn.execute("SELECT changed_at FROM app_auth WHERE id = 1").fetchone()
+    return None if row is None else row[0]
+
+
 def add_failure(conn: sqlite3.Connection) -> int:
     """Count one failed attempt and return the new count."""
     rows = conn.execute("UPDATE app_auth SET failed_count = failed_count + 1 WHERE id = 1"

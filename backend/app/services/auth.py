@@ -264,6 +264,10 @@ def reset_password(conn: Connection, new: str) -> None:
     auth.replace_credential(conn, h, _iso(_now()), keep_token_hash=None)
 
 
+def password_changed_at(conn: Connection) -> str | None:
+    return auth.password_changed_at(conn)
+
+
 def recovery(conn: Connection) -> Recovery:
     created = auth.recovery_created_at(conn)
     return Recovery(created is not None, created)
