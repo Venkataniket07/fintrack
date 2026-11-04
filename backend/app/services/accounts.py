@@ -2,13 +2,17 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date, timedelta
 
-from app.repo import accounts, parties
+from app.repo import accounts, imports, parties
 from app.repo.accounts import Account, NoSuggestion, Snapshot
 from app.repo.db import Connection
 
 KINDS = ("savings", "current", "deposit", "cash", "credit_card")
 _PARENT_KINDS = ("savings", "current")  # what a deposit can be swept from; keeps chains and cycles out
+# An account whose last statement ends more than this many days before the newest statement of any account is
+# behind: the user imports one account at a time, so a few days apart is normal.
+BEHIND_DAYS = 14
 
 
 class AccountNotFound(LookupError):
@@ -24,13 +28,50 @@ class OwnNameConflict(ValueError):
 
 
 @dataclass(frozen=True)
+class Statements:
+    """What an account's active, dated statements say together."""
+    period_from: str  # the first date any of them covers
+    period_to: str  # the last
+    balance_check: str  # pass | fail | accepted (the user accepted the breaks) | not_run
+    behind: bool  # the last one ends well before the newest statement of any account
+
+
+@dataclass(frozen=True)
 class AccountView:
     account: Account
     snapshot: Snapshot | None  # latest observed balance; never computed
+    statements: Statements | None = None  # None: no active statement with dates
 
 
-def _view(conn: Connection, account: Account) -> AccountView:
-    return AccountView(account, accounts.latest_snapshot(conn, account.id))
+def _check(records: list[imports.ImportRecord]) -> str:
+    """A failure the user has not accepted wins, then a check that was not run; a pass is every check passing."""
+    if any(r.balance_check == "fail" and not r.breaks_accepted for r in records):
+        return "fail"
+    if any(r.balance_check == "not_run" for r in records):
+        return "not_run"
+    if any(r.balance_check == "fail" for r in records):
+        return "accepted"
+    return "pass"
+
+
+def _statements(conn: Connection) -> dict[int, Statements]:
+    by_account: dict[int, list[imports.ImportRecord]] = {}
+    for r in imports.list_imports(conn):
+        if r.status == "active" and r.period_from and r.period_to:
+            by_account.setdefault(r.account_id, []).append(r)
+    newest = max((r.period_to for rs in by_account.values() for r in rs if r.period_to), default=None)
+    out: dict[int, Statements] = {}
+    for account_id, records in by_account.items():
+        start = min(r.period_from for r in records if r.period_from)
+        end = max(r.period_to for r in records if r.period_to)
+        behind = newest is not None and date.fromisoformat(newest) - date.fromisoformat(end) > timedelta(days=BEHIND_DAYS)
+        out[account_id] = Statements(start, end, _check(records), behind)
+    return out
+
+
+def _view(conn: Connection, account: Account, statements: Mapping[int, Statements] | None = None) -> AccountView:
+    known = _statements(conn) if statements is None else statements
+    return AccountView(account, accounts.latest_snapshot(conn, account.id), known.get(account.id))
 
 
 def _found(account: Account | None) -> Account:
@@ -57,7 +98,8 @@ def _check_parent(conn: Connection, kind: str, parent_id: int | None) -> None:
 
 
 def list_accounts(conn: Connection) -> list[AccountView]:
-    return [_view(conn, a) for a in accounts.list_accounts(conn)]
+    statements = _statements(conn)
+    return [_view(conn, a, statements) for a in accounts.list_accounts(conn)]
 
 
 def create_account(conn: Connection, kind: str, name: str, bank: str | None, account_no_masked: str | None,

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.repo import accounts, parties
 
-EMPTY = {"snapshot": None, "holder_name": None, "holder_name_status": None}
+EMPTY = {"snapshot": None, "holder_name": None, "holder_name_status": None, "statements": None}
 
 
 def create(client: TestClient, **fields: Any) -> dict[str, Any]:

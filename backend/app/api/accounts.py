@@ -18,6 +18,13 @@ class SnapshotOut(BaseModel):
     source: str  # statement_header | statement_footer | manual
 
 
+class StatementsOut(BaseModel):
+    period_from: str  # the first date any active statement covers
+    period_to: str  # the last
+    balance_check: str  # pass | fail | accepted | not_run, over all of them
+    behind: bool  # the last statement ends over 14 days before the newest of any account
+
+
 class AccountOut(BaseModel):
     id: int
     kind: str
@@ -28,6 +35,7 @@ class AccountOut(BaseModel):
     snapshot: SnapshotOut | None  # latest observed balance, shown "as of" its date
     holder_name: str | None  # the name a statement printed, offered as the user's own name
     holder_name_status: str | None  # None | suggested | confirmed | rejected
+    statements: StatementsOut | None  # null: no active statement with dates (cash, or nothing imported)
 
 
 class AccountIn(BaseModel):
@@ -48,12 +56,14 @@ class AccountPatch(BaseModel):
 
 
 def _out(view: AccountView) -> AccountOut:
-    a, s = view.account, view.snapshot
+    a, s, st = view.account, view.snapshot, view.statements
     return AccountOut(
         id=a.id, kind=a.kind, bank=a.bank, name=a.name, account_no_masked=a.account_no_masked,
         parent_account_id=a.parent_account_id, holder_name=a.holder_name, holder_name_status=a.holder_name_status,
         snapshot=None if s is None else SnapshotOut(
-            snapshot_date=s.snapshot_date, balance_paise=s.balance_paise, source=s.source))
+            snapshot_date=s.snapshot_date, balance_paise=s.balance_paise, source=s.source),
+        statements=None if st is None else StatementsOut(
+            period_from=st.period_from, period_to=st.period_to, balance_check=st.balance_check, behind=st.behind))
 
 
 def _http(e: Exception) -> HTTPException:
