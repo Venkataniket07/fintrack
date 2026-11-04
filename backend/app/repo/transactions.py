@@ -217,6 +217,7 @@ class TxnFilter:
     text: str | None = None  # words typed by the user; each must be in the payee, person, note or narration
     left_out_keys: tuple[str, ...] = ()  # categories the report totals leave out of spend
     invest_keys: tuple[str, ...] = ()  # investment categories
+    involving_id: int | None = None  # a party named by the row as its payee or as its person, as the party's row count does
 
 
 # spend and income: the rows the report totals count; invest: investment on either side; transfer: the rows the
@@ -241,6 +242,9 @@ def _where(f: TxnFilter) -> tuple[str, list[object]]:
     if f.party_id is not None:
         terms.append("party_id = ?")
         params.append(f.party_id)
+    if f.involving_id is not None:
+        terms.append("(party_id = ? OR person_id = ?)")
+        params.extend([f.involving_id] * 2)
     for word in (f.text or "").split():
         pattern = "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         terms.append("(narration LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\'"

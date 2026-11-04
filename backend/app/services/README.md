@@ -100,7 +100,9 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   totals above, so the four kinds together hold every row once. `review` is the rows that still need a decision:
   no category, a flag, or only a suggested transfer, and no confirmed one.
 - **One payee.** `GET /api/transactions?party_id=` keeps the rows whose payee is that party (not the person set on
-  the row); it combines with every other filter.
+  the row); it combines with every other filter. `involving_id=` keeps the rows that name a party as payee or as
+  person (a row with both is listed once), which is what that party's row count adds up; the merge review lists a
+  person's rows with it.
 - **Text search.** `GET /api/transactions?q=` keeps the rows where every word typed is in the payee name, the
   person name, the note or the narration, in any case; `%` and `_` are plain characters. Words may match in
   different fields.

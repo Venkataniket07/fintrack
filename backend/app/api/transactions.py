@@ -138,6 +138,7 @@ def list_transactions(
     direction: Literal["debit", "credit"] | None = None,
     kind: Literal["spend", "income", "invest", "transfer", "review"] | None = None,
     party_id: int | None = None,
+    involving_id: int | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -147,12 +148,13 @@ def list_transactions(
     one, or in either (any), or in no confirmed one (not_confirmed: what the report totals count); a rejected
     link holds no row. `direction` keeps one side. `kind` keeps the rows the period summary counts as spend or
     income, investment rows, the rows it leaves out (transfer), or the rows that still need a decision (review:
-    no category, a flag, or a suggested transfer, and no confirmed one). `party_id` keeps the rows of one payee. `q` keeps the rows
+    no category, a flag, or a suggested transfer, and no confirmed one). `party_id` keeps the rows of one payee and
+    `involving_id` the rows that name one party as payee or as person, the rows its count adds up. `q` keeps the rows
     where every word typed is in the payee, the person, the note or the narration, in any case.
     Together they list the rows behind one report line."""
     f = TxnFilter(account_id, None if date_from is None else date_from.isoformat(),
                   None if date_to is None else date_to.isoformat(), category, uncategorised, flagged, transfer,
-                  direction, kind, party_id, q)
+                  direction, kind, party_id, q, involving_id=involving_id)
     try:
         page = service.list_page(conn, f, limit, offset)
     except TransactionError as e:
