@@ -48,7 +48,7 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
     @media (max-width: 640px) {
       :host,
       :host(.wide) {
-        width: 100vw;
+        width: 100%;
       }
     }
   `,

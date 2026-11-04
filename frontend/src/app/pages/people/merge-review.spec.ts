@@ -127,6 +127,17 @@ describe('Merge review', () => {
     http.expectOne('/api/parties/5/merge-preview?into=9');
   });
 
+  it('does not count rows it has not loaded yet', () => {
+    TestBed.inject(Dialog).open(MergeReview, { ...FRAME_CONFIG, data: data() });
+    tick();
+    expect(flat(dlg())).not.toContain('more row');
+    rowsOf(5).flush(page(5, 4, ['2025-12-23', '2025-11-23', '2025-10-23']));
+    rowsOf(9).flush(page(9, 9, ['2026-09-23', '2026-08-23', '2026-07-23']));
+    http.expectOne('/api/parties/5/merge-preview?into=9');
+    tick();
+    expect(flat(dlg())).toContain('and 1 more row');
+  });
+
   describe('a person', () => {
     const person = (over = {}) =>
       party({ id: 5, kind: 'person', name: 'Test Person', count: 5, debit_paise: 49500, ...over });

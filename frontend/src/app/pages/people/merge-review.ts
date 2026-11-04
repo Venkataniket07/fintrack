@@ -26,6 +26,7 @@ const SHOWN = 3;
 interface Side {
   party: Party;
   rows: Transaction[];
+  loaded: boolean;
   failed: boolean;
 }
 
@@ -47,8 +48,8 @@ export class MergeReview implements OnInit {
   protected readonly data = inject<MergeReviewData>(DIALOG_DATA);
 
   protected readonly sides = signal<Side[]>([
-    { party: this.data.source, rows: [], failed: false },
-    { party: this.data.target, rows: [], failed: false },
+    { party: this.data.source, rows: [], loaded: false, failed: false },
+    { party: this.data.target, rows: [], loaded: false, failed: false },
   ]);
   protected readonly preview = signal<MergePreview | null>(null);
   protected readonly previewFailed = signal(false);
@@ -83,7 +84,7 @@ export class MergeReview implements OnInit {
     const rows =
       party.kind === 'person' ? this.txns.partyRows(party.id, SHOWN, 0) : this.txns.payeeRows(party.id, SHOWN, 0);
     rows.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (page) => this.setSide(i, { rows: page.items, failed: false }),
+      next: (page) => this.setSide(i, { rows: page.items, loaded: true, failed: false }),
       error: () => this.setSide(i, { failed: true }),
     });
   }
@@ -92,8 +93,9 @@ export class MergeReview implements OnInit {
     this.sides.update((list) => list.map((s, j) => (j === i ? { ...s, ...change } : s)));
   }
 
+  // Nothing is counted as missing before the rows have come: it would say "and 4 more rows" over an empty list.
   protected more(s: Side): number {
-    return Math.max(0, s.party.count - s.rows.length);
+    return s.loaded ? Math.max(0, s.party.count - s.rows.length) : 0;
   }
 
   // Debit and credit apart: a payee that also refunds would otherwise show a net that hides both.
