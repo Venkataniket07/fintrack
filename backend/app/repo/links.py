@@ -66,6 +66,13 @@ def is_marked_mine(conn: sqlite3.Connection, payee_id: int) -> bool:
                         (payee_id,)).fetchone() is not None
 
 
+def marked_mine(conn: sqlite3.Connection) -> list[tuple[int, int, str]]:
+    """(payee, save, when) for each payee marked as the user's own whose mark has not been undone, newest first."""
+    return [(r[0], r[1], r[2]) for r in conn.execute(
+        "SELECT payee_id, id, created_at FROM link_save"
+        " WHERE kind = 'mine' AND payee_id IS NOT NULL AND undone_at IS NULL ORDER BY id DESC")]
+
+
 def owner_of(conn: sqlite3.Connection, alias_id: int) -> int | None:
     r = conn.execute("SELECT owner_party_id FROM clue_owner WHERE alias_id = ?", (alias_id,)).fetchone()
     return None if r is None else int(r[0])

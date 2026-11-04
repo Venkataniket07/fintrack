@@ -7,6 +7,7 @@ from app.api.deps import Conn
 from app.api.transactions import TransactionOut, row_out
 from app.repo.db import Connection
 from app.services import transfers as service
+from app.services.people import PersonError
 from app.services.transfers import LinkView, Side, TransferError
 
 router = APIRouter(prefix="/api/transfers", tags=["transfers"])
@@ -98,27 +99,25 @@ class AnswerOut(BaseModel):
     answered: int
 
 
-class OwnVpaOut(BaseModel):
-    alias_id: int
-    vpa: str
-    payee_id: int  # the payee that holds it; it keeps it whatever the answer
+class OwnPayeeOut(BaseModel):
+    payee_id: int
     payee_name: str
-    transfers: int  # confirmed transfers with a row that names this ID
+    transfers: int  # confirmed transfers with a row that names one of its UPI IDs
     last_date: str
 
 
-class OwnVpaListOut(BaseModel):
-    items: list[OwnVpaOut]
+class OwnPayeeListOut(BaseModel):
+    items: list[OwnPayeeOut]
 
 
-class OwnVpaAnswerIn(BaseModel):
-    """"Skip" is not sent: an ID not answered is asked again."""
+class OwnPayeeAnswerIn(BaseModel):
+    """"Skip" is not sent: a payee not answered is asked again."""
     model_config = ConfigDict(extra="forbid")
-    alias_id: int
+    payee_id: int
     answer: Literal["yes", "no"]
 
 
-class OwnVpaAnswerOut(BaseModel):
+class OwnPayeeAnswerOut(BaseModel):
     save_id: int | None  # a yes: undo it with POST /api/people/links/{save_id}/undo; a no: null
 
 
@@ -189,19 +188,21 @@ def answer_miss(body: AnswerIn, conn: Conn) -> AnswerOut:
     return AnswerOut(link=None if view is None else _one(conn, view), answered=service.answered_count(conn))
 
 
-@router.get("/own-upi-ids", response_model=OwnVpaListOut)
-def own_upi_ids(conn: Conn) -> OwnVpaListOut:
-    """UPI IDs named on confirmed transfers that the user has not said anything about, to ask "is this yours?"."""
-    return OwnVpaListOut(items=[OwnVpaOut(**vars(o)) for o in service.own_vpa_offers(conn)])
+@router.get("/own-payees", response_model=OwnPayeeListOut)
+def own_payees(conn: Conn) -> OwnPayeeListOut:
+    """Payees on confirmed transfers that the user has not said anything about, to ask "is this you?"."""
+    return OwnPayeeListOut(items=[OwnPayeeOut(**vars(o)) for o in service.own_payee_offers(conn)])
 
 
-@router.post("/own-upi-ids/answer", response_model=OwnVpaAnswerOut)
-def answer_own_upi_id(body: OwnVpaAnswerIn, conn: Conn) -> OwnVpaAnswerOut:
-    """"yes" makes the ID yours; "no" is kept and the ID is never offered again."""
+@router.post("/own-payees/answer", response_model=OwnPayeeAnswerOut)
+def answer_own_payee(body: OwnPayeeAnswerIn, conn: Conn) -> OwnPayeeAnswerOut:
+    """"yes" marks the payee as yours (undo it like any save); "no" is kept and the payee is never offered again."""
     try:
-        return OwnVpaAnswerOut(save_id=service.answer_own_vpa(conn, body.alias_id, body.answer).save_id)
+        return OwnPayeeAnswerOut(save_id=service.answer_own_payee(conn, body.payee_id, body.answer).save_id)
     except TransferError as e:
         raise _http(e) from None
+    except PersonError as e:
+        raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from None
 
 
 @router.post("/match", response_model=MatchOut)

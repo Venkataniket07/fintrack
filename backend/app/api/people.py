@@ -92,6 +92,17 @@ class MineIn(BaseModel):
     payee_id: int
 
 
+class MineItemOut(BaseModel):
+    payee_id: int
+    payee_name: str
+    save_id: int  # undo it with POST /api/people/links/{save_id}/undo
+    saved_at: str
+
+
+class MineListOut(BaseModel):
+    items: list[MineItemOut]
+
+
 class MarkedOut(BaseModel):
     save_id: int  # undo it like any save
     linked: int
@@ -170,6 +181,13 @@ def save_link(body: LinkIn, conn: Conn) -> LinkSavedOut:
         raise _refuse(e) from None
     return LinkSavedOut(save_id=s.save_id, linked=s.linked, already=s.already, skipped_hand_set=s.skipped_hand_set,
                         owners_set=s.owners_set)
+
+
+@router.get("/mine", response_model=MineListOut)
+def list_mine(conn: Conn) -> MineListOut:
+    """The payees marked as yours and not taken back, newest first, each with the save that undoes it."""
+    return MineListOut(items=[MineItemOut(payee_id=m.payee_id, payee_name=m.payee_name, save_id=m.save_id,
+                                          saved_at=m.saved_at) for m in link_service.marked_mine(conn)])
 
 
 @router.post("/mine", response_model=MarkedOut)

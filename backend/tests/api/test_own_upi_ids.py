@@ -2,10 +2,8 @@
 list, a no is kept and never asked again, the answers go in review_label. All data is invented."""
 
 import sqlite3
-from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.repo import links as links_repo
 from app.repo import transactions as txn_repo
@@ -233,47 +231,3 @@ def test_an_id_whose_payee_was_merged_is_still_offered_and_answered(db: sqlite3.
     assert got[MINE].payee_id == kept
     service.answer_own_vpa(db, got[MINE].alias_id, "yes")
     assert owners(db) == [(MINE, self_id(db))]
-
-
-# --- API ---
-
-def ok(r: Any, status: int = 200) -> Any:
-    assert r.status_code == status, r.text
-    return r.json()
-
-
-def test_the_api_needs_a_session(anon: TestClient) -> None:
-    assert anon.get("/api/transfers/own-upi-ids").status_code == 401
-    assert anon.post("/api/transfers/own-upi-ids/answer", json={"alias_id": 1, "answer": "no"}).status_code == 401
-
-
-def test_the_api_lists_the_offers_and_a_yes_returns_the_save_to_undo(client: TestClient, db: sqlite3.Connection) -> None:
-    sav, cur = accounts(db)
-    transfer(db, sav, cur, MINE, OTHER)
-    items = ok(client.get("/api/transfers/own-upi-ids"))["items"]
-    assert [i["vpa"] for i in items] == [MINE, OTHER] and items[0]["transfers"] == 1
-    assert {"alias_id", "vpa", "payee_id", "payee_name", "transfers", "last_date"} <= set(items[0])
-    got = ok(client.post("/api/transfers/own-upi-ids/answer", json={"alias_id": items[0]["alias_id"], "answer": "yes"}))
-    assert got["save_id"] and owners(db) == [(MINE, self_id(db))]
-    ok(client.post(f"/api/people/links/{got['save_id']}/undo"))
-    assert owners(db) == []
-
-
-def test_the_api_keeps_a_no_and_refuses_it_a_second_time(client: TestClient, db: sqlite3.Connection) -> None:
-    sav, cur = accounts(db)
-    transfer(db, sav, cur, MINE, OTHER)
-    alias_id = alias_of(db, MINE)
-    assert ok(client.post("/api/transfers/own-upi-ids/answer", json={"alias_id": alias_id, "answer": "no"}))["save_id"] is None
-    r = client.post("/api/transfers/own-upi-ids/answer", json={"alias_id": alias_id, "answer": "yes"})
-    assert r.status_code == 409 and r.json()["detail"]["code"] == "already_answered"
-    assert [i["vpa"] for i in ok(client.get("/api/transfers/own-upi-ids"))["items"]] == [OTHER]
-
-
-def test_the_api_refuses_an_id_that_is_not_offered_and_a_bad_answer(client: TestClient, db: sqlite3.Connection) -> None:
-    sav, cur = accounts(db)
-    transfer(db, sav, cur, MINE, OTHER)
-    r = client.post("/api/transfers/own-upi-ids/answer", json={"alias_id": 9_999, "answer": "yes"})
-    assert r.status_code == 404 and r.json()["detail"]["code"] == "not_offered"
-    r = client.post("/api/transfers/own-upi-ids/answer", json={"alias_id": alias_of(db, MINE), "answer": "skip"})
-    assert r.status_code == 422
-    assert count(db, "review_label") == 0 and owners(db) == []

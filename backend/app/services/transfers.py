@@ -145,6 +145,14 @@ class OwnVpaOffer:
 
 
 @dataclass(frozen=True)
+class OwnPayeeOffer:
+    payee_id: int
+    payee_name: str
+    transfers: int  # confirmed transfers with a row that names one of its UPI IDs
+    last_date: str  # of the latest such row
+
+
+@dataclass(frozen=True)
 class OwnVpaAnswer:
     save_id: int | None  # a yes: the save to undo; a no: None
 
@@ -267,10 +275,9 @@ def answer_missed(conn: Connection, debit_id: int, credit_id: int, answer: str) 
     return view
 
 
-def own_vpa_offers(conn: Connection) -> list[OwnVpaOffer]:
-    """The UPI IDs named on the rows of the user's confirmed transfers between two statements, to ask "is this your
-    own?", the ones seen on most transfers first. An ID the user said no to, one anyone owns already, and one a
-    person holds are left out, so a person's clue is never read as the user's. Writes nothing."""
+def _vpas_on_confirmed(conn: Connection) -> dict[str, tuple[set[int], str]]:
+    """Each UPI ID named on a row of a confirmed transfer between two statements: the links it is on and the date of
+    the latest such row."""
     seen: dict[str, tuple[set[int], str]] = {}
     for link_id, t in repo.confirmed_pair_rows(conn):
         vpa = parse(t.narration).vpa
@@ -278,6 +285,14 @@ def own_vpa_offers(conn: Connection) -> list[OwnVpaOffer]:
             vpa = parties.normalise_alias("vpa", vpa)
             ids, last = seen.get(vpa, (set(), ""))
             seen[vpa] = (ids | {link_id}, max(last, t.txn_date))
+    return seen
+
+
+def own_vpa_offers(conn: Connection) -> list[OwnVpaOffer]:
+    """The UPI IDs named on the rows of the user's confirmed transfers between two statements, to ask "is this your
+    own?", the ones seen on most transfers first. An ID the user said no to, one anyone owns already, and one a
+    person holds are left out, so a person's clue is never read as the user's. Writes nothing."""
+    seen = _vpas_on_confirmed(conn)
     said_no = {a for a, answer in repo.alias_answers(conn, repo.OWN_VPA).items() if answer == "no"}
     offers: list[OwnVpaOffer] = []
     for vpa, (link_ids, last) in seen.items():
@@ -288,6 +303,66 @@ def own_vpa_offers(conn: Connection) -> list[OwnVpaOffer]:
         if payee is not None and payee.kind not in ("self", "person"):
             offers.append(OwnVpaOffer(alias.id, vpa, payee.id, payee.name, len(link_ids), last))
     return sorted(offers, key=lambda o: (-o.transfers, o.vpa))
+
+
+def _own_payee_candidates(conn: Connection) -> dict[int, tuple[set[int], set[int], str]]:
+    """For each payee a confirmed transfer names through a UPI ID, and that may be the user: its UPI IDs (seen on a
+    transfer or held now), the transfers it is on, and the date of the latest one. A payee that is the user or a
+    person, one already marked as the user's, one with a UPI ID the user said no to, and one with a UPI ID a person
+    owns are left out: the last two would be refused by the mark, and a person's clue is never read as the user's."""
+    me = parties.get_self_party(conn).id
+    said_no = {a for a, answer in repo.alias_answers(conn, repo.OWN_VPA).items() if answer == "no"}
+    found: dict[int, tuple[set[int], set[int], str]] = {}
+    out_of_reach: set[int] = set()
+    for vpa, (link_ids, last) in _vpas_on_confirmed(conn).items():
+        alias = parties.find_alias(conn, "vpa", vpa)
+        if alias is None:
+            continue
+        payee = parties.get_party(conn, parties.resolve(conn, alias.party_id))
+        if payee is None or payee.kind in ("self", "person") or payee.id in out_of_reach:
+            continue
+        if payee.id not in found:
+            if link_repo.is_marked_mine(conn, payee.id):
+                out_of_reach.add(payee.id)
+                continue
+            found[payee.id] = (set(), set(), "")
+        ids, links, latest = found[payee.id]
+        ids.add(alias.id)
+        ids.update(a.id for a in parties.list_aliases(conn, payee.id) if a.kind == "vpa")
+        found[payee.id] = (ids, links | link_ids, max(latest, last))
+    for payee_id in list(found):
+        ids = found[payee_id][0]
+        if any(a in said_no or link_repo.owner_of(conn, a) not in (None, me) for a in ids):
+            del found[payee_id]
+    return found
+
+
+def own_payee_offers(conn: Connection) -> list[OwnPayeeOffer]:
+    """The payees on the user's confirmed transfers between two statements, to ask "is this you?", the ones seen on
+    most transfers first. Writes nothing."""
+    offers: list[OwnPayeeOffer] = []
+    for payee_id, (_, links, last) in _own_payee_candidates(conn).items():
+        payee = parties.get_party(conn, payee_id)
+        if payee is not None:
+            offers.append(OwnPayeeOffer(payee.id, payee.name, len(links), last))
+    return sorted(offers, key=lambda o: (-o.transfers, o.payee_name.casefold(), o.payee_id))
+
+
+def answer_own_payee(conn: Connection, payee_id: int, answer: str) -> OwnVpaAnswer:
+    """The user's answer on an offered payee. "yes": the payee is marked as the user's own, as in People, and the
+    answer can be undone with the save it returns. "no": every UPI ID of the payee is kept as not the user's, so it is
+    never offered again, even for an ID it gains later. Skipping is not an answer and is not stored."""
+    if answer not in ("yes", "no"):
+        raise InvalidAnswer('The answer must be "yes" or "no".')
+    with transaction(conn):
+        found = _own_payee_candidates(conn).get(payee_id)
+        if found is None:
+            raise NotOffered("That payee is not on the list. Reload it.")
+        if answer == "yes":
+            return OwnVpaAnswer(link_service.mark_mine(conn, payee_id).save_id)
+        for alias_id in found[0]:
+            repo.set_alias_answer(conn, repo.OWN_VPA, alias_id, "no")
+    return OwnVpaAnswer(None)
 
 
 def answer_own_vpa(conn: Connection, alias_id: int, answer: str) -> OwnVpaAnswer:

@@ -63,6 +63,14 @@ class Marked:
 
 
 @dataclass(frozen=True)
+class MarkedPayee:
+    payee_id: int
+    payee_name: str
+    save_id: int  # undo it like any save
+    saved_at: str
+
+
+@dataclass(frozen=True)
 class Saved:
     save_id: int | None  # None when nothing needed changing, so there is nothing to undo
     linked: int  # rows given the person
@@ -175,6 +183,17 @@ def mark_mine(conn: Connection, payee_id: int) -> Marked:
         for alias_id in to_own:
             links.set_owner(conn, alias_id, me, save_id)
         return Marked(save_id, len(todo), sum(1 for r in rows if r.person_source == "manual"), len(to_own))
+
+
+def marked_mine(conn: Connection) -> list[MarkedPayee]:
+    """The payees the user marked as their own and has not taken back, newest first. A payee merged since shows under
+    the one it became."""
+    out: list[MarkedPayee] = []
+    for payee_id, save_id, saved_at in links.marked_mine(conn):
+        payee = parties.get_party(conn, parties.resolve(conn, payee_id))
+        if payee is not None:
+            out.append(MarkedPayee(payee.id, payee.name, save_id, saved_at))
+    return out
 
 
 def own_vpa(conn: Connection, alias_id: int) -> int:
