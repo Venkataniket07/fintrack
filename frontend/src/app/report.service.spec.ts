@@ -83,4 +83,97 @@ describe('ReportService', () => {
     expect(service.refusal()).toBe('');
     call().flush(summary());
   });
+
+  describe('the period before', () => {
+    it('asks for the earlier period by both dates and keeps the answer apart from the totals', () => {
+      service.load('2026-10-01', '2026-10-26');
+      call().flush(summary());
+      service.loadPrevious('2026-09-01', '2026-09-26');
+      const req = call();
+      expect(req.request.params.get('date_from')).toBe('2026-09-01');
+      expect(req.request.params.get('date_to')).toBe('2026-09-26');
+      req.flush(summary({ date_from: '2026-09-01' }));
+      expect(service.previous()?.date_from).toBe('2026-09-01');
+      expect(service.summary()?.date_from).toBe('2026-10-01');
+      expect(service.state()).toBe('ready');
+    });
+
+    it('leaves no earlier totals, and the page as it is, when it cannot be read', () => {
+      service.load('2026-10-01', '2026-10-26');
+      call().flush(summary());
+      service.loadPrevious('2026-09-01', '2026-09-26');
+      call().flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.previous()).toBeNull();
+      expect(service.state()).toBe('ready');
+    });
+
+    it('drops the old earlier totals while a new one loads, and a newer ask cancels an older one', () => {
+      service.loadPrevious('2026-08-01', '2026-08-31');
+      call().flush(summary({ date_from: '2026-08-01' }));
+      service.loadPrevious('2026-09-01', '2026-09-30');
+      expect(service.previous()).toBeNull();
+      const slow = call();
+      service.loadPrevious('2026-10-01', '2026-10-31');
+      expect(slow.cancelled).toBe(true);
+      call().flush(summary({ date_from: '2026-10-01' }));
+      expect(service.previous()?.date_from).toBe('2026-10-01');
+    });
+  });
+
+  describe('the months', () => {
+    const monthsCall = () => http.match((r) => r.url === '/api/reports/monthly');
+    const month = (m: string, spend = 0) => ({
+      month: m,
+      date_from: `${m}-01`,
+      date_to: `${m}-28`,
+      spend_paise: spend,
+      spend_count: spend ? 1 : 0,
+      income_paise: 0,
+      income_count: 0,
+      invested_paise: 0,
+      invested_count: 0,
+    });
+
+    it('asks for the range, and the months before it as a second ask when there are any, and keeps both', () => {
+      service.loadMonths({ from: '2026-11-01', to: '2026-11-04' }, { from: '2026-06-01', to: '2026-10-31' });
+      expect(service.monthsState()).toBe('loading');
+      const [within, before] = monthsCall();
+      expect(within.request.params.get('date_from')).toBe('2026-11-01');
+      expect(within.request.params.get('date_to')).toBe('2026-11-04');
+      expect(before.request.params.get('date_from')).toBe('2026-06-01');
+      expect(before.request.params.get('date_to')).toBe('2026-10-31');
+      within.flush({ months: [month('2026-11', 500)] });
+      expect(service.monthsState()).toBe('loading');
+      before.flush({ months: [month('2026-10', 900)] });
+      expect(service.monthsState()).toBe('ready');
+      expect(service.months()?.within.map((m) => m.month)).toEqual(['2026-11']);
+      expect(service.months()?.before.map((m) => m.month)).toEqual(['2026-10']);
+    });
+
+    it('makes one ask when the range has six months of its own', () => {
+      service.loadMonths({ from: '2026-01-01', to: '2026-08-15' }, null);
+      const calls = monthsCall();
+      expect(calls.length).toBe(1);
+      calls[0].flush({ months: [month('2026-01')] });
+      expect(service.months()?.before).toEqual([]);
+    });
+
+    it('says it could not load, and holds no months, when either ask fails', () => {
+      service.loadMonths({ from: '2026-11-01', to: '2026-11-04' }, { from: '2026-06-01', to: '2026-10-31' });
+      const [within, before] = monthsCall();
+      within.flush({ months: [month('2026-11')] });
+      before.flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.monthsState()).toBe('error');
+      expect(service.months()).toBeNull();
+    });
+
+    it('a newer ask cancels an older one still in flight', () => {
+      service.loadMonths({ from: '2026-01-01', to: '2026-08-15' }, null);
+      const [slow] = monthsCall();
+      service.loadMonths({ from: '2026-02-01', to: '2026-08-15' }, null);
+      expect(slow.cancelled).toBe(true);
+      monthsCall()[0].flush({ months: [month('2026-02')] });
+      expect(service.months()?.within[0].month).toBe('2026-02');
+    });
+  });
 });

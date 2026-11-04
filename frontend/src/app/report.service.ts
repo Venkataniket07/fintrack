@@ -1,9 +1,10 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { Subscription, forkJoin, of } from 'rxjs';
 import { LoadState } from './accounts.service';
 import { importFailure } from './imports.service';
-import { ReportSummary } from './models/report';
+import { MonthTotals, MonthlyReport, ReportSummary } from './models/report';
+import { Period } from './shared/period';
 
 // The period summary behind the dashboard. Read only: nothing here changes the data.
 @Injectable({ providedIn: 'root' })
@@ -15,6 +16,16 @@ export class ReportService {
   // The API's own words when it refuses the period (bad_range, range_too_long); empty otherwise.
   readonly refusal = signal('');
   private inflight: Subscription | null = null;
+
+  // The period just before, for the change under each figure. None while it loads or when it cannot be read: the
+  // page shows its figures without a change then.
+  readonly previous = signal<ReportSummary | null>(null);
+  private inflightPrevious: Subscription | null = null;
+
+  // The months chart: the months of the range, and the whole months before it when it has fewer than six.
+  readonly months = signal<{ before: MonthTotals[]; within: MonthTotals[] } | null>(null);
+  readonly monthsState = signal<LoadState>('loading');
+  private inflightMonths: Subscription | null = null;
 
   // Totals for `from` to `to` (ISO dates, both included). `quiet` keeps what is on screen while it loads (and
   // when it fails), for a reload after the user changed rows. A newer call cancels an older one still in
@@ -38,6 +49,37 @@ export class ReportService {
         } else {
           this.state.set('error');
         }
+      },
+    });
+  }
+
+  loadPrevious(from: string, to: string) {
+    this.inflightPrevious?.unsubscribe();
+    this.previous.set(null);
+    const params = new HttpParams().set('date_from', from).set('date_to', to);
+    this.inflightPrevious = this.http.get<ReportSummary>('/api/reports/summary', { params }).subscribe({
+      next: (s) => this.previous.set(s),
+      error: () => this.previous.set(null),
+    });
+  }
+
+  // `within` is the range itself; `before` the whole months that fill the chart up to six, or null. Two asks,
+  // because the range's first month may count only part of its days and the months before are whole.
+  loadMonths(within: Period, before: Period | null) {
+    this.inflightMonths?.unsubscribe();
+    this.monthsState.set('loading');
+    const ask = (p: Period) =>
+      this.http.get<MonthlyReport>('/api/reports/monthly', {
+        params: new HttpParams().set('date_from', p.from).set('date_to', p.to),
+      });
+    this.inflightMonths = forkJoin([ask(within), before ? ask(before) : of<MonthlyReport>({ months: [] })]).subscribe({
+      next: ([w, b]) => {
+        this.months.set({ within: w.months, before: b.months });
+        this.monthsState.set('ready');
+      },
+      error: () => {
+        this.months.set(null);
+        this.monthsState.set('error');
       },
     });
   }

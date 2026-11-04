@@ -1,4 +1,4 @@
-import { ReportGroup, ReportSummary } from '../models/report';
+import { InvestedGroup, PayeeLine, ReportGroup, ReportSummary } from '../models/report';
 
 export function group(lines: { key: string | null; label: string; count: number; amount_paise: number }[] = []): ReportGroup {
   return {
@@ -6,6 +6,13 @@ export function group(lines: { key: string | null; label: string; count: number;
     count: lines.reduce((t, l) => t + l.count, 0),
     lines,
   };
+}
+
+export function investedGroup(
+  lines: { key: string | null; label: string; count: number; amount_paise: number }[] = [],
+  payees: PayeeLine[] = [],
+): InvestedGroup {
+  return { ...group(lines), payees };
 }
 
 // An invented month to date with every part filled; override what the test is about.
@@ -24,7 +31,10 @@ export function summary(over: Partial<ReportSummary> = {}): ReportSummary {
       { key: null, label: 'Untagged', count: 2, amount_paise: 100000 },
     ]),
     investment: {
-      invested: group([{ key: 'investments', label: 'Investments', count: 1, amount_paise: 2000000 }]),
+      invested: investedGroup(
+        [{ key: 'investments', label: 'Investments', count: 1, amount_paise: 2000000 }],
+        [{ party_id: 7, name: 'Test Fund One', count: 1, amount_paise: 2000000 }],
+      ),
       redeemed: group([{ key: 'investments', label: 'Investments', count: 1, amount_paise: 500000 }]),
     },
     excluded: {

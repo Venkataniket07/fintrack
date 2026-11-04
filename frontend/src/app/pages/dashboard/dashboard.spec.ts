@@ -7,7 +7,7 @@ import { vi } from 'vitest';
 import { ReportSummary } from '../../models/report';
 import { account } from '../../testing/account-fixture';
 import { buttonIn, flat, tick, type as typeInto } from '../../testing/dialog-helpers';
-import { group, summary } from '../../testing/report-fixture';
+import { group, investedGroup, summary } from '../../testing/report-fixture';
 import { category, page, txn } from '../../testing/transaction-fixture';
 import { Dashboard } from './dashboard';
 
@@ -123,7 +123,7 @@ describe('Dashboard page', () => {
 
   describe('a period with no income, investment or expense', () => {
     it('draws no chart and says so', () => {
-      show(summary({ income: group(), expense: group(), investment: { invested: group(), redeemed: group() } }));
+      show(summary({ income: group(), expense: group(), investment: { invested: investedGroup(), redeemed: group() } }));
       expect(root().querySelector('svg')).toBeNull();
       expect(text()).toContain('No income, investment or expense between 01 Oct 2026 and 26 Oct 2026.');
     });

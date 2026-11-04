@@ -14,8 +14,20 @@ export interface ReportGroup {
   lines: ReportLine[]; // largest first, uncategorised last
 }
 
+// Money put in, also by payee: largest first, those with no payee last.
+export interface PayeeLine {
+  party_id: number | null;
+  name: string | null;
+  count: number;
+  amount_paise: number;
+}
+
+export interface InvestedGroup extends ReportGroup {
+  payees: PayeeLine[];
+}
+
 export interface ReportInvestment {
-  invested: ReportGroup; // money put in (debits)
+  invested: InvestedGroup; // money put in (debits)
   redeemed: ReportGroup; // money taken out (credits); never income
 }
 
@@ -64,4 +76,22 @@ export interface ReportSummary {
   excluded: ReportExcluded;
   pending: ReportPending;
   coverage: AccountCover[];
+}
+
+// Mirrors GET /api/reports/monthly: one calendar month of a range. A month the range cuts short holds only its days
+// in the range (`date_from` to `date_to`), and equals the summary of those days.
+export interface MonthTotals {
+  month: string; // YYYY-MM
+  date_from: string;
+  date_to: string;
+  spend_paise: number;
+  spend_count: number;
+  income_paise: number;
+  income_count: number;
+  invested_paise: number; // money put in
+  invested_count: number;
+}
+
+export interface MonthlyReport {
+  months: MonthTotals[];
 }
