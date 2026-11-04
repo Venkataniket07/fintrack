@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { CategoriesService } from '../../categories.service';
-import { formatIsoDate } from '../date';
 import { Icon } from '../icon';
 import { SimilarPanel } from '../similar-panel/similar-panel';
 import { TxDetailOffers } from './tx-detail-offers';
@@ -25,7 +24,6 @@ export class TxCategory {
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
   protected readonly unsaved = this.session.unsaved;
-  protected readonly saved = this.session.saved;
   // Two categories can share a label, one for each side of the money (Rent paid, Rent received): the list offers
   // the one that fits the row, so the two never look alike.
   protected readonly choices = computed(() => {
@@ -71,22 +69,19 @@ export class TxCategory {
 
   private save(key: string) {
     if (this.saving()) return;
-    const { svc, row, unsaved, saved } = this.session;
+    const { svc, row, unsaved } = this.session;
     this.saving.set(true);
     this.problem.set('');
     unsaved.set(null);
-    saved.set(null);
+    this.session.notice.set('Saving…');
     svc.setCategory(row().id, key).subscribe({
       next: (done) => {
         this.saving.set(false);
         this.picked.set(null);
         this.session.put(done);
-        this.session.saved.set('category');
         this.offers.current.set(null);
         this.session.clearMessages();
-        this.session.notice.set(
-          `Set ${this.cats.label(key)} on the row of ${formatIsoDate(done.txn_date)}.`,
-        );
+        this.session.notice.set(`Saved · category ${this.cats.label(key)}`);
         this.session.refocus(this.host.nativeElement, 'category-select');
         this.offers.lookUp({ kind: 'category', key, label: this.cats.label(key) });
       },

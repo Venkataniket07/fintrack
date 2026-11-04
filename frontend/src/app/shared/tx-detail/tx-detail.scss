@@ -80,6 +80,38 @@ app-dialog-frame {
   margin-top: 20px;
 }
 
+// What was just saved, in the column of the fields, as a small green line; empty when nothing was.
+.stamp-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.stamp {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+  margin: 0;
+  color: var(--ft-healthy);
+  font-size: var(--ft-fs-small);
+
+  app-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .stamp-row {
+    grid-template-columns: minmax(0, 1fr);
+
+    span {
+      display: none;
+    }
+  }
+}
+
 // What the bank printed and what the app found in it, kept apart from the fields the user can change.
 .well {
   padding: 14px 16px;

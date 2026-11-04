@@ -49,7 +49,7 @@ describe('TxDetail', () => {
   const fact = (label: string) =>
     flat([...d().querySelectorAll('dt')].find((t) => t.textContent?.trim() === label)?.nextElementSibling);
   const text = () => flat(d());
-  const notice = () => flat(d().querySelector('.notice'));
+  const notice = () => flat(d().querySelector('.stamp'));
   const alert = () => flat(d().querySelector('[role="alert"]'));
   const panel = () => d().querySelector('app-similar-panel');
   const categoryList = () => d().querySelector<HTMLSelectElement>('[data-category-select]')!;
@@ -269,7 +269,7 @@ describe('TxDetail', () => {
       expect(block).toContain('Food & Dining');
       expect(block).toContain('Set by you');
       expect(categoryList().value).toBe('food');
-      expect(notice()).toContain('Set Food & Dining on the row of 05 Mar 2026.');
+      expect(notice()).toContain('Saved · category Food & Dining');
     });
 
     it('puts the saved row in the list and tells the list something changed', () => {
@@ -310,7 +310,7 @@ describe('TxDetail', () => {
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
       http.expectOne('/api/transactions/1/similar').flush('down', { status: 500, statusText: 'Server Error' });
       tick();
-      expect(notice()).toContain('Set Food & Dining on the row of 05 Mar 2026.');
+      expect(notice()).toContain('Saved · category Food & Dining');
       expect(notice()).toContain('Could not look for similar rows');
       expect(panel()).toBeNull();
     });
@@ -504,7 +504,7 @@ describe('TxDetail', () => {
       tick();
       expect(suggestion()).toBeNull();
       expect(flat(d().querySelector('[aria-labelledby="d-person"]'))).toContain('Test Person Two');
-      expect(notice()).toContain('Set Test Person Two on the row of 05 Mar 2026.');
+      expect(notice()).toContain('Saved · person Test Person Two');
     });
 
     it('keeps the suggestion and says why when the save is refused', () => {
@@ -628,7 +628,7 @@ describe('TxDetail', () => {
       http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
       tick();
       expect(personBlock()).toContain('Test Person Two');
-      expect(notice()).toContain('Set Test Person Two on the row of 05 Mar 2026.');
+      expect(notice()).toContain('Saved · person Test Person Two');
       expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).not.toContain('Set by you');
       expect(svc.items()[0].person_name).toBe('Test Person Two');
       expect(changed).toHaveBeenCalled();
@@ -657,7 +657,7 @@ describe('TxDetail', () => {
       patch.flush(txn({ id: 1 }));
       tick();
       expect(personList().value).toBe('');
-      expect(notice()).toContain('Cleared the person on the row of 05 Mar 2026.');
+      expect(notice()).toContain('Saved · no person');
       expect(panel()).toBeNull();
     });
 
@@ -817,7 +817,7 @@ describe('TxDetail', () => {
       expect(patch.request.body).toEqual({ note: 'Test note text' });
       patch.flush(txn({ id: 1, note: 'Test note text' }));
       tick();
-      expect(notice()).toBe('Note saved.');
+      expect(notice()).toBe('Saved · note');
       expect(noteBox().value).toBe('Test note text');
       expect(svc.items()[0].note).toBe('Test note text');
       expect(changed).toHaveBeenCalled();
@@ -830,7 +830,7 @@ describe('TxDetail', () => {
       expect(patch.request.body).toEqual({ note: null });
       patch.flush(txn({ id: 1 }));
       tick();
-      expect(notice()).toBe('Note cleared.');
+      expect(notice()).toBe('Saved · note cleared');
       expect(noteBox().value).toBe('');
       expect(button('Clear note')).toBeUndefined();
     });
@@ -1065,7 +1065,6 @@ describe('TxDetail', () => {
   });
 
   describe('saving as you go', () => {
-    const saved = () => [...d().querySelectorAll('.saved')].map((e) => flat(e.closest('section')?.querySelector('h3')));
     const unauthorized = { status: 401, statusText: 'Unauthorized' };
 
     beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
@@ -1081,8 +1080,8 @@ describe('TxDetail', () => {
       expect(req.request.body).toEqual({ note: 'Test note text' });
       req.flush(txn({ id: 1, note: 'Test note text' }));
       tick();
-      expect(notice()).toContain('Note saved.');
-      expect(saved()).toEqual(['Note']);
+      expect(notice()).toContain('Saved · note');
+      expect(d().querySelectorAll('.saved').length).toBe(0);
     });
 
     it('waits again while typing goes on, and sends the last text once', () => {
@@ -1105,7 +1104,7 @@ describe('TxDetail', () => {
       http.expectOne('/api/transactions/1').flush({ detail: 'Log in first.' }, unauthorized);
       tick();
       expect(alert()).toContain('Not saved');
-      expect(saved()).toEqual([]);
+      expect(notice()).toBe('');
       vi.advanceTimersByTime(60_000);
       http.expectNone('/api/transactions/1');
       buttonIn(d(), 'Retry')!.click();
@@ -1180,26 +1179,40 @@ describe('TxDetail', () => {
       expect(TestBed.inject(Snackbar).current()).toBeNull();
     });
 
-    it('says Saved beside the category once it is saved, and takes it away when something else is typed', () => {
+    it('says what was saved in one line under the fields, and takes it away when something else is typed', () => {
       open();
       choose(categoryList(), 'refund');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'refund', category_source: 'manual' }));
       http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
       tick();
-      expect(saved()).toEqual(['Category']);
+      expect(notice()).toBe('Saved · category Refund');
+      expect(d().querySelectorAll('.saved').length).toBe(0);
+      expect(d().querySelector('.form .stamp')!.getAttribute('aria-live')).toBe('polite');
       type(noteBox(), 'Test');
-      expect(saved()).toEqual([]);
+      expect(notice()).toBe('');
       vi.advanceTimersByTime(800);
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test' }));
     });
 
-    it('says Saved beside the person once it is saved', () => {
+    it('says what was saved for the person too', () => {
       open();
       choose(personList(), '1');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, person_id: 1, person_name: 'Test Person One' }));
       http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
       tick();
-      expect(saved()).toEqual(['Person']);
+      expect(notice()).toBe('Saved · person Test Person One');
+    });
+
+    it('says Saving… while a save is on its way, and drops it when the save is refused', () => {
+      open();
+      choose(categoryList(), 'refund');
+      expect(notice()).toBe('Saving…');
+      http
+        .expectOne('/api/transactions/1')
+        .flush({ detail: { code: 'unknown_category', message: 'That category does not exist.' } }, { status: 400, statusText: 'Bad Request' });
+      tick();
+      expect(notice()).toBe('');
+      expect(alert()).toContain('That category does not exist.');
     });
   });
 
@@ -1238,7 +1251,7 @@ describe('TxDetail', () => {
       expect(buttonIn(d(), 'Retry')).toBeUndefined();
       again.flush(txn({ id: 1, note: 'Test note text' }));
       tick();
-      expect(notice()).toContain('Note saved.');
+      expect(notice()).toContain('Saved · note');
       expect(d().querySelector('[role="alert"]')).toBeNull();
     });
 

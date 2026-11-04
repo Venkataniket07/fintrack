@@ -32,7 +32,6 @@ export class TxNote {
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
   protected readonly unsaved = this.session.unsaved;
-  protected readonly saved = this.session.saved;
 
   protected readonly draft = signal(this.session.data.row.note ?? '');
   protected readonly saving = signal(false);
@@ -55,7 +54,7 @@ export class TxNote {
 
   protected type(e: Event) {
     this.draft.set((e.target as HTMLTextAreaElement).value);
-    this.session.saved.set(null);
+    this.session.notice.set('');
     this.stopWaiting();
     this.pause = setTimeout(() => this.save(), NOTE_PAUSE_MS);
   }
@@ -81,14 +80,13 @@ export class TxNote {
     this.saving.set(true);
     this.problem.set('');
     this.session.unsaved.set(null);
-    this.session.saved.set(null);
+    this.session.notice.set('Saving…');
     this.session.svc.setNote(this.row().id, note).subscribe({
       next: (done) => {
         this.saving.set(false);
         this.session.put(done);
         this.draft.set(done.note ?? '');
-        this.session.saved.set('note');
-        this.session.notice.set(done.note ? 'Note saved.' : 'Note cleared.');
+        this.session.notice.set(done.note ? 'Saved · note' : 'Saved · note cleared');
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);

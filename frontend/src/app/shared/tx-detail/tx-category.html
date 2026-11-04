@@ -23,9 +23,6 @@
       @if (row().category_source === 'manual') {
         <span class="sub lock"><app-icon name="lock" /> Set by you</span>
       }
-      @if (saved() === 'category') {
-        <span class="saved">Saved</span>
-      }
     </div>
     @if (problem()) {
       <p class="error" role="alert">

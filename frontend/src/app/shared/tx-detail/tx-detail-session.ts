@@ -40,9 +40,8 @@ export class TxDetailSession {
       items.find((t) => t.id === this.data.row.id) ?? prev?.value ?? this.data.row,
   });
   readonly date = computed(() => formatIsoDate(this.row().txn_date));
-  readonly notice = signal(''); // announced after a save
-  // The part just saved, shown as "Saved" beside it until anything else is changed.
-  readonly saved = signal<Part | null>(null);
+  // The one line under the fields: "Saving…", then what was saved, until anything else is changed.
+  readonly notice = signal('');
   readonly undoLink = signal<number | null>(null); // the link just made, which Undo removes
   readonly undoProblem = signal('');
   // The part whose save the ended session refused, and how to send it once more. Nothing sends it by itself.
@@ -65,6 +64,7 @@ export class TxDetailSession {
   // A refusal for want of a session keeps what was chosen or typed and offers Retry; any other has its own reason.
   failed(part: Part, err: HttpErrorResponse, problem: WritableSignal<string>, again: () => void) {
     const failure = importFailure(err);
+    this.notice.set('');
     if (failure.code === 'not_signed_in') {
       problem.set('Not saved');
       this.unsaved.set(part);

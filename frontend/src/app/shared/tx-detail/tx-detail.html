@@ -30,12 +30,19 @@
       </p>
     </header>
 
-    <p class="notice" aria-live="polite">{{ notice() }}</p>
-
     <div class="form">
       <app-tx-category />
       <app-tx-person #who />
       <app-tx-note />
+      <div class="stamp-row">
+        <span aria-hidden="true"></span>
+        <p class="stamp" aria-live="polite">
+          @if (notice()) {
+            <app-icon name="check" />
+          }
+          {{ notice() }}
+        </p>
+      </div>
       <app-tx-transfer />
     </div>
 

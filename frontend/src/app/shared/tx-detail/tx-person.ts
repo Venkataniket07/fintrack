@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import { PersonFit } from '../../models/person';
 import { PeopleService } from '../../people.service';
-import { formatIsoDate } from '../date';
 import { SimilarPanel } from '../similar-panel/similar-panel';
 import { TxDetailOffers } from './tx-detail-offers';
 import { TxDetailSession } from './tx-detail-session';
@@ -35,7 +34,6 @@ export class TxPerson {
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
   protected readonly unsaved = this.session.unsaved;
-  protected readonly saved = this.session.saved;
 
   protected readonly adding = signal(false);
   readonly saving = signal(false);
@@ -138,31 +136,26 @@ export class TxPerson {
 
   private save(id: number | null) {
     if (this.saving()) return;
-    const { svc, row, unsaved, saved } = this.session;
+    const { svc, row, unsaved } = this.session;
     this.saving.set(true);
     this.problem.set('');
     unsaved.set(null);
-    saved.set(null);
+    this.session.notice.set('Saving…');
     svc.setPerson(row().id, id).subscribe({
       next: (done) => {
         this.saving.set(false);
         this.picked.set(undefined);
         this.session.put(done);
         this.fits.set([]);
-        this.session.saved.set('person');
         this.adding.set(false);
         this.offers.current.set(null);
         this.session.clearMessages();
         this.session.refocus(this.host.nativeElement, 'person-select');
         if (id === null || done.person_name === null) {
-          this.session.notice.set(
-            `Cleared the person on the row of ${formatIsoDate(done.txn_date)}.`,
-          );
+          this.session.notice.set('Saved · no person');
           return;
         }
-        this.session.notice.set(
-          `Set ${done.person_name} on the row of ${formatIsoDate(done.txn_date)}.`,
-        );
+        this.session.notice.set(`Saved · person ${done.person_name}`);
         this.offers.lookUp({ kind: 'person', id, label: done.person_name });
       },
       error: (err: HttpErrorResponse) => {

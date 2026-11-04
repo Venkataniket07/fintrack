@@ -5,7 +5,6 @@
 }
 
 @include parts.block;
-@include parts.saved;
 
 textarea {
   width: min(560px, 100%);
