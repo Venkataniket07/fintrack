@@ -1,0 +1,170 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ReportLine, ReportSummary } from '../../models/report';
+import { flat } from '../../testing/dialog-helpers';
+import { group, investedGroup, summary } from '../../testing/report-fixture';
+import { Kind } from './dash-kpis';
+import { DashCategories, OpenLine } from './dash-categories';
+
+const line = (key: string | null, label: string, count: number, amount_paise: number): ReportLine => ({
+  key,
+  label,
+  count,
+  amount_paise,
+});
+
+describe('DashCategories (the ring and the table of the chosen figure)', () => {
+  let fixture: ComponentFixture<DashCategories>;
+  let opened: OpenLine[];
+
+  function show(kind: Kind = 'spend', s: ReportSummary = summary()) {
+    opened = [];
+    fixture = TestBed.createComponent(DashCategories);
+    fixture.componentRef.setInput('summary', s);
+    fixture.componentRef.setInput('kind', kind);
+    fixture.componentRef.setInput('rangeLabel', 'Oct 2026');
+    fixture.componentInstance.open.subscribe((o) => opened.push(o));
+    fixture.detectChanges();
+  }
+
+  const root = () => fixture.nativeElement as HTMLElement;
+  const rows = () => [...root().querySelectorAll('tbody tr')];
+  const cells = (r: Element) => [...r.querySelectorAll('td')].map((c) => flat(c));
+  const arcs = () => root().querySelectorAll('.ring circle[data-len]');
+
+  it('says what it is by the chosen figure, with the range beside it', () => {
+    show('spend');
+    expect(flat(root().querySelector('h2'))).toBe('Spends by category');
+    expect(flat(root().querySelector('.meta'))).toBe('Oct 2026');
+    show('income');
+    expect(flat(root().querySelector('h2'))).toBe('Income by source');
+    show('invest');
+    expect(flat(root().querySelector('h2'))).toBe('Invested by payee');
+    expect(flat(root().querySelector('th'))).toBe('Payee');
+  });
+
+  describe('spends', () => {
+    beforeEach(() => show('spend'));
+
+    it('lists the categories largest first with share, rows and amount', () => {
+      expect(rows().map(cells)).toEqual([
+        ['Groceries', '60.0%', '3', '₹3,000.00'],
+        ['Food & Dining', '20.0%', '1', '₹1,000.00'],
+        ['Untagged Set categories', '20.0%', '2', '₹1,000.00'],
+      ]);
+    });
+
+    it('draws a ring of the parts, and says the total and the rows in the middle', () => {
+      expect(arcs().length).toBe(3);
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹5,000.00spends · 6 rows');
+      expect(root().querySelector('.ring')?.getAttribute('role')).toBe('img');
+      expect(root().querySelector('.ring')?.getAttribute('aria-label')).toBe(
+        'Spends by category: Groceries ₹3,000.00, Food & Dining ₹1,000.00, Untagged ₹1,000.00',
+      );
+    });
+
+    it('opens the rows of a category by its name', () => {
+      root().querySelector<HTMLButtonElement>('tbody tr button')!.click();
+      expect(opened.map((o) => [o.kind, o.line.label])).toEqual([['spend', 'Groceries']]);
+    });
+
+    it('offers to set categories on the untagged line, which opens its rows too', () => {
+      const set = [...root().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Set categories')!;
+      set.click();
+      expect(opened.map((o) => [o.kind, o.line.key, o.line.label])).toEqual([['spend', null, 'Untagged']]);
+    });
+  });
+
+  describe('income', () => {
+    it('lists the sources, a refund among them', () => {
+      show('income');
+      expect(rows().map(cells)).toEqual([
+        ['Salary', '98.9%', '1', '₹90,000.00'],
+        ['Refund', '1.1%', '1', '₹1,000.00'],
+      ]);
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹91,000.00income · 2 rows');
+    });
+  });
+
+  describe('invested', () => {
+    it('lists the payees, and one with no payee as such', () => {
+      show(
+        'invest',
+        summary({
+          investment: {
+            invested: investedGroup(
+              [line('investments', 'Investments', 3, 3_000_000)],
+              [
+                { party_id: 7, name: 'Test Fund One', count: 2, amount_paise: 2_000_000 },
+                { party_id: null, name: null, count: 1, amount_paise: 1_000_000 },
+              ],
+            ),
+            redeemed: group(),
+          },
+        }),
+      );
+      expect(rows().map(cells)).toEqual([
+        ['Test Fund One', '66.7%', '2', '₹20,000.00'],
+        ['No payee', '33.3%', '1', '₹10,000.00'],
+      ]);
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹30,000.00invested · 3 rows');
+    });
+
+    it('opens a payee by its name, and a row with no payee as that', () => {
+      show('invest');
+      root().querySelector<HTMLButtonElement>('tbody tr button')!.click();
+      expect(opened[0]).toMatchObject({ kind: 'invest', line: { label: 'Test Fund One', key: '7' } });
+    });
+  });
+
+  describe('many lines', () => {
+    const many = () =>
+      summary({
+        expense: group([
+          line('a', 'A', 1, 700_000),
+          line('b', 'B', 1, 600_000),
+          line('c', 'C', 1, 500_000),
+          line('d', 'D', 1, 400_000),
+          line('e', 'E', 1, 300_000),
+          line('f', 'F', 2, 200_000),
+          line('g', 'G', 3, 100_000),
+        ]),
+      });
+
+    it('groups all after the fifth as Other, with a part of the ring and no name to open', () => {
+      show('spend', many());
+      expect(arcs().length).toBe(6);
+      const last = rows()[5];
+      expect(cells(last)).toEqual(['Other (2)', '10.7%', '5', '₹3,000.00']);
+      expect(last.querySelector('button')).toBeNull();
+    });
+
+    it('shows them all on a press, and groups them again on the next', () => {
+      show('spend', many());
+      const toggle = () => root().querySelector<HTMLButtonElement>('.more-row button')!;
+      expect(flat(toggle())).toBe('Show all 7');
+      toggle().click();
+      fixture.detectChanges();
+      expect(rows().length).toBe(7);
+      expect(rows().map((r) => flat(r.querySelector('td')))).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+      expect(arcs().length).toBe(6); // the ring keeps its five parts and Other
+      expect(flat(toggle())).toBe('Group the small ones');
+      toggle().click();
+      fixture.detectChanges();
+      expect(rows().length).toBe(6);
+    });
+
+    it('has no such button when there are five lines or fewer', () => {
+      show('spend');
+      expect(root().querySelector('.more-row button')).toBeNull();
+    });
+  });
+
+  describe('nothing in the range', () => {
+    it('says so, with an empty ring', () => {
+      show('spend', summary({ expense: group() }));
+      expect(flat(root().querySelector('tbody'))).toBe('No spends in this range.');
+      expect(arcs().length).toBe(0);
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹0.00spends · 0 rows');
+    });
+  });
+});

@@ -1,0 +1,79 @@
+<div class="card-h">
+  <h2>{{ names().title }}</h2>
+  <span class="meta">{{ meta() }}</span>
+</div>
+
+@switch (state()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the months…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p>Could not load the months. Check that the local API is running, then try again.</p>
+      <button type="button" (click)="retry.emit()">Retry</button>
+    </div>
+  }
+  @default {
+    <p class="summary" aria-live="polite">{{ summary() }}</p>
+    <div class="chart">
+      @if (months().length) {
+        <svg [attr.viewBox]="'0 0 ' + chart().w + ' ' + height" role="img" [attr.aria-label]="chart().label">
+          @for (t of chart().ticks; track $index) {
+            <line class="grid" [attr.x1]="chart().padL" [attr.x2]="chart().w" [attr.y1]="t.y" [attr.y2]="t.y" />
+            <text class="tick" [attr.x]="chart().padL - 8" [attr.y]="t.y + 4" text-anchor="end">{{ t.text }}</text>
+          }
+          @for (b of chart().bars; track $index) {
+            <rect
+              class="bar"
+              [class.on]="b.on"
+              [class.part]="b.part"
+              [attr.x]="b.x"
+              [attr.y]="b.y"
+              [attr.width]="b.width"
+              [attr.height]="b.height"
+            >
+              <title>{{ b.tip }}</title>
+            </rect>
+            <text class="tick" [attr.x]="b.cx" [attr.y]="chart().baseY" text-anchor="middle">{{ b.label }}</text>
+          }
+          @if (chart().avgY !== null) {
+            <line class="avg" [attr.x1]="chart().padL" [attr.x2]="chart().w" [attr.y1]="chart().avgY" [attr.y2]="chart().avgY" />
+          }
+        </svg>
+      }
+    </div>
+    <details class="tbl">
+      <summary>Table</summary>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Month</th>
+            <th scope="col" class="n" [class.sel]="kind() === 'spend'">Spends</th>
+            <th scope="col" class="n" [class.sel]="kind() === 'income'">Income</th>
+            <th scope="col" class="n" [class.sel]="kind() === 'invest'">Invested</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of months(); track $index) {
+            <tr>
+              <td>
+                {{ m.label }} {{ m.y }}@if (m.part) {
+                  &ngsp;<span class="faint">({{ m.part.from }}–{{ m.part.to }})</span>
+                }
+                @if (!m.inRange) {
+                  &ngsp;<span class="faint">· before</span>
+                }
+              </td>
+              <td class="n" [class.sel]="kind() === 'spend'">{{ money(m.spend) }}</td>
+              <td class="n" [class.sel]="kind() === 'income'">{{ money(m.income) }}</td>
+              <td class="n" [class.sel]="kind() === 'invest'">{{ money(m.invested) }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </details>
+  }
+}

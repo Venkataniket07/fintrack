@@ -1,0 +1,32 @@
+<div class="card-h">
+  <h2>Statements imported</h2>
+  <span class="meta">{{ rangeLabel() }}</span>
+</div>
+<div class="cov">
+  @for (r of rows(); track r.id) {
+    <div class="cov-row">
+      <div class="nm">{{ r.name }}@if (r.detail) {<span>{{ r.detail }}</span>}</div>
+      <div class="track" role="img" [attr.aria-label]="r.label">
+        @for (b of r.bars.covered; track $index) {
+          <i [style.left.%]="b.left" [style.width.%]="b.width"></i>
+        }
+      </div>
+      <div class="pc">{{ r.days }}</div>
+    </div>
+  } @empty {
+    <p class="faint">No account has a statement to count.</p>
+  }
+</div>
+<div class="cov-key">
+  <span><i class="have"></i>Statement imported</span>&ngsp;<span><i class="none"></i>No statement</span>
+</div>
+@if (rows().length) {
+  @if (finding(); as f) {
+    <p class="finding">
+      <span class="warn" aria-hidden="true"></span>
+      <span>No statement: {{ f.gaps }}. Spends and income on those days are missing from the totals.</span>
+    </p>
+  } @else {
+    <p class="finding quiet">Every account has a statement for every day of this range.</p>
+  }
+}

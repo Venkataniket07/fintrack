@@ -1,0 +1,83 @@
+<div class="card-h">
+  <h2>{{ names().title }}</h2>
+  <span class="meta">{{ rangeLabel() }}</span>
+</div>
+<div class="cat-wrap">
+  <div class="ring" role="img" [attr.aria-label]="ringLabel()">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="track" cx="100" cy="100" r="86" fill="none" stroke-width="12" />
+      @for (a of ring(); track $index) {
+        <circle
+          cx="100"
+          cy="100"
+          r="86"
+          fill="none"
+          stroke-width="12"
+          [attr.data-len]="a.dash"
+          [attr.stroke-dasharray]="a.dash"
+          [attr.stroke-dashoffset]="a.offset"
+          [style.stroke]="a.colour"
+        >
+          <title>{{ a.label }}: {{ a.money }}</title>
+        </circle>
+      }
+    </svg>
+    <div class="mid">
+      <b>{{ money(total()) }}</b><span>{{ names().word }} · {{ count() }} {{ count() === 1 ? 'row' : 'rows' }}</span>
+    </div>
+  </div>
+  <div class="table">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">{{ names().head }}</th>
+          <th scope="col" class="n">Share</th>
+          <th scope="col" class="n">Rows</th>
+          <th scope="col" class="n">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.label) {
+          <tr [class.go]="!r.group" (click)="r.group ? null : go(r)">
+            <td>
+              <span class="catname">
+                <i class="sw" [style.background]="r.colour"></i>
+                @if (r.group) {
+                  {{ r.label }}
+                } @else {
+                  <button
+                    type="button"
+                    class="linkbtn"
+                    [attr.aria-label]="'Show the ' + r.count + (r.count === 1 ? ' row' : ' rows') + ' of ' + r.label"
+                    (click)="go(r); $event.stopPropagation()"
+                  >
+                    {{ r.label }}
+                  </button>
+                }
+                @if (r.untagged) {
+                  &ngsp;<button type="button" class="quiet small" (click)="go(r); $event.stopPropagation()">
+                    Set categories
+                  </button>
+                }
+              </span>
+            </td>
+            <td class="n">{{ r.share }}</td>
+            <td class="n faint">{{ r.count }}</td>
+            <td class="n">{{ money(r.amount_paise) }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="faint">No {{ names().word }} in this range.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    @if (hasOther()) {
+      <div class="more-row">
+        <button type="button" class="quiet" (click)="toggleAll()">
+          {{ all() ? 'Group the small ones' : 'Show all ' + lineCount() }}
+        </button>
+      </div>
+    }
+  </div>
+</div>

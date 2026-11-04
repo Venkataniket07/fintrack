@@ -1,0 +1,140 @@
+:host {
+  display: block;
+}
+
+.card-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 28px;
+  margin-bottom: 16px;
+
+  h2 {
+    margin: 0;
+    font-size: var(--ft-fs-section);
+    line-height: var(--ft-lh-section);
+  }
+
+  .meta {
+    color: var(--ft-muted);
+    font-size: var(--ft-fs-small);
+  }
+}
+
+.summary {
+  max-width: 80ch;
+  margin: 0 0 14px;
+}
+
+.chart {
+  min-height: 220px;
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .grid {
+    stroke: var(--ft-border);
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+  }
+
+  .tick {
+    fill: var(--ft-muted);
+    font-family: var(--ft-font);
+    font-size: var(--ft-fs-small);
+  }
+
+  .bar {
+    fill: #6b6b6b;
+    shape-rendering: crispEdges;
+    transition:
+      y 0.3s var(--ft-ease),
+      height 0.3s var(--ft-ease);
+
+    &.on {
+      fill: var(--ft-accent);
+    }
+
+    &.part {
+      opacity: 0.45;
+    }
+  }
+
+  .avg {
+    stroke: var(--ft-muted);
+    stroke-width: 1;
+    stroke-dasharray: 4 4;
+    opacity: 0.7;
+  }
+}
+
+details.tbl {
+  margin-top: 14px;
+
+  summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    margin-left: -10px;
+    padding: 0 10px;
+    border-radius: 999px;
+    color: var(--ft-text-2);
+    font-weight: var(--ft-fw-medium);
+    cursor: pointer;
+  }
+
+  table {
+    width: 100%;
+    margin-top: 6px;
+    border-collapse: collapse;
+  }
+
+  th {
+    padding: 0 8px 8px;
+    color: var(--ft-muted);
+    font-size: var(--ft-fs-small);
+    font-weight: var(--ft-fw-regular);
+    text-align: left;
+  }
+
+  td {
+    height: 40px;
+    padding: 0 8px;
+    border-top: 1px solid var(--ft-border);
+  }
+
+  td:first-child,
+  th:first-child {
+    padding-left: 0;
+  }
+
+  td:last-child,
+  th:last-child {
+    padding-right: 0;
+  }
+
+  .n {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  td.n:not(.sel) {
+    color: var(--ft-muted);
+  }
+
+  .faint {
+    color: var(--ft-muted);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart .bar {
+    transition: none;
+  }
+}

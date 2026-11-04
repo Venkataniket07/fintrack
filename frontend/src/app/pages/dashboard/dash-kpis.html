@@ -1,0 +1,57 @@
+<div class="kpis" role="tablist" aria-label="What to show below" (keydown)="keydown($event)">
+  @for (t of tabs(); track t.id; let i = $index) {
+    <button
+      type="button"
+      role="tab"
+      class="kpi"
+      [class.lead]="i === 0"
+      [attr.data-kind]="t.id"
+      [attr.aria-selected]="kind() === t.id"
+      [attr.tabindex]="kind() === t.id ? 0 : -1"
+      (click)="choose(t.id)"
+    >
+      <span class="kl"><span class="dot" [attr.data-kind]="t.id" aria-hidden="true"></span>{{ t.name }}</span>
+      <span class="kv">{{ money(t.paise) }}</span>
+      <span class="kd">
+        @if (changes()[i]; as c) {
+          @switch (c.tone) {
+            @case ('none') {
+              <span class="faint">—</span>
+            }
+            @case ('same') {
+              <span class="faint">Same as {{ c.label }}</span>
+            }
+            @default {
+              <span [class]="c.tone">{{ c.amount }}</span>&ngsp;<span class="faint">vs {{ c.label }}</span>
+            }
+          }
+        }
+      </span>
+    </button>
+  }
+  <span
+    class="tab-ink"
+    aria-hidden="true"
+    [style.width.px]="inkW()"
+    [style.top.px]="inkY()"
+    [style.transform]="'translateX(' + inkX() + 'px)'"
+  ></span>
+</div>
+
+<div class="split">
+  <h3>{{ splitTitle() }}</h3>
+  @if (split()) {
+    <div class="sbar" role="img" [attr.aria-label]="splitLabel()">
+      @for (p of splitParts(); track p.name) {
+        <i [style.flex-grow]="p.paise" [style.background]="p.colour" [attr.title]="p.name + ' ' + p.money"></i>
+      }
+    </div>
+    <div class="skey">
+      @for (p of splitParts(); track p.name) {
+        <span><i class="sw" [style.background]="p.colour"></i>{{ p.name }} <b>{{ p.money }}</b> · {{ p.share }}</span>
+      }
+    </div>
+  } @else {
+    <div class="skey"><span>No income in this range.</span></div>
+  }
+</div>
