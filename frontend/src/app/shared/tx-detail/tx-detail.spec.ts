@@ -52,10 +52,9 @@ describe('TxDetail', () => {
   const notice = () => flat(d().querySelector('.notice'));
   const alert = () => flat(d().querySelector('[role="alert"]'));
   const panel = () => d().querySelector('app-similar-panel');
-  const changeCategory = () => d().querySelector<HTMLButtonElement>('[data-change-category]')!;
-  const changePerson = () => d().querySelector<HTMLButtonElement>('[data-change-person]')!;
-  const categoryList = () => d().querySelector<HTMLSelectElement>('select[aria-label^="Category for"]');
-  const personList = () => d().querySelector<HTMLSelectElement>('#d-person-pick');
+  const categoryList = () => d().querySelector<HTMLSelectElement>('[data-category-select]')!;
+  const personList = () => d().querySelector<HTMLSelectElement>('#d-person-pick')!;
+  const optionTexts = (list: HTMLSelectElement) => [...list.querySelectorAll('option')].map((o) => o.textContent?.trim());
   const noteBox = () => d().querySelector<HTMLTextAreaElement>('#d-note-text')!;
   // The note is sent when typing has stopped for the pause; these specs fake the timers for that.
   const pause = () => vi.advanceTimersByTime(800);
@@ -206,50 +205,44 @@ describe('TxDetail', () => {
       const choices = (row: Transaction) => {
         open(row);
         TestBed.inject(CategoriesService).categories.set(RENTS);
-        changeCategory().click();
         tick();
-        const options = [...categoryList()!.querySelectorAll('option')].map((o) => [o.value, o.textContent?.trim()]);
+        const options = [...categoryList().querySelectorAll('option')].map((o) => [o.value, o.textContent?.trim()]);
         TestBed.inject(Dialog).closeAll();
         return options;
       };
       expect(choices(txn({ direction: 'debit' }))).toEqual([
-        ['', 'Choose a category'],
+        ['', 'Untagged'],
         ['rent', 'Rent'],
         ['salary', 'Salary'],
       ]);
       expect(choices(txn({ direction: 'credit' }))).toEqual([
-        ['', 'Choose a category'],
+        ['', 'Untagged'],
         ['rent_received', 'Rent'],
         ['salary', 'Salary'],
       ]);
     });
 
-    it('opens a category list only when asked, and sends nothing', () => {
+    it('always shows the list, with Untagged chosen on a row with no category, and sends nothing', () => {
       open();
-      expect(categoryList()).toBeNull();
-      changeCategory().click();
-      tick();
-      expect(changeCategory().getAttribute('aria-expanded')).toBe('true');
-      const options = [...categoryList()!.querySelectorAll('option')].map((o) => o.textContent?.trim());
-      expect(options).toEqual(['Choose a category', 'Food & Dining', 'Refund']);
+      expect(optionTexts(categoryList())).toEqual(['Untagged', 'Food & Dining', 'Refund']);
+      expect(categoryList().value).toBe('');
       http.expectNone((r) => r.method === 'PATCH');
     });
 
-    it('closes the list on Escape without sending anything, and leaves the dialog open', () => {
-      open();
-      changeCategory().click();
-      tick();
-      categoryList()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      tick();
-      expect(categoryList()).toBeNull();
-      expect(document.querySelector('app-tx-detail')).not.toBeNull();
-      http.expectNone((r) => r.method === 'PATCH');
+    it('has the row’s category chosen, and no Change button', () => {
+      open(txn({ category_key: 'refund', category_source: 'rule' }));
+      expect(categoryList().value).toBe('refund');
+      expect(optionTexts(categoryList())).toEqual(['Food & Dining', 'Refund']);
+      expect(buttonIn(d(), 'Change')).toBeUndefined();
+    });
+
+    it('keeps a category that is not among the choices for the row, chosen', () => {
+      open(txn({ category_key: 'gone', category_source: 'manual' }));
+      expect(categoryList().value).toBe('gone');
     });
 
     function save(key: string) {
-      changeCategory().click();
-      tick();
-      choose(categoryList()!, key);
+      choose(categoryList(), key);
     }
 
     function saved(key: string, similar = similarRows([])) {
@@ -275,7 +268,7 @@ describe('TxDetail', () => {
       const block = flat(d().querySelector('[aria-labelledby="d-category"]'));
       expect(block).toContain('Food & Dining');
       expect(block).toContain('Set by you');
-      expect(categoryList()).toBeNull();
+      expect(categoryList().value).toBe('food');
       expect(notice()).toContain('Set Food & Dining on the row of 05 Mar 2026.');
     });
 
@@ -287,7 +280,7 @@ describe('TxDetail', () => {
       expect(changed).toHaveBeenCalled();
     });
 
-    it('shows why a save failed and keeps the list open to try again', () => {
+    it('shows why a save failed and puts the list back on the row’s own category', () => {
       open();
       save('food');
       http
@@ -298,7 +291,7 @@ describe('TxDetail', () => {
         );
       tick();
       expect(alert()).toContain('is not a category');
-      expect(categoryList()).not.toBeNull();
+      expect(categoryList().value).toBe('');
       expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Untagged');
       http.expectNone('/api/transactions/1/similar');
       expect(changed).not.toHaveBeenCalled();
@@ -440,7 +433,7 @@ describe('TxDetail', () => {
     it('keeps the payee when the row has no person', () => {
       open(txn({ payee_id: 5, payee_name: 'Test Payee One' }));
       expect(payeeBlock()).toContain('Test Payee One');
-      expect(flat(d().querySelector('[aria-labelledby="d-person"]'))).toContain('No person');
+      expect(personList().value).toBe('');
     });
 
     it('says when no payee was found', () => {
@@ -521,26 +514,34 @@ describe('TxDetail', () => {
       expect(personBlock()).toContain('It does not change any total.');
     });
 
-    it('says when a row has no person, and offers to set one', () => {
+    it('shows None chosen on a row with no person, and has no Set person or Clear person button', () => {
       open();
-      expect(personBlock()).toContain('No person');
-      expect(changePerson().textContent?.trim()).toBe('Set person');
+      expect(personList().value).toBe('');
+      expect(optionTexts(personList())[0]).toBe('None');
+      expect(button('Set person')).toBeUndefined();
       expect(button('Clear person')).toBeUndefined();
     });
 
-    it('names the person a row has, and offers to change or clear it', () => {
+    it('has the row’s person chosen in the list', () => {
       open(txn({ person_id: 1, person_name: 'Test Person One' }));
-      expect(personBlock()).toContain('Test Person One');
-      expect(changePerson().textContent?.trim()).toBe('Change');
-      expect(button('Clear person')).toBeDefined();
+      expect(personList().value).toBe('1');
+      expect(button('Change')).toBeUndefined();
     });
 
-    it('lists the people by name when asked, and sends nothing', () => {
-      open();
-      changePerson().click();
+    it('keeps the row’s person chosen when the list of people has not loaded', () => {
+      svc.items.set([txn({ person_id: 7, person_name: 'Test Person Seven' })]);
+      TestBed.inject(Dialog).open(TxDetail, {
+        data: { row: txn({ person_id: 7, person_name: 'Test Person Seven' }), changed, reload },
+        injector: TestBed.inject(Injector),
+      });
+      http.expectOne('/api/people');
       tick();
-      const options = [...personList()!.querySelectorAll('option')].map((o) => o.textContent?.trim());
-      expect(options).toEqual(['Choose a person', 'Test Person One', 'Test Person Two']);
+      expect(personList().value).toBe('7');
+    });
+
+    it('lists None, the people by name and New person…, and sends nothing', () => {
+      open();
+      expect(optionTexts(personList())).toEqual(['None', 'Test Person One', 'Test Person Two', 'New person…']);
       http.expectNone((r) => r.method === 'PATCH');
     });
 
@@ -553,29 +554,38 @@ describe('TxDetail', () => {
       http.expectOne('/api/people').flush('down', { status: 500, statusText: 'Server Error' });
       http.expectOne('/api/people/row-suggestions/1').flush({ items: [] });
       tick();
-      changePerson().click();
-      tick();
       expect(alert()).toContain('Could not load the people');
       button('Retry')!.click();
       http.expectOne('/api/people').flush({ items: PEOPLE });
       tick();
-      expect(personList()).not.toBeNull();
+      expect(optionTexts(personList())).toContain('Test Person One');
     });
 
-    it('closes the list on Escape without sending anything, and leaves the dialog open', () => {
+    it('opens a box for a new name from New person…, leaving the list on the row’s person', () => {
+      open(txn({ person_id: 1, person_name: 'Test Person One' }));
+      expect(d().querySelector('#d-person-new')).toBeNull();
+      choose(personList(), 'new');
+      expect(d().querySelector('#d-person-new')).not.toBeNull();
+      expect(personList().value).toBe('1');
+      http.expectNone((r) => r.method === 'PATCH');
+    });
+
+    it('closes the box for a new name on Escape or Cancel, without sending anything or closing the dialog', () => {
       open();
-      changePerson().click();
+      choose(personList(), 'new');
+      d().querySelector('#d-person-new')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       tick();
-      personList()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      tick();
-      expect(personList()).toBeNull();
+      expect(d().querySelector('#d-person-new')).toBeNull();
       expect(document.querySelector('app-tx-detail')).not.toBeNull();
+      choose(personList(), 'new');
+      buttonIn(d(), 'Cancel')!.click();
+      tick();
+      expect(d().querySelector('#d-person-new')).toBeNull();
+      http.expectNone((r) => r.method === 'PATCH');
     });
 
     function pick(id: string) {
-      changePerson().click();
-      tick();
-      choose(personList()!, id);
+      choose(personList(), id);
     }
 
     const rowWith = (id: number, name: string) => txn({ id: 1, person_id: id, person_name: name });
@@ -596,7 +606,7 @@ describe('TxDetail', () => {
       expect(changed).toHaveBeenCalled();
     });
 
-    it('shows why a save failed and keeps the list open', () => {
+    it('shows why a save failed and puts the list back on None', () => {
       open();
       pick('2');
       http
@@ -607,26 +617,25 @@ describe('TxDetail', () => {
         );
       tick();
       expect(alert()).toContain('That person does not exist.');
-      expect(personList()).not.toBeNull();
+      expect(personList().value).toBe('');
       http.expectNone('/api/transactions/1/similar?for=person');
     });
 
-    it('clears the person, which is its own request and offers nothing', () => {
+    it('clears the person by choosing None, which is its own request and offers nothing', () => {
       open(rowWith(1, 'Test Person One'));
-      button('Clear person')!.click();
+      choose(personList(), '');
       const patch = http.expectOne('/api/transactions/1');
       expect(patch.request.body).toEqual({ person_id: null });
       patch.flush(txn({ id: 1 }));
       tick();
-      expect(personBlock()).toContain('No person');
+      expect(personList().value).toBe('');
       expect(notice()).toContain('Cleared the person on the row of 05 Mar 2026.');
       expect(panel()).toBeNull();
     });
 
     it('adds a person by name, then gives the row that person', () => {
       open();
-      changePerson().click();
-      tick();
+      choose(personList(), 'new');
       type(d().querySelector<HTMLInputElement>('#d-person-new')!, '  Test Person Three ');
       buttonIn(d(), 'Add and use')!.click();
       const add = http.expectOne('/api/people');
@@ -648,8 +657,7 @@ describe('TxDetail', () => {
 
     it('uses the person already there when the name exists in another case', () => {
       open();
-      changePerson().click();
-      tick();
+      choose(personList(), 'new');
       type(d().querySelector<HTMLInputElement>('#d-person-new')!, 'test person one');
       buttonIn(d(), 'Add and use')!.click();
       http.expectOne('/api/people').flush(person({ id: 1, name: 'Test Person One' }), { status: 200, statusText: 'OK' });
@@ -663,16 +671,14 @@ describe('TxDetail', () => {
 
     it('cannot add a blank name', () => {
       open();
-      changePerson().click();
-      tick();
+      choose(personList(), 'new');
       type(d().querySelector<HTMLInputElement>('#d-person-new')!, '   ');
       expect(buttonIn(d(), 'Add and use')!.disabled).toBe(true);
     });
 
     it('shows the API’s reason when a name is refused, and does not touch the row', () => {
       open();
-      changePerson().click();
-      tick();
+      choose(personList(), 'new');
       type(d().querySelector<HTMLInputElement>('#d-person-new')!, 'Test Person Three');
       buttonIn(d(), 'Add and use')!.click();
       http
@@ -1124,9 +1130,7 @@ describe('TxDetail', () => {
 
     it('says Saved beside the category once it is saved, and takes it away when something else is typed', () => {
       open();
-      changeCategory().click();
-      tick();
-      choose(categoryList()!, 'refund');
+      choose(categoryList(), 'refund');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'refund', category_source: 'manual' }));
       http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
       tick();
@@ -1139,9 +1143,7 @@ describe('TxDetail', () => {
 
     it('says Saved beside the person once it is saved', () => {
       open();
-      changePerson().click();
-      tick();
-      choose(personList()!, '1');
+      choose(personList(), '1');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, person_id: 1, person_name: 'Test Person One' }));
       http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
       tick();
@@ -1216,12 +1218,10 @@ describe('TxDetail', () => {
 
     it('retries a category with the same choice, once', () => {
       open();
-      changeCategory().click();
-      tick();
-      choose(categoryList()!, 'food');
+      choose(categoryList(), 'food');
       refuse('/api/transactions/1');
       expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Not saved');
-      expect(categoryList()).not.toBeNull();
+      expect(categoryList().value).toBe('food');
       buttonIn(d(), 'Retry')!.click();
       tick();
       const again = http.expectOne('/api/transactions/1');
@@ -1234,9 +1234,7 @@ describe('TxDetail', () => {
 
     it('retries a person with the same choice, once', () => {
       open();
-      changePerson().click();
-      tick();
-      choose(personList()!, '2');
+      choose(personList(), '2');
       refuse('/api/transactions/1');
       expect(flat(d().querySelector('[aria-labelledby="d-person"]'))).toContain('Not saved');
       buttonIn(d(), 'Retry')!.click();
@@ -1253,9 +1251,7 @@ describe('TxDetail', () => {
         txn({ id: 11, txn_date: '2026-01-15', narration: 'UPI-TESTSHOP PRIVATE-TESTSHOP@YBL-2-B', account_id: 2 }),
       ];
       open();
-      changeCategory().click();
-      tick();
-      choose(categoryList()!, 'food');
+      choose(categoryList(), 'food');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
       http.expectOne('/api/transactions/1/similar').flush(similarRows(others));
       tick();

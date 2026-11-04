@@ -1,27 +1,17 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  computed,
-  effect,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { CategoriesService } from '../../categories.service';
-import { Badge } from '../badge';
 import { formatIsoDate } from '../date';
 import { Icon } from '../icon';
 import { SimilarPanel } from '../similar-panel/similar-panel';
 import { TxDetailOffers } from './tx-detail-offers';
 import { TxDetailSession } from './tx-detail-session';
 
-// The row's category. Picking one from the list is the decision, so it is saved at once and the rows that look
-// like this one are offered the same.
+// The row's category, always shown as the list it is chosen from. Picking one is the decision, so it is saved at
+// once and the rows that look like this one are offered the same.
 @Component({
   selector: 'app-tx-category',
-  imports: [Badge, Icon, SimilarPanel],
+  imports: [Icon, SimilarPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-category.scss',
   templateUrl: './tx-category.html',
@@ -46,36 +36,37 @@ export class TxCategory {
     );
   });
 
-  protected readonly editing = signal(false);
+  // What the list offers: the choices that fit the row, and the row's own category when that is not among them.
+  protected readonly options = computed(() => {
+    const own = this.row().category_key;
+    const list: { key: string; label: string }[] = this.choices();
+    return own && !list.some((c) => c.key === own) ? [...list, { key: own, label: this.cats.label(own) }] : list;
+  });
+
   protected readonly saving = signal(false);
   protected readonly problem = signal('');
-
-  private readonly editor = viewChild<ElementRef<HTMLSelectElement>>('categoryEditor');
-
-  constructor() {
-    // A list that opens takes the focus.
-    effect(() => this.editor()?.nativeElement.focus());
-  }
+  // What was just picked, until the save answers; the list shows the row's own category again if it is refused.
+  private readonly picked = signal<string | null>(null);
+  protected readonly shown = computed(() => this.picked() ?? this.row().category_key ?? '');
 
   protected retry() {
     this.session.retry();
   }
 
-  protected toggle() {
-    this.problem.set('');
-    this.editing.update((v) => !v);
-  }
-
-  protected cancel(e: Event) {
-    e.stopPropagation(); // Escape closes the list, not the dialog
-    this.editing.set(false);
-    this.problem.set('');
-    this.session.refocus(this.host.nativeElement, 'change-category');
-  }
-
   protected choose(e: Event) {
-    const key = (e.target as HTMLSelectElement).value;
-    if (key) this.save(key);
+    const list = e.target as HTMLSelectElement;
+    if (!list.value) return;
+    this.list = list;
+    this.picked.set(list.value);
+    this.save(list.value);
+  }
+
+  // The list the user picked from, put back to the row's own category when the save is refused.
+  private list: HTMLSelectElement | null = null;
+
+  private putBack() {
+    this.picked.set(null);
+    if (this.list) this.list.value = this.row().category_key ?? '';
   }
 
   private save(key: string) {
@@ -88,20 +79,22 @@ export class TxCategory {
     svc.setCategory(row().id, key).subscribe({
       next: (done) => {
         this.saving.set(false);
+        this.picked.set(null);
         this.session.put(done);
         this.session.saved.set('category');
-        this.editing.set(false);
         this.offers.current.set(null);
         this.session.clearMessages();
         this.session.notice.set(
           `Set ${this.cats.label(key)} on the row of ${formatIsoDate(done.txn_date)}.`,
         );
-        this.session.refocus(this.host.nativeElement, 'change-category');
+        this.session.refocus(this.host.nativeElement, 'category-select');
         this.offers.lookUp({ kind: 'category', key, label: this.cats.label(key) });
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
         this.session.failed('category', err, this.problem, () => this.save(key));
+        // A refusal for want of a session keeps the pick to send again; any other puts the list back.
+        if (this.unsaved() !== 'category') this.putBack();
       },
     });
   }

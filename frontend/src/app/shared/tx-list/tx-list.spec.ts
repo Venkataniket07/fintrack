@@ -650,9 +650,7 @@ describe('TxList', () => {
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
-      detail()!.querySelector<HTMLButtonElement>('[data-change-category]')!.click();
-      tick();
-      choose(detail()!.querySelector<HTMLSelectElement>('select[aria-label^="Category for"]')!, key);
+      choose(detail()!.querySelector<HTMLSelectElement>('[data-category-select]')!, key);
     }
 
     it('shows a change made in the details in the list at once, and tells its owner', () => {

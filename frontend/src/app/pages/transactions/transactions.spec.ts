@@ -188,11 +188,9 @@ describe('Transactions page', () => {
     it('count again after a row in the list is changed', () => {
       rows()[0].click();
       fixture.detectChanges();
-      http.expectOne('/api/people').flush([]);
+      http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
-      document.querySelector<HTMLButtonElement>('[data-change-category]')!.click();
-      fixture.detectChanges();
-      const pick = document.querySelector<HTMLSelectElement>('select[aria-label^="Category for"]')!;
+      const pick = document.querySelector<HTMLSelectElement>('[data-category-select]')!;
       pick.value = 'food';
       pick.dispatchEvent(new Event('change'));
       http

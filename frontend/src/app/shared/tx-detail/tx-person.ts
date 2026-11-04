@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  computed,
   effect,
   inject,
   signal,
@@ -15,8 +16,8 @@ import { SimilarPanel } from '../similar-panel/similar-panel';
 import { TxDetailOffers } from './tx-detail-offers';
 import { TxDetailSession } from './tx-detail-session';
 
-// Who the money went to or came from. It changes no total. A person is chosen from the list or added by name,
-// and the rows that look like this one are offered the same.
+// Who the money went to or came from. It changes no total. The list is always shown: a person, None, or New
+// person… to add one by name. Choosing saves at once, and the rows that look like this one are offered the same.
 @Component({
   selector: 'app-tx-person',
   imports: [SimilarPanel],
@@ -35,7 +36,7 @@ export class TxPerson {
   protected readonly unsaved = this.session.unsaved;
   protected readonly saved = this.session.saved;
 
-  protected readonly editing = signal(false);
+  protected readonly adding = signal(false);
   protected readonly saving = signal(false);
   protected readonly problem = signal('');
   protected readonly newName = signal('');
@@ -43,10 +44,21 @@ export class TxPerson {
   // The people whose name the row carries, while the row has none. Asked once; a failure just shows none.
   protected readonly fits = signal<PersonFit[]>([]);
 
-  private readonly editor = viewChild<ElementRef<HTMLSelectElement>>('personEditor');
+  // What was just picked, until the save answers; the list shows the row's own person again if it is refused.
+  private readonly picked = signal<number | null | undefined>(undefined);
+  protected readonly shown = computed(() => (this.picked() !== undefined ? this.picked() : this.row().person_id));
+  // The people to choose from, with the row's own person when the list has not loaded or does not hold them.
+  protected readonly options = computed(() => {
+    const list = this.people.people().map((p) => ({ id: p.id, name: p.name }));
+    const { person_id: id, person_name: name } = this.row();
+    return id !== null && name !== null && !list.some((p) => p.id === id) ? [...list, { id, name }] : list;
+  });
+
+  private readonly nameBox = viewChild<ElementRef<HTMLInputElement>>('nameBox');
 
   constructor() {
-    effect(() => this.editor()?.nativeElement.focus());
+    // The box for a new name takes the focus when it opens.
+    effect(() => this.nameBox()?.nativeElement.focus());
     if (this.row().person_id === null) {
       this.people.fitsFor(this.row().id).subscribe({
         next: (list) => this.fits.set(list),
@@ -68,25 +80,27 @@ export class TxPerson {
     this.session.retry();
   }
 
-  protected toggle() {
+  protected cancelAdd(e: Event) {
+    e.stopPropagation(); // Escape closes the box, not the dialog
+    this.adding.set(false);
+    this.newName.set('');
     this.problem.set('');
-    this.editing.update((v) => !v);
-  }
-
-  protected cancel(e: Event) {
-    e.stopPropagation();
-    this.editing.set(false);
-    this.problem.set('');
-    this.session.refocus(this.host.nativeElement, 'change-person');
+    this.session.refocus(this.host.nativeElement, 'person-select');
   }
 
   protected choose(e: Event) {
-    const value = (e.target as HTMLSelectElement).value;
-    if (value) this.save(Number(value));
-  }
-
-  protected clear() {
-    this.save(null);
+    const list = e.target as HTMLSelectElement;
+    if (list.value === 'new') {
+      // New person… opens the name box; the list goes back to the row's own person until one is added.
+      const own = this.row().person_id;
+      list.value = own === null ? '' : String(own);
+      this.problem.set('');
+      this.adding.set(true);
+      return;
+    }
+    const id = list.value === '' ? null : Number(list.value);
+    this.picked.set(id);
+    this.save(id);
   }
 
   protected typeName(e: Event) {
@@ -104,6 +118,7 @@ export class TxPerson {
       next: (p) => {
         this.saving.set(false);
         this.newName.set('');
+        this.picked.set(p.id);
         this.save(p.id);
       },
       error: (err: HttpErrorResponse) => {
@@ -123,13 +138,14 @@ export class TxPerson {
     svc.setPerson(row().id, id).subscribe({
       next: (done) => {
         this.saving.set(false);
+        this.picked.set(undefined);
         this.session.put(done);
         this.fits.set([]);
         this.session.saved.set('person');
-        this.editing.set(false);
+        this.adding.set(false);
         this.offers.current.set(null);
         this.session.clearMessages();
-        this.session.refocus(this.host.nativeElement, 'change-person');
+        this.session.refocus(this.host.nativeElement, 'person-select');
         if (id === null || done.person_name === null) {
           this.session.notice.set(
             `Cleared the person on the row of ${formatIsoDate(done.txn_date)}.`,
@@ -144,6 +160,8 @@ export class TxPerson {
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
         this.session.failed('person', err, this.problem, () => this.save(id));
+        // A refusal for want of a session keeps the pick to send again; any other puts the list back.
+        if (this.unsaved() !== 'person') this.picked.set(undefined);
       },
     });
   }

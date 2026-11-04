@@ -1,33 +1,24 @@
 <section class="block" aria-labelledby="d-person">
   <h3 id="d-person">Person</h3>
-  <p class="hint">Who the money went to or came from. It does not change any total.</p>
   <div class="line">
-    @if (row().person_name; as name) {
-      <span class="who-name">{{ name }}</span>
-    } @else {
-      <span class="sub">No person</span>
-    }
-    <button
-      type="button"
-      class="small"
-      data-change-person
-      [attr.aria-expanded]="editing()"
-      [attr.aria-label]="
-        (row().person_name ? 'Change person of the ' : 'Set person on the ') + date() + ' row'
-      "
-      (click)="toggle()"
+    <select
+      id="d-person-pick"
+      data-person-select
+      [attr.aria-label]="'Person for the ' + date() + ' row'"
+      [disabled]="saving()"
+      (change)="choose($event)"
     >
-      {{ row().person_name ? 'Change' : 'Set person' }}
-    </button>
-    @if (row().person_name) {
-      <button type="button" class="small" [disabled]="saving()" (click)="clear()">
-        Clear person
-      </button>
-    }
+      <option value="" [selected]="shown() === null">None</option>
+      @for (p of options(); track p.id) {
+        <option [value]="p.id" [selected]="p.id === shown()">{{ p.name }}</option>
+      }
+      <option value="new">New person…</option>
+    </select>
     @if (saved() === 'person') {
       <span class="saved">Saved</span>
     }
   </div>
+  <p class="hint">Who the money went to or came from. It does not change any total.</p>
   @if (fits().length > 0 && !row().person_name) {
     <div class="suggest">
       <p>
@@ -52,48 +43,28 @@
       </ul>
     </div>
   }
-  @if (editing()) {
-    @switch (people.state()) {
-      @case ('error') {
-        <p class="error" role="alert">
-          Could not load the people. Check that the local API is running.
-        </p>
-        <div><button type="button" class="small" (click)="people.load()">Retry</button></div>
-      }
-      @default {
-        <div class="field">
-          <label for="d-person-pick">Choose a person</label>
-          <select
-            #personEditor
-            id="d-person-pick"
-            [disabled]="saving()"
-            (change)="choose($event)"
-            (keydown.escape)="cancel($event)"
-          >
-            <option value="" selected>Choose a person</option>
-            @for (p of people.people(); track p.id) {
-              <option [value]="p.id">{{ p.name }}</option>
-            }
-          </select>
-        </div>
-        <form class="add" (submit)="$event.preventDefault(); add()">
-          <div class="field">
-            <label for="d-person-new">Or add a person</label>
-            <input
-              id="d-person-new"
-              type="text"
-              maxlength="100"
-              autocomplete="off"
-              [value]="newName()"
-              (input)="typeName($event)"
-            />
-          </div>
-          <button type="submit" class="small" [disabled]="saving() || !newName().trim()">
-            Add and use
-          </button>
-        </form>
-      }
-    }
+  @if (people.state() === 'error') {
+    <p class="error" role="alert">Could not load the people. Check that the local API is running.</p>
+    <div><button type="button" class="small" (click)="people.load()">Retry</button></div>
+  }
+  @if (adding()) {
+    <form class="add" (submit)="$event.preventDefault(); add()">
+      <div class="field">
+        <label for="d-person-new">New person</label>
+        <input
+          #nameBox
+          id="d-person-new"
+          type="text"
+          maxlength="100"
+          autocomplete="off"
+          [value]="newName()"
+          (input)="typeName($event)"
+          (keydown.escape)="cancelAdd($event)"
+        />
+      </div>
+      <button type="submit" class="small" [disabled]="saving() || !newName().trim()">Add and use</button>
+      <button type="button" class="small" (click)="cancelAdd($event)">Cancel</button>
+    </form>
   }
   @if (problem()) {
     <p class="error" role="alert">

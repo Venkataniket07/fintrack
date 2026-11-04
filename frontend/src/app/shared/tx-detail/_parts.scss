@@ -24,6 +24,7 @@
       font-weight: var(--ft-fw-medium);
     }
 
+    > .line,
     > .field,
     > .suggest,
     > app-similar-panel,
@@ -75,8 +76,11 @@
   }
 }
 
+// A list that fills the row beside its notes, as in the mockup.
 @mixin select {
   select {
+    flex: 1 1 200px;
+    min-width: 0;
     max-width: 100%;
   }
 }
