@@ -19,30 +19,6 @@
     }
   </div>
   <p class="hint">Who the money went to or came from. It does not change any total.</p>
-  @if (fits().length > 0 && !row().person_name) {
-    <div class="suggest">
-      <p>
-        The name on this row fits {{ fits().length === 1 ? fits()[0].name : 'these people' }}. Nothing is set until you
-        say so.
-      </p>
-      <ul>
-        @for (f of fits(); track f.person_id) {
-          <li>
-            <span>{{ f.name }} <span class="sub">· {{ why(f) }}</span></span>
-            <button
-              type="button"
-              class="small"
-              [disabled]="saving()"
-              [attr.aria-label]="'Yes, it is ' + f.name"
-              (click)="accept(f)"
-            >
-              Yes, it is {{ f.name }}
-            </button>
-          </li>
-        }
-      </ul>
-    </div>
-  }
   @if (people.state() === 'error') {
     <p class="error" role="alert">Could not load the people. Check that the local API is running.</p>
     <div><button type="button" class="small" (click)="people.load()">Retry</button></div>

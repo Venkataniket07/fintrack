@@ -18,6 +18,7 @@ import { TxDetailSession } from './tx-detail-session';
 
 // Who the money went to or came from. It changes no total. The list is always shown: a person, None, or New
 // person… to add one by name. Choosing saves at once, and the rows that look like this one are offered the same.
+// The suggestion from the row's name is its own block under the fields (`TxPersonSuggestion`), which uses this one.
 @Component({
   selector: 'app-tx-person',
   imports: [SimilarPanel],
@@ -37,12 +38,12 @@ export class TxPerson {
   protected readonly saved = this.session.saved;
 
   protected readonly adding = signal(false);
-  protected readonly saving = signal(false);
+  readonly saving = signal(false);
   protected readonly problem = signal('');
   protected readonly newName = signal('');
 
   // The people whose name the row carries, while the row has none. Asked once; a failure just shows none.
-  protected readonly fits = signal<PersonFit[]>([]);
+  readonly fits = signal<PersonFit[]>([]);
 
   // What was just picked, until the save answers; the list shows the row's own person again if it is refused.
   private readonly picked = signal<number | null | undefined>(undefined);
@@ -67,13 +68,20 @@ export class TxPerson {
     }
   }
 
-  protected why(f: PersonFit): string {
-    return f.matched === 'name' ? 'Same name as the person' : 'Same name as a row already given to them';
+  // The suggestion's yes is the same save as choosing the person from the list, for this row only.
+  accept(f: PersonFit) {
+    this.save(f.person_id);
   }
 
-  // The suggestion's yes is the same save as choosing the person from the list, for this row only.
-  protected accept(f: PersonFit) {
-    this.save(f.person_id);
+  // "Someone else…" in the suggestion: the choice is the Person list above, so it takes the focus and opens.
+  pickOther() {
+    const list = this.host.nativeElement.querySelector('select');
+    list?.focus();
+    try {
+      list?.showPicker();
+    } catch {
+      // Not every browser opens a list from a script; the focus is enough.
+    }
   }
 
   protected retry() {

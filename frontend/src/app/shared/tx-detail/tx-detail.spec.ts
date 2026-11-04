@@ -448,8 +448,7 @@ describe('TxDetail', () => {
       name,
       matched,
     });
-    const block = () => d().querySelector('[aria-labelledby="d-person"]') as HTMLElement;
-    const suggestion = () => block().querySelector('.suggest');
+    const suggestion = () => d().querySelector<HTMLElement>('[aria-labelledby="d-suggestion"]');
 
     it('is not asked for a row that already has a person', () => {
       open(txn({ person_id: 1, person_name: 'Test Person One' }));
@@ -461,42 +460,71 @@ describe('TxDetail', () => {
       expect(suggestion()).toBeNull();
     });
 
-    it('names the person the row’s name fits, and why', () => {
+    it('is its own block under the fields, not inside the Person field', () => {
       open(txn(), PEOPLE, [fit(1, 'Test Person One')]);
-      expect(flat(suggestion())).toContain('The name on this row fits Test Person One');
-      expect(flat(suggestion())).toContain('Same name as the person');
-      expect(buttonIn(block(), 'Yes, it is Test Person One')).toBeDefined();
+      expect(suggestion()).not.toBeNull();
+      expect(d().querySelector('.form')!.contains(suggestion())).toBe(false);
+      expect(d().querySelector('[aria-labelledby="d-person"]')!.querySelector('.suggest')).toBeNull();
     });
 
-    it('lists every person when two share the name, and links nobody', () => {
-      open(txn(), PEOPLE, [fit(1, 'Test Person One'), fit(2, 'Test Person One', 'linked_row')]);
-      expect(block().querySelectorAll('.suggest li').length).toBe(2);
-      expect(flat(block().querySelectorAll('.suggest li')[1])).toContain('Same name as a row already given to them');
+    it('says the payee could be the person, marks it a suggestion and says why', () => {
+      open(txn(), PEOPLE, [fit(1, 'Test Person One')]);
+      expect(flat(suggestion()!.querySelector('h3'))).toBe('This payee could be Test Person One Suggestion');
+      expect(flat(suggestion()!.querySelector('.reasons'))).toBe('Same name as the person');
+      expect(buttonIn(suggestion()!, 'Set Test Person One')).toBeDefined();
+      expect(buttonIn(suggestion()!, 'Someone else…')).toBeDefined();
+      expect(flat(suggestion())).toContain('Sets this row only. To link every row of this payee, use People.');
+    });
+
+    it('shows no score, because the API gives none', () => {
+      open(txn(), PEOPLE, [fit(1, 'Test Person One')]);
+      expect(flat(suggestion())).not.toContain('Score');
+      expect(suggestion()!.querySelector('.meter')).toBeNull();
+    });
+
+    it('lists every person when two share the name, with a Set button for each, and links nobody', () => {
+      open(txn(), PEOPLE, [fit(1, 'Test Person One'), fit(2, 'Test Person Two', 'linked_row')]);
+      expect(flat(suggestion()!.querySelector('h3'))).toBe('This payee could be one of these people Suggestion');
+      expect(suggestion()!.querySelectorAll('.reasons li').length).toBe(2);
+      expect(flat(suggestion()!.querySelectorAll('.reasons li')[1])).toBe(
+        'Test Person Two: Same name as a row already given to them',
+      );
+      expect(buttonIn(suggestion()!, 'Set Test Person One')).toBeDefined();
+      expect(buttonIn(suggestion()!, 'Set Test Person Two')).toBeDefined();
       http.expectNone('/api/transactions/1');
     });
 
     it('sets the person on this row only when the button is pressed, and the suggestion goes', () => {
       open(txn(), PEOPLE, [fit(2, 'Test Person Two')]);
-      buttonIn(block(), 'Yes, it is Test Person Two')!.click();
+      buttonIn(suggestion()!, 'Set Test Person Two')!.click();
       const patch = http.expectOne('/api/transactions/1');
       expect(patch.request.body).toEqual({ person_id: 2 });
       patch.flush(txn({ id: 1, person_id: 2, person_name: 'Test Person Two' }));
       http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
       tick();
       expect(suggestion()).toBeNull();
-      expect(flat(block())).toContain('Test Person Two');
+      expect(flat(d().querySelector('[aria-labelledby="d-person"]'))).toContain('Test Person Two');
       expect(notice()).toContain('Set Test Person Two on the row of 05 Mar 2026.');
     });
 
     it('keeps the suggestion and says why when the save is refused', () => {
       open(txn(), PEOPLE, [fit(2, 'Test Person Two')]);
-      buttonIn(block(), 'Yes, it is Test Person Two')!.click();
+      buttonIn(suggestion()!, 'Set Test Person Two')!.click();
       http
         .expectOne('/api/transactions/1')
         .flush({ detail: { code: 'unknown_person', message: 'That person does not exist.' } }, { status: 400, statusText: 'Bad Request' });
       tick();
       expect(suggestion()).not.toBeNull();
       expect(alert()).toContain('That person does not exist.');
+    });
+
+    it('sends the choice to the Person list on Someone else…, and saves nothing', () => {
+      open(txn(), PEOPLE, [fit(2, 'Test Person Two')]);
+      buttonIn(suggestion()!, 'Someone else…')!.click();
+      tick();
+      expect(document.activeElement).toBe(personList());
+      http.expectNone('/api/transactions/1');
+      expect(suggestion()).not.toBeNull();
     });
 
     it('shows no suggestion, and no error, when it cannot be read', () => {

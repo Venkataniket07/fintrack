@@ -21,39 +21,3 @@
 .field {
   align-self: stretch;
 }
-
-.suggest {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 16px;
-  border-radius: var(--ft-radius-nested);
-  background: var(--ft-raised);
-
-  p {
-    margin: 0;
-  }
-
-  ul {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-
-  .sub {
-    color: var(--ft-text-2);
-    font-size: var(--ft-fs-small);
-  }
-}

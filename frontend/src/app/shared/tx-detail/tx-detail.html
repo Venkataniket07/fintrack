@@ -34,10 +34,12 @@
 
     <div class="form">
       <app-tx-category />
-      <app-tx-person />
+      <app-tx-person #who />
       <app-tx-note />
       <app-tx-transfer />
     </div>
+
+    <app-tx-person-suggestion [person]="who" />
 
     <section class="sect" aria-labelledby="d-bank">
       <h3 id="d-bank" class="sr-only">As the bank printed it</h3>

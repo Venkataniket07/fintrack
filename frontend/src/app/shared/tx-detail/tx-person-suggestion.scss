@@ -1,0 +1,39 @@
+:host {
+  display: block;
+}
+
+.suggest {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
+
+  h3 {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: var(--ft-fs-body);
+  }
+
+  .reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 10px 0 0;
+    padding: 0;
+    color: var(--ft-text-2);
+    list-style: none;
+  }
+
+  .actions {
+    margin-top: 12px;
+  }
+
+  .faint {
+    margin: 10px 0 0;
+    color: var(--ft-muted);
+    font-size: var(--ft-fs-small);
+  }
+}

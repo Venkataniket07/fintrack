@@ -6,6 +6,7 @@ export type BadgeTone =
   | 'income'
   | 'expense'
   | 'healthy'
+  | 'warn'
   | 'transfer'
   | 'cat-rent'
   | 'cat-insurance'
