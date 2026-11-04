@@ -13,26 +13,24 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
-import { RowFlag, Transaction, TransactionFilter, TransferMark } from '../../models/transaction';
+import { RowFlag, Transaction, TransactionFilter } from '../../models/transaction';
 import { NO_FILTER, PAGE_SIZES, TransactionsService } from '../../transactions.service';
-import { Badge } from '../badge';
 import { dayLabel } from '../date';
 import { EmptyState } from '../empty-state';
 import { Icon } from '../icon';
 import { Money } from '../money';
-import { FLAG_TEXT, markText } from '../row-text';
+import { FLAG_TEXT, hueOf, initials, markText } from '../row-text';
 import { TxDetail, TxDetailData } from '../tx-detail/tx-detail';
 
-// Rows with the essentials only: description, category, account and one signed amount, under a heading for each
-// day. A row says in words when the totals leave its amount out. A row opens its full
+// Rows with the essentials only: a circle, the description, category, account and one signed amount, under a
+// heading for each day. A row says in words when the totals leave its amount out. A row opens its full
 // details in a dialog. Each list has its own TransactionsService, so the Transactions page and every
 // dashboard dialog keep their own page. Filters are the caller's; the list sends them to the API.
 @Component({
   selector: 'app-tx-list',
-  imports: [Badge, EmptyState, Icon, Money, RouterLink],
+  imports: [EmptyState, Icon, Money],
   providers: [TransactionsService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-list.scss',
@@ -71,10 +69,6 @@ export class TxList implements OnInit {
   protected readonly first = computed(() => this.svc.offset() + 1);
   protected readonly last = computed(() => this.svc.offset() + this.svc.items().length);
   protected readonly hasNext = computed(() => this.svc.pageNumber() < this.svc.pageCount());
-  protected readonly confirmedCount = computed(() => this.markCount('confirmed'));
-  protected readonly suggestedCount = computed(() => this.markCount('suggested'));
-  // The note's link goes to what needs a decision first.
-  protected readonly noteStatus = computed<TransferMark>(() => (this.suggestedCount() ? 'suggested' : 'confirmed'));
   // The rows in the order the API gave them, under a heading for each run of rows with the same date.
   protected readonly days = computed(() => {
     const out: { date: string; label: string; rows: Transaction[] }[] = [];
@@ -85,7 +79,6 @@ export class TxList implements OnInit {
     }
     return out;
   });
-  protected readonly columns = computed(() => (this.showAccount() ? 4 : 3));
   private readonly accountNames = computed(() => new Map(this.accounts.accounts().map((a) => [a.id, a.name])));
 
   constructor() {
@@ -120,6 +113,14 @@ export class TxList implements OnInit {
   }
 
   protected markText = markText;
+  protected initials = initials;
+  protected hue = hueOf;
+
+  // What the columns hold, for the width where they are folded under the description.
+  protected narrow(t: Transaction): string {
+    const category = t.category_key ? this.cats.label(t.category_key) : '';
+    return [category, this.showAccount() ? this.accountName(t.account_id) : ''].filter(Boolean).join(' · ');
+  }
 
   protected reload(quiet = false) {
     this.svc.load(this.filter(), this.svc.offset(), quiet);
@@ -183,22 +184,5 @@ export class TxList implements OnInit {
       // that opened it is then a new element.
       restoreFocus: `[data-open="${t.id}"]`,
     });
-  }
-
-  private markCount(mark: TransferMark): number {
-    return this.svc.items().filter((t) => t.transfer_status === mark).length;
-  }
-
-  // What the transfer marks on this page mean for the totals, in words.
-  protected transferNote(mark: TransferMark): string {
-    const n = mark === 'confirmed' ? this.confirmedCount() : this.suggestedCount();
-    const kind = mark === 'confirmed' ? 'confirmed' : 'suggested';
-    const rows =
-      n === 1
-        ? `1 row on this page is in a ${kind} transfer`
-        : `${n} rows on this page are in ${kind} transfers`;
-    return mark === 'confirmed'
-      ? `${rows}, left out of spending and income totals.`
-      : `${rows}, not yet applied.`;
   }
 }

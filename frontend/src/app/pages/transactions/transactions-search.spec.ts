@@ -35,7 +35,7 @@ describe('Transactions page search', () => {
   });
 
   const root = () => harness.routeNativeElement as HTMLElement;
-  const text = () => root().textContent?.replace(/\s+/g, ' ') ?? '';
+  const box = () => root().querySelector<HTMLInputElement>('input[type="search"]')!;
   const list = (q: string | null) =>
     http.expectOne(
       (r) =>
@@ -53,8 +53,8 @@ describe('Transactions page search', () => {
     await openWith('/transactions?q=chai%20chaat');
     list('chai chaat').flush(page([txn()]));
     harness.detectChanges();
-    expect(text()).toContain('Rows matching “chai chaat”');
-    expect(root().querySelectorAll('table.rows tbody tr:not(.day)').length).toBe(1);
+    expect(box().value).toBe('chai chaat');
+    expect(root().querySelectorAll('.list .row').length).toBe(1);
   });
 
   it('does not send the words with the review count', async () => {
@@ -67,11 +67,11 @@ describe('Transactions page search', () => {
     list('chai').flush(page([]));
   });
 
-  it('says nothing about a search when there is none', async () => {
+  it('leaves the search box empty when there is no search', async () => {
     await openWith('/transactions');
     list(null).flush(page([txn()]));
     harness.detectChanges();
-    expect(text()).not.toContain('Rows matching');
+    expect(box().value).toBe('');
   });
 
   it('searches again when the address changes while the page is open', async () => {
@@ -80,7 +80,7 @@ describe('Transactions page search', () => {
     await harness.navigateByUrl('/transactions?q=rent');
     list('rent').flush(page([]));
     harness.detectChanges();
-    expect(text()).toContain('Rows matching “rent”');
+    expect(box().value).toBe('rent');
   });
 
   it('Clear filters takes the words away, in the list and in the address', async () => {
@@ -94,7 +94,74 @@ describe('Transactions page search', () => {
     await harness.fixture.whenStable();
     list(null).flush(page([txn()]));
     harness.detectChanges();
-    expect(text()).not.toContain('Rows matching');
+    expect(box().value).toBe('');
     expect(TestBed.inject(Router).url).toBe('/transactions');
+  });
+
+  describe('the search box', () => {
+    beforeEach(async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 9, 27, 12));
+      await openWith('/transactions');
+      list(null).flush(page([txn()]));
+      harness.detectChanges();
+    });
+
+    afterEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
+
+    function type(words: string) {
+      const input = box();
+      input.focus();
+      input.value = words;
+      input.dispatchEvent(new Event('input'));
+    }
+
+    async function settle() {
+      await vi.advanceTimersByTimeAsync(0);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+
+    it('asks for the rows once the typing pauses, not on each key', async () => {
+      type('c');
+      type('ch');
+      type('chai');
+      await vi.advanceTimersByTimeAsync(200);
+      http.expectNone((r) => r.url === '/api/transactions');
+      await vi.advanceTimersByTimeAsync(200);
+      await settle();
+      expect(TestBed.inject(Router).url).toBe('/transactions?q=chai');
+      list('chai').flush(page([txn()]));
+    });
+
+    it('asks at once on Enter', async () => {
+      type('rent');
+      box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle();
+      list('rent').flush(page([]));
+      expect(TestBed.inject(Router).url).toBe('/transactions?q=rent');
+    });
+
+    it('does not rewrite the box under the typing while the rows load', async () => {
+      type('chai');
+      await vi.advanceTimersByTimeAsync(400);
+      await settle();
+      type('chai chaat');
+      list('chai').flush(page([txn()]));
+      harness.detectChanges();
+      expect(box().value).toBe('chai chaat');
+    });
+
+    it('takes the words away from the address when the box is emptied', async () => {
+      type('chai');
+      box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle();
+      list('chai').flush(page([txn()]));
+      type('');
+      box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      await settle();
+      list(null).flush(page([txn()]));
+      expect(TestBed.inject(Router).url).toBe('/transactions');
+    });
   });
 });

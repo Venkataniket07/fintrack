@@ -41,7 +41,7 @@ describe('Transactions page', () => {
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => root().textContent?.replace(/\s+/g, ' ') ?? '';
-  const rows = () => [...root().querySelectorAll('table.rows tbody tr:not(.day)')] as HTMLElement[];
+  const rows = () => [...root().querySelectorAll('.list .row')] as HTMLElement[];
   const button = (label: string) =>
     [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
   const chip = (label: string) =>
@@ -50,10 +50,8 @@ describe('Transactions page', () => {
     )!;
   const pressed = () =>
     [...root().querySelectorAll('.chips button[aria-pressed="true"]')].map((b) => b.childNodes[0].textContent?.trim());
-  const field = (label: string) => {
-    const l = [...root().querySelectorAll('label')].find((x) => x.textContent?.trim() === label);
-    return root().querySelector<HTMLInputElement & HTMLSelectElement>(`#${l?.getAttribute('for')}`)!;
-  };
+  const field = (label: string) =>
+    root().querySelector<HTMLInputElement & HTMLSelectElement>(`[aria-label="${label}"]`)!;
 
   function choose(label: string, value: string) {
     const el = field(label);
@@ -75,16 +73,21 @@ describe('Transactions page', () => {
   }
 
   describe('the page', () => {
-    it('has a heading and a lede that matches the list', () => {
+    it('has a heading with an info button that says what the page is for, in place of a lede', () => {
       show([txn()]);
       expect(root().querySelector('h1')?.textContent).toBe('Transactions');
-      expect(text()).toContain('Choose a row to see its narration, balance and reference');
+      expect(root().querySelector('.lede')).toBeNull();
+      const info = root().querySelector<HTMLButtonElement>('app-info button')!;
+      expect(info.getAttribute('aria-label')).toBe('About Transactions');
+      info.click();
+      fixture.detectChanges();
+      expect(document.querySelector('.cdk-overlay-container')?.textContent).toContain('Every row from your bank statements');
     });
 
-    it('shows the list under the filters: description, category, account and amount', () => {
+    it('shows the list under the filters: payee, category, account and amount', () => {
       show([txn()]);
-      const heads = [...root().querySelectorAll('table.rows thead th')].map((h) => h.textContent?.trim());
-      expect(heads).toEqual(['Description', 'Category', 'Account', 'Amount']);
+      const heads = [...root().querySelectorAll('.txhead span')].map((h) => h.textContent?.trim());
+      expect(heads).toEqual(['', 'Payee', 'Category', 'Account', 'Amount']);
       expect(rows().length).toBe(1);
     });
 
@@ -183,7 +186,7 @@ describe('Transactions page', () => {
     });
 
     it('count again after a row in the list is changed', () => {
-      rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
+      rows()[0].click();
       fixture.detectChanges();
       http.expectOne('/api/people').flush([]);
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
@@ -284,7 +287,7 @@ describe('Transactions page', () => {
       fixture.detectChanges();
       expect(text()).toContain('No rows match these filters');
       expect(text()).not.toContain('No transactions');
-      expect(root().querySelector('table')).toBeNull();
+      expect(root().querySelector('.list')).toBeNull();
       expect(field('Category')).not.toBeNull(); // the filters stay, so they can be changed
       button('Clear filters')!.click();
       fixture.detectChanges();

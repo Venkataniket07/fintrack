@@ -455,7 +455,7 @@ describe('Dashboard page', () => {
 
     // Saves a note on the first row of the open dialog: a change the dashboard has to hear about.
     function saveNoteOnFirstRow() {
-      dialog()!.querySelector<HTMLButtonElement>('button.open')!.click();
+      dialog()!.querySelector<HTMLButtonElement>('.list .row')!.click();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -487,7 +487,7 @@ describe('Dashboard page', () => {
     it('lists as many rows as the line counts', () => {
       show();
       openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
-      expect(dialog()!.querySelectorAll('table.rows tbody tr:not(.day)').length).toBe(3);
+      expect(dialog()!.querySelectorAll('.list .row').length).toBe(3);
       expect(flat(dialog())).toContain('Showing 1–3 of 3');
     });
 
@@ -529,7 +529,7 @@ describe('Dashboard page', () => {
       show();
       openLine(table('Rows left out of the totals'), 'Confirmed transfers', '&transfer=confirmed', 2);
       expect(flat(dialog())).toContain('2 rows · debit ₹2,500.00 · credit ₹2,500.00');
-      expect(dialog()!.querySelectorAll('table.rows tbody tr:not(.day)').length).toBe(2);
+      expect(dialog()!.querySelectorAll('.list .row').length).toBe(2);
     });
 
     it('asks for a left-out category with its own category and no side', () => {

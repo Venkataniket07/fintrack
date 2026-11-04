@@ -1,39 +1,169 @@
+// The width this list has, not the window's, decides whether the columns fit: it sits in a dialog on the
+// Dashboard as well as filling the Transactions page.
 :host {
   display: block;
-  --ft-income: var(--ft-healthy);
+  container-type: inline-size;
 }
 
-th,
-td {
-  padding: 6px 12px;
+$columns: 40px minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 132px;
+$columns-one-account: 40px minmax(0, 2.2fr) minmax(0, 1.3fr) 132px;
+
+.list {
+  padding: var(--ft-space-2);
+  border-radius: var(--ft-radius-card);
+  background: var(--ft-card);
 }
 
-thead th {
-  z-index: 1;
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-tbody tr:not(.day) {
-  cursor: pointer;
+.txhead,
+.row {
+  display: grid;
+  grid-template-columns: $columns;
+  gap: 14px;
+  align-items: center;
+}
 
-  &:hover > td,
-  &:focus-within > td {
-    background: var(--ft-selected);
+.no-account {
+  .txhead,
+  .row {
+    grid-template-columns: $columns-one-account;
   }
 }
 
-// A flagged row carries a bar and a tint; the flag icon says why in words for a screen reader, and the
-// details say it in full.
-tr[data-flagged] > td {
+.txhead {
+  padding: var(--ft-space-2) 14px var(--ft-space-1);
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-small);
+  line-height: var(--ft-lh-small);
+
+  span:last-child {
+    text-align: right;
+  }
+}
+
+// A heading for each day, above its rows.
+.day {
+  margin: 0;
+  padding: 14px 14px 6px;
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-small);
+  font-weight: var(--ft-fw-medium);
+  line-height: var(--ft-lh-small);
+}
+
+// The whole row is the button: it opens the details with Enter as well as a click.
+.row {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: $columns;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background var(--ft-dur-fast) var(--ft-ease);
+
+  &:hover:not(:disabled) {
+    background: var(--ft-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ft-text);
+    outline-offset: -2px;
+  }
+
+  // A flagged row carries a bar and a tint; the flag icon says why in words for a screen reader, and the
+  // details say it in full.
+  &[data-flagged] {
+    background: var(--ft-raised);
+    box-shadow: inset 3px 0 0 var(--ft-accent);
+
+    &:hover:not(:disabled) {
+      background: var(--ft-selected);
+    }
+  }
+}
+
+.av {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   background: var(--ft-raised);
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-label);
+  font-weight: var(--ft-fw-strong);
+
+  // A person's rows share one tint, from the name.
+  &[data-person] {
+    background: hsl(var(--hue, 0) 30% 20%);
+    color: hsl(var(--hue, 0) 70% 82%);
+  }
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
 }
 
-tr[data-flagged] > td:first-child {
-  box-shadow: inset 3px 0 0 var(--ft-accent);
+.rmain {
+  min-width: 0;
 }
 
-.num {
-  text-align: right;
+.rt {
+  display: block;
+  overflow: hidden;
+  font-weight: var(--ft-fw-medium);
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.rs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  margin-top: 3px;
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-label);
+  line-height: 18px;
+}
+
+.narrow {
+  display: none;
+}
+
+.col {
+  overflow: hidden;
+  color: var(--ft-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faint {
+  color: var(--ft-muted);
+}
+
+.ra {
+  text-align: right;
+
+  .amt {
+    display: block;
+    white-space: nowrap;
+  }
+
+  .rs {
+    justify-content: flex-end;
+  }
 }
 
 .dc {
@@ -42,59 +172,25 @@ tr[data-flagged] > td:first-child {
   font-size: var(--ft-fs-small);
 }
 
-// A heading for each day, above its rows.
-tr.day > th {
-  padding: 10px 12px 6px;
-  background: var(--ft-ground);
-  color: var(--ft-text-2);
-  font-size: var(--ft-fs-label);
-  font-weight: 600;
-  text-align: left;
-}
-
-tbody tr.day:hover > th {
-  background: var(--ft-ground);
-}
-
-.desc {
-  max-width: 480px;
-}
-
-.line {
-  display: flex;
-  flex-wrap: wrap;
+.pill {
+  display: inline-flex;
   align-items: center;
-  gap: 0 8px;
-}
-
-.acct {
-  color: var(--ft-text-2);
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: var(--ft-fs-small);
+  font-weight: var(--ft-fw-medium);
+  line-height: 20px;
   white-space: nowrap;
-}
 
-// Said in words under the amount: the totals do not count it.
-.left-out {
-  display: block;
-  text-align: right;
-}
+  &.neutral {
+    background: var(--ft-pill-neutral-bg);
+    color: var(--ft-pill-neutral-ink);
+  }
 
-// The description is the row's button: it opens the details with Enter as well as a click.
-button.open {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  min-height: var(--ft-control-height);
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: none;
-  text-align: left;
-  overflow-wrap: anywhere;
-
-  &:hover:not(:disabled) {
-    background: none;
-    text-decoration: underline;
+  &.warn {
+    background: var(--ft-pill-warn-bg);
+    color: var(--ft-warn);
   }
 }
 
@@ -113,26 +209,9 @@ button.open {
   }
 }
 
-.category {
-  min-width: 140px;
-  white-space: nowrap;
-
-  .mark {
-    margin-left: 6px;
-    vertical-align: middle;
-  }
-}
-
-.transfer-note {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0 0 16px;
-  color: var(--ft-text-2);
-
-  a {
-    color: var(--ft-text);
-  }
+.category .mark {
+  margin-left: 6px;
+  vertical-align: middle;
 }
 
 .pager {
@@ -182,77 +261,19 @@ button.open {
   }
 }
 
-// Phone width: each row is a small card (date and amount, then what it was, then its category), so the amount
-// never scrolls out of sight. The headings stay for a screen reader; the roles in the template keep the table.
-@media (max-width: 600px) {
-  table.rows,
-  table.rows tbody {
-    display: block;
+// Too narrow for the columns: the category and account fold under the description.
+@container (max-width: 680px) {
+  .txhead,
+  .col {
+    display: none;
   }
 
-  table.rows thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .list .row,
+  .list.no-account .row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
   }
 
-  table.rows tbody tr.day {
-    display: block;
-  }
-
-  table.rows tbody tr:not(.day) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'desc amount'
-      'cat acct';
-    gap: 2px 12px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--ft-border);
-
-    &:last-child {
-      border-bottom: none;
-    }
-  }
-
-  table.rows td {
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  tr[data-flagged] {
-    background: var(--ft-raised);
-    box-shadow: inset 3px 0 0 var(--ft-accent);
-  }
-
-  tbody tr:hover,
-  tbody tr:focus-within {
-    background: var(--ft-selected);
-  }
-
-  tr[data-flagged] > td:first-child {
-    box-shadow: none;
-  }
-
-  td.acct {
-    grid-area: acct;
-    text-align: right;
-  }
-
-  td.num {
-    grid-area: amount;
-  }
-
-  .desc {
-    grid-area: desc;
-    max-width: none;
-  }
-
-  .category {
-    grid-area: cat;
-    min-width: 0;
+  .narrow {
+    display: inline;
   }
 }

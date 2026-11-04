@@ -8,7 +8,6 @@ const PLACES: [file: string, path: string[]][] = [
   ['styles/_controls.scss', ['button', '&.chip']],
   ['app/pages/accounts/accounts.scss', ['button.open']],
   ['app/pages/history/history.scss', ['button.open']],
-  ['app/shared/tx-list/tx-list.scss', ['button.open']],
   ['app/pages/dashboard/dashboard.scss', ['button.line']],
   ['app/pages/people/people.scss', ['.row-actions', 'button']],
 ];

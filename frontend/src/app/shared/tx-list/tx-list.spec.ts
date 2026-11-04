@@ -46,9 +46,19 @@ describe('TxList', () => {
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => flat(root());
-  const rows = () => [...root().querySelectorAll('table.rows tbody tr:not(.day)')] as HTMLElement[];
-  const days = () => [...root().querySelectorAll('table.rows tbody tr.day')].map((d) => flat(d));
-  const cells = (row: HTMLElement) => [...row.querySelectorAll('td')].map((c) => flat(c));
+  const rows = () => [...root().querySelectorAll('.list .row')] as HTMLElement[];
+  const days = () => [...root().querySelectorAll('.list h3.day')].map((d) => flat(d));
+  const heads = () => [...root().querySelectorAll('.txhead span')].map((h) => h.textContent?.trim());
+  const part = (row: HTMLElement, selector: string) => flat(row.querySelector(selector));
+  // The payee line, then the category, the account and the signed amount.
+  const cells = (row: HTMLElement) => [
+    part(row, '.rt'),
+    part(row, '.category'),
+    part(row, '.acct'),
+    part(row, '.amt'),
+  ];
+  // Everything under the payee: the pills and marks, in words.
+  const under = (row: HTMLElement) => part(row, '.rmain .rs');
   const button = (label: string) => buttonIn(root(), label);
   const field = (label: string) => {
     const l = [...root().querySelectorAll('label')].find((x) => x.textContent?.trim() === label);
@@ -83,7 +93,7 @@ describe('TxList', () => {
       show([]);
       expect(text()).toContain('No transactions yet');
       expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
-      expect(root().querySelector('table')).toBeNull();
+      expect(root().querySelector('.list')).toBeNull();
       expect(text()).not.toContain('No rows match these filters');
     });
 
@@ -94,7 +104,7 @@ describe('TxList', () => {
       settle();
       expect(text()).toContain('No rows match these filters');
       expect(text()).not.toContain('No transactions yet');
-      expect(root().querySelector('table')).toBeNull();
+      expect(root().querySelector('.list')).toBeNull();
     });
 
     it('says there is nothing in the dates, not that a filter hides it, when only dates are set', () => {
@@ -143,10 +153,9 @@ describe('TxList', () => {
   });
 
   describe('the rows', () => {
-    it('shows the essentials: description, category, account and amount', () => {
+    it('shows the essentials: payee, category, account and amount', () => {
       show([txn()]);
-      const heads = [...root().querySelectorAll('table.rows thead th')].map((h) => h.textContent?.trim());
-      expect(heads).toEqual(['Description', 'Category', 'Account', 'Amount']);
+      expect(heads()).toEqual(['', 'Payee', 'Category', 'Account', 'Amount']);
     });
 
     it('leaves the narration, the balance and the reference for the details', () => {
@@ -171,8 +180,7 @@ describe('TxList', () => {
         accounts: [account(), account({ id: 2, name: 'Test Current' })],
       });
       const c = cells(rows()[0]);
-      expect(c[0]).toContain('Test Person One');
-      expect(c[0]).not.toContain('Test Current');
+      expect(c[0]).toBe('Test Person One');
       expect(c[2]).toBe('Test Current');
     });
 
@@ -182,9 +190,9 @@ describe('TxList', () => {
       filterTo({ account_id: 2 });
       http.expectOne('/api/transactions?limit=50&offset=0&account_id=2').flush(page([txn({ account_id: 2 })]));
       settle();
-      const heads = [...root().querySelectorAll('table.rows thead th')].map((h) => h.textContent?.trim());
-      expect(heads).toEqual(['Description', 'Category', 'Amount']);
-      expect(text()).not.toContain('Test Current');
+      expect(heads()).toEqual(['', 'Payee', 'Category', 'Amount']);
+      expect(rows()[0].querySelector('.acct')).toBeNull();
+      expect(under(rows()[0])).not.toContain('Test Current');
     });
 
     it('falls back to the narration when a row has no description', () => {
@@ -218,7 +226,47 @@ describe('TxList', () => {
       show([txn({ category_key: 'food', category_source: 'manual' })]);
       expect(cells(rows()[0])[1]).toContain('Food & Dining');
       expect(cells(rows()[0])[1]).toContain('Set by you');
-      expect(rows()[0].querySelector('td.category app-icon')).not.toBeNull();
+      expect(rows()[0].querySelector('.category app-icon')).not.toBeNull();
+    });
+  });
+
+  describe('the circle and the line under the amount', () => {
+    const circle = (r: HTMLElement) => r.querySelector<HTMLElement>('.av')!;
+
+    it('puts the initials of the payee in the circle', () => {
+      show([txn({ description: 'Test Shop Two' }), txn({ id: 2, description: 'Solo' })]);
+      expect(flat(circle(rows()[0]))).toBe('TS');
+      expect(flat(circle(rows()[1]))).toBe('SO');
+    });
+
+    it('draws a transfer icon, not initials, for a row in a transfer', () => {
+      show([txn({ transfer_link_id: 5, transfer_status: 'suggested' })]);
+      expect(circle(rows()[0]).querySelector('app-icon')).not.toBeNull();
+      expect(flat(circle(rows()[0]))).toBe('');
+    });
+
+    it('gives a person one colour, from the name, and a payee none', () => {
+      show([
+        txn({ id: 3, person_id: 1, person_name: 'Test Person One' }),
+        txn({ id: 2, person_id: 1, person_name: 'Test Person One' }),
+        txn({ id: 1 }),
+      ]);
+      const hue = (r: HTMLElement) => circle(r).style.getPropertyValue('--hue');
+      expect(hue(rows()[0])).not.toBe('');
+      expect(hue(rows()[0])).toBe(hue(rows()[1]));
+      expect(hue(rows()[2])).toBe('');
+      expect(circle(rows()[2]).hasAttribute('data-person')).toBe(false);
+    });
+
+    it('shows the channel under the amount, and nothing when the row has none', () => {
+      show([txn({ id: 2, channel: 'UPI' }), txn({ id: 1, channel: null })]);
+      expect(part(rows()[0], '.ra .rs')).toBe('UPI');
+      expect(rows()[1].querySelector('.ra .rs')).toBeNull();
+    });
+
+    it('names the category and account under the payee for the narrow layout', () => {
+      show([txn({ category_key: 'food', category_source: 'rule' })]);
+      expect(part(rows()[0], '.narrow')).toBe('Food & Dining · Test Savings');
     });
   });
 
@@ -230,7 +278,7 @@ describe('TxList', () => {
         txn({ id: 1, txn_date: '2026-10-25', description: 'Test Three' }),
       ]);
       expect(days()).toEqual(['Tue 27 Oct 2026', 'Sun 25 Oct 2026']);
-      const order = [...root().querySelectorAll('table.rows tbody tr')].map((r) => flat(r));
+      const order = [...root().querySelectorAll('.list h3.day, .list .row')].map((r) => flat(r));
       expect(order[0]).toBe('Tue 27 Oct 2026');
       expect(order[1]).toContain('Test One');
       expect(order[2]).toContain('Test Two');
@@ -240,40 +288,32 @@ describe('TxList', () => {
 
     it('does not repeat the date in the rows', () => {
       show([txn({ txn_date: '2026-10-27' })]);
-      expect(cells(rows()[0]).join(' ')).not.toContain('27 Oct');
-    });
-
-    it('lets a heading span the columns, as the name of the rows below it', () => {
-      show([txn({ txn_date: '2026-10-27' })]);
-      const heading = root().querySelector('tr.day th')!;
-      expect(heading.getAttribute('scope')).toBe('colgroup');
-      expect(heading.getAttribute('colspan')).toBe('4');
+      expect(flat(rows()[0])).not.toContain('27 Oct');
     });
   });
 
   describe('left out of the totals', () => {
-    const label = (r: HTMLElement) => cells(r)[3];
-
-    it('labels the amount of a row in a confirmed transfer', () => {
+    it('says a row in a confirmed transfer is left out, in words', () => {
       show([txn({ transfer_link_id: 5, transfer_status: 'confirmed' })]);
-      expect(label(rows()[0])).toContain('Left out of totals');
+      expect(under(rows()[0])).toContain('Transfer · left out');
     });
 
-    it('labels the amount of a row whose category is left out of spend', () => {
+    it('says a row whose category is left out of spend is left out', () => {
       show([txn({ category_key: 'cash', category_source: 'rule' })], {
         categories: [category({ key: 'cash', label: 'Cash withdrawal', exclude_from_spend: true })],
       });
-      expect(label(rows()[0])).toContain('Left out of totals');
+      expect(under(rows()[0])).toContain('Left out of totals');
     });
 
-    it('does not label a row in a suggested transfer, which the totals still count', () => {
+    it('does not say a row in a suggested transfer is left out, which the totals still count', () => {
       show([txn({ transfer_link_id: 5, transfer_status: 'suggested' })]);
-      expect(label(rows()[0])).not.toContain('Left out');
+      expect(under(rows()[0])).not.toContain('left out');
+      expect(under(rows()[0])).not.toContain('Left out');
     });
 
     it('does not label an ordinary row', () => {
       show([txn({ category_key: 'food', category_source: 'rule' })]);
-      expect(label(rows()[0])).not.toContain('Left out');
+      expect(under(rows()[0])).not.toContain('eft out');
     });
   });
 
@@ -287,7 +327,7 @@ describe('TxList', () => {
     it('marks a flagged row with an icon and says why in words', () => {
       show([txn({ flags: ['balance-break'] })]);
       expect(rows()[0].hasAttribute('data-flagged')).toBe(true);
-      expect(cells(rows()[0])[0]).toContain('Flagged: Balance break');
+      expect(under(rows()[0])).toContain('Flagged: Balance break');
       expect(rows()[0].querySelector('.mark.flagged app-icon')).not.toBeNull();
     });
 
@@ -304,51 +344,28 @@ describe('TxList', () => {
       expect(rows()[0].textContent).toContain('Long narration');
     });
 
-    it('says in words that a row is in a confirmed or a suggested transfer', () => {
+    it('says in words that a row is in a confirmed or a suggested transfer, with the strength of a suggestion', () => {
       show([
-        txn({ id: 2, transfer_link_id: 5, transfer_status: 'confirmed' }),
-        txn({ id: 1, transfer_link_id: 6, transfer_status: 'suggested' }),
+        txn({ id: 3, transfer_link_id: 5, transfer_status: 'confirmed', transfer_score: 90 }),
+        txn({ id: 2, transfer_link_id: 6, transfer_status: 'suggested', transfer_score: 72 }),
+        txn({ id: 1, transfer_link_id: 7, transfer_status: 'suggested', transfer_score: null }),
       ]);
-      expect(cells(rows()[0])[0]).toContain('Transfer: confirmed, left out of totals');
-      expect(cells(rows()[1])[0]).toContain('Transfer: suggested, not yet applied');
+      expect(under(rows()[0])).toContain('Transfer · left out');
+      expect(under(rows()[0])).not.toContain('of 100');
+      expect(under(rows()[1])).toContain('Transfer? · 72 of 100');
+      expect(part(rows()[2], '.pill')).toBe('Transfer?');
+      expect(rows()[1].querySelector('.pill')?.getAttribute('title')).toBe('Transfer: suggested, not yet applied');
     });
 
     it('says a row has a note', () => {
       show([txn({ id: 2, note: 'Test note text' }), txn({ id: 1 })]);
-      expect(cells(rows()[0])[0]).toContain('Has a note');
-      expect(cells(rows()[1])[0]).not.toContain('Has a note');
+      expect(under(rows()[0])).toContain('Has a note');
+      expect(under(rows()[1])).not.toContain('Has a note');
     });
 
     it('does not show the note itself in the list', () => {
       show([txn({ note: 'Test note text' })]);
       expect(text()).not.toContain('Test note text');
-    });
-
-    const noteText = () => flat(root().querySelector('.transfer-note'));
-
-    it('says how many rows on the page are left out and how many are pending', () => {
-      show([
-        txn({ id: 1, transfer_link_id: 5, transfer_status: 'confirmed' }),
-        txn({ id: 2, transfer_link_id: 5, transfer_status: 'confirmed' }),
-        txn({ id: 3, transfer_link_id: 6, transfer_status: 'suggested' }),
-        txn({ id: 4 }),
-      ]);
-      expect(noteText()).toContain('2 rows on this page are in confirmed transfers, left out of spending and income totals');
-      expect(noteText()).toContain('1 row on this page is in a suggested transfer, not yet applied');
-      // the pending ones first: they are what needs a decision
-      expect(root().querySelector('.transfer-note a')?.getAttribute('href')).toBe('/transfers?status=suggested');
-    });
-
-    it('says nothing about suggestions when there are none', () => {
-      show([txn({ id: 1, transfer_link_id: 5, transfer_status: 'confirmed' })]);
-      expect(noteText()).toContain('1 row on this page is in a confirmed transfer, left out of spending and income totals');
-      expect(noteText()).not.toContain('suggested');
-      expect(root().querySelector('.transfer-note a')?.getAttribute('href')).toBe('/transfers?status=confirmed');
-    });
-
-    it('says nothing when no row is in a transfer', () => {
-      show([txn({ id: 1 })]);
-      expect(root().querySelector('.transfer-note')).toBeNull();
     });
   });
 
@@ -530,17 +547,17 @@ describe('TxList', () => {
   describe('details', () => {
     const detail = () => document.querySelector('app-tx-detail');
 
-    it('makes the description a real button, so Enter opens the details', () => {
+    it('makes the whole row a real button, so Enter opens the details', () => {
       show([txn()]);
-      const open = rows()[0].querySelector('button.open')!;
-      expect(open.getAttribute('type')).toBe('button');
-      expect(open.textContent?.trim()).toBe('Test Shop Two');
+      expect(rows()[0].tagName).toBe('BUTTON');
+      expect(rows()[0].getAttribute('type')).toBe('button');
+      expect(rows()[0].querySelector('.rt')?.textContent?.trim()).toBe('Test Shop Two');
     });
 
     it('opens the full details of a row on a click, with what the list leaves out', () => {
       show([txn({ narration: 'UPI-TEST FULL NARRATION', balance_paise: 90_000 })]);
       expect(detail()).toBeNull();
-      rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
+      (rows()[0] as HTMLButtonElement).click();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -551,7 +568,7 @@ describe('TxList', () => {
 
     it('opens the details from a click anywhere on the row, once', () => {
       show([txn()]);
-      rows()[0].querySelector<HTMLElement>('td.category')!.click();
+      rows()[0].querySelector<HTMLElement>('.category')!.click();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -560,7 +577,7 @@ describe('TxList', () => {
 
     it('opens one dialog, not two, when the button is clicked', () => {
       show([txn()]);
-      rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
+      (rows()[0] as HTMLButtonElement).click();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -569,7 +586,7 @@ describe('TxList', () => {
 
     it('gives the focus back to the row’s button when the dialog closes', async () => {
       show([txn()]);
-      const open = rows()[0].querySelector<HTMLButtonElement>('button.open')!;
+      const open = (rows()[0] as HTMLButtonElement);
       open.focus();
       open.click();
       http.expectOne('/api/people').flush({ items: [] });
@@ -583,7 +600,7 @@ describe('TxList', () => {
 
     it('opens as a bottom sheet on a phone: its panel is the shared sheet panel', () => {
       show([txn()]);
-      rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
+      (rows()[0] as HTMLButtonElement).click();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -594,7 +611,7 @@ describe('TxList', () => {
 
     it('closes on Escape and gives the focus back to the row’s button', async () => {
       show([txn()]);
-      const open = rows()[0].querySelector<HTMLButtonElement>('button.open')!;
+      const open = (rows()[0] as HTMLButtonElement);
       open.focus();
       open.click();
       http.expectOne('/api/people').flush({ items: [] });
@@ -609,7 +626,7 @@ describe('TxList', () => {
 
     it('gives the focus to the row’s new button when the list was drawn again behind the dialog', async () => {
       show([txn({ id: 7 })]);
-      const open = rows()[0].querySelector<HTMLButtonElement>('button.open')!;
+      const open = (rows()[0] as HTMLButtonElement);
       open.focus();
       open.click();
       http.expectOne('/api/people').flush({ items: [] });
@@ -620,7 +637,7 @@ describe('TxList', () => {
       settle();
       http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn({ id: 7 })]));
       settle();
-      const redrawn = rows()[0].querySelector<HTMLButtonElement>('button.open')!;
+      const redrawn = (rows()[0] as HTMLButtonElement);
       expect(redrawn).not.toBe(open);
       buttonIn(detail()!, 'Close')!.click();
       tick();
@@ -629,7 +646,7 @@ describe('TxList', () => {
     });
 
     function changeCategory(key: string) {
-      rows()[0].querySelector<HTMLButtonElement>('button.open')!.click();
+      (rows()[0] as HTMLButtonElement).click();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();

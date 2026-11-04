@@ -1,10 +1,7 @@
 <header class="head top">
-  <div>
+  <div class="ttl">
     <h1>Transactions</h1>
-    <p class="lede">
-      Every imported row, newest first. Choose a row to see its narration, balance and reference,
-      and to set its category, person, note or transfer.
-    </p>
+    <app-info topic="transactions" />
   </div>
   <app-date-range
     [from]="filter().date_from"
@@ -30,30 +27,29 @@
       </button>
     }
   </div>
-  <div class="field">
-    <label for="tx-account">Account</label>
-    <select id="tx-account" (change)="pickAccount($event)">
-      <option value="" [selected]="filter().account_id === null">All accounts</option>
-      @for (a of accounts.accounts(); track a.id) {
-        <option [value]="a.id" [selected]="filter().account_id === a.id">{{ a.name }}</option>
-      }
-    </select>
-  </div>
-  <div class="field">
-    <label for="tx-category">Category</label>
-    <select id="tx-category" (change)="pickCategory($event)">
-      <option value="" [selected]="filter().category === ''">All categories</option>
-      <option [value]="uncategorised" [selected]="filter().category === uncategorised">
-        Untagged
-      </option>
-      @for (c of cats.categories(); track c.key) {
-        <option [value]="c.key" [selected]="filter().category === c.key">{{ c.label }}</option>
-      }
-    </select>
-  </div>
-  @if (filter().q; as q) {
-    <p class="searching" role="status">Rows matching “{{ q }}”</p>
-  }
+  <input
+    #search
+    class="search"
+    type="search"
+    placeholder="Search payee or note"
+    aria-label="Search"
+    autocomplete="off"
+    (input)="typed(search.value)"
+    (keydown.enter)="searchNow(search.value)"
+  />
+  <select aria-label="Account" (change)="pickAccount($event)">
+    <option value="" [selected]="filter().account_id === null">All accounts</option>
+    @for (a of accounts.accounts(); track a.id) {
+      <option [value]="a.id" [selected]="filter().account_id === a.id">{{ a.name }}</option>
+    }
+  </select>
+  <select aria-label="Category" (change)="pickCategory($event)">
+    <option value="" [selected]="filter().category === ''">All categories</option>
+    <option [value]="uncategorised" [selected]="filter().category === uncategorised">Untagged</option>
+    @for (c of cats.categories(); track c.key) {
+      <option [value]="c.key" [selected]="filter().category === c.key">{{ c.label }}</option>
+    }
+  </select>
   @if (active()) {
     <button type="button" (click)="clear()">Clear filters</button>
   }
