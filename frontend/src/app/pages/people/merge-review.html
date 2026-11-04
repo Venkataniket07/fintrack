@@ -9,9 +9,7 @@
           {{ data.kindLabel(s.party.kind) }} · {{ s.party.count }} {{ s.party.count === 1 ? 'row' : 'rows' }} ·
           {{ amounts(s.party) }}
         </div>
-        @if (isPerson(s)) {
-          <p class="sub">Rows given to a person are listed under Transactions.</p>
-        } @else if (s.failed) {
+        @if (s.failed) {
           <p class="sub" role="alert">The rows could not be loaded.</p>
         } @else {
           @for (t of s.rows; track t.id) {

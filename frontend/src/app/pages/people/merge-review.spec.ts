@@ -19,7 +19,9 @@ describe('Merge review', () => {
   const kindLabel = (k: Party['kind']) => (k === 'person' ? 'Person' : 'Payee');
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
     http = TestBed.inject(HttpTestingController);
   });
 
@@ -30,11 +32,21 @@ describe('Merge review', () => {
   });
 
   const dlg = () => document.querySelector('app-merge-review') as HTMLElement;
-  const rowsOf = (id: number) =>
-    http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === String(id));
+  // A payee's rows are read by payee, a person's by the rows that name them as payee or as person.
+  const rowsOf = (id: number, kind: Party['kind'] = 'merchant') =>
+    http.expectOne(
+      (r) =>
+        r.url === '/api/transactions' && r.params.get(kind === 'person' ? 'involving_id' : 'party_id') === String(id),
+    );
   const page = (id: number, total: number, dates: string[]) => ({
     items: dates.map((d, i) =>
-      txn({ id: id * 100 + i, txn_date: d, payee_id: id, narration: `UPI-TEST SHOP-${d}`, amount_paise: 9900 }),
+      txn({
+        id: id * 100 + i,
+        txn_date: d,
+        payee_id: id,
+        narration: `UPI-TEST SHOP-${d}`,
+        amount_paise: 9900,
+      }),
     ),
     total,
     limit: 3,
@@ -76,8 +88,8 @@ describe('Merge review', () => {
     const p = http.expectOne('/api/parties/5/merge-preview?into=9');
     if (preview === 'fail') p.flush('down', { status: 500, statusText: 'Server Error' });
     else p.flush(preview);
-    if (d.source.kind !== 'person') rowsOf(5).flush(page(5, 4, ['2025-12-23', '2025-11-23', '2025-10-23']));
-    if (d.target.kind !== 'person') rowsOf(9).flush(page(9, 9, ['2026-09-23', '2026-08-23', '2026-07-23']));
+    rowsOf(5, d.source.kind).flush(page(5, d.source.count, ['2025-12-23', '2025-11-23', '2025-10-23']));
+    rowsOf(9, d.target.kind).flush(page(9, d.target.count, ['2026-09-23', '2026-08-23', '2026-07-23']));
     tick();
   }
 
@@ -115,9 +127,52 @@ describe('Merge review', () => {
     http.expectOne('/api/parties/5/merge-preview?into=9');
   });
 
-  it('lists no rows for a person, whose rows are not payee rows', () => {
-    open(NONE, { source: party({ id: 5, kind: 'person', name: 'Test Person', count: 2 }) });
-    expect(flat(dlg().querySelectorAll('.side')[0])).toContain('Rows given to a person are listed under Transactions.');
+  describe('a person', () => {
+    const person = (over = {}) =>
+      party({ id: 5, kind: 'person', name: 'Test Person', count: 5, debit_paise: 49500, ...over });
+
+    it('shows the newest rows given to them, and how many more there are', () => {
+      open(NONE, {
+        source: person(),
+        target: person({ id: 9, name: 'Test Person Two', count: 3 }),
+      });
+      const sides = [...dlg().querySelectorAll('.side')];
+      expect(flat(sides[0].querySelector('.meta'))).toBe('Person · 5 rows · ₹495.00');
+      const rows = [...sides[0].querySelectorAll('.lrow')].map((r) => flat(r));
+      expect(rows.length).toBe(3);
+      expect(rows[0]).toContain('23 Dec 2025');
+      expect(rows[0]).toContain('₹99.00');
+      expect(flat(sides[0])).toContain('and 2 more rows');
+      expect(flat(sides[1])).not.toContain('more');
+    });
+
+    it('asks for three rows by the person, with no payee filter', () => {
+      TestBed.inject(Dialog).open(MergeReview, {
+        ...FRAME_CONFIG,
+        data: data({ source: person() }),
+      });
+      tick();
+      const read = rowsOf(5, 'person');
+      expect([read.request.params.get('limit'), read.request.params.get('offset')]).toEqual(['3', '0']);
+      expect(read.request.params.has('party_id')).toBe(false);
+      rowsOf(9);
+      http.expectOne('/api/parties/5/merge-preview?into=9');
+    });
+
+    it('says so when their rows could not be loaded, and still lets the other side show', () => {
+      TestBed.inject(Dialog).open(MergeReview, {
+        ...FRAME_CONFIG,
+        data: data({ source: person() }),
+      });
+      tick();
+      http.expectOne('/api/parties/5/merge-preview?into=9').flush(NONE);
+      rowsOf(5, 'person').flush('down', { status: 500, statusText: 'Server Error' });
+      rowsOf(9).flush(page(9, 9, ['2026-09-23']));
+      tick();
+      const sides = [...dlg().querySelectorAll('.side')];
+      expect(flat(sides[0].querySelector('[role="alert"]'))).toBe('The rows could not be loaded.');
+      expect(sides[1].querySelectorAll('.lrow').length).toBe(1);
+    });
   });
 
   describe('the recurring payments', () => {
@@ -199,9 +254,12 @@ describe('Merge review', () => {
       tick();
       expect(buttonIn(dlg(), 'Keep apart')!.disabled).toBe(true);
       expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(true);
-      http
-        .expectOne('/api/parties/5/keep-apart')
-        .flush({ detail: { code: 'marked_as_yours', message: 'A payee marked as yours is not merged.' } }, { status: 409, statusText: 'Conflict' });
+      http.expectOne('/api/parties/5/keep-apart').flush(
+        {
+          detail: { code: 'marked_as_yours', message: 'A payee marked as yours is not merged.' },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
       tick();
       expect(flat(dlg().querySelector('[role="alert"]'))).toContain('A payee marked as yours is not merged.');
       expect(buttonIn(dlg(), 'Keep apart')!.disabled).toBe(false);

@@ -77,21 +77,15 @@ export class MergeReview implements OnInit {
       });
   }
 
-  // A person's rows are not payee rows, so the list shows none for one.
-  protected isPerson(s: Side): boolean {
-    return s.party.kind === 'person';
-  }
-
+  // A person's rows are those that name them as payee or were given to them, the rows their count adds up.
   private loadRows(i: number) {
     const party = this.sides()[i].party;
-    if (party.kind === 'person') return;
-    this.txns
-      .payeeRows(party.id, SHOWN, 0)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => this.setSide(i, { rows: page.items, failed: false }),
-        error: () => this.setSide(i, { failed: true }),
-      });
+    const rows =
+      party.kind === 'person' ? this.txns.partyRows(party.id, SHOWN, 0) : this.txns.payeeRows(party.id, SHOWN, 0);
+    rows.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (page) => this.setSide(i, { rows: page.items, failed: false }),
+      error: () => this.setSide(i, { failed: true }),
+    });
   }
 
   private setSide(i: number, change: Partial<Side>) {

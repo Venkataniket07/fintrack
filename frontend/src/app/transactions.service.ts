@@ -45,6 +45,7 @@ export function filterParams(
   if (f.direction) p = p.set('direction', f.direction);
   if (f.kind) p = p.set('kind', f.kind);
   if (f.party_id != null) p = p.set('party_id', f.party_id);
+  if (f.involving_id != null) p = p.set('involving_id', f.involving_id);
   const words = (f.q ?? '').trim().split(/\s+/).join(' ');
   if (words) p = p.set('q', words);
   return p;
@@ -109,6 +110,13 @@ export class TransactionsService {
   payeeRows(partyId: number, size: number, offset: number): Observable<TransactionPage> {
     return this.http.get<TransactionPage>('/api/transactions', {
       params: filterParams({ ...NO_FILTER, party_id: partyId }, offset, size),
+    });
+  }
+
+  // One page of the rows that name a party as payee or as person, newest first: what its row count adds up.
+  partyRows(partyId: number, size: number, offset: number): Observable<TransactionPage> {
+    return this.http.get<TransactionPage>('/api/transactions', {
+      params: filterParams({ ...NO_FILTER, involving_id: partyId }, offset, size),
     });
   }
 

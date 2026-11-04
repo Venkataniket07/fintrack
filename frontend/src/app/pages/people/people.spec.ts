@@ -432,6 +432,9 @@ describe('People page', () => {
       http
         .expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '1')
         .flush({ items: [], total: 4, limit: 3, offset: 0 });
+      http
+        .expectOne((r) => r.url === '/api/transactions' && r.params.get('involving_id') === '2')
+        .flush({ items: [], total: 2, limit: 3, offset: 0 });
       tick();
       buttonIn(review, 'Confirm merge')!.click();
       const req = http.expectOne('/api/parties/1/merge');
