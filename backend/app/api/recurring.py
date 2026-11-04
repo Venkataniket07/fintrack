@@ -41,6 +41,12 @@ class SeriesListOut(BaseModel):
     items: list[SeriesOut]
 
 
+class FoundOut(BaseModel):
+    added: int  # new suggestions
+    kept: int  # suggestions already there, refreshed
+    removed: int  # suggestions the rows no longer support
+
+
 def _out(v: SeriesView) -> SeriesOut:
     s = v.series
     return SeriesOut(
@@ -59,6 +65,13 @@ def _refuse(e: SeriesError) -> HTTPException:
 def list_series(conn: Conn, status: Literal["suggested", "confirmed", "dismissed"] | None = None) -> SeriesListOut:
     """Suggestions first, then confirmed, then dismissed; or the series of one status."""
     return SeriesListOut(items=[_out(v) for v in service.listing(conn, status)])
+
+
+@router.post("/find", response_model=FoundOut)
+def find_series(conn: Conn) -> FoundOut:
+    """Look for repeating payments again among the rows imported so far. It suggests and never confirms."""
+    r = service.run_detector(conn)
+    return FoundOut(added=r.added, kept=r.kept, removed=r.removed)
 
 
 @router.post("/{series_id}/confirm", response_model=SeriesOut)
