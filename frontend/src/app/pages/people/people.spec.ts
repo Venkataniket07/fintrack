@@ -102,6 +102,11 @@ describe('People page', () => {
       expect(names()).toEqual(['Amy Test', 'Bob Test']);
     });
 
+    it('says the amounts include transfers and investments', () => {
+      show([amy()]);
+      expect(flat(root().querySelector('.lede'))).toContain('transfers and investments');
+    });
+
     it('has an Add person button that opens the form, and gives focus back when it closes', () => {
       show([amy()]);
       const add = buttonIn(root(), 'Add person')!;
