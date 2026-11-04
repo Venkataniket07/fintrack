@@ -19,10 +19,7 @@ describe('Settings popup', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([
-          { path: 'backup', children: [] },
-          { path: 'imports', children: [] },
-        ]),
+        provideRouter([{ path: 'imports', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SESSION_CHANNEL, useValue: new FakeSessionChannel() },
@@ -98,7 +95,10 @@ describe('Settings popup', () => {
       'Password',
       'Recovery code',
       'Session limits',
-      'Backup',
+      'Full backup',
+      'Transactions as a spreadsheet',
+      'Export for moving the data',
+      'Getting the data back',
       'Statements',
       'Where your data lives',
       'FinTrack',
@@ -187,23 +187,34 @@ describe('Settings popup', () => {
     };
     const link = (name: string) =>
       [...root().querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.replace(/\s+/g, ' ').trim() === name)!;
+    const text = (id: string) => root().querySelector(`section[aria-labelledby="${id}"]`)?.textContent?.replace(/\s+/g, ' ') ?? '';
 
-    it('offers the full backup as a download of the zip', () => {
+    it.each([
+      ['Download the backup (zip)', '/api/backup/zip'],
+      ['Download the transactions (CSV)', '/api/backup/transactions.csv'],
+      ['Download the export (JSON)', '/api/backup/export.json'],
+    ])('offers "%s" as a download link to %s', (label, href) => {
       open(2);
-      const a = link('Download the backup');
-      expect(a.getAttribute('href')).toBe('/api/backup/zip');
+      const a = link(label);
+      expect(a).toBeDefined();
+      expect(a.getAttribute('href')).toBe(href);
       expect(a.hasAttribute('download')).toBe(true);
     });
 
-    it('leads to the other exports on the Back up page, and closes the popup on the way', async () => {
+    it('makes no request of its own: the downloads are plain links', () => {
       open(2);
-      const router = TestBed.inject(Router);
-      const go = vi.spyOn(router, 'navigateByUrl');
-      close.mockClear();
-      link('Other exports').click();
-      expect(go).toHaveBeenCalled();
-      expect(go.mock.calls[0][0].toString()).toBe('/backup');
-      expect(close).toHaveBeenCalled();
+      expect(root().querySelectorAll('a[download]').length).toBe(3);
+    });
+
+    it('says what each file holds and what it leaves out', () => {
+      expect(text('backup-title')).toContain('every stored statement file');
+      expect(text('csv-title')).toContain('Confirmed and suggested transfers are marked, not removed');
+      expect(text('json-title')).toContain('no password hash and no statement files');
+    });
+
+    it('says how the data is loaded back, with the command', () => {
+      expect(text('restore-title')).toContain('python -m app.tools.load_export');
+      expect(text('restore-title')).toContain('refuses a database that already has data');
     });
 
     it('leads to Import a statement, and closes the popup on the way', () => {
@@ -216,20 +227,12 @@ describe('Settings popup', () => {
     });
 
     it('says where the data lives', () => {
-      open(2);
-      expect(root().querySelector('section[aria-labelledby="where-title"]')?.textContent).toContain(
-        'On this computer only. Nothing is sent anywhere.',
-      );
+      expect(text('where-title')).toContain('On this computer only. Nothing is sent anywhere.');
     });
 
     it('names the app and the address that opened it', () => {
-      open(3);
-      expect(root().querySelector('section[aria-labelledby="about-title"]')?.textContent).toContain(
-        'Personal finance for Indian bank statements.',
-      );
-      expect(root().querySelector('section[aria-labelledby="address-title"]')?.textContent).toContain(
-        window.location.host,
-      );
+      expect(text('about-title')).toContain('Personal finance for Indian bank statements.');
+      expect(text('address-title')).toContain(window.location.host);
     });
   });
 

@@ -59,16 +59,29 @@
     </div>
 
     <div class="area" [class.closed]="area() !== 'data'" [attr.inert]="area() !== 'data' ? '' : null">
-      <section aria-labelledby="backup-title">
-        <h3 id="backup-title">Backup</h3>
-        <p class="quiet">
-          The database, every stored statement file and the transactions as a CSV, in one zip. Keep it as private as the
-          database: it holds your password hash and your statements.
+      @for (d of downloads; track d.href) {
+        <section [attr.aria-labelledby]="d.id">
+          <h3 [id]="d.id">{{ d.title }}</h3>
+          <p>{{ d.what }}</p>
+          <p class="quiet">{{ d.note }}</p>
+          <div class="actions links">
+            <a class="button" [href]="d.href" download>{{ d.label }}</a>
+          </div>
+        </section>
+      }
+
+      <section aria-labelledby="restore-title">
+        <h3 id="restore-title">Getting the data back</h3>
+        <p>
+          A backup zip holds a copy of the database and the statement files: unzip it, put
+          <code>fintrack.db</code> where the app's database is, and copy the <code>uploads</code> folder back. The JSON
+          export is loaded into a new, empty database from the command line:
         </p>
-        <div class="actions links">
-          <a class="button" href="/api/backup/zip" download>Download the backup</a>
-          <a class="button" routerLink="/backup" (click)="leave()">Other exports</a>
-        </div>
+        <pre><code>python -m app.tools.load_export fintrack-export-YYYY-MM-DD.json</code></pre>
+        <p class="quiet">
+          Run it from the <code>backend</code> folder. It refuses a database that already has data, and you set the
+          password again when you first open the app.
+        </p>
       </section>
 
       <section aria-labelledby="statements-title">

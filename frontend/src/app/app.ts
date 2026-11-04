@@ -22,9 +22,9 @@ import { ReloginService } from './relogin';
 import { SessionEvent, SessionSync } from './session-sync';
 import { SessionWarning } from './session-warning';
 import { ApiStatus } from './shared/api-status';
-import { FRAME_CONFIG } from './shared/dialog-frame';
 import { Icon } from './shared/icon';
 import { NavLinks } from './shared/nav-links';
+import { openSettings } from './shared/open-settings';
 import { SnackbarHost } from './shared/snackbar';
 import { WaitingService } from './waiting.service';
 
@@ -152,8 +152,7 @@ export class App implements OnInit {
   protected async openSettings() {
     const button = this.profileButton()?.nativeElement;
     this.profileOpen.set(false);
-    const { SettingsDialog } = await import('./pages/settings/settings-dialog');
-    this.dialog.open(SettingsDialog, { ...FRAME_CONFIG, restoreFocus: button ?? true });
+    await openSettings(this.dialog, 'security', button);
   }
 
   protected closeProfile() {

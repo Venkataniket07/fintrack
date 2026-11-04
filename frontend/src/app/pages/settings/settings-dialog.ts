@@ -1,4 +1,4 @@
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -15,6 +15,50 @@ import { DialogFrame } from '../../shared/dialog-frame';
 import { RecoveryCodeForm } from './recovery-code';
 import { SessionLimitsForm } from './session-limits';
 
+export type SettingsArea = 'security' | 'sessions' | 'data' | 'about';
+
+export interface SettingsData {
+  area: SettingsArea;
+}
+
+interface Download {
+  id: string;
+  title: string;
+  href: string;
+  label: string;
+  what: string;
+  note: string;
+}
+
+// The three downloads of the backup API. They are plain links: the browser sends the session cookie and saves the file
+// under the name the API gives it, so a large file is never held in the page.
+const DOWNLOADS: readonly Download[] = [
+  {
+    id: 'backup-title',
+    title: 'Full backup',
+    href: '/api/backup/zip',
+    label: 'Download the backup (zip)',
+    what: 'The database, every stored statement file and the transactions as a CSV, in one zip.',
+    note: 'Keep it as private as the database: it holds your password hash and your statements.',
+  },
+  {
+    id: 'csv-title',
+    title: 'Transactions as a spreadsheet',
+    href: '/api/backup/transactions.csv',
+    label: 'Download the transactions (CSV)',
+    what: 'One row per transaction, with plain rupee amounts. Confirmed and suggested transfers are marked, not removed.',
+    note: 'Opens in Excel. Totals here match the dashboard once you leave out the confirmed transfers.',
+  },
+  {
+    id: 'json-title',
+    title: 'Export for moving the data',
+    href: '/api/backup/export.json',
+    label: 'Download the export (JSON)',
+    what: 'Every table with its ids, for loading into a new, empty database.',
+    note: 'It has no password hash and no statement files. Large data can take several seconds to prepare.',
+  },
+];
+
 const MIN_LENGTH = 8;
 const MAX_LENGTH = 256;
 
@@ -26,7 +70,7 @@ const MAX_LENGTH = 256;
   templateUrl: './settings-dialog.html',
 })
 // Opened from the profile menu; the password and the recovery code under Security, the session limits under Sessions,
-// the downloads and the way to import under Backup & data, the app's name and address under About.
+// the downloads, how to load them back and the way to import under Backup & data, the app's name and address under About.
 
 export class SettingsDialog {
   protected readonly areas = [
@@ -35,7 +79,9 @@ export class SettingsDialog {
     { id: 'data', label: 'Backup & data' },
     { id: 'about', label: 'About' },
   ] as const;
-  protected readonly area = signal<'security' | 'sessions' | 'data' | 'about'>('security');
+  protected readonly downloads = DOWNLOADS;
+  private readonly start = inject<SettingsData | null>(DIALOG_DATA, { optional: true });
+  protected readonly area = signal<SettingsArea>(this.start?.area ?? 'security');
   protected readonly host = window.location.host;
 
   private readonly auth = inject(AuthService);

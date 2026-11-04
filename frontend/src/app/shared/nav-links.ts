@@ -1,8 +1,10 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NAV, NAV_SETUP } from '../app.routes';
 import { WaitingService } from '../waiting.service';
 import { Icon } from './icon';
+import { openSettings } from './open-settings';
 
 // The sidebar's links, also shown in the menu sheet on narrow screens.
 @Component({
@@ -29,13 +31,18 @@ import { Icon } from './icon';
       font-size: var(--ft-fs-small);
     }
 
-    a {
+    a,
+    button {
       display: flex;
       align-items: center;
       gap: 12px;
       min-height: 40px;
       padding: 0 12px;
+      border: 0;
       border-radius: 8px;
+      background: transparent;
+      font: inherit;
+      text-align: left;
       color: var(--ft-text-2);
       font-weight: 500;
       text-decoration: none;
@@ -99,6 +106,10 @@ import { Icon } from './icon';
           <span>{{ item.label }}</span>
         </a>
       }
+      <button type="button" (click)="backUp($event)">
+        <app-icon name="download" />
+        <span>Back up now</span>
+      </button>
     </nav>
   `,
 })
@@ -107,6 +118,13 @@ export class NavLinks {
   protected readonly setup = NAV_SETUP;
   readonly chosen = output<void>();
   private readonly counts = inject(WaitingService).counts;
+  private readonly dialog = inject(Dialog);
+
+  // Backups live in the Settings popup, under Backup & data.
+  protected backUp(e: Event) {
+    this.chosen.emit();
+    void openSettings(this.dialog, 'data', e.currentTarget as HTMLElement);
+  }
 
   // How many suggestions wait on this page.
   protected waiting(path: string): number {
