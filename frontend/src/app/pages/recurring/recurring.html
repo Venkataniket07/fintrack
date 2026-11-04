@@ -1,24 +1,20 @@
-<header class="head">
-  <h1>Recurring payments</h1>
-  <p class="lede">
-    EMIs, SIPs, rent, insurance and subscriptions are suggested when the same amount goes to or comes
-    from the same payee on a regular schedule. Nothing counts as recurring until you confirm it, and
-    no total on any page changes because of it.
-  </p>
-  <details class="fold how">
-    <summary>How suggestions work</summary>
-    <p>
-      A payment is suggested after it has been made at least three times, at the same amount, to the
-      same payee from the same account. A different amount is a separate series, so a rent rise shows
-      as a new suggestion after three payments, and the old series shows the new amount as a change.
-      A weekend or bank holiday can move a payment a few days later, so a fixed day allows for that.
-      A payment is marked missed when it is more than 5 days late. Where the day of the month varies,
-      the next due date is only a guess, and a payment is late once the month is over.
-    </p>
-  </details>
+<header class="head top">
+  <div class="ttl">
+    <h1>Recurring</h1>
+    <app-info topic="recurring" />
+  </div>
+  <div class="head-tools">
+    <button type="button" [disabled]="finding()" (click)="find()">
+      {{ finding() ? 'Looking…' : 'Find repeats again' }}
+    </button>
+  </div>
 </header>
 
-<p class="notice" aria-live="polite">{{ notice() }}</p>
+@if (problem(); as p) {
+  @if (p.id === 0) {
+    <p class="error" role="alert">{{ p.message }}</p>
+  }
+}
 
 @switch (svc.state()) {
   @case ('loading') {
@@ -44,245 +40,203 @@
         actionLink="/imports"
       />
     } @else {
-      @if (hasConfirmed()) {
-        <section class="month card" aria-labelledby="month-title">
-          <div class="strip">
-            <div class="lead">
-              <span class="kl">Due in {{ monthLabel }}</span>
-              <div class="kv"><app-money [paise]="figures().out.paise" /></div>
-              <div class="kd">
-                {{ figures().out.count }} {{ figures().out.count === 1 ? 'payment' : 'payments' }} out{{
-                  figures().incomeLeftOut ? ' · money in not included' : ''
-                }}
+      <div class="stack">
+        @if (confirmed().length) {
+          <section class="card" aria-label="This month in figures">
+            <div class="strip">
+              <div class="lead">
+                <span class="kl">Due in {{ monthLabel }}</span>
+                <div class="kv"><app-money [paise]="figures().out.paise" /></div>
+                <div class="kd">
+                  {{ figures().out.count }} {{ figures().out.count === 1 ? 'payment' : 'payments' }} out{{
+                    figures().incomeLeftOut ? ' · money in not included' : ''
+                  }}
+                </div>
               </div>
-            </div>
-            @for (f of stateFigures(); track f.label) {
-              <div>
-                <span class="kl">{{ f.label }}</span>
-                <div class="kv">{{ f.tally.count }}</div>
-                <div class="kd"><app-money [paise]="f.tally.paise" /></div>
-              </div>
-            }
-          </div>
-
-          <div class="card-h">
-            <h2 id="month-title">This month</h2>
-            <div class="views" role="group" aria-label="Show this month as">
-              <button type="button" [attr.aria-pressed]="monthView() === 'timeline'" (click)="monthView.set('timeline')">
-                Timeline
-              </button>
-              <button type="button" [attr.aria-pressed]="monthView() === 'table'" (click)="monthView.set('table')">
-                Table
-              </button>
-            </div>
-          </div>
-
-          @if (month().length === 0) {
-            <p class="none">Nothing is expected this month.</p>
-          } @else if (monthView() === 'timeline') {
-            <ol class="tl">
-              @for (e of timeline(); track e.key) {
-                @if (e.item; as i) {
-                  <li class="ti" [attr.data-state]="i.state">
-                    <div class="rmain">
-                      <span class="rt">{{ i.name }}</span>
-                      <span class="rs">{{ detail(i) }}</span>
-                    </div>
-                    <div class="ra">
-                      <app-money [paise]="i.amount_paise" [tone]="i.direction === 'credit' ? 'income' : 'none'" />
-                      <app-badge [tone]="tone(i)">{{ word(i) }}</app-badge>
-                    </div>
-                  </li>
-                } @else {
-                  <li class="today" [attr.aria-label]="'Today, ' + todayLong">Today · {{ todayShort }}</li>
-                }
+              @for (f of stateFigures(); track f.label) {
+                <div>
+                  <span class="kl">{{ f.label }}</span>
+                  <div class="kv">{{ f.tally.count }}</div>
+                  <div class="kd"><app-money [paise]="f.tally.paise" /></div>
+                </div>
               }
-            </ol>
-          } @else {
-            <div class="wrap">
-              <table class="ft-table">
-                <caption class="sr-only">
-                  Payments expected in {{ monthLabel }}, by date
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Payment</th>
-                    <th scope="col">Account</th>
-                    <th scope="col" class="num">Amount</th>
-                    <th scope="col">State</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (i of month(); track i.seriesId + i.date) {
-                    <tr>
-                      <td>{{ i.date | isoDate }}</td>
-                      <td>{{ i.name }}</td>
-                      <td>{{ i.account }}</td>
-                      <td class="num">
-                        <app-money [paise]="i.amount_paise" [tone]="i.direction === 'credit' ? 'income' : 'none'" />
-                      </td>
-                      <td><app-badge [tone]="tone(i)">{{ word(i) }}</app-badge></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
             </div>
-          }
-        </section>
-      }
-
-      <p class="totals">
-        <strong>{{ counts().confirmed }}</strong>
-        confirmed. <strong>{{ counts().suggested }}</strong>
-        suggested and waiting for you.
-      </p>
-
-      <nav class="tabs" aria-label="Show payments that are">
-        @for (t of tabs; track t.status) {
-          <button type="button" [attr.aria-pressed]="shown() === t.status" (click)="show(t.status)">
-            {{ tabLabel(t) }}
-          </button>
+          </section>
         }
-      </nav>
 
-      <h2 class="list-heading" tabindex="-1" data-list-heading>
-        {{ shown() === 'suggested' ? 'Suggested payments' : shown() === 'confirmed' ? 'Confirmed payments' : 'Dismissed suggestions' }}
-      </h2>
-
-      @if (visible().length === 0) {
-        @switch (shown()) {
-          @case ('suggested') {
-            <app-empty-state
-              icon="recurring"
-              heading="No suggestions waiting"
-              message="New ones appear after you import statements."
-            />
+        <div class="chips" role="group" aria-label="Show">
+          @for (c of chips(); track c.view) {
+            <button type="button" class="chip" [attr.aria-pressed]="view() === c.view" (click)="pick(c.view)">
+              @if (c.badge) {
+                {{ c.label }} <span class="cnt">{{ c.count }}</span>
+              } @else {
+                {{ c.label }} · {{ c.count }}
+              }
+            </button>
           }
-          @case ('confirmed') {
-            <app-empty-state
-              icon="recurring"
-              heading="Nothing confirmed yet"
-              message="Confirm a suggestion and it is listed here with its next due date."
-              actionLabel="Show suggestions"
-              (action)="show('suggested')"
-            />
-          }
-          @default {
-            <app-empty-state
-              icon="recurring"
-              heading="Nothing dismissed"
-              message="Suggestions you dismiss are listed here, and are not suggested again."
-            />
-          }
-        }
-      } @else {
-        <ul class="series-list">
-          @for (s of visible(); track s.id) {
-            <li class="series">
-              <div class="top">
-                <h3>{{ s.party_name }}</h3>
-                <app-badge [tone]="s.direction === 'debit' ? 'expense' : 'income'">
-                  {{ s.direction === 'debit' ? 'Debit' : 'Credit' }}
-                </app-badge>
-                @if (count(s, 'missed'); as n) {
-                  <app-badge tone="expense">{{ n }} {{ n === 1 ? 'payment' : 'payments' }} missed</app-badge>
-                }
-                @if (count(s, 'no_statement'); as n) {
-                  <app-badge tone="neutral">No statement for {{ n }} {{ n === 1 ? 'payment' : 'payments' }}</app-badge>
-                }
-                @if (s.drift_paise !== null) {
-                  <app-badge tone="accent">{{ driftText(s) }}</app-badge>
-                }
-              </div>
+        </div>
 
-              <dl class="facts">
-                <div>
-                  <dt>Expected amount</dt>
-                  <dd><app-money class="amount" [paise]="s.expected_amount_paise" /></dd>
-                </div>
-                <div>
-                  <dt>Repeats</dt>
-                  <dd>
-                    {{ cadence(s) }}
-                    @if (dueRule(s); as rule) {
-                      <span class="sub">{{ rule }}</span>
-                    }
-                  </dd>
-                </div>
-                <div>
-                  <dt>Account</dt>
-                  <dd>{{ s.account_name }}</dd>
-                </div>
-                @if (s.status !== 'dismissed') {
-                  <div>
-                    <dt>Next due</dt>
-                    <dd>
-                      @if (s.next_due) {
-                        {{ s.next_due | isoDate }}
-                        @if (estimated(s)) {
-                          <span class="sub">A guess: the day varies</span>
-                        }
-                      } @else {
-                        —
-                      }
-                    </dd>
-                  </div>
-                }
-                <div>
-                  <dt>Seen</dt>
-                  <dd>
-                    @if (s.first_date && s.last_date) {
-                      {{ s.occurrences }} {{ s.occurrences === 1 ? 'payment' : 'payments' }},
-                      {{ s.first_date | isoDate }} to {{ s.last_date | isoDate }}
-                    } @else {
-                      No payments left. An import was undone.
-                    }
-                  </dd>
-                </div>
-              </dl>
-
-              @if (s.drift_paise !== null && s.drift_date) {
-                <p class="drift">
-                  On {{ s.drift_date | isoDate }} this payee was paid
-                  <app-money [paise]="s.expected_amount_paise + s.drift_paise" /> instead of
-                  <app-money [paise]="s.expected_amount_paise" />. If that is the new amount, it becomes
-                  its own suggestion after three payments.
+        <div class="rec-grid" [class.one]="!showPayments()">
+          @if (showPayments()) {
+            <section class="card" aria-labelledby="month-title">
+              <header class="card-h">
+                <h2 id="month-title">This month</h2>
+                <span class="meta">by date</span>
+              </header>
+              @if (month().length === 0) {
+                <p class="none">
+                  {{ confirmed().length ? 'Nothing is expected this month.' : 'Say yes to a suggestion and its payments are dated here.' }}
                 </p>
+              } @else {
+                <ol class="tl">
+                  @for (e of timeline(); track e.key) {
+                    @if (e.item; as i) {
+                      <li class="ti" [attr.data-state]="i.state">
+                        <span class="mark" aria-hidden="true">
+                          @if (mark(i); as name) {
+                            <app-icon [name]="name" />
+                          } @else {
+                            <span class="dot"></span>
+                          }
+                        </span>
+                        <div class="rmain">
+                          <span class="rt">{{ i.name }}</span>
+                          <span class="rs">{{ detail(i) }}</span>
+                        </div>
+                        <div class="ra">
+                          <app-money [paise]="i.amount_paise" [tone]="i.direction === 'credit' ? 'income' : 'none'" />
+                          <app-badge [tone]="tone(i)">{{ word(i) }}</app-badge>
+                        </div>
+                      </li>
+                    } @else {
+                      <li class="today" [attr.aria-label]="'Today, ' + todayLong">Today · {{ todayShort }}</li>
+                    }
+                  }
+                </ol>
               }
+            </section>
+          }
 
-              <div class="actions">
-                @if (s.status !== 'confirmed') {
+          <section class="card" aria-labelledby="review-title">
+            <header class="card-h">
+              <h2 id="review-title" tabindex="-1" data-heading="review">Looks recurring?</h2>
+              <span class="pill" [attr.data-tone]="suggested().length ? 'warn' : 'quiet'">
+                {{ suggested().length ? suggested().length + ' to review' : 'None to review' }}
+              </span>
+            </header>
+            @for (s of suggested(); track s.id) {
+              <article class="rev">
+                <span class="rt">{{ s.party_name }}</span>
+                <p class="muted">
+                  {{ schedule(s) }} · <app-money [paise]="s.expected_amount_paise" /> ·
+                  {{ seen(s) }}{{ s.direction === 'credit' ? ' · money in' : '' }}
+                </p>
+                @if (s.drift_paise !== null && s.drift_date) {
+                  <p class="muted">
+                    On {{ s.drift_date | isoDate }} it was paid
+                    <app-money [paise]="s.expected_amount_paise + s.drift_paise" /> instead. If that is the new amount, it
+                    becomes its own suggestion after three payments.
+                  </p>
+                }
+                <div class="actions">
                   <button
                     type="button"
                     class="primary"
                     [disabled]="busyId() !== null"
-                    [attr.aria-label]="label('Confirm', s)"
+                    [attr.aria-label]="label('Yes, recurring', s)"
                     (click)="confirm(s)"
                   >
-                    Confirm
+                    Yes, recurring
                   </button>
-                }
-                @if (s.status !== 'dismissed') {
                   <button
                     type="button"
                     [disabled]="busyId() !== null"
-                    [attr.aria-label]="label('Dismiss', s)"
+                    [attr.aria-label]="label('Not recurring', s)"
                     (click)="dismiss(s)"
                   >
-                    Dismiss
+                    Not recurring
                   </button>
+                </div>
+                @if (problem()?.id === s.id) {
+                  <p class="error" role="alert">{{ problem()?.message }}</p>
+                }
+              </article>
+            } @empty {
+              <p class="faint">No suggestions waiting. New ones appear after you import statements.</p>
+            }
+          </section>
+        </div>
+
+        @if (showPayments()) {
+          <section class="card" aria-labelledby="payments-title">
+            <header class="card-h">
+              <h2 id="payments-title" tabindex="-1" data-heading="payments">Your recurring payments</h2>
+              <span class="meta">{{ payments().length }} {{ view() === 'all' ? 'confirmed' : '' }}</span>
+            </header>
+            @for (s of payments(); track s.id) {
+              <div class="mini">
+                <div class="what">
+                  <span class="pn">{{ s.party_name }}</span>
+                  <span class="s">
+                    {{ schedule(s) }} · {{ seen(s) }}@if (next(s); as n) {
+                      · {{ n }}
+                    }
+                    @if (s.drift_paise !== null) {
+                      · {{ driftText(s) }}
+                    }
+                  </span>
+                </div>
+                <div class="rp-r">
+                  @if (s.missed) {
+                    <app-badge tone="expense">{{ s.missed }} missed</app-badge>
+                  }
+                  <app-money [paise]="s.expected_amount_paise" [tone]="s.direction === 'credit' ? 'income' : 'none'" />
+                  <button
+                    type="button"
+                    class="quiet"
+                    [disabled]="busyId() !== null"
+                    [attr.aria-label]="label('Not recurring', s)"
+                    (click)="dismiss(s)"
+                  >
+                    Not recurring
+                  </button>
+                </div>
+                @if (problem()?.id === s.id) {
+                  <p class="error" role="alert">{{ problem()?.message }}</p>
                 }
               </div>
-              @if (problem(); as p) {
-                @if (p.id === s.id) {
-                  <p class="error" role="alert">{{ p.message }}</p>
+            } @empty {
+              <p class="faint">Nothing confirmed here yet. Say yes to a suggestion and it is listed with its next date.</p>
+            }
+            @if (dismissed().length) {
+              <details class="fold">
+                <summary>Turned down · {{ dismissed().length }}</summary>
+                @for (s of dismissed(); track s.id) {
+                  <div class="mini">
+                    <div class="what">
+                      <span class="pn">{{ s.party_name }}</span>
+                      <span class="s">{{ schedule(s) }} · {{ s.account_name }} · you said not recurring</span>
+                    </div>
+                    <div class="rp-r">
+                      <button
+                        type="button"
+                        [disabled]="busyId() !== null"
+                        [attr.aria-label]="label('Yes, recurring', s)"
+                        (click)="confirm(s)"
+                      >
+                        Yes, recurring
+                      </button>
+                    </div>
+                    @if (problem()?.id === s.id) {
+                      <p class="error" role="alert">{{ problem()?.message }}</p>
+                    }
+                  </div>
                 }
-              }
-            </li>
-          }
-        </ul>
-      }
+              </details>
+            }
+          </section>
+        }
+      </div>
     }
   }
 }

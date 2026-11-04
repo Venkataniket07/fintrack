@@ -12,21 +12,22 @@ import {
 } from '@angular/core';
 import { Observable } from 'rxjs';
 import { importFailure } from '../../imports.service';
-import { Cadence, OccurrenceState, Series, SeriesStatus } from '../../models/recurring';
+import { Cadence, OccurrenceState, Series } from '../../models/recurring';
 import { RecurringService } from '../../recurring.service';
 import { Badge, BadgeTone } from '../../shared/badge';
 import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
+import { Icon, IconName } from '../../shared/icon';
+import { InfoButton } from '../../shared/info';
 import { formatInr } from '../../shared/inr';
-import { todayIso } from '../../shared/period';
 import { Money } from '../../shared/money';
+import { todayIso } from '../../shared/period';
+import { ResultService } from '../../shared/result-dialog';
+import { Snackbar } from '../../shared/snackbar';
 import { MonthItem, Tally, monthFigures, monthItems, monthName } from './month-timeline';
 
-const TABS: readonly { status: SeriesStatus; label: string }[] = [
-  { status: 'suggested', label: 'Suggested' },
-  { status: 'confirmed', label: 'Confirmed' },
-  { status: 'dismissed', label: 'Dismissed' },
-];
+// What the chips keep: everything, money out, money in, or only the payments that wait for an answer.
+type View = 'all' | 'spend' | 'income' | 'review';
 
 const WORD: Record<OccurrenceState, string> = {
   paid: 'Paid',
@@ -36,9 +37,18 @@ const WORD: Record<OccurrenceState, string> = {
   upcoming: 'Upcoming',
 };
 
+// The mark before a date: a tick, a cross or a question mark; a payment still to come has a dot, drawn in the page.
+const MARK: Record<OccurrenceState, IconName | null> = {
+  paid: 'check',
+  missed: 'close',
+  no_statement: 'help',
+  due: null,
+  upcoming: null,
+};
+
 const CADENCE: Record<Cadence, string> = {
   weekly: 'Every week',
-  monthly: 'Every month',
+  monthly: 'Monthly',
   quarterly: 'Every 3 months',
   half_yearly: 'Every 6 months',
   yearly: 'Every year',
@@ -51,7 +61,7 @@ const STALE = ['unknown_series'];
 // suggests; confirming and dismissing are the user's clicks. Nothing here changes a total.
 @Component({
   selector: 'app-recurring',
-  imports: [Badge, EmptyState, IsoDatePipe, Money],
+  imports: [Badge, EmptyState, Icon, InfoButton, IsoDatePipe, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './recurring.scss',
   templateUrl: './recurring.html',
@@ -60,16 +70,37 @@ export class Recurring implements OnInit {
   protected readonly svc = inject(RecurringService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly bar = inject(Snackbar);
+  private readonly results = inject(ResultService);
 
-  protected readonly tabs = TABS;
   private readonly today = todayIso();
   protected readonly monthLabel = monthName(this.today);
   protected readonly todayShort = formatIsoDate(this.today).slice(0, 6);
   protected readonly todayLong = `${Number(this.today.slice(8, 10))} ${this.monthLabel}`;
-  protected readonly monthView = signal<'timeline' | 'table'>('timeline');
-  protected readonly hasConfirmed = computed(() => this.svc.items().some((s) => s.status === 'confirmed'));
-  protected readonly month = computed(() => monthItems(this.svc.items(), this.today));
-  protected readonly figures = computed(() => monthFigures(this.month()));
+  protected readonly view = signal<View>('all');
+  protected readonly finding = signal(false);
+  protected readonly busyId = signal<number | null>(null);
+  protected readonly problem = signal<{ id: number; message: string } | null>(null);
+
+  protected readonly confirmed = computed(() => this.svc.items().filter((s) => s.status === 'confirmed'));
+  protected readonly suggested = computed(() => this.svc.items().filter((s) => s.status === 'suggested'));
+  protected readonly dismissed = computed(() => this.svc.items().filter((s) => s.status === 'dismissed'));
+  protected readonly chips = computed<{ view: View; label: string; count: number; badge: boolean }[]>(() => {
+    const own = this.confirmed();
+    return [
+      { view: 'all', label: 'All', count: own.length, badge: false },
+      { view: 'spend', label: 'Spends', count: own.filter((s) => s.direction === 'debit').length, badge: false },
+      { view: 'income', label: 'Income', count: own.filter((s) => s.direction === 'credit').length, badge: false },
+      { view: 'review', label: 'Review', count: this.suggested().length, badge: true },
+    ];
+  });
+  // The chips narrow the dates and the list of payments by the side of the money; Review keeps only the questions.
+  protected readonly keeps = (s: { direction: 'debit' | 'credit' }) =>
+    this.view() === 'all' || (this.view() === 'spend' ? s.direction === 'debit' : s.direction === 'credit');
+  protected readonly showPayments = computed(() => this.view() !== 'review');
+  protected readonly allMonth = computed(() => monthItems(this.svc.items(), this.today));
+  protected readonly month = computed(() => this.allMonth().filter(this.keeps));
+  protected readonly figures = computed(() => monthFigures(this.allMonth()));
   protected readonly stateFigures = computed<{ label: string; tally: Tally }[]>(() => {
     const f = this.figures().byState;
     return [
@@ -80,6 +111,7 @@ export class Recurring implements OnInit {
       { label: 'No statement', tally: f.no_statement },
     ];
   });
+  protected readonly payments = computed(() => this.confirmed().filter(this.keeps));
   // What has passed, a line for today, then what is still to come; a date of today counts as passed.
   protected readonly timeline = computed(() => {
     const out: { key: string; item: MonthItem | null }[] = [];
@@ -94,28 +126,41 @@ export class Recurring implements OnInit {
     if (!marked) out.push({ key: 'today', item: null });
     return out;
   });
-  protected readonly shown = signal<SeriesStatus>('suggested');
-  protected readonly busyId = signal<number | null>(null);
-  protected readonly problem = signal<{ id: number; message: string } | null>(null);
-  protected readonly notice = signal(''); // announced after an action
-  protected readonly counts = computed(() => {
-    const n: Record<SeriesStatus, number> = { suggested: 0, confirmed: 0, dismissed: 0 };
-    for (const s of this.svc.items()) n[s.status] += 1;
-    return n;
-  });
-  protected readonly visible = computed(() => this.svc.items().filter((s) => s.status === this.shown()));
 
   ngOnInit() {
     this.svc.load();
   }
 
-  protected show(status: SeriesStatus) {
-    this.shown.set(status);
-    this.clearMessages();
+  protected pick(view: View) {
+    this.view.set(view);
+    this.problem.set(null);
   }
 
-  protected tabLabel(t: { status: SeriesStatus; label: string }): string {
-    return `${t.label} (${this.counts()[t.status]})`;
+  // Look for new suggestions among the rows imported so far. The detector never confirms.
+  protected find() {
+    if (this.finding()) return;
+    this.finding.set(true);
+    this.problem.set(null);
+    this.svc.find().subscribe({
+      next: (r) => {
+        this.finding.set(false);
+        const n = r.added;
+        this.results.show(
+          n === 0
+            ? { found: false, title: 'No new repeats found', body: 'Every payment that repeats is already listed, confirmed or turned down.' }
+            : {
+                found: true,
+                title: `Found ${n} ${n === 1 ? 'payment' : 'payments'} that may repeat`,
+                body: 'They are under “Looks recurring?”. Nothing is added until you say yes.',
+              },
+        );
+        if (n > 0) this.view.set('all');
+      },
+      error: (e: HttpErrorResponse) => {
+        this.finding.set(false);
+        this.problem.set({ id: 0, message: importFailure(e).message });
+      },
+    });
   }
 
   protected word(i: MonthItem): string {
@@ -124,6 +169,10 @@ export class Recurring implements OnInit {
 
   protected tone(i: MonthItem): BadgeTone {
     return i.state === 'missed' ? 'expense' : i.state === 'paid' ? 'income' : i.state === 'due' ? 'accent' : 'neutral';
+  }
+
+  protected mark(i: MonthItem): IconName | null {
+    return MARK[i.state];
   }
 
   // Missed and No statement say different things: only the first means the statement was there and the payment was not.
@@ -141,20 +190,26 @@ export class Recurring implements OnInit {
     }
   }
 
-  protected cadence(s: Series): string {
-    return CADENCE[s.cadence];
+  // "Monthly, 5th", "Every 3 months, 18th", "Every week": how often, and the day when it is always the same.
+  protected schedule(s: Series): string {
+    const every = CADENCE[s.cadence];
+    if (s.cadence === 'weekly') return every;
+    return s.due_day === null ? `${every}, the day varies` : `${every}, ${ordinal(s.due_day)}`;
   }
 
-  // The day of the month it is due, when it is always the same; weekly needs no day. A weekend or bank
-  // holiday can move the payment to a later working day.
-  protected dueRule(s: Series): string | null {
-    if (s.cadence === 'weekly') return null;
-    if (s.due_day === null) return 'The day varies';
-    if (s.due_day >= 29) return `Day ${s.due_day}, or the last day of a shorter month, or the next working day`;
-    return `Day ${s.due_day} of the month, or the next working day`;
+  // What was seen: the amount, how many payments, and where.
+  protected seen(s: Series): string {
+    const n = s.occurrences;
+    return `${n} ${n === 1 ? 'payment' : 'payments'} · ${s.account_name}`;
   }
 
-  // Without a fixed day the date is the last payment's day, so it is only a guess.
+  // The next date, or nothing for a series that has no payments left; without a fixed day it is only a guess.
+  protected next(s: Series): string | null {
+    if (!s.next_due) return null;
+    const day = formatIsoDate(s.next_due).slice(0, 6);
+    return this.estimated(s) ? `next about ${day}` : `next ${day}`;
+  }
+
   protected estimated(s: Series): boolean {
     return s.cadence !== 'weekly' && s.due_day === null;
   }
@@ -170,27 +225,32 @@ export class Recurring implements OnInit {
   }
 
   protected confirm(s: Series) {
-    this.act(s, this.svc.confirm(s.id), s.status === 'dismissed' ? 'Confirmed.' : 'Confirmed. New payments that fit join it.');
+    this.act(s, this.svc.confirm(s.id), s.status === 'dismissed' ? 'Confirmed.' : 'Confirmed. New payments that fit join it.', 'payments');
   }
 
   protected dismiss(s: Series) {
-    this.act(s, this.svc.dismiss(s.id), 'Dismissed. It will not be suggested again. You can confirm it from Dismissed.');
+    this.act(
+      s,
+      this.svc.dismiss(s.id),
+      'Not recurring. It will not be suggested again. You can bring it back from Turned down.',
+      s.status === 'confirmed' ? 'payments' : 'review',
+    );
   }
 
   // Names the series, so a screen reader hears which of many buttons it is on.
   protected label(verb: string, s: Series): string {
-    return `${verb} the ${this.cadence(s).toLowerCase()} payment ${s.direction === 'debit' ? 'to' : 'from'} ${s.party_name}`;
+    return `${verb}: ${CADENCE[s.cadence].toLowerCase()} payment ${s.direction === 'debit' ? 'to' : 'from'} ${s.party_name}`;
   }
 
-  private act(s: Series, call: Observable<unknown>, message: string) {
+  private act(s: Series, call: Observable<unknown>, message: string, focus: 'review' | 'payments') {
     if (this.busyId() !== null) return;
     this.busyId.set(s.id);
-    this.clearMessages();
+    this.problem.set(null);
     call.subscribe({
       next: () => {
         this.busyId.set(null);
-        this.notice.set(message);
-        this.refocus();
+        this.bar.show(message);
+        this.refocus(focus);
       },
       error: (e: HttpErrorResponse) => {
         this.busyId.set(null);
@@ -201,15 +261,17 @@ export class Recurring implements OnInit {
     });
   }
 
-  private clearMessages() {
-    this.notice.set('');
-    this.problem.set(null);
+  // The button that was pressed is gone with its row, so the heading of the card it was in takes the focus.
+  private refocus(heading: 'review' | 'payments') {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`[data-heading="${heading}"]`)?.focus(),
+      { injector: this.injector },
+    );
   }
+}
 
-  // The button that was pressed is gone with its card, so the list's heading takes the focus.
-  private refocus() {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[data-list-heading]')?.focus(), {
-      injector: this.injector,
-    });
-  }
+// 1st, 2nd, 3rd, 4th, 11th, 21st, 31st.
+function ordinal(n: number): string {
+  const tail = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${tail}`;
 }

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, Subscription, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
-import { Series, SeriesList } from './models/recurring';
+import { Found, Series, SeriesList } from './models/recurring';
 import { WaitingService } from './waiting.service';
 
 // Payments that repeat, as the detector found them. It only suggests: each confirm and dismiss is one call the
@@ -29,6 +29,16 @@ export class RecurringService {
         if (!quiet) this.state.set('error');
       },
     });
+  }
+
+  // Look for repeats among the rows imported so far; it suggests and never confirms. The list is read again after.
+  find(): Observable<Found> {
+    return this.http.post<Found>('/api/recurring/find', null).pipe(
+      tap(() => {
+        this.load(true);
+        this.waiting.load();
+      }),
+    );
   }
 
   confirm(id: number): Observable<Series> {

@@ -21,6 +21,7 @@ const PATHS = {
   flag: 'M5 21V4 M5 4h11l-2 4 2 4H5',
   note: 'M6 3h9l4 4v14H6z M14 3v5h5 M9 13h6 M9 17h4',
   alert: 'M12 3l10 18H2z M12 10v5 M12 18v.5',
+  help: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7 M12 17.5v.5',
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4',

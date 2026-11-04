@@ -31,6 +31,13 @@ export interface Series {
   expected: Occurrence[];
 }
 
+// The answer to looking for repeats again: what changed among the suggestions.
+export interface Found {
+  added: number;
+  kept: number;
+  removed: number;
+}
+
 export interface SeriesList {
   items: Series[];
 }

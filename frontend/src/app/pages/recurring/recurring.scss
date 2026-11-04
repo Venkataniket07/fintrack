@@ -3,175 +3,153 @@
   max-width: 1100px;
 }
 
-.lede {
-  max-width: 72ch;
-}
-
-.how {
-  margin-top: 8px;
-
-  p {
-    margin: 0;
-    max-width: 72ch;
-    color: var(--ft-text-2);
-  }
-}
-
-.totals {
-  margin: 0 0 16px;
-  max-width: 72ch;
-}
-
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
-
-  button[aria-pressed='true'] {
-    border-color: var(--ft-accent);
-    background: var(--ft-selected);
-  }
-}
-
-.list-heading {
-  margin: 0 0 12px;
-  font-size: var(--ft-fs-section);
-
-  &:focus-visible {
-    outline: 2px solid var(--ft-accent);
-    outline-offset: 2px;
-  }
-}
-
-.series-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.series {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
-}
-
+// The title with its info icon on the left and the one action on the right.
 .top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-  h3 {
+.ttl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+}
+
+.card {
+  padding: 16px 20px 20px;
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-card);
+}
+
+.card-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+
+  h2 {
     margin: 0;
     font-size: var(--ft-fs-section);
-    overflow-wrap: anywhere;
-  }
-}
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px 24px;
-  margin: 0;
-
-  dt {
-    color: var(--ft-text-2);
-    font-size: var(--ft-fs-small);
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  dd {
-    margin: 2px 0 0;
-    overflow-wrap: anywhere;
-  }
-
-  .sub {
-    display: block;
-  }
-}
-
-.amount {
-  font-size: var(--ft-fs-section);
-  font-weight: 600;
-}
-
-.drift {
-  margin: 0;
-  max-width: 72ch;
-  color: var(--ft-text-2);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.month {
-  margin-bottom: 24px;
-  padding: 16px;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
-
-  .card-h {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    margin: 16px 0 8px;
-
-    h2 {
-      margin: 0;
-      font-size: var(--ft-fs-section);
+    &:focus-visible {
+      outline: 2px solid var(--ft-accent);
+      outline-offset: 2px;
     }
   }
 }
 
+.meta,
+.faint,
+.muted {
+  color: var(--ft-muted);
+}
+
+.meta {
+  font-size: var(--ft-fs-label);
+}
+
+p {
+  margin: 8px 0 0;
+  max-width: 72ch;
+}
+
+.error {
+  color: var(--ft-expense);
+}
+
+button.quiet {
+  border-color: transparent;
+  color: var(--ft-text-2);
+}
+
+// The figures of the month: the one that leads, then a count and a sum for each state.
 .strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 12px 24px;
+  grid-template-columns: 1.4fr repeat(5, minmax(0, 1fr));
 
-  .lead {
-    grid-column: span 2;
+  > div {
+    padding: 2px 20px;
+    border-left: 1px solid var(--ft-border);
+  }
+
+  > div:first-child {
+    padding-left: 0;
+    border-left: 0;
   }
 
   .kl {
     color: var(--ft-text-2);
-    font-size: var(--ft-fs-small);
+    font-size: var(--ft-fs-label);
   }
 
   .kv {
+    margin-top: 6px;
     font-size: var(--ft-fs-kpi);
     line-height: var(--ft-lh-kpi);
     font-variant-numeric: tabular-nums;
   }
 
+  .lead .kv {
+    font-size: var(--ft-fs-lead);
+    line-height: var(--ft-lh-lead);
+  }
+
   .kd {
     color: var(--ft-text-2);
-    font-size: var(--ft-fs-small);
+    font-size: var(--ft-fs-label);
   }
 }
 
-.views {
-  display: flex;
-  gap: 8px;
+@media (max-width: 900px) {
+  .strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 0;
 
-  button[aria-pressed='true'] {
-    border-color: var(--ft-accent);
-    background: var(--ft-selected);
+    .lead {
+      grid-column: 1 / -1;
+    }
+
+    > div:nth-child(2) {
+      padding-left: 0;
+      border-left: 0;
+    }
+  }
+}
+
+.chips {
+  margin: 0;
+}
+
+// The dates on the left, what waits for an answer on the right; one under the other on a narrow screen, and the
+// questions alone when only Review is chosen.
+.rec-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+
+  &.one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .rec-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -183,24 +161,14 @@
 
 .ti {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 16px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
   padding: 12px 0;
   border-top: 1px solid var(--ft-border);
 
-  .rmain {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  .rt {
-    overflow-wrap: anywhere;
-  }
-
-  .rs {
-    color: var(--ft-text-2);
-    font-size: var(--ft-fs-small);
+  &:first-child {
+    border-top: 0;
   }
 
   .ra {
@@ -212,25 +180,176 @@
   }
 }
 
+// A tick, a cross, a question mark or a dot before the date; the word beside it says the same, so the colour only helps.
+.mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ft-muted);
+
+  app-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+[data-state='paid'] .mark {
+  color: var(--ft-income);
+}
+
+[data-state='missed'] .mark {
+  color: var(--ft-pill-neg-ink);
+}
+
+[data-state='no_statement'] .mark {
+  color: var(--ft-warn);
+}
+
+[data-state='due'] .mark {
+  color: var(--ft-text);
+}
+
 .today {
-  padding: 6px 0;
-  border-top: 2px solid var(--ft-select);
-  color: var(--ft-select);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  color: var(--ft-text);
   font-size: var(--ft-fs-small);
-  font-weight: 600;
+  font-weight: var(--ft-fw-medium);
+
+  &::before,
+  &::after {
+    content: '';
+    height: 1px;
+    background: var(--ft-text);
+    opacity: 0.5;
+  }
+
+  &::before {
+    width: 14px;
+  }
+
+  &::after {
+    flex: 1;
+  }
 }
 
 .none {
-  margin: 0;
   color: var(--ft-text-2);
 }
 
-.wrap {
-  overflow-x: auto;
+.pill {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: var(--ft-fs-small);
+  font-weight: var(--ft-fw-medium);
+  line-height: 20px;
+  white-space: nowrap;
+
+  &[data-tone='warn'] {
+    background: var(--ft-pill-warn-bg);
+    color: var(--ft-warn);
+  }
+
+  &[data-tone='quiet'] {
+    background: var(--ft-pill-neutral-bg);
+    color: var(--ft-text-2);
+  }
 }
 
-.num {
-  text-align: right;
+// A suggestion: the payee, what was seen, and the two answers.
+.rev + .rev {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ft-border);
+}
+
+.rev {
+  margin-top: 12px;
+
+  .rt {
+    display: block;
+  }
+
+  p {
+    margin-top: 2px;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+// A payment on the left with what was seen under it, and its amount and answer on the right.
+.mini {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--ft-border);
+
+  &:first-of-type {
+    border-top: 0;
+  }
+
+  .error {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
+.rmain,
+.what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rt,
+.pn {
+  overflow-wrap: anywhere;
+  font-weight: var(--ft-fw-medium);
+}
+
+.rs,
+.s {
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-label);
+}
+
+.rp-r {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+}
+
+.fold {
+  margin-top: 12px;
+
+  summary {
+    min-height: var(--ft-control-height);
+    display: flex;
+    align-items: center;
+    color: var(--ft-text-2);
+    cursor: pointer;
+  }
 }
