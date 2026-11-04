@@ -1,47 +1,36 @@
-<section class="block" aria-labelledby="d-transfer">
-  <h3 id="d-transfer">Transfer</h3>
-  @if (row().transfer_status; as mark) {
-    <p class="line">
-      <app-icon name="transfers" />
-      <a routerLink="/transfers" data-mark [queryParams]="{ status: mark }" (click)="leave()">{{
-        markText(mark)
-      }}</a>
-    </p>
-  } @else {
-    <p class="hint">Not in a transfer.</p>
-    @if (!linking()) {
-      <div>
-        <button
-          type="button"
-          class="small"
-          data-link
-          [attr.aria-label]="linkLabel()"
-          (click)="openLink()"
-        >
-          Link to my account
-        </button>
+@if (!row().transfer_status || undoLink() !== null || undoProblem()) {
+  <section class="block" aria-labelledby="d-transfer">
+    <h3 id="d-transfer">Transfer</h3>
+    @if (!row().transfer_status) {
+      <p class="hint">Not in a transfer.</p>
+      @if (!linking()) {
+        <div>
+          <button type="button" class="small" data-link [attr.aria-label]="linkLabel()" (click)="openLink()">
+            Link to my account
+          </button>
+        </div>
+      }
+    }
+    @if (linking()) {
+      <app-link-panel
+        [row]="row()"
+        (linked)="linkedNow($event)"
+        (closed)="closeLink()"
+        (stale)="staleRows()"
+      />
+    }
+    @if (undoLink() !== null) {
+      <div class="actions">
+        <button type="button" class="small" (click)="undoLast()">Undo</button>
       </div>
     }
-  }
-  @if (linking()) {
-    <app-link-panel
-      [row]="row()"
-      (linked)="linkedNow($event)"
-      (closed)="closeLink()"
-      (stale)="staleRows()"
-    />
-  }
-  @if (undoLink() !== null) {
-    <div class="actions">
-      <button type="button" class="small" (click)="undoLast()">Undo</button>
-    </div>
-  }
-  @if (undoProblem()) {
-    <p class="error" role="alert">
-      {{ undoProblem() }}
-      @if (unsaved() === 'undo') {
-        · <button type="button" class="link" (click)="retry()">Retry</button>
-      }
-    </p>
-  }
-</section>
+    @if (undoProblem()) {
+      <p class="error" role="alert">
+        {{ undoProblem() }}
+        @if (unsaved() === 'undo') {
+          · <button type="button" class="link" (click)="retry()">Retry</button>
+        }
+      </p>
+    }
+  </section>
+}

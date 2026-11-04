@@ -1,0 +1,17 @@
+@use 'parts';
+
+@include parts.suggest;
+
+// The link looks like the buttons beside it.
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--ft-accent);
+  border-radius: 8px;
+  background: var(--ft-accent);
+  color: var(--ft-on-accent);
+  font-weight: var(--ft-fw-medium);
+  text-decoration: none;
+}

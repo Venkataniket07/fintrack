@@ -1,0 +1,16 @@
+@if (row().transfer_status === 'suggested') {
+  <section class="suggest" aria-labelledby="d-xfer-suggestion">
+    <h3 id="d-xfer-suggestion">
+      This may be a transfer to your own account
+      @if (row().transfer_score !== null) {
+        <app-badge tone="warn">Score {{ row().transfer_score }} of 100</app-badge>
+      }
+    </h3>
+    <p>Counted in spends and income until you decide.</p>
+    <div class="actions">
+      <a class="btn" routerLink="/transfers" [queryParams]="{ status: 'suggested' }" (click)="leave()">
+        Review in Transfers
+      </a>
+    </div>
+  </section>
+}

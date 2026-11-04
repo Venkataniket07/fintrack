@@ -1,46 +1,53 @@
-<section class="block" aria-labelledby="d-category">
-  <h3 id="d-category">Category</h3>
-  <div class="line">
-    <select
-      data-category-select
-      [attr.aria-label]="'Category for the ' + date() + ' row'"
-      [disabled]="saving()"
-      (change)="choose($event)"
-    >
-      @if (!row().category_key) {
-        <option value="" selected disabled>Untagged</option>
+@if (row().transfer_status === 'confirmed') {
+  <section class="block" aria-labelledby="d-category">
+    <h3 id="d-category">Category</h3>
+    <span class="line">Transfer · left out of totals</span>
+  </section>
+} @else {
+  <section class="block" aria-labelledby="d-category">
+    <h3 id="d-category">Category</h3>
+    <div class="line">
+      <select
+        data-category-select
+        [attr.aria-label]="'Category for the ' + date() + ' row'"
+        [disabled]="saving()"
+        (change)="choose($event)"
+      >
+        @if (!row().category_key) {
+          <option value="" selected disabled>Untagged</option>
+        }
+        @for (c of options(); track c.key) {
+          <option [value]="c.key" [selected]="c.key === shown()">{{ c.label }}</option>
+        }
+      </select>
+      @if (row().category_source === 'manual') {
+        <span class="sub lock"><app-icon name="lock" /> Set by you</span>
       }
-      @for (c of options(); track c.key) {
-        <option [value]="c.key" [selected]="c.key === shown()">{{ c.label }}</option>
+      @if (saved() === 'category') {
+        <span class="saved">Saved</span>
       }
-    </select>
-    @if (row().category_source === 'manual') {
-      <span class="sub lock"><app-icon name="lock" /> Set by you</span>
+    </div>
+    @if (problem()) {
+      <p class="error" role="alert">
+        {{ problem() }}
+        @if (unsaved() === 'category') {
+          · <button type="button" class="link" (click)="retry()">Retry</button>
+        }
+      </p>
     }
-    @if (saved() === 'category') {
-      <span class="saved">Saved</span>
-    }
-  </div>
-  @if (problem()) {
-    <p class="error" role="alert">
-      {{ problem() }}
-      @if (unsaved() === 'category') {
-        · <button type="button" class="link" (click)="retry()">Retry</button>
+    @if (offers.current(); as o) {
+      @if (o.kind === 'category') {
+        <app-similar-panel
+          kind="category"
+          [heading]="offers.heading(o)"
+          [similar]="o.similar"
+          [problem]="offers.problem()"
+          [busy]="offers.applying()"
+          [retryable]="unsaved() === 'similar'"
+          (apply)="offers.apply($event)"
+          (dismiss)="offers.dismiss()"
+        />
       }
-    </p>
-  }
-  @if (offers.current(); as o) {
-    @if (o.kind === 'category') {
-      <app-similar-panel
-        kind="category"
-        [heading]="offers.heading(o)"
-        [similar]="o.similar"
-        [problem]="offers.problem()"
-        [busy]="offers.applying()"
-        [retryable]="unsaved() === 'similar'"
-        (apply)="offers.apply($event)"
-        (dismiss)="offers.dismiss()"
-      />
     }
-  }
-</section>
+  </section>
+}

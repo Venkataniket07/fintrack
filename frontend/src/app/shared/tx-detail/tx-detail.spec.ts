@@ -880,6 +880,8 @@ describe('TxDetail', () => {
   describe('transfer', () => {
     const confirmed = () => link({ id: 7, status: 'confirmed', source: 'manual', score: null, reasons: [] });
     const transferBlock = () => flat(d().querySelector('[aria-labelledby="d-transfer"]'));
+    const categoryBlock = () => d().querySelector<HTMLElement>('[aria-labelledby="d-category"]')!;
+    const xferBox = () => d().querySelector<HTMLElement>('[aria-labelledby="d-xfer-suggestion"]');
 
     it('says a row is in no transfer, and offers Link to my account', () => {
       open();
@@ -887,24 +889,45 @@ describe('TxDetail', () => {
       expect(button('Link to my account')!.getAttribute('aria-label')).toBe('Link the 05 Mar 2026 row to my account');
     });
 
-    it('says in words that a row is in a confirmed transfer, with a link to the Transfers page', () => {
+    it('puts "Transfer · left out of totals" where the category list was, for a confirmed transfer', () => {
       open(txn({ transfer_link_id: 5, transfer_status: 'confirmed' }));
-      const a = d().querySelector('[aria-labelledby="d-transfer"] a')!;
-      expect(a.textContent).toContain('Transfer: confirmed, left out of totals');
-      expect(a.getAttribute('href')).toBe('/transfers?status=confirmed');
+      expect(flat(categoryBlock())).toBe('CategoryTransfer · left out of totals');
+      expect(categoryBlock().querySelector('select')).toBeNull();
+      expect(d().querySelector('[aria-labelledby="d-transfer"]')).toBeNull();
       expect(button('Link to my account')).toBeUndefined();
     });
 
-    it('says a suggested transfer is not yet applied', () => {
-      open(txn({ transfer_link_id: 5, transfer_status: 'suggested' }));
-      const a = d().querySelector('[aria-labelledby="d-transfer"] a')!;
-      expect(a.textContent).toContain('Transfer: suggested, not yet applied');
+    it('keeps the category list for a suggested transfer, which still counts in the totals', () => {
+      open(txn({ transfer_link_id: 5, transfer_status: 'suggested', transfer_score: 80 }));
+      expect(categoryBlock().querySelector('select')).not.toBeNull();
+      expect(d().querySelector('[aria-labelledby="d-transfer"]')).toBeNull();
+    });
+
+    it('says a suggested transfer may be to your own account, with its score, and that it still counts', () => {
+      open(txn({ transfer_link_id: 5, transfer_status: 'suggested', transfer_score: 80 }));
+      expect(flat(xferBox()!.querySelector('h3'))).toBe('This may be a transfer to your own account Score 80 of 100');
+      expect(flat(xferBox())).toContain('Counted in spends and income until you decide.');
+      const a = xferBox()!.querySelector('a')!;
+      expect(a.textContent?.trim()).toBe('Review in Transfers');
       expect(a.getAttribute('href')).toBe('/transfers?status=suggested');
     });
 
-    it('leaves the dialog when the Transfers page is chosen', () => {
-      open(txn({ transfer_link_id: 5, transfer_status: 'suggested' }));
-      d().querySelector<HTMLAnchorElement>('[aria-labelledby="d-transfer"] a')!.click();
+    it('shows no score when the link has none, and no box for a row in no transfer or a confirmed one', () => {
+      open(txn({ transfer_link_id: 5, transfer_status: 'suggested', transfer_score: null }));
+      expect(flat(xferBox()!.querySelector('h3'))).toBe('This may be a transfer to your own account');
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      open();
+      expect(xferBox()).toBeNull();
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      open(txn({ transfer_link_id: 5, transfer_status: 'confirmed' }));
+      expect(xferBox()).toBeNull();
+    });
+
+    it('leaves the dialog when Review in Transfers is chosen', () => {
+      open(txn({ transfer_link_id: 5, transfer_status: 'suggested', transfer_score: 80 }));
+      xferBox()!.querySelector<HTMLAnchorElement>('a')!.click();
       tick();
       expect(document.querySelector('app-tx-detail')).toBeNull();
     });
@@ -944,8 +967,9 @@ describe('TxDetail', () => {
       req.flush(confirmed(), { status: 201, statusText: 'Created' });
       tick();
       expect(d().querySelector('app-link-panel')).toBeNull();
-      expect(transferBlock()).toContain('Transfer: confirmed');
+      expect(flat(categoryBlock())).toBe('CategoryTransfer · left out of totals');
       expect(button('Link to my account')).toBeUndefined();
+      expect(button('Undo')).toBeDefined();
       expect(notice()).toContain('Linked the 05 Mar 2026 row to Test Deposit.');
       expect(notice()).toContain('left out of spending and income totals');
       expect(svc.items()[0].transfer_status).toBe('confirmed');

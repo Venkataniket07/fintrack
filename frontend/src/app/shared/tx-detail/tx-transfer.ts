@@ -1,27 +1,22 @@
-import { DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { TransfersService } from '../../transfers.service';
 import { formatIsoDate } from '../date';
-import { Icon } from '../icon';
 import { LinkPanel, LinkedEvent } from '../link-panel/link-panel';
-import { markText } from '../row-text';
 import { TxDetailSession } from './tx-detail-session';
 
 // Whether the row moved money between the user's own accounts. "Link to my account" says it did; nothing is
 // linked until they choose Link, and Undo removes the link just made.
 @Component({
   selector: 'app-tx-transfer',
-  imports: [Icon, LinkPanel, RouterLink],
+  imports: [LinkPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-transfer.scss',
   templateUrl: './tx-transfer.html',
 })
 export class TxTransfer {
   private readonly session = inject(TxDetailSession);
-  private readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly transfers = inject(TransfersService);
   private readonly accounts = inject(AccountsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -31,7 +26,6 @@ export class TxTransfer {
   protected readonly unsaved = this.session.unsaved;
   protected readonly undoLink = this.session.undoLink;
   protected readonly undoProblem = this.session.undoProblem;
-  protected readonly markText = markText;
 
   protected readonly linking = signal(false); // the link panel is open
 
@@ -97,11 +91,6 @@ export class TxTransfer {
         else data.reload();
       },
     });
-  }
-
-  // A link to the Transfers page leaves the dialog behind.
-  protected leave() {
-    this.ref.close();
   }
 
   protected staleRows() {

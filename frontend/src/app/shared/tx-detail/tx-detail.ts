@@ -15,6 +15,7 @@ import { TxNote } from './tx-note';
 import { TxPerson } from './tx-person';
 import { TxPersonSuggestion } from './tx-person-suggestion';
 import { TxTransfer } from './tx-transfer';
+import { TxTransferSuggestion } from './tx-transfer-suggestion';
 
 export { NOTE_MAX } from './tx-note';
 export type { TxDetailData } from './tx-detail-session';
@@ -25,7 +26,19 @@ export type { TxDetailData } from './tx-detail-session';
 // own part; they share the row and the line announced after a save through `TxDetailSession`.
 @Component({
   selector: 'app-tx-detail',
-  imports: [DialogFrame, Icon, IsoDatePipe, Money, TxCategory, TxHistory, TxNote, TxPerson, TxPersonSuggestion, TxTransfer],
+  imports: [
+    DialogFrame,
+    Icon,
+    IsoDatePipe,
+    Money,
+    TxCategory,
+    TxHistory,
+    TxNote,
+    TxPerson,
+    TxPersonSuggestion,
+    TxTransfer,
+    TxTransferSuggestion,
+  ],
   providers: [TxDetailSession, TxDetailOffers],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-detail.scss',
