@@ -1,29 +1,64 @@
-<div class="detail">
-  <header class="top">
-    <div class="who">
-      <h2 id="tx-detail-title">{{ row().description || row().narration }}</h2>
-      <p class="sub">{{ row().txn_date | isoDate }} · {{ accountName() }}</p>
+<app-dialog-frame title="Transaction">
+  <div class="detail">
+    <header class="tx-head">
+      <span
+        class="av"
+        aria-hidden="true"
+        [attr.data-person]="row().person_id !== null ? '' : null"
+        [style.--hue]="row().person_name ? hue(row().person_name!) : null"
+      >
+        @if (row().transfer_status) {
+          <app-icon name="transfers" />
+        } @else {
+          {{ initials(title()) }}
+        }
+      </span>
+      <h3 id="tx-detail-title">{{ title() }}</h3>
+      <p class="amount">
+        <app-money
+          [paise]="signedPaise()"
+          [signed]="true"
+          [tone]="row().direction === 'debit' ? 'expense' : 'income'"
+        />
+        &ngsp;<span class="dc">{{ row().direction === 'debit' ? 'Dr' : 'Cr' }}</span>
+      </p>
+      <p class="when">
+        {{ row().txn_date | isoDate }} · {{ row().direction === 'debit' ? 'paid from' : 'into' }} {{ accountName() }}
+        @if (row().channel; as channel) {
+          · {{ channel }}
+        }
+      </p>
+    </header>
+
+    <p class="notice" aria-live="polite">{{ notice() }}</p>
+
+    <div class="form">
+      <app-tx-category />
+      <app-tx-person />
+      <app-tx-note />
+      <app-tx-transfer />
     </div>
-    <p class="amount">
-      <app-money
-        [paise]="signedPaise()"
-        [signed]="true"
-        [tone]="row().direction === 'debit' ? 'expense' : 'income'"
-      />
-      &ngsp;<span class="dc">{{ row().direction === 'debit' ? 'Dr' : 'Cr' }}</span>
-    </p>
-    <button type="button" class="close" (click)="ref.close()">Close</button>
-  </header>
 
-  <p class="notice" aria-live="polite">{{ notice() }}</p>
-
-  <section class="block" aria-labelledby="d-bank">
-    <h3 id="d-bank">As the bank printed it</h3>
-    <dl class="facts">
-      <div class="wide">
+    <section class="sect" aria-labelledby="d-bank">
+      <h3 id="d-bank" class="sr-only">As the bank printed it</h3>
+      <dl class="kvs well">
+        <dt>Payee (found)</dt>
+        <dd>
+          @if (row().payee_name; as name) {
+            {{ name }}
+          } @else {
+            <span class="faint">No payee found</span>
+          }
+        </dd>
+        <dt>Reference</dt>
+        <dd class="code">{{ row().ref_no ?? '—' }}</dd>
+        <dt>Channel</dt>
+        <dd>{{ row().channel ?? '—' }}</dd>
+        <dt>Balance after</dt>
+        <dd><app-money [paise]="row().balance_paise" /></dd>
         <dt>Narration</dt>
         <dd class="narration">
-          <span>{{ row().narration }}</span>
+          <span class="code">{{ row().narration }}</span>
           <button
             type="button"
             class="link"
@@ -33,44 +68,12 @@
             Copy
           </button>
         </dd>
-      </div>
-      <div>
-        <dt>Reference</dt>
-        <dd>{{ row().ref_no ?? '—' }}</dd>
-      </div>
-      <div>
-        <dt>Channel</dt>
-        <dd>{{ row().channel ?? '—' }}</dd>
-      </div>
-      <div>
-        <dt>Balance after</dt>
-        <dd><app-money [paise]="row().balance_paise" /></dd>
-      </div>
-    </dl>
-    @for (f of row().flags; track f) {
-      <p class="flag"><app-icon name="flag" /> {{ flagText[f] }}</p>
-    }
-  </section>
-
-  <app-tx-category />
-
-  <section class="block" aria-labelledby="d-payee">
-    <h3 id="d-payee">Payee</h3>
-    <p class="line">
-      @if (row().payee_name; as name) {
-        <span class="who-name">{{ name }}</span>
-        <span class="sub">Found from the narration</span>
-      } @else {
-        <span class="sub">No payee found</span>
+      </dl>
+      @for (f of row().flags; track f) {
+        <p class="flag"><app-icon name="flag" /> {{ flagText[f] }}</p>
       }
-    </p>
-  </section>
+    </section>
 
-  <app-tx-person />
-
-  <app-tx-note />
-
-  <app-tx-transfer />
-
-  <app-tx-history />
-</div>
+    <app-tx-history />
+  </div>
+</app-dialog-frame>

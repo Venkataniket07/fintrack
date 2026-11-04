@@ -4,9 +4,32 @@
   display: block;
 }
 
-@include parts.block;
 @include parts.hint;
 
-.block app-past-rows {
-  align-self: stretch;
+.sect {
+  margin-top: 20px;
+}
+
+.sect-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+
+  h3 {
+    margin: 0;
+    font-size: var(--ft-fs-body);
+    font-weight: var(--ft-fw-medium);
+    overflow-wrap: anywhere;
+  }
+
+  .hint {
+    flex: none;
+    font-size: var(--ft-fs-small);
+  }
+}
+
+.more {
+  margin-top: 8px;
 }

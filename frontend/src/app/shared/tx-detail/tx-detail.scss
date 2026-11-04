@@ -1,49 +1,36 @@
-@use 'parts';
-
 :host {
   display: block;
   --ft-income: var(--ft-healthy); // the same green as the list
 }
 
-.detail {
-  box-sizing: border-box;
-  width: min(720px, calc(100vw - 32px));
-  padding: 16px 24px 24px;
+// The similar-rows and link panels need more room than the plain form popups give.
+app-dialog-frame {
+  width: min(560px, calc(100vw - 32px));
+}
 
-  h2 {
-    font-size: var(--ft-fs-title);
-    line-height: var(--ft-lh-title);
+@media (max-width: 640px) {
+  app-dialog-frame {
+    width: 100%;
+  }
+}
+
+// The circle, who it was, how much, and when and from where, centred over the fields.
+.tx-head {
+  padding: 4px 0 18px;
+  text-align: center;
+
+  h3 {
+    margin: 0;
+    font-size: var(--ft-fs-body);
     overflow-wrap: anywhere;
-  }
-}
-
-@media (max-width: 600px) {
-  .detail {
-    width: auto;
-    padding: 12px 16px 20px;
-  }
-}
-
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px 16px;
-  margin-bottom: 8px;
-
-  .who {
-    flex: 1 1 240px;
-    min-width: 0;
-
-    p {
-      margin: 4px 0 0;
-    }
   }
 
   .amount {
-    margin: 0;
-    font-size: var(--ft-fs-title);
-    font-weight: 600;
+    margin: 4px 0 2px;
+    font-size: var(--ft-fs-kpi);
+    line-height: var(--ft-lh-kpi);
+    font-weight: var(--ft-fw-medium);
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
@@ -52,33 +39,90 @@
     color: var(--ft-text-2);
     font-size: var(--ft-fs-label);
   }
+
+  .when {
+    margin: 0;
+    color: var(--ft-muted);
+    font-size: var(--ft-fs-label);
+  }
 }
 
-@include parts.block;
-@include parts.line;
-@include parts.who-name;
-
-.facts {
+.av {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px 24px;
-  align-self: stretch;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 10px;
+  border-radius: 50%;
+  background: var(--ft-raised);
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-section);
+  font-weight: var(--ft-fw-strong);
+
+  // A person's rows share one tint, from the name, as in the list.
+  &[data-person] {
+    background: hsl(var(--hue, 0) 30% 20%);
+    color: hsl(var(--hue, 0) 70% 82%);
+  }
+
+  app-icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+}
+
+.sect {
+  margin-top: 20px;
+}
+
+// What the bank printed and what the app found in it, kept apart from the fields the user can change.
+.well {
+  padding: 14px 16px;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
+}
+
+.kvs {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 10px 12px;
   margin: 0;
 
   dt {
-    color: var(--ft-text-2);
-    font-size: var(--ft-fs-small);
+    color: var(--ft-muted);
+    font-size: var(--ft-fs-label);
   }
 
   dd {
-    margin: 2px 0 0;
-    font-weight: 500;
+    min-width: 0;
+    margin: 0;
     overflow-wrap: anywhere;
   }
+}
 
-  .wide {
-    grid-column: 1 / -1;
+@media (max-width: 640px) {
+  .kvs {
+    grid-template-columns: 1fr;
+    gap: 6px;
+
+    dt {
+      margin-top: 6px;
+    }
   }
+}
+
+.code {
+  font-family: var(--ft-font-mono);
+  font-size: var(--ft-fs-label);
+}
+
+.faint {
+  color: var(--ft-muted);
 }
 
 .narration {
@@ -89,7 +133,6 @@
   span {
     flex: 1;
     min-width: 0;
-    font-weight: 400;
   }
 }
 
@@ -97,6 +140,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  margin: 10px 0 0;
   color: var(--ft-accent);
   font-size: var(--ft-fs-label);
 

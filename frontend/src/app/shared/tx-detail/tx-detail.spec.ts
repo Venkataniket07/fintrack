@@ -14,6 +14,7 @@ import { account } from '../../testing/account-fixture';
 import { buttonIn, choose, flat, tick, type } from '../../testing/dialog-helpers';
 import { category, person, similarRows, txn } from '../../testing/transaction-fixture';
 import { link } from '../../testing/transfer-fixture';
+import { FRAME_CONFIG } from '../dialog-frame';
 import { Snackbar } from '../snackbar';
 import { TransactionsService } from '../../transactions.service';
 import { TxDetail } from './tx-detail';
@@ -69,7 +70,7 @@ describe('TxDetail', () => {
     TestBed.inject(Dialog).open(TxDetail, {
       data: { row, changed, reload },
       injector: TestBed.inject(Injector),
-      ariaLabelledBy: 'tx-detail-title',
+      ...FRAME_CONFIG,
     });
     http.expectOne('/api/people').flush({ items: people });
     // A row with no person asks which people its name fits.
@@ -89,10 +90,29 @@ describe('TxDetail', () => {
 
   describe('what it shows', () => {
     it('names the row, with its date, account and signed amount', () => {
-      open(txn({ description: 'Test Shop Two', txn_date: '2026-03-05', amount_paise: 12_345 }));
-      expect(d().querySelector('h2')?.textContent).toContain('Test Shop Two');
-      expect(text()).toContain('05 Mar 2026 · Test Savings');
+      open(txn({ description: 'Test Shop Two', txn_date: '2026-03-05', amount_paise: 12_345, channel: null }));
+      expect(flat(d().querySelector('.tx-head h3'))).toBe('Test Shop Two');
+      expect(flat(d().querySelector('.when'))).toBe('05 Mar 2026 · paid from Test Savings');
       expect(flat(d().querySelector('.amount'))).toBe('−₹123.45 Dr');
+    });
+
+    it('says a credit came into the account, and names the channel', () => {
+      open(txn({ direction: 'credit', channel: 'UPI' }));
+      expect(flat(d().querySelector('.when'))).toBe('05 Mar 2026 · into Test Savings · UPI');
+    });
+
+    it('puts the initials in the circle, a transfer mark for a row in a transfer, and the person tint', () => {
+      open(txn({ description: 'Test Shop Two' }));
+      expect(flat(d().querySelector('.av'))).toBe('TS');
+      expect(d().querySelector('.av')?.hasAttribute('data-person')).toBe(false);
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      open(txn({ transfer_link_id: 5, transfer_status: 'suggested' }));
+      expect(d().querySelector('.av app-icon')).not.toBeNull();
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      open(txn({ person_id: 1, person_name: 'Test Person One' }));
+      expect(d().querySelector('.av')?.hasAttribute('data-person')).toBe(true);
     });
 
     it('shows a credit as plus with Cr, in Indian grouping', () => {
@@ -102,14 +122,14 @@ describe('TxDetail', () => {
 
     it('falls back to the narration when the description is empty', () => {
       open(txn({ description: '', narration: 'TEST NARRATION ONLY' }));
-      expect(d().querySelector('h2')?.textContent).toContain('TEST NARRATION ONLY');
+      expect(flat(d().querySelector('.tx-head h3'))).toBe('TEST NARRATION ONLY');
     });
 
-    it('is a dialog labelled by its heading', () => {
+    it('is a dialog titled Transaction, with the row named under it', () => {
       open();
       const box = document.querySelector('[role="dialog"]')!;
-      expect(box.getAttribute('aria-labelledby')).toBe('tx-detail-title');
-      expect(document.getElementById('tx-detail-title')?.tagName).toBe('H2');
+      expect(box.getAttribute('aria-labelledby')).toBe('dialog-frame-title');
+      expect(flat(document.getElementById('dialog-frame-title'))).toBe('Transaction');
     });
 
     it('shows the bank’s own columns: narration, reference, channel and balance', () => {
@@ -151,7 +171,7 @@ describe('TxDetail', () => {
 
     it('closes with the Close button', () => {
       open();
-      button('Close')!.click();
+      d().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
       tick();
       expect(document.querySelector('app-tx-detail')).toBeNull();
     });
@@ -408,7 +428,7 @@ describe('TxDetail', () => {
   });
 
   describe('payee', () => {
-    const payeeBlock = () => flat(d().querySelector('[aria-labelledby="d-payee"]'));
+    const payeeBlock = () => fact('Payee (found)');
 
     it('names the payee the app found, apart from the person', () => {
       open(txn({ payee_id: 5, payee_name: 'Test Payee One', person_id: 1, person_name: 'Test Person One' }));
@@ -982,7 +1002,7 @@ describe('TxDetail', () => {
       open(txn({ description: 'Test Shop Two' }));
       svc.items.set([]);
       tick();
-      expect(d().querySelector('h2')?.textContent).toContain('Test Shop Two');
+      expect(flat(d().querySelector('.tx-head h3'))).toBe('Test Shop Two');
     });
   });
 

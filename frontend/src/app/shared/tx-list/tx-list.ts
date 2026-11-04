@@ -22,6 +22,7 @@ import { EmptyState } from '../empty-state';
 import { Icon } from '../icon';
 import { Money } from '../money';
 import { FLAG_TEXT, hueOf, initials, markText } from '../row-text';
+import { FRAME_CONFIG } from '../dialog-frame';
 import { TxDetail, TxDetailData } from '../tx-detail/tx-detail';
 
 // Rows with the essentials only: a circle, the description, category, account and one signed amount, under a
@@ -177,9 +178,7 @@ export class TxList implements OnInit {
     this.dialog.open(TxDetail, {
       data,
       injector: this.injector,
-      panelClass: ['ft-dialog', 'ft-sheet'],
-      backdropClass: 'ft-dialog-backdrop',
-      ariaLabelledBy: 'tx-detail-title',
+      ...FRAME_CONFIG,
       // Found when the dialog closes, not now: the list may have been drawn again behind it, and the button
       // that opened it is then a new element.
       restoreFocus: `[data-open="${t.id}"]`,

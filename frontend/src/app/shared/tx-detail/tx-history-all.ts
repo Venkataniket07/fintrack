@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Transaction } from '../../models/transaction';
 import { TransactionsService } from '../../transactions.service';
+import { DialogFrame } from '../dialog-frame';
+import { Icon } from '../icon';
 import { PastRows } from './past-rows';
 
 const PAGE = 50;
@@ -13,30 +15,15 @@ export interface TxHistoryAllData {
   payee: string;
 }
 
-// Every payment to one payee, newest first, fifty at a time. Back closes it and the row's popup is still there.
-// Under 640 px it fills the screen, so it replaces the first popup while it is open.
+// Every payment to one payee, newest first, fifty at a time. Closing it leaves the row's popup there; the Back arrow
+// shows only under 640 px, where it fills the screen and so stands in for the first popup while it is open.
 @Component({
   selector: 'app-tx-history-all',
-  imports: [PastRows],
+  imports: [DialogFrame, Icon, PastRows],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
       display: block;
-      box-sizing: border-box;
-      width: min(520px, calc(100vw - 32px));
-      padding: 16px 24px 24px;
-    }
-    header {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 8px;
-    }
-    h2 {
-      margin: 0;
-      font-size: var(--ft-fs-title);
-      line-height: var(--ft-lh-title);
-      overflow-wrap: anywhere;
     }
     .hint {
       margin: 0 0 8px;
@@ -46,30 +33,37 @@ export interface TxHistoryAllData {
     .more {
       margin-top: 8px;
     }
+    .back {
+      display: none;
+      width: 40px;
+      padding: 0;
+      justify-content: center;
+      border-color: transparent;
+    }
     @media (max-width: 640px) {
-      :host {
-        width: 100vw;
-        padding: 12px 16px 20px;
+      .back {
+        display: inline-flex;
       }
     }
   `,
   template: `
-    <header>
-      <button type="button" class="small" (click)="ref.close()">Back</button>
-      <h2 id="tx-history-title">All payments to {{ data.payee }}</h2>
-    </header>
-    @if (total() > 0) {
-      <p class="hint">{{ total() }} {{ total() === 1 ? 'row' : 'rows' }}</p>
-    }
-    <app-past-rows [rows]="rows()" />
-    @if (failed()) {
-      <p class="hint" role="alert">Payments could not be loaded.</p>
-    }
-    @if (rows().length < total() || failed()) {
-      <button type="button" class="more" [disabled]="loading()" (click)="more()">
-        {{ failed() ? 'Try again' : 'Show more' }}
+    <app-dialog-frame [title]="'All payments to ' + data.payee">
+      <button frameBack type="button" class="back" aria-label="Back to the transaction" (click)="ref.close()">
+        <app-icon name="left" />
       </button>
-    }
+      @if (total() > 0) {
+        <p class="hint">{{ total() }} {{ total() === 1 ? 'row' : 'rows' }}</p>
+      }
+      <app-past-rows [rows]="rows()" />
+      @if (failed()) {
+        <p class="hint" role="alert">Payments could not be loaded.</p>
+      }
+      @if (rows().length < total() || failed()) {
+        <button type="button" class="more" [disabled]="loading()" (click)="more()">
+          {{ failed() ? 'Try again' : 'Show more' }}
+        </button>
+      }
+    </app-dialog-frame>
   `,
 })
 export class TxHistoryAll {

@@ -10,6 +10,7 @@ import { CategoriesService } from '../../categories.service';
 import { Transaction } from '../../models/transaction';
 import { account } from '../../testing/account-fixture';
 import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
+import { FRAME_CONFIG } from '../dialog-frame';
 import { txn } from '../../testing/transaction-fixture';
 import { TransactionsService } from '../../transactions.service';
 import { TxDetail } from './tx-detail';
@@ -53,7 +54,7 @@ describe('TxDetail past payments', () => {
     TestBed.inject(Dialog).open(TxDetail, {
       data: { row, changed: vi.fn(), reload: vi.fn() },
       injector: TestBed.inject(Injector),
-      ariaLabelledBy: 'tx-detail-title',
+      ...FRAME_CONFIG,
     });
     http.expectOne('/api/people').flush({ items: [] });
     http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
@@ -160,7 +161,7 @@ describe('TxDetail past payments', () => {
     it('Back closes it and gives the focus back to Show all, leaving the first popup open', () => {
       const button = openAll();
       answer([HERE, past(1)], 2, 0, 50);
-      buttonIn(all()!, 'Back')!.click();
+      all()!.querySelector<HTMLButtonElement>('button[aria-label="Back to the transaction"]')!.click();
       tick();
       expect(all()).toBeNull();
       expect(document.querySelector('app-tx-detail')).not.toBeNull();

@@ -10,6 +10,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Transaction } from '../../models/transaction';
 import { TransactionsService } from '../../transactions.service';
+import { FRAME_CONFIG } from '../dialog-frame';
 import { PastRows } from './past-rows';
 import { TxDetailSession } from './tx-detail-session';
 import { TxHistoryAll, TxHistoryAllData } from './tx-history-all';
@@ -62,9 +63,8 @@ export class TxHistory {
     const data: TxHistoryAllData = { partyId: this.partyId, payee: this.payee() };
     this.dialog.open(TxHistoryAll, {
       data,
-      panelClass: ['ft-dialog', 'ft-sheet', 'ft-history'],
-      backdropClass: 'ft-dialog-backdrop',
-      ariaLabelledBy: 'tx-history-title',
+      ...FRAME_CONFIG,
+      panelClass: [...(FRAME_CONFIG.panelClass as string[]), 'ft-history'],
       restoreFocus: opener,
     });
   }

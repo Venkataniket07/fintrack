@@ -10,7 +10,8 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
   ariaLabelledBy: 'dialog-frame-title',
 };
 
-// The title row and the Close button of a popup; the popup's own content goes inside.
+// The title row and the Close button of a popup; the popup's own content goes inside. A popup opened over another
+// can add a Back button before the title with the `frameBack` attribute.
 @Component({
   selector: 'app-dialog-frame',
   imports: [Icon],
@@ -60,6 +61,7 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
   template: `
     <header>
       <div class="ttl">
+        <ng-content select="[frameBack]" />
         <h2 [id]="titleId">{{ title() }}</h2>
         <ng-content select="[frameInfo]" />
       </div>

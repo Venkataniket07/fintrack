@@ -592,7 +592,7 @@ describe('TxList', () => {
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
-      buttonIn(detail()!, 'Close')!.click();
+      detail()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
       tick();
       await fixture.whenStable();
       expect(document.activeElement).toBe(open);
@@ -639,7 +639,7 @@ describe('TxList', () => {
       settle();
       const redrawn = (rows()[0] as HTMLButtonElement);
       expect(redrawn).not.toBe(open);
-      buttonIn(detail()!, 'Close')!.click();
+      detail()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
       tick();
       await fixture.whenStable();
       expect(document.activeElement).toBe(redrawn);

@@ -3,9 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { AccountsService } from '../../accounts.service';
 import { PeopleService } from '../../people.service';
 import { IsoDatePipe } from '../date';
+import { DialogFrame } from '../dialog-frame';
 import { Icon } from '../icon';
 import { Money } from '../money';
-import { FLAG_TEXT } from '../row-text';
+import { FLAG_TEXT, hueOf, initials } from '../row-text';
 import { TxCategory } from './tx-category';
 import { TxDetailOffers } from './tx-detail-offers';
 import { TxDetailSession } from './tx-detail-session';
@@ -23,7 +24,7 @@ export type { TxDetailData } from './tx-detail-session';
 // own part; they share the row and the line announced after a save through `TxDetailSession`.
 @Component({
   selector: 'app-tx-detail',
-  imports: [Icon, IsoDatePipe, Money, TxCategory, TxHistory, TxNote, TxPerson, TxTransfer],
+  imports: [DialogFrame, Icon, IsoDatePipe, Money, TxCategory, TxHistory, TxNote, TxPerson, TxTransfer],
   providers: [TxDetailSession, TxDetailOffers],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-detail.scss',
@@ -45,7 +46,11 @@ export class TxDetail {
   protected readonly signedPaise = computed(() =>
     this.row().direction === 'debit' ? -this.row().amount_paise : this.row().amount_paise,
   );
+  // The same line the list shows, so the popup is named as the row that opened it.
+  protected readonly title = computed(() => this.row().description || this.row().narration);
   protected readonly flagText = FLAG_TEXT;
+  protected readonly initials = initials;
+  protected readonly hue = hueOf;
 
   constructor() {
     inject(PeopleService).load();

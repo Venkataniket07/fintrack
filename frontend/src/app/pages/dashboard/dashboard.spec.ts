@@ -461,7 +461,7 @@ describe('Dashboard page', () => {
       tick();
       typeInto(document.querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
       // Closing the row sends what was typed.
-      buttonIn(document.querySelector('app-tx-detail')!, 'Close')!.click();
+      document.querySelector<HTMLButtonElement>('app-tx-detail button[aria-label="Close"]')!.click();
       tick();
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
       tick();
