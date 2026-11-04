@@ -9,14 +9,15 @@ line of its own and is not netted against spend. A row with no category is an "U
 Every row of the period is in exactly one line.
 """
 
-from dataclasses import dataclass
+import calendar
+from dataclasses import dataclass, replace
 from datetime import date
 
 from app import coverage
 from app.categorize import Categories, active_categories
 from app.repo import accounts, reports
 from app.repo.db import Connection
-from app.repo.reports import Pending, RowGroup
+from app.repo.reports import Pending, PayeeGroup, RowGroup
 from app.services import history
 
 UNCATEGORISED = "Untagged"
@@ -46,10 +47,19 @@ class Line:
 
 
 @dataclass(frozen=True)
+class PayeeLine:
+    party_id: int | None  # None: rows with no payee
+    name: str | None
+    count: int
+    amount_paise: int
+
+
+@dataclass(frozen=True)
 class Group:
     total_paise: int
     count: int
     lines: tuple[Line, ...]  # largest first, uncategorised last
+    payees: tuple[PayeeLine, ...] = ()  # money put in only: the same rows by payee, largest first, none last
 
 
 @dataclass(frozen=True)
@@ -82,6 +92,19 @@ class AccountGap:
     account_name: str
     last_covered: str | None  # the last date any active statement of the account reaches
     missing: tuple[coverage.Range, ...]  # dates of the period no statement covers
+
+
+@dataclass(frozen=True)
+class Month:
+    month: str  # YYYY-MM
+    date_from: str  # the days of the month the range holds
+    date_to: str
+    spend_paise: int
+    spend_count: int
+    income_paise: int
+    income_count: int
+    invested_paise: int  # money put in
+    invested_count: int
 
 
 @dataclass(frozen=True)
@@ -120,6 +143,21 @@ def resolve_period(date_from: date | None, date_to: date | None, now: date) -> t
     if date_to >= _one_year_later(date_from):
         raise RangeTooLong("Choose up to one year.")
     return date_from, date_to
+
+
+def _payees(groups: list[PayeeGroup]) -> tuple[PayeeLine, ...]:
+    lines = [PayeeLine(g.party_id, g.name, g.count, g.amount_paise) for g in groups]
+    return tuple(sorted(lines, key=lambda ln: (ln.party_id is None, -ln.amount_paise, ln.name or "")))
+
+
+def _side(g: RowGroup, cats: Categories) -> str:
+    """Which total a group of rows is in: left_out, invested, redeemed, expense or income."""
+    cat = None if g.category_key is None else cats.get(g.category_key)
+    if g.confirmed_link or (cat is not None and cat.exclude_from_spend):
+        return "left_out"
+    if cat is not None and cat.kind == "investment":
+        return "invested" if g.direction == "debit" else "redeemed"
+    return "expense" if g.direction == "debit" else "income"
 
 
 def _lines(totals: dict[str | None, list[int]], cats: Categories) -> tuple[Line, ...]:
@@ -184,14 +222,51 @@ def summary(conn: Connection, date_from: date | None = None, date_to: date | Non
     redeemed: dict[str | None, list[int]] = {}
     left_out: list[RowGroup] = []
     for g in groups:
-        cat = None if g.category_key is None else cats.get(g.category_key)
-        if g.confirmed_link or (cat is not None and cat.exclude_from_spend):
+        side = _side(g, cats)
+        if side == "left_out":
             left_out.append(g)
-        elif cat is not None and cat.kind == "investment":
-            _add(invested if g.direction == "debit" else redeemed, g)
         else:
-            _add(expense if g.direction == "debit" else income, g)
+            _add({"invested": invested, "redeemed": redeemed, "expense": expense, "income": income}[side], g)
+
+    keys = [c.key for c in cats.items if c.kind == "investment" and not c.exclude_from_spend]
+    put_in = replace(_group(invested, cats), payees=_payees(reports.payee_groups(conn, first, last, keys)))
 
     return Summary(first, last, reports.has_active_imports(conn), _group(income, cats), _group(expense, cats),
-                   Investment(_group(invested, cats), _group(redeemed, cats)), _excluded(left_out, cats),
+                   Investment(put_in, _group(redeemed, cats)), _excluded(left_out, cats),
                    reports.pending_links(conn, first, last), _coverage(conn, first, last))
+
+
+_MAX_MONTHS = 24
+
+
+def _month_span(start: date, end: date) -> int:
+    return (end.year - start.year) * 12 + end.month - start.month + 1
+
+
+def monthly(conn: Connection, date_from: date, date_to: date) -> tuple[Month, ...]:
+    """Spends, income and money put in for each calendar month from `date_from` to `date_to`, a month the range
+    cuts short counting only its days in the range. The rules are the summary's: a month's totals are what the
+    summary of the same days gives."""
+    if date_from > date_to:
+        raise BadRange("The start date is after the end date.")
+    if _month_span(date_from, date_to) > _MAX_MONTHS:
+        raise RangeTooLong("Choose up to two years.")
+    cats = active_categories()
+    sums: dict[str, dict[str, list[int]]] = {}
+    for g in reports.month_groups(conn, date_from.isoformat(), date_to.isoformat()):
+        side = _side(g, cats)
+        if side in ("expense", "income", "invested"):
+            t = sums.setdefault(g.month, {}).setdefault(side, [0, 0])
+            t[0] += g.count
+            t[1] += g.amount_paise
+    out: list[Month] = []
+    y, m = date_from.year, date_from.month
+    for _ in range(_month_span(date_from, date_to)):
+        first = max(date(y, m, 1), date_from)
+        last = min(date(y, m, calendar.monthrange(y, m)[1]), date_to)
+        got = sums.get(f"{y:04d}-{m:02d}", {})
+        sp, inc, inv = (got.get(k, [0, 0]) for k in ("expense", "income", "invested"))
+        out.append(Month(f"{y:04d}-{m:02d}", first.isoformat(), last.isoformat(), sp[1], sp[0], inc[1], inc[0],
+                         inv[1], inv[0]))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return tuple(out)

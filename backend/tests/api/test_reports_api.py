@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.services import reports
 from tests.api.test_transactions_api import error
-from tests.repo.conftest import NOW, add_account, add_import, add_link, add_txn, attach, count
+from tests.repo.conftest import NOW, add_account, add_import, add_link, add_party, add_txn, attach, count
 
 TODAY = date(2026, 10, 26)
 
@@ -384,3 +384,42 @@ def test_a_confirmed_transfer_stays_out_of_spends_whatever_its_category(client: 
     body = summary(client)
     assert lines(body["expense"]) == {"fund_transfers": (1, 800)} and other
     assert body["excluded"]["lines"][0]["reason"] == "confirmed_transfer"
+
+
+def payee_row(db: sqlite3.Connection, account: int, direction: str, amount: int, payee: int | None,
+              date: str = "2026-10-05", category: str = "investments") -> int:
+    t = row(db, account, direction, amount, date, category, note=str(payee))
+    db.execute('UPDATE "transaction" SET party_id = ? WHERE id = ?', (payee, t))
+    return t
+
+
+def test_invested_is_also_given_by_payee_largest_first_with_the_rows_that_have_none_last(
+        client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    fund = add_party(db, "Test Fund One", "institution")
+    broker = add_party(db, "Test Broker Two", "institution")
+    payee_row(db, acc, "debit", 10000, broker)
+    payee_row(db, acc, "debit", 30000, fund)
+    payee_row(db, acc, "debit", 20000, fund)
+    payee_row(db, acc, "debit", 5000, None)
+    body = summary(client)["investment"]["invested"]
+    assert body["total_paise"] == 65000
+    assert [(p["name"], p["count"], p["amount_paise"]) for p in body["payees"]] == [
+        ("Test Fund One", 2, 50000), ("Test Broker Two", 1, 10000), (None, 1, 5000)]
+    assert [p["party_id"] for p in body["payees"]] == [fund, broker, None]
+    assert sum(p["amount_paise"] for p in body["payees"]) == body["total_paise"]
+    assert sum(p["count"] for p in body["payees"]) == body["count"]
+
+
+def test_payee_lines_hold_only_money_put_in_and_not_rows_left_out(client: TestClient, db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, name="Test Savings Two")
+    fund = add_party(db, "Test Fund One", "institution")
+    payee_row(db, a, "debit", 10000, fund)
+    payee_row(db, a, "credit", 4000, fund)  # money taken out is not put in
+    out = payee_row(db, a, "debit", 7000, fund)  # a leg of a confirmed transfer is left out of every total
+    back = row(db, b, "credit", 7000)
+    add_link(db, a, b, 7000, out, back, status="confirmed")
+    body = summary(client)["investment"]
+    assert [(p["name"], p["amount_paise"]) for p in body["invested"]["payees"]] == [("Test Fund One", 10000)]
+    assert body["invested"]["total_paise"] == 10000
+    assert "payees" not in body["redeemed"]

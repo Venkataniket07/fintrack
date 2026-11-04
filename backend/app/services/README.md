@@ -20,7 +20,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `transactions.py` | Listing, category/note/person edits, rows that look like one |
 | `categories.py` | Re-runs the rules over stored rows; reloads `categories.yaml` |
 | `waiting.py` | Counts the suggestions that wait for a decision (suggested recurring series, suggested transfers); counts only, nothing is applied |
-| `accounts.py`, `reports.py`, `backup.py`, `auth.py` | Accounts (and what their statements say together: dates covered, balance check, behind; a failed check the user has not accepted wins, then one not run, then accepted breaks); the period summary; CSV, zip and JSON export and load; the password and sessions |
+| `accounts.py`, `reports.py`, `backup.py`, `auth.py` | Accounts (and what their statements say together: dates covered, balance check, behind; a failed check the user has not accepted wins, then one not run, then accepted breaks); the period summary (its money put in is also grouped by payee) and `monthly()`, the same totals for each month of a range, sharing the summary's rule for which total a row is in; CSV, zip and JSON export and load; the password and sessions |
 
 ## Key flows
 - **Import.** `preview_file()` (or `preview_jobs` for a long PDF) returns a `Preview` and holds the parsed rows

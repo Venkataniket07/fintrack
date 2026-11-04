@@ -1,6 +1,7 @@
 """Read-only sums behind the reports: rows of a period grouped by category, side and link state."""
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 
@@ -9,6 +10,19 @@ class RowGroup:
     category_key: str | None  # None: no category
     direction: str  # debit | credit
     confirmed_link: bool  # the row is a leg of a confirmed transfer link
+    count: int
+    amount_paise: int
+
+
+@dataclass(frozen=True)
+class MonthGroup(RowGroup):
+    month: str  # YYYY-MM of the row's date
+
+
+@dataclass(frozen=True)
+class PayeeGroup:
+    party_id: int | None  # None: the row has no payee
+    name: str | None
     count: int
     amount_paise: int
 
@@ -30,6 +44,37 @@ def row_groups(conn: sqlite3.Connection, date_from: str, date_to: str) -> list[R
         ' FROM "transaction" t WHERE t.txn_date BETWEEN ? AND ?) AS period_rows'
         " GROUP BY category_key, direction, linked", (date_from, date_to))
     return [RowGroup(r[0], r[1], bool(r[2]), r[3], r[4]) for r in rows]
+
+
+_LINKED = (
+    "CASE WHEN EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'confirmed' AND l.debit_txn_id = t.id)"
+    "       OR EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'confirmed' AND l.credit_txn_id = t.id)"
+    "     THEN 1 ELSE 0 END"
+)
+
+
+def month_groups(conn: sqlite3.Connection, date_from: str, date_to: str) -> list[MonthGroup]:
+    """The same groups as `row_groups`, one set for each calendar month the rows are dated in."""
+    rows = conn.execute(
+        "SELECT category_key, direction, linked, COUNT(*), SUM(amount_paise), month FROM ("
+        f" SELECT t.category_key, t.direction, t.amount_paise, substr(t.txn_date, 1, 7) AS month, {_LINKED} AS linked"
+        ' FROM "transaction" t WHERE t.txn_date BETWEEN ? AND ?) AS period_rows'
+        " GROUP BY month, category_key, direction, linked", (date_from, date_to))
+    return [MonthGroup(r[0], r[1], bool(r[2]), r[3], r[4], r[5]) for r in rows]
+
+
+def payee_groups(conn: sqlite3.Connection, date_from: str, date_to: str,
+                 category_keys: Sequence[str]) -> list[PayeeGroup]:
+    """Debits in these categories by payee, leaving out the legs of a confirmed transfer link."""
+    if not category_keys:
+        return []
+    marks = ", ".join("?" for _ in category_keys)
+    rows = conn.execute(
+        "SELECT t.party_id, p.name, COUNT(*), SUM(t.amount_paise)"
+        ' FROM "transaction" t LEFT JOIN party p ON p.id = t.party_id'
+        f" WHERE t.txn_date BETWEEN ? AND ? AND t.direction = 'debit' AND t.category_key IN ({marks})"
+        f" AND {_LINKED} = 0 GROUP BY t.party_id", (date_from, date_to, *category_keys))
+    return [PayeeGroup(r[0], r[1], r[2], r[3]) for r in rows]
 
 
 def pending_links(conn: sqlite3.Connection, date_from: str, date_to: str) -> Pending:

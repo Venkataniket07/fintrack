@@ -17,14 +17,25 @@ class LineOut(BaseModel):
     amount_paise: int
 
 
+class PayeeLineOut(BaseModel):
+    party_id: int | None  # null: rows with no payee
+    name: str | None
+    count: int
+    amount_paise: int
+
+
 class GroupOut(BaseModel):
     total_paise: int
     count: int
     lines: list[LineOut]  # largest first, uncategorised last
 
 
+class InvestedOut(GroupOut):
+    payees: list[PayeeLineOut]  # the same rows by payee, largest first, those with none last
+
+
 class InvestmentOut(BaseModel):
-    invested: GroupOut  # money put in (debits)
+    invested: InvestedOut  # money put in (debits)
     redeemed: GroupOut  # money taken out (credits); never income
 
 
@@ -61,6 +72,22 @@ class AccountCoverageOut(BaseModel):
     missing: list[MissingOut]  # dates of the period no statement covers
 
 
+class MonthOut(BaseModel):
+    month: str  # YYYY-MM
+    date_from: str  # the days of the month the range holds
+    date_to: str
+    spend_paise: int
+    spend_count: int
+    income_paise: int
+    income_count: int
+    invested_paise: int  # money put in
+    invested_count: int
+
+
+class MonthlyOut(BaseModel):
+    months: list[MonthOut]
+
+
 class SummaryOut(BaseModel):
     date_from: str
     date_to: str
@@ -79,6 +106,12 @@ def _group(g: Group) -> GroupOut:
                            for ln in g.lines])
 
 
+def _invested(g: Group) -> InvestedOut:
+    return InvestedOut(**_group(g).model_dump(),
+                       payees=[PayeeLineOut(party_id=p.party_id, name=p.name, count=p.count,
+                                            amount_paise=p.amount_paise) for p in g.payees])
+
+
 @router.get("/summary", response_model=SummaryOut)
 def summary(conn: Conn, date_from: date | None = None, date_to: date | None = None) -> SummaryOut:
     """Totals for a period (this month so far when no dates are given; at most one year): income, investment and
@@ -90,7 +123,7 @@ def summary(conn: Conn, date_from: date | None = None, date_to: date | None = No
     return SummaryOut(
         date_from=s.date_from, date_to=s.date_to, has_imports=s.has_imports,
         income=_group(s.income), expense=_group(s.expense),
-        investment=InvestmentOut(invested=_group(s.investment.invested), redeemed=_group(s.investment.redeemed)),
+        investment=InvestmentOut(invested=_invested(s.investment.invested), redeemed=_group(s.investment.redeemed)),
         excluded=ExcludedOut(
             count=s.excluded.count, debit_paise=s.excluded.debit_paise, credit_paise=s.excluded.credit_paise,
             lines=[ExcludedLineOut(reason=ln.reason, key=ln.key, label=ln.label, count=ln.count,
@@ -102,3 +135,14 @@ def summary(conn: Conn, date_from: date | None = None, date_to: date | None = No
                                      missing=[MissingOut(date_from=r.period_from, date_to=r.period_to)
                                               for r in a.missing])
                   for a in s.coverage])
+
+
+@router.get("/monthly", response_model=MonthlyOut)
+def monthly(conn: Conn, date_from: date, date_to: date) -> MonthlyOut:
+    """Spends, income and money put in for each calendar month from one date to another (two years at most). A month
+    the range cuts short holds only its days in the range, and each month equals the summary of the same days."""
+    try:
+        months = reports.monthly(conn, date_from, date_to)
+    except ReportError as e:
+        raise HTTPException(status_code=400, detail={"code": e.code, "message": str(e)}) from None
+    return MonthlyOut(months=[MonthOut(**m.__dict__) for m in months])

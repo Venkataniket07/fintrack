@@ -16,7 +16,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 | `links.py` | The log of saves on the link screen (rows set, previous person, undone), who owns a UPI ID (`owned_vpas` lists an owner's, which is how the transfer matcher reads the user's own), and whether a payee is marked as yours (`party_stats` leaves such a payee out of a listing) |
 | `parties.py` | Parties (self, people, merchants, institutions) and their aliases; merging |
 | `accounts.py` | Accounts, the holder-name suggestion, balance snapshots |
-| `reports.py` | Read-only sums for the dashboard |
+| `reports.py` | Read-only sums for the dashboard: a period's rows by category, side and link state, the same by month, and money put in by payee |
 | `auth.py` | The one password row and login sessions (hashes only). The row also has six `recovery_*` columns for the optional recovery code: all NULL while it is off, all set while it is on |
 | `settings.py` | `app_setting`: numbers the person sets on the Settings page; a missing key means the default in `app.config` |
 | `backup.py` | Everything read for the CSV, full backup and JSON export; the load into an empty database |
