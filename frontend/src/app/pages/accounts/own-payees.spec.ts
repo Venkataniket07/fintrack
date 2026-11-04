@@ -80,7 +80,9 @@ describe('Own payees on the Accounts page', () => {
     it('says there is nothing to answer, and keeps the card, when nothing is waiting', () => {
       show([]);
       expect(cards()[0].querySelector('.meta')?.textContent).toBe('None to answer');
-      expect(cards()[0].textContent).toContain('Nothing to answer. A payee shows up here when it is on a transfer you confirmed.');
+      expect(cards()[0].textContent).toContain('No suggestions');
+      expect(cards()[0].textContent).not.toContain('A payee shows up here');
+      expect(cards()[0].querySelector('button[aria-label="About Is this payee you?"]')).not.toBeNull();
     });
 
     it('shows a plain error with a working retry', () => {
@@ -281,11 +283,12 @@ describe('Own payees on the Accounts page', () => {
       expect(rows(1)[1].textContent).toContain('You said yes on 09 Oct 2026');
     });
 
-    it('says none yet, with a count of none, and explains what the list means', () => {
+    it('says there are no confirmed payees, with a count of none, and explains the list behind an info icon', () => {
       show([], []);
       expect(cards()[1].querySelector('.meta')?.textContent).toBe('0 payees');
-      expect(cards()[1].textContent).toContain('None yet.');
-      expect(cards()[1].textContent).toContain('A person’s payee never counts here.');
+      expect(cards()[1].textContent).toContain('No confirmed payees');
+      expect(cards()[1].textContent).not.toContain('A person’s payee never counts here.');
+      expect(cards()[1].querySelector('button[aria-label="About Your payees"]')).not.toBeNull();
     });
 
     it('takes a payee back with Undo, then lists it under the questions again', () => {

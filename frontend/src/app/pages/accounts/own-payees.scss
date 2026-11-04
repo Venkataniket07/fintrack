@@ -31,8 +31,16 @@
   }
 }
 
+// The title with its info icon.
+.ttl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .meta,
-.faint {
+.faint,
+.empty {
   color: var(--ft-muted);
 }
 

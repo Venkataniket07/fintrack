@@ -57,7 +57,10 @@ export class Login {
     this.auth.login(input.value).subscribe({
       next: () => {
         input.value = '';
-        void this.router.navigateByUrl(safeNext(this.route.snapshot.queryParamMap.get('next')));
+        this.router
+          .navigateByUrl(safeNext(this.route.snapshot.queryParamMap.get('next')))
+          .catch(() => this.error.set('Logged in, but the page could not open. Reload to continue.'))
+          .finally(() => this.busy.set(false));
       },
       error: (e: unknown) => {
         input.value = '';

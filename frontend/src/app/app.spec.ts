@@ -68,6 +68,40 @@ describe('App shell', () => {
     expect(root.querySelector('app-snackbar')).toBeNull();
   });
 
+  it('keeps the navigation off the login page while the login is still on screen, even once the session exists', async () => {
+    const auth = TestBed.inject(AuthService);
+    auth.expire();
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/health');
+    const nav = TestBed.inject(Router).navigateByUrl('/login');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+    await nav;
+    auth.status.set({ password_set: true, logged_in: true });
+    fixture.detectChanges();
+    expect(root.querySelector('header.top')).toBeNull();
+    expect(root.querySelector('aside.sidebar')).toBeNull();
+    expect(root.classList.contains('bare')).toBe(true);
+  });
+
+  it('shows the navigation again once the page after the login is up', async () => {
+    const auth = TestBed.inject(AuthService);
+    auth.expire();
+    const fixture = render();
+    const root = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/health');
+    const nav = TestBed.inject(Router).navigateByUrl('/login');
+    await new Promise((resolve) => setTimeout(resolve));
+    http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+    await nav;
+    auth.status.set({ password_set: true, logged_in: true });
+    await TestBed.inject(Router).navigateByUrl('/imports');
+    fixture.detectChanges();
+    expect(root.querySelector('header.top')).not.toBeNull();
+    expect(root.classList.contains('bare')).toBe(false);
+  });
+
   it('has a top bar whose logo goes to the Dashboard', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;

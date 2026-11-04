@@ -6,6 +6,7 @@ import {
   DestroyRef,
   ElementRef,
   OnInit,
+  computed,
   effect,
   inject,
   signal,
@@ -31,11 +32,13 @@ import { WaitingService } from './waiting.service';
 // A tab hidden for less than this has not slept; a short look away is not worth a request.
 const WAKE_AFTER_MS = 30_000;
 
+const isAuthPage = (url: string) => /^\/(login|setup)(?:[/?#]|$)/.test(url);
+
 @Component({
   imports: [RouterOutlet, RouterLink, Icon, SessionWarning, NavLinks, ApiStatus, SnackbarHost],
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.bare]': '!auth.loggedIn()', '(document:click)': 'outside($event)' },
+  host: { '[class.bare]': '!showShell()', '(document:click)': 'outside($event)' },
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
@@ -53,6 +56,8 @@ export class App implements OnInit {
   private hiddenAt: number | null = null;
 
   protected readonly profileOpen = signal(false);
+  private readonly onAuthPage = signal(isAuthPage(this.router.url));
+  protected readonly showShell = computed(() => this.auth.loggedIn() && !this.onAuthPage());
 
   constructor() {
     // The rules file is checked once a session exists; the answer comes from a route that needs one.
@@ -72,7 +77,10 @@ export class App implements OnInit {
       });
     });
     this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
-      if (e instanceof NavigationEnd) this.waiting.load();
+      if (e instanceof NavigationEnd) {
+        this.onAuthPage.set(isAuthPage(e.urlAfterRedirects));
+        this.waiting.load();
+      }
     });
     inject(SessionSync).listen((event) => this.heard(event));
     const onVisibility = () => this.visibility();

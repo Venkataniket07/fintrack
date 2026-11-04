@@ -86,7 +86,10 @@
         <div class="two">
           <section class="card" aria-labelledby="own-name">
             <header class="card-h">
-              <h2 id="own-name">Is this your name?</h2>
+              <span class="ttl">
+                <h2 id="own-name">Is this your name?</h2>
+                <app-info topic="own-name" />
+              </span>
               <span class="meta" aria-live="polite">{{ nameCount() }}</span>
             </header>
             @for (a of svc.pendingNames(); track a.id) {
@@ -118,20 +121,22 @@
                 }
               </div>
             } @empty {
-              <p class="faint">
-                Nothing to answer. A name shows up here when an account’s statement is in a name you have not
-                answered for.
+              <p class="empty">No suggestions</p>
+            }
+            @if (svc.pendingNames().length) {
+              <p class="faint note">
+                If a name is yours, transfers between your accounts can be suggested from it. Nothing is linked
+                without your say-so.
               </p>
             }
-            <p class="faint note">
-              If a name is yours, transfers between your accounts can be suggested from it. Nothing is linked
-              without your say-so.
-            </p>
           </section>
 
           <section class="card" aria-labelledby="cash-title">
             <header class="card-h">
-              <h2 id="cash-title">Track cash</h2>
+              <span class="ttl">
+                <h2 id="cash-title">Track cash</h2>
+                <app-info topic="cash" />
+              </span>
               <span class="meta">
                 @switch (cash().length) {
                   @case (0) {
@@ -148,14 +153,7 @@
             </header>
             @switch (cash().length) {
               @case (0) {
-                <p>
-                  Add a cash account and ATM withdrawals and cash deposits are suggested as money moving to and from
-                  it, so they are not counted as spending or income. Nothing is linked without your say-so.
-                </p>
-                <p class="faint">
-                  Suggested only while you have exactly one cash account, because we cannot tell which one you mean
-                  when there are two.
-                </p>
+                <p class="empty">No cash account yet</p>
                 <div class="actions">
                   <button type="button" (click)="open('new', { kind: 'cash' })">Add a cash account</button>
                 </div>

@@ -4,7 +4,17 @@ import { DialogFrame, FRAME_CONFIG } from './dialog-frame';
 import { Icon } from './icon';
 
 export type InfoTopic =
-  'dashboard' | 'transactions' | 'recurring' | 'transfers' | 'people' | 'accounts' | 'settings';
+  | 'dashboard'
+  | 'transactions'
+  | 'recurring'
+  | 'transfers'
+  | 'people'
+  | 'accounts'
+  | 'settings'
+  | 'own-name'
+  | 'own-payee'
+  | 'your-payees'
+  | 'cash';
 
 interface Info {
   title: string;
@@ -74,6 +84,43 @@ export const INFO: Readonly<Record<InfoTopic, Info>> = {
       'Say whether the name on a statement is yours, and whether a payee on your transfers is you.',
     ],
     note: 'Your name and the payees you say are you help the matcher find transfers between your accounts. A person’s payee is never counted as yours. ATM withdrawals and cash deposits are suggested against your cash account only when you have exactly one.',
+  },
+  'own-name': {
+    title: 'About Is this your name?',
+    lead: 'A statement carries the name of its holder. Say whether that name is yours.',
+    steps: [
+      'A name shows up here when an account’s statement is in a name you have not answered for.',
+      'Yes, that’s me lets transfers between your accounts be suggested from it. No leaves it out.',
+    ],
+    note: 'Nothing is linked without your say-so.',
+  },
+  'own-payee': {
+    title: 'About Is this payee you?',
+    lead: 'A payee on a transfer you confirmed may be you, for example your own name at another bank.',
+    steps: [
+      'A payee shows up here when it is on a transfer you confirmed.',
+      'Yes, it’s me reads money to or from it as your own. No keeps it as someone else and it is not asked again.',
+      'A payee that is not listed can be chosen from the list, then press It’s me.',
+    ],
+    note: 'A person’s payee never counts as you.',
+  },
+  'your-payees': {
+    title: 'About Your payees',
+    lead: 'The payees you said are you.',
+    steps: [
+      'Money to or from these payees is read as your own, so it is not counted as spending or income.',
+      'Undo takes one back, and it is asked about again.',
+    ],
+    note: 'A person’s payee never counts here.',
+  },
+  cash: {
+    title: 'About Track cash',
+    lead: 'A cash account lets ATM withdrawals and cash deposits be read as money moving, not as spending or income.',
+    steps: [
+      'Add a cash account.',
+      'ATM withdrawals and cash deposits are then suggested against it on the Transfers page.',
+    ],
+    note: 'Suggested only while you have exactly one cash account, because we cannot tell which one you mean when there are two. Nothing is linked without your say-so.',
   },
   settings: {
     title: 'About Settings',

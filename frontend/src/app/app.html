@@ -1,6 +1,6 @@
 <a class="skip" href="#main">Skip to main content</a>
 
-@if (auth.loggedIn()) {
+@if (showShell()) {
   <header class="top">
     <a class="brand" routerLink="/" aria-label="FinTrack, dashboard">
       <span class="mark" aria-hidden="true">&#8377;</span>
@@ -55,7 +55,7 @@
 }
 
 <main id="main" tabindex="-1">
-  @if (auth.loggedIn() && cats.problem(); as p) {
+  @if (showShell() && cats.problem(); as p) {
     <div class="rules-banner" role="alert">
       <strong>{{ p.text }}</strong>
       <span>

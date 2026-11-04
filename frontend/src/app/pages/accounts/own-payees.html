@@ -1,6 +1,9 @@
 <section class="card" aria-labelledby="own-payee-title">
   <header class="card-h">
-    <h2 id="own-payee-title">Is this payee you?</h2>
+    <span class="ttl">
+      <h2 id="own-payee-title">Is this payee you?</h2>
+      <app-info topic="own-payee" />
+    </span>
     <span class="meta" aria-live="polite">{{ toAnswer() }}</span>
   </header>
   @if (transfers.ownPayeeState() === 'error') {
@@ -40,9 +43,7 @@
         }
       </div>
     } @empty {
-      <p class="faint">
-        Nothing to answer. A payee shows up here when it is on a transfer you confirmed.
-      </p>
+      <p class="empty">No suggestions</p>
     }
     <div class="pick">
       <select aria-label="Choose one of your payees" [value]="picked()" (change)="choose($event)">
@@ -61,7 +62,10 @@
 
 <section class="card" aria-labelledby="your-payees-title">
   <header class="card-h">
-    <h2 id="your-payees-title">Your payees</h2>
+    <span class="ttl">
+      <h2 id="your-payees-title">Your payees</h2>
+      <app-info topic="your-payees" />
+    </span>
     <span class="meta" aria-live="polite">{{ yours() }}</span>
   </header>
   @if (parties.mineState() === 'error') {
@@ -91,10 +95,7 @@
         }
       </div>
     } @empty {
-      <p class="faint">None yet. A payee you say is you is listed here, and you can take it back.</p>
+      <p class="empty">No confirmed payees</p>
     }
-    <p class="faint note">
-      Money to or from these payees is read as your own. A person’s payee never counts here.
-    </p>
   }
 </section>

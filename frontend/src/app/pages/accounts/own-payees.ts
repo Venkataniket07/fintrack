@@ -4,6 +4,7 @@ import { MarkedPayee } from '../../models/party';
 import { OwnPayee } from '../../models/transfer';
 import { PartiesService, partyReason } from '../../parties.service';
 import { IsoDatePipe } from '../../shared/date';
+import { InfoButton } from '../../shared/info';
 import { Snackbar } from '../../shared/snackbar';
 import { TransfersService } from '../../transfers.service';
 
@@ -18,7 +19,7 @@ interface Problem {
 // for you.
 @Component({
   selector: 'app-own-payees',
-  imports: [IsoDatePipe],
+  imports: [InfoButton, IsoDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './own-payees.scss',
   templateUrl: './own-payees.html',

@@ -342,9 +342,10 @@ describe('Accounts page', () => {
       show([account()]);
       const c = card('Track cash');
       expect(flat(c.querySelector('.meta'))).toBe('No cash account');
-      expect(flat(c)).toContain('ATM withdrawals and cash deposits');
-      expect(flat(c)).toContain('Nothing is linked without your say-so');
-      expect(flat(c)).toContain('exactly one cash account');
+      expect(flat(c)).toContain('No cash account yet');
+      // The explanation is behind the info icon, not on the card.
+      expect(flat(c)).not.toContain('exactly one cash account');
+      expect(c.querySelector('button[aria-label="About Track cash"]')).not.toBeNull();
       expect(buttonIn(c, 'Add a cash account')).toBeDefined();
     });
 
@@ -444,7 +445,7 @@ describe('Accounts page', () => {
       fixture.detectChanges();
       expect(asked().querySelectorAll('.mini').length).toBe(0);
       expect(flat(asked().querySelector('.meta'))).toBe('None to answer');
-      expect(flat(asked())).toContain('Nothing to answer.');
+      expect(flat(asked())).toContain('No suggestions');
       expect(bar().current()?.text).toBe('Saved “Test User One” as your own name.');
     });
 
@@ -477,7 +478,9 @@ describe('Accounts page', () => {
       ]);
       expect(asked().querySelectorAll('.mini').length).toBe(0);
       expect(flat(asked().querySelector('.meta'))).toBe('None to answer');
-      expect(flat(asked())).toContain('Nothing to answer.');
+      expect(flat(asked())).toContain('No suggestions');
+      expect(flat(asked())).not.toContain('A name shows up here');
+      expect(asked().querySelector('button[aria-label="About Is this your name?"]')).not.toBeNull();
     });
   });
 

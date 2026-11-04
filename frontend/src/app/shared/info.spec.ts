@@ -58,16 +58,20 @@ describe('Info icon', () => {
   describe('the words', () => {
     const topics = Object.keys(INFO) as InfoTopic[];
 
-    it('cover every page that has the icon', () => {
+    it('cover every page and every card that has the icon', () => {
       expect(topics.sort()).toEqual(
         [
           'accounts',
+          'cash',
           'dashboard',
+          'own-name',
+          'own-payee',
           'people',
           'recurring',
           'settings',
           'transactions',
           'transfers',
+          'your-payees',
         ].sort(),
       );
     });
