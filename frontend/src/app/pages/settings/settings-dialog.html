@@ -1,4 +1,5 @@
 <app-dialog-frame title="Settings" [wide]="true">
+<app-info frameInfo topic="settings" />
 <div class="layout">
   <nav aria-label="Settings areas">
     @for (a of areas; track a.id) {
@@ -18,7 +19,12 @@
         <div class="srow">
           <div>
             <div class="t">Password</div>
-            <div class="d">Changing it ends your other logins.</div>
+            <div class="d">
+              @if (passwordDate(); as date) {
+                Last changed {{ date }}.
+              }
+              Changing it ends your other logins.
+            </div>
           </div>
           <button type="button" (click)="changePassword($event)">Change password</button>
         </div>

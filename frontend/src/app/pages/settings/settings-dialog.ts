@@ -2,10 +2,11 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ComponentType } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { RecoveryState, SessionLimits } from '../../models/settings';
+import { PasswordInfo, RecoveryState, SessionLimits } from '../../models/settings';
 import { SettingsService } from '../../settings.service';
 import { formatIsoDate } from '../../shared/date';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
+import { InfoButton } from '../../shared/info';
 import { LimitsDialog } from './limits-dialog';
 import { PasswordDialog } from './password-dialog';
 import { RecoveryDialog } from './recovery-dialog';
@@ -67,7 +68,7 @@ function duration(seconds: number): string {
 // a button on the row opens a small popup of its own where the change is made.
 @Component({
   selector: 'app-settings-dialog',
-  imports: [DialogFrame, RouterLink],
+  imports: [DialogFrame, InfoButton, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './settings-dialog.scss',
   templateUrl: './settings-dialog.html',
@@ -90,11 +91,17 @@ export class SettingsDialog {
   protected readonly area = signal<SettingsArea>(this.start?.area ?? 'security');
   protected readonly recovery = signal<RecoveryState | null>(null);
   protected readonly recoveryFailed = signal(false);
+  private readonly password = signal<PasswordInfo | null>(null);
+  protected readonly passwordDate = computed(() => {
+    const at = this.password()?.changed_at;
+    return at ? formatIsoDate(at.slice(0, 10)) : '';
+  });
   private readonly limits = signal<SessionLimits | null>(null);
   protected readonly idleText = computed(() => this.text(this.limits()?.idle_seconds));
   protected readonly longestText = computed(() => this.text(this.limits()?.max_seconds));
 
   constructor() {
+    this.loadPassword();
     this.loadRecovery();
     this.loadLimits();
   }
@@ -105,6 +112,10 @@ export class SettingsDialog {
       next: (s) => this.recovery.set(s),
       error: () => this.recoveryFailed.set(true),
     });
+  }
+
+  private loadPassword() {
+    this.svc.passwordInfo().subscribe({ next: (p) => this.password.set(p), error: () => undefined });
   }
 
   private loadLimits() {
@@ -120,7 +131,7 @@ export class SettingsDialog {
   }
 
   protected changePassword(e: Event) {
-    this.open(PasswordDialog, e);
+    this.open(PasswordDialog, e, () => this.loadPassword());
   }
 
   protected recoveryCode(e: Event) {

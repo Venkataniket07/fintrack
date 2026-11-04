@@ -1,11 +1,15 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
-import { RecoveryState, SessionLimits } from './models/settings';
+import { PasswordInfo, RecoveryState, SessionLimits } from './models/settings';
 
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   private readonly http = inject(HttpClient);
+
+  passwordInfo(): Observable<PasswordInfo> {
+    return this.http.get<PasswordInfo>('/api/settings/password');
+  }
 
   sessionLimits(): Observable<SessionLimits> {
     return this.http.get<SessionLimits>('/api/settings/session');

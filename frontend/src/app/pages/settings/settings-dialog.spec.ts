@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
+import { InfoDialog } from '../../shared/info';
 import { LimitsDialog } from './limits-dialog';
 import { PasswordDialog } from './password-dialog';
 import { RecoveryDialog } from './recovery-dialog';
@@ -43,6 +44,7 @@ describe('Settings popup', () => {
     open = vi.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: opened } as never);
     fixture = TestBed.createComponent(SettingsDialog);
     fixture.detectChanges();
+    http.expectOne('/api/settings/password').flush({ changed_at: '2026-10-03T10:00:00+00:00' });
     http.expectOne('/api/settings/recovery').flush({ on: false, created_at: null });
     http.expectOne('/api/settings/session').flush(LIMITS);
     fixture.detectChanges();
@@ -72,6 +74,14 @@ describe('Settings popup', () => {
     expect(root().querySelector('h1')).toBeNull();
     (root().querySelector('button[aria-label="Close"]') as HTMLButtonElement).click();
     expect(close).toHaveBeenCalled();
+  });
+
+  it('has an info icon beside the title that opens what Settings is for', () => {
+    const info = root().querySelector<HTMLButtonElement>('header app-info button')!;
+    expect(info.getAttribute('aria-label')).toBe('About Settings');
+    expect(root().querySelector('#dialog-frame-title')?.nextElementSibling?.tagName).toBe('APP-INFO');
+    info.click();
+    expect((open.mock.calls[0] as unknown[])[0]).toBe(InfoDialog);
   });
 
   describe('areas', () => {
@@ -119,12 +129,33 @@ describe('Settings popup', () => {
 
   describe('Security', () => {
     it('has a Password row whose button opens the change-password popup and gives focus back to it', () => {
-      expect(flat(row('Password').querySelector('.d'))).toContain('Changing it ends your other logins');
+      expect(flat(row('Password').querySelector('.d'))).toBe(
+        'Last changed 03 Oct 2026. Changing it ends your other logins.',
+      );
       const button = press('Change password');
       expect(open).toHaveBeenCalledTimes(1);
       const [component, config] = open.mock.calls[0] as [unknown, { restoreFocus: HTMLElement }];
       expect(component).toBe(PasswordDialog);
       expect(config.restoreFocus).toBe(button);
+    });
+
+    it('reads the date again when the password popup closes', () => {
+      press('Change password');
+      opened.next();
+      reload('/api/settings/password').flush({ changed_at: '2026-11-04T09:30:00+00:00' });
+      fixture.detectChanges();
+      expect(flat(row('Password').querySelector('.d'))).toContain('Last changed 04 Nov 2026.');
+    });
+
+    it('leaves the date out when the app does not know it', () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(SettingsDialog);
+      fixture.detectChanges();
+      http.expectOne('/api/settings/password').flush({ changed_at: null });
+      http.expectOne('/api/settings/recovery').flush({ on: false, created_at: null });
+      http.expectOne('/api/settings/session').flush(LIMITS);
+      fixture.detectChanges();
+      expect(flat(row('Password').querySelector('.d'))).toBe('Changing it ends your other logins.');
     });
 
     it('says the recovery code is off, and the button opens its popup', () => {
@@ -148,6 +179,7 @@ describe('Settings popup', () => {
       fixture.destroy();
       fixture = TestBed.createComponent(SettingsDialog);
       fixture.detectChanges();
+      http.expectOne('/api/settings/password').flush({ changed_at: null });
       http.expectOne('/api/settings/recovery').error(new ProgressEvent('error'));
       http.expectOne('/api/settings/session').flush(LIMITS);
       fixture.detectChanges();
@@ -184,6 +216,7 @@ describe('Settings popup', () => {
       fixture.destroy();
       fixture = TestBed.createComponent(SettingsDialog);
       fixture.detectChanges();
+      http.expectOne('/api/settings/password').flush({ changed_at: null });
       http.expectOne('/api/settings/recovery').flush({ on: false, created_at: null });
       http.expectOne('/api/settings/session').flush({ ...LIMITS, idle_seconds: 60, max_seconds: 3600 });
       fixture.detectChanges();

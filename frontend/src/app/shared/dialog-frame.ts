@@ -1,5 +1,5 @@
 import { DialogConfig, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, input } from '@angular/core';
 import { Icon } from './icon';
 
 // What every form and information popup opens with. Under 640 px the stylesheet turns the `ft-sheet` panel into a
@@ -31,6 +31,11 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
       gap: 12px;
       padding: 16px 16px 0 24px;
     }
+    .ttl {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
     h2 {
       margin: 0;
       font-size: var(--ft-fs-title);
@@ -54,7 +59,10 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
   `,
   template: `
     <header>
-      <h2 id="dialog-frame-title">{{ title() }}</h2>
+      <div class="ttl">
+        <h2 [id]="titleId">{{ title() }}</h2>
+        <ng-content select="[frameInfo]" />
+      </div>
       <button type="button" class="close" aria-label="Close" (click)="ref.close()">
         <app-icon name="close" />
       </button>
@@ -67,4 +75,20 @@ export class DialogFrame {
   // For a popup that has a list of areas beside its content.
   readonly wide = input(false);
   protected readonly ref = inject(DialogRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private static opened = 0;
+  // The first popup keeps the shared id. One opened over it takes its own, or the container would be named by the title
+  // underneath.
+  protected readonly titleId =
+    typeof document !== 'undefined' && document.getElementById('dialog-frame-title')
+      ? `dialog-frame-title-${++DialogFrame.opened}`
+      : 'dialog-frame-title';
+
+  constructor() {
+    afterNextRender(() => {
+      if (this.titleId !== 'dialog-frame-title') {
+        this.host.nativeElement.closest('[role="dialog"]')?.setAttribute('aria-labelledby', this.titleId);
+      }
+    });
+  }
 }

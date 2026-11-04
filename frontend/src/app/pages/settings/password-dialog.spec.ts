@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { AuthService } from '../../auth.service';
 import { SESSION_CHANNEL } from '../../session-sync';
+import { Snackbar } from '../../shared/snackbar';
 import { FakeSessionChannel } from '../../testing/session-channel';
 import { PasswordDialog } from './password-dialog';
 
@@ -39,7 +40,6 @@ describe('Change password popup', () => {
   const field = (id: string) => root().querySelector(`#${id}`) as HTMLInputElement;
   const submitButton = () => root().querySelector('button[type="submit"]') as HTMLButtonElement;
   const alert = () => root().querySelector('[role="alert"]')?.textContent?.replace(/\s+/g, ' ').trim();
-  const status = () => root().querySelector('[role="status"]')?.textContent?.trim();
 
   function fill(current: string, first: string, second: string) {
     field('current-password').value = current;
@@ -89,25 +89,27 @@ describe('Change password popup', () => {
     http.expectNone('/api/auth/password');
   });
 
-  it('changes the password, says so, empties the fields and keeps you logged in', () => {
+  it('changes the password, closes, says so in a note and keeps you logged in', () => {
+    close.mockClear();
     submit('the old one', 'a new password');
     const req = http.expectOne('/api/auth/password');
     expect(req.request.body).toEqual({ current: 'the old one', new: 'a new password' });
     req.flush(null, noContent);
     fixture.detectChanges();
-    expect(status()).toBe('Password changed. Other logins have ended; this one stays.');
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(Snackbar).current()?.text).toBe('Password changed. Other logins have ended.');
     expect(field('current-password').value).toBe('');
     expect(field('new-password').value).toBe('');
     expect(field('new-password-again').value).toBe('');
     expect(TestBed.inject(AuthService).loggedIn()).toBe(true);
   });
 
-  it('forgets the success message when you start another change', () => {
-    submit('the old one', 'a new password');
-    http.expectOne('/api/auth/password').flush(null, noContent);
-    fixture.detectChanges();
-    submit('', 'another one here');
-    expect(status()).toBeUndefined();
+  it('stays open and says nothing while the change is refused', () => {
+    close.mockClear();
+    submit('not the one', 'a new password');
+    http.expectOne('/api/auth/password').flush({ detail: 'Wrong password.' }, forbidden);
+    expect(close).not.toHaveBeenCalled();
+    expect(TestBed.inject(Snackbar).current()).toBeNull();
   });
 
   it('shows a wrong current password, empties that field only, and does not log you out', () => {
@@ -187,7 +189,8 @@ describe('Change password popup', () => {
       expect(again.request.body).toEqual({ current: 'the old one', new: 'a new password' });
       again.flush(null, noContent);
       fixture.detectChanges();
-      expect(status()).toBe('Password changed. Other logins have ended; this one stays.');
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Password changed. Other logins have ended.');
+      expect(close).toHaveBeenCalled();
     });
   });
 

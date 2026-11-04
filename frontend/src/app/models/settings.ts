@@ -10,6 +10,11 @@ export interface SessionLimits {
   max_default: number;
 }
 
+// Mirrors GET /api/settings/password: when the password was last set or changed; never the password.
+export interface PasswordInfo {
+  changed_at: string | null;
+}
+
 // Mirrors GET /api/settings/recovery. The code itself is never part of it; it comes once, from turning the code on.
 export interface RecoveryState {
   on: boolean;

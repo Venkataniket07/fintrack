@@ -18,6 +18,14 @@ class Host {}
 })
 class WideHost {}
 
+@Component({
+  imports: [DialogFrame],
+  template: `<app-dialog-frame title="With a note"
+    ><button frameInfo type="button" class="note">i</button><p>The form</p></app-dialog-frame
+  >`,
+})
+class InfoHost {}
+
 describe('DialogFrame', () => {
   let dialogs: Dialog;
   const panel = () => document.querySelector<HTMLElement>('.cdk-dialog-container');
@@ -33,6 +41,27 @@ describe('DialogFrame', () => {
     tick();
     return ref;
   }
+
+  it('puts what is marked frameInfo in the title row beside the title, not in the body', () => {
+    dialogs.open(InfoHost, FRAME_CONFIG);
+    tick();
+    const note = document.querySelector('.note')!;
+    expect(note.closest('header')).not.toBeNull();
+    expect(note.previousElementSibling?.id).toBe('dialog-frame-title');
+    expect(document.querySelector('.body .note')).toBeNull();
+  });
+
+  it('names a popup opened over another by its own title, not the first one', () => {
+    dialogs.open(Host, FRAME_CONFIG);
+    tick();
+    dialogs.open(InfoHost, FRAME_CONFIG);
+    tick();
+    const [first, second] = [...document.querySelectorAll<HTMLElement>('.cdk-dialog-container')];
+    const named = (c: HTMLElement) => flat(document.getElementById(c.getAttribute('aria-labelledby') ?? ''));
+    expect(named(first)).toBe('Add an account');
+    expect(named(second)).toBe('With a note');
+    expect(second.contains(document.getElementById(second.getAttribute('aria-labelledby') ?? ''))).toBe(true);
+  });
 
   it('names the dialog by its title and shows what it is given', () => {
     open();
