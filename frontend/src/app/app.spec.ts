@@ -185,26 +185,14 @@ describe('App shell', () => {
         return { fixture, root };
       }
 
-      it('closes the menu and opens the Settings popup with its sections in four areas', async () => {
+      it('closes the menu and opens the Settings popup with its four areas', async () => {
         const { fixture, root } = await openSettings();
         fixture.detectChanges();
         expect(root.querySelector('[role="menu"]')).toBeNull();
         expect(popup()?.closest('[role="dialog"]')).not.toBeNull();
         expect(popup()?.querySelector('#dialog-frame-title')?.textContent?.trim()).toBe('Settings');
         const titles = [...popup()!.querySelectorAll('section h3')].map((h) => h.textContent?.trim());
-        expect(titles).toEqual([
-          'Password',
-          'Recovery code',
-          'Session limits',
-          'Full backup',
-          'Transactions as a spreadsheet',
-          'Export for moving the data',
-          'Getting the data back',
-          'Statements',
-          'Where your data lives',
-          'FinTrack',
-          'Address',
-        ]);
+        expect(titles).toEqual(['Security', 'Sessions', 'Backup & data', 'About']);
         http.match(() => true);
         root.remove();
       });

@@ -2,11 +2,11 @@
   display: block;
 }
 
-// The list of areas takes what its longest name needs; the section gets the rest, up to a width a form reads well at.
+// The list of areas takes what its longest name needs; the card gets the rest.
 .layout {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
-  gap: 32px;
+  gap: 24px;
   align-items: start;
 }
 
@@ -51,44 +51,59 @@ nav {
   }
 }
 
-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: 440px;
-
-  + section {
-    margin-top: 32px;
-    padding-top: 32px;
-    border-top: 1px solid var(--ft-border);
-  }
+.card {
+  padding: 16px 20px 8px;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
 
   h3 {
-    margin: 0;
+    margin: 0 0 4px;
     font-size: var(--ft-fs-section);
     line-height: var(--ft-lh-section);
   }
+}
 
-  p {
-    margin: 0;
+// One setting: its name and what it does on the left, its button or its value on the right.
+.srow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 20px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--ft-border);
+
+  &:first-of-type {
+    border-top: 0;
   }
 }
 
-.quiet {
+.t {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: var(--ft-fw-medium);
+}
+
+.d {
+  max-width: 62ch;
   color: var(--ft-text-2);
+  font-size: var(--ft-fs-label);
+  line-height: var(--ft-lh-label);
 }
 
-pre {
-  margin: 4px 0;
-  padding: 12px 16px;
-  overflow-x: auto;
-  border: 1px solid var(--ft-border);
-  border-radius: 8px;
-  background: var(--ft-raised);
+.v {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.value {
-  font-weight: 500;
+.pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ft-pill-neutral-bg);
+  color: var(--ft-pill-neutral-ink);
+  font-size: var(--ft-fs-small);
+  line-height: var(--ft-lh-small);
 }
 
 // A link that looks like the app's other buttons.
@@ -100,38 +115,30 @@ pre {
   border: 1px solid var(--ft-control);
   border-radius: var(--ft-radius-control);
   color: var(--ft-text);
-  font-weight: 500;
+  font-weight: var(--ft-fw-medium);
   text-decoration: none;
+  white-space: nowrap;
 
   &:hover {
-    background: var(--ft-raised);
+    background: var(--ft-selected);
   }
-}
-
-.links {
-  margin-top: 8px;
-}
-
-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin-top: 8px;
-}
-
-.notice {
-  margin: 0;
 }
 
 @media (max-width: 640px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
+    gap: 16px;
   }
 
   nav {
     flex-direction: row;
     gap: 6px;
     overflow-x: auto;
+  }
+
+  // The button drops under its text instead of squeezing it.
+  .srow {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
   }
 }

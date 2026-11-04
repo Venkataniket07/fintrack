@@ -9,105 +9,145 @@
   </nav>
 
   <div class="areas">
-    <!-- Every area stays in the page, in one grid cell: a half-typed password survives a look at the other one, and the
-         popup keeps the height of the taller area instead of resizing at every click. -->
+    <!-- Every area stays in the page, in one grid cell, so the popup keeps the height of the tallest one instead of
+         resizing at every click. A closed area is invisible and inert. -->
     <div class="area" [class.closed]="area() !== 'security'" [attr.inert]="area() !== 'security' ? '' : null">
-      <section aria-labelledby="password-title">
-        <h3 id="password-title">Password</h3>
-        <p class="quiet">Change your password. Other logins end; this one stays.</p>
+      <section class="card" aria-labelledby="security-title">
+        <h3 id="security-title">Security</h3>
 
-        <form novalidate (submit)="submit($event)">
-          <div class="field">
-            <label for="current-password">Current password</label>
-            <input #current id="current-password" type="password" autocomplete="current-password" />
+        <div class="srow">
+          <div>
+            <div class="t">Password</div>
+            <div class="d">Changing it ends your other logins.</div>
           </div>
-          <div class="field">
-            <label for="new-password">New password</label>
-            <input #first id="new-password" type="password" autocomplete="new-password" aria-describedby="password-rule" />
-            <span id="password-rule" class="sub">8 to 256 characters.</span>
+          <button type="button" (click)="changePassword($event)">Change password</button>
+        </div>
+
+        <div class="srow">
+          <div>
+            <div class="t">
+              Recovery code
+              @if (recovery(); as r) {
+                <span class="pill">{{ r.on ? 'On' : 'Off' }}</span>
+              }
+            </div>
+            <div class="d">
+              @if (recovery(); as r) {
+                @if (r.on) {
+                  @if (r.created_at) {
+                    Made on {{ madeOn(r.created_at) }}.
+                  }
+                  It cannot be shown again. Turn it off if it is lost or has been seen.
+                } @else {
+                  A one-time code that can replace your password on the login page. Anyone who finds it can take over
+                  your data, so it is off unless you turn it on.
+                }
+              } @else if (recoveryFailed()) {
+                Could not read this setting. Check that the local API is running.
+              } @else {
+                Loading…
+              }
+            </div>
           </div>
-          <div class="field">
-            <label for="new-password-again">New password again</label>
-            <input #second id="new-password-again" type="password" autocomplete="new-password" />
-          </div>
-          <p class="error" role="alert" [hidden]="!error()">
-            {{ error() }}
-            @if (unsaved()) {
-              · <button type="button" class="link" (click)="send()">Retry</button>
-            }
-          </p>
-          @if (done()) {
-            <p class="notice" role="status">Password changed. Other logins have ended; this one stays.</p>
+          @if (recovery(); as r) {
+            <button type="button" (click)="recoveryCode($event)">{{ r.on ? 'Turn off' : 'Turn on' }}</button>
+          } @else if (recoveryFailed()) {
+            <button type="button" (click)="loadRecovery()">Retry</button>
           }
-          <div class="actions">
-            <button type="submit" class="primary" [disabled]="busy() || waiting()">Change password</button>
-          </div>
-        </form>
-      </section>
-
-      <section aria-labelledby="recovery-title">
-        <h3 id="recovery-title">Recovery code</h3>
-        <app-recovery-code />
+        </div>
       </section>
     </div>
 
     <div class="area" [class.closed]="area() !== 'sessions'" [attr.inert]="area() !== 'sessions' ? '' : null">
-      <section aria-labelledby="session-title">
-        <h3 id="session-title">Session limits</h3>
-        <app-session-limits />
+      <section class="card" aria-labelledby="sessions-title">
+        <h3 id="sessions-title">Sessions</h3>
+
+        <div class="srow">
+          <div>
+            <div class="t">Idle time</div>
+            <div class="d">
+              You are logged out after this long without activity. A warning comes 2 minutes before.
+            </div>
+          </div>
+          <span class="v">{{ idleText() }}</span>
+        </div>
+
+        <div class="srow">
+          <div>
+            <div class="t">Longest session</div>
+            <div class="d">Even if you stay active, you log in again after this long.</div>
+          </div>
+          <span class="v">{{ longestText() }}</span>
+        </div>
+
+        <div class="srow">
+          <div>
+            <div class="t">Limits</div>
+            <div class="d">Change both. A change applies to logins that are already open.</div>
+          </div>
+          <button type="button" (click)="changeLimits($event)">Change limits</button>
+        </div>
       </section>
     </div>
 
     <div class="area" [class.closed]="area() !== 'data'" [attr.inert]="area() !== 'data' ? '' : null">
-      @for (d of downloads; track d.href) {
-        <section [attr.aria-labelledby]="d.id">
-          <h3 [id]="d.id">{{ d.title }}</h3>
-          <p>{{ d.what }}</p>
-          <p class="quiet">{{ d.note }}</p>
-          <div class="actions links">
+      <section class="card" aria-labelledby="data-title">
+        <h3 id="data-title">Backup &amp; data</h3>
+
+        @for (d of downloads; track d.href) {
+          <div class="srow">
+            <div>
+              <div class="t">{{ d.title }}</div>
+              <div class="d">{{ d.what }} {{ d.note }}</div>
+            </div>
             <a class="button" [href]="d.href" download>{{ d.label }}</a>
           </div>
-        </section>
-      }
+        }
 
-      <section aria-labelledby="restore-title">
-        <h3 id="restore-title">Getting the data back</h3>
-        <p>
-          A backup zip holds a copy of the database and the statement files: unzip it, put
-          <code>fintrack.db</code> where the app's database is, and copy the <code>uploads</code> folder back. The JSON
-          export is loaded into a new, empty database from the command line:
-        </p>
-        <pre><code>python -m app.tools.load_export fintrack-export-YYYY-MM-DD.json</code></pre>
-        <p class="quiet">
-          Run it from the <code>backend</code> folder. It refuses a database that already has data, and you set the
-          password again when you first open the app.
-        </p>
-      </section>
+        <div class="srow">
+          <div>
+            <div class="t">Getting the data back</div>
+            <div class="d">A backup zip is unzipped by hand; the JSON export is loaded with a command.</div>
+          </div>
+          <button type="button" (click)="restore($event)">How to restore</button>
+        </div>
 
-      <section aria-labelledby="statements-title">
-        <h3 id="statements-title">Statements</h3>
-        <p class="quiet">Add a new statement to any account.</p>
-        <div class="actions links">
+        <div class="srow">
+          <div>
+            <div class="t">Statements</div>
+            <div class="d">Add a new statement to any account.</div>
+          </div>
           <a class="button" routerLink="/imports" (click)="leave()">Import a statement</a>
         </div>
-      </section>
 
-      <section aria-labelledby="where-title">
-        <h3 id="where-title">Where your data lives</h3>
-        <p class="quiet">On this computer only. Nothing is sent anywhere.</p>
+        <div class="srow">
+          <div>
+            <div class="t">Where your data lives</div>
+            <div class="d">On this computer only. Nothing is sent anywhere.</div>
+          </div>
+          <span class="v">This computer</span>
+        </div>
       </section>
     </div>
 
     <div class="area" [class.closed]="area() !== 'about'" [attr.inert]="area() !== 'about' ? '' : null">
-      <section aria-labelledby="about-title">
-        <h3 id="about-title">FinTrack</h3>
-        <p class="quiet">Personal finance for Indian bank statements.</p>
-      </section>
+      <section class="card" aria-labelledby="about-title">
+        <h3 id="about-title">About</h3>
 
-      <section aria-labelledby="address-title">
-        <h3 id="address-title">Address</h3>
-        <p class="quiet">Only this computer can open the app.</p>
-        <p class="value">{{ host }}</p>
+        <div class="srow">
+          <div>
+            <div class="t">FinTrack</div>
+            <div class="d">Personal finance for Indian bank statements.</div>
+          </div>
+        </div>
+
+        <div class="srow">
+          <div>
+            <div class="t">Address</div>
+            <div class="d">Only this computer can open the app.</div>
+          </div>
+          <span class="v">{{ host }}</span>
+        </div>
       </section>
     </div>
   </div>
