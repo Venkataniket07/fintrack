@@ -13,95 +13,99 @@
     </div>
   }
   @default {
-    <div class="head">
-      <h2 class="list-heading" tabindex="-1" data-list-heading>Possible misses · one-off check</h2>
-      <span class="meta">{{ svc.misses().answered }} of {{ svc.misses().size }} checked</span>
-    </div>
-    <p class="intro">
-      Same amount on the same day, but no proof they are yours. Your answers measure how well the
-      matcher finds transfers. A “Yes” links them; a “No” hides the pair for good.
-    </p>
-    <p class="notice" aria-live="polite">{{ notice() }}</p>
+    <section class="card">
+      <div class="head">
+        <h2 class="list-heading" tabindex="-1" data-list-heading>Possible misses · one-off check</h2>
+        <span class="meta">{{ svc.misses().answered }} of {{ svc.misses().size }} checked</span>
+      </div>
+      <p class="notice" aria-live="polite">{{ notice() }}</p>
 
-    @if (ordered().length === 0) {
-      @if (svc.misses().answered > 0) {
-        <app-empty-state
-          icon="transfers"
-          heading="All checked"
-          [message]="
-            svc.misses().answered +
-            (svc.misses().answered === 1 ? ' pair answered.' : ' pairs answered.')
-          "
-        />
-      } @else {
-        <app-empty-state
-          icon="transfers"
-          heading="Nothing to check"
-          message="Rows with the same amount on both sides on the same day, but no sign they are yours, are listed here after an import."
-        />
-      }
-    } @else {
-      <ul class="misses">
-        @for (p of ordered(); track key(p)) {
-          <li class="miss">
-            <p class="sub">{{ days(p) }} · no name or account number</p>
-            <div class="pair">
-              <section class="leg out" aria-label="Debit leg">
-                <h3>Debit</h3>
-                <app-money
-                  class="amount"
-                  [paise]="p.debit.transaction ? -p.debit.transaction.amount_paise : null"
-                  [signed]="true"
-                  tone="expense"
-                />
-                <p class="account">{{ p.debit.account_name }}</p>
-                <p class="when">{{ p.debit.transaction?.txn_date | isoDate }}</p>
-                <p class="narr">{{ p.debit.transaction?.narration }}</p>
-              </section>
-              <span class="arrow" aria-hidden="true">→</span>
-              <section class="leg in" aria-label="Credit leg">
-                <h3>Credit</h3>
-                <app-money
-                  class="amount"
-                  [paise]="p.credit.transaction?.amount_paise ?? null"
-                  [signed]="true"
-                  tone="income"
-                />
-                <p class="account">{{ p.credit.account_name }}</p>
-                <p class="when">{{ p.credit.transaction?.txn_date | isoDate }}</p>
-                <p class="narr">{{ p.credit.transaction?.narration }}</p>
-              </section>
-            </div>
-            <div class="actions">
-              <button
-                type="button"
-                class="primary"
-                [disabled]="busy()"
-                [attr.aria-label]="label('Yes, link', p)"
-                (click)="answer(p, 'yes')"
-              >
-                Yes, link
-              </button>
-              <button
-                type="button"
-                [disabled]="busy()"
-                [attr.aria-label]="label('No, this is not', p)"
-                (click)="answer(p, 'no')"
-              >
-                No
-              </button>
-              <button type="button" [attr.aria-label]="label('Skip', p)" (click)="skip(p)">
-                Skip
-              </button>
-            </div>
-            @if (problem(); as pr) {
-              @if (pr.id === key(p)) {
-                <p class="error" role="alert">{{ pr.message }}</p>
-              }
-            }
-          </li>
+      @if (ordered().length === 0) {
+        @if (svc.misses().answered > 0) {
+          <app-empty-state
+            icon="transfers"
+            heading="All checked"
+            [message]="
+              svc.misses().answered +
+              (svc.misses().answered === 1 ? ' pair answered.' : ' pairs answered.')
+            "
+          />
+        } @else {
+          <app-empty-state
+            icon="transfers"
+            heading="Nothing to check"
+            message="Rows with the same amount on both sides on the same day, but no sign they are yours, are listed here after an import."
+          />
         }
-      </ul>
-    }
+      } @else {
+        <ul class="misses">
+          @for (p of ordered(); track key(p)) {
+            <li class="miss">
+              <span class="av" aria-hidden="true"><app-icon name="transfers" /></span>
+              <span class="rmain">
+                <span class="rt">{{ title(p) }}</span>
+                <span class="rs">{{ dates(p) }} · {{ days(p) }} · no name or account number</span>
+              </span>
+              <span class="actions">
+                <button
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="label('Yes, link', p)"
+                  (click)="answer(p, 'yes')"
+                >
+                  Yes, link
+                </button>
+                <button
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="label('No, this is not', p)"
+                  (click)="answer(p, 'no')"
+                >
+                  No
+                </button>
+                <button type="button" class="quiet" [attr.aria-label]="label('Skip', p)" (click)="skip(p)">
+                  Skip
+                </button>
+              </span>
+              <details class="rows">
+                <summary>Show the rows</summary>
+                <div class="pair">
+                  <section class="leg out" aria-label="Debit leg">
+                    <h3>Debit</h3>
+                    <app-money
+                      class="amount"
+                      [paise]="p.debit.transaction ? -p.debit.transaction.amount_paise : null"
+                      [signed]="true"
+                      tone="expense"
+                    />
+                    <p class="account">{{ p.debit.account_name }}</p>
+                    <p class="when">{{ p.debit.transaction?.txn_date | isoDate }}</p>
+                    <p class="narr">{{ p.debit.transaction?.narration }}</p>
+                  </section>
+                  <span class="arrow" aria-hidden="true">→</span>
+                  <section class="leg in" aria-label="Credit leg">
+                    <h3>Credit</h3>
+                    <app-money
+                      class="amount"
+                      [paise]="p.credit.transaction?.amount_paise ?? null"
+                      [signed]="true"
+                      tone="income"
+                    />
+                    <p class="account">{{ p.credit.account_name }}</p>
+                    <p class="when">{{ p.credit.transaction?.txn_date | isoDate }}</p>
+                    <p class="narr">{{ p.credit.transaction?.narration }}</p>
+                  </section>
+                </div>
+              </details>
+              @if (problem(); as pr) {
+                @if (pr.id === key(p)) {
+                  <p class="error" role="alert">{{ pr.message }}</p>
+                }
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
   }
 }

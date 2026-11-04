@@ -1,10 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Dialog } from '@angular/cdk/dialog';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Account } from '../../models/account';
 import { MissedPair, TransferLink, TransferPage, TransferStatus } from '../../models/transfer';
+import { InfoDialog } from '../../shared/info';
+import { ResultService } from '../../shared/result-dialog';
+import { Snackbar } from '../../shared/snackbar';
 import { account } from '../../testing/account-fixture';
 import { cashInLink, cashOutLink, link, missedPage, missedPair, sweepLink, transferPage } from '../../testing/transfer-fixture';
 import { Transfers } from './transfers';
@@ -32,6 +36,10 @@ describe('Transfers page', () => {
   const text = () => root().textContent?.replace(/\s+/g, ' ') ?? '';
   const button = (label: string) => [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
   const cards = () => [...root().querySelectorAll('li.link')];
+  const flat = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const chips = () => [...root().querySelectorAll<HTMLButtonElement>('.chips button')];
+  const chip = (name: string) => chips().find((b) => flat(b).startsWith(name));
+  const note = () => TestBed.inject(Snackbar).current()?.text;
 
   // The page also asks for the pairs it could not offer, to put their count on the tab.
   function show(
@@ -58,8 +66,8 @@ describe('Transfers page', () => {
     fixture.detectChanges();
   }
 
-  function openTab(label: string, status: TransferStatus, items: TransferLink[], counts?: Partial<TransferPage>) {
-    button(label)!.click();
+  function openTab(name: string, status: TransferStatus, items: TransferLink[], counts?: Partial<TransferPage>) {
+    chip(name)!.click();
     http.expectOne(url(status)).flush(transferPage(items, counts));
     fixture.detectChanges();
   }
@@ -91,18 +99,40 @@ describe('Transfers page', () => {
     });
   });
 
-  describe('the intro', () => {
-    it('says in two lines what a transfer is, and folds how suggestions work', () => {
+  describe('the header', () => {
+    it('has the title with an info icon, and no lede or fold of explainer text', () => {
       show([]);
-      const lede = root().querySelector('.lede')!.textContent?.replace(/\s+/g, ' ').trim();
-      expect(lede).toBe(
-        'Money you move between your own accounts is not income or spending. Pairs are only suggested, with the evidence, and nothing counts as a transfer until you confirm it.',
-      );
-      const fold = root().querySelector<HTMLDetailsElement>('details.fold')!;
-      expect(fold.open).toBe(false);
-      expect(fold.querySelector('summary')?.textContent?.trim()).toBe('How suggestions work');
-      expect(fold.textContent).toContain('up to 3 days apart in two accounts');
-      expect(fold.querySelector('a')?.getAttribute('href')).toBe('/accounts');
+      expect(flat(root().querySelector('h1'))).toBe('Transfers');
+      expect(root().querySelector('.lede')).toBeNull();
+      expect(root().querySelector('details')).toBeNull();
+      const info = root().querySelector<HTMLButtonElement>('h1 + app-info button, .ttl app-info button')!;
+      expect(info.getAttribute('aria-label')).toBe('About Transfers');
+    });
+
+    it('the info icon opens what transfers are, including how cash is suggested', () => {
+      show([]);
+      const open = vi.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: { subscribe: () => undefined } } as never);
+      root().querySelector<HTMLButtonElement>('.ttl app-info button')!.click();
+      expect(open.mock.calls[0][0]).toBe(InfoDialog);
+      const data = (open.mock.calls[0][1] as { data: { steps: string[]; note: string } }).data;
+      const words = [...data.steps, data.note].join(' ');
+      expect(words).toContain('exactly one cash account');
+      expect(words).toContain('Accounts page');
+    });
+
+    it('says when transfers were last searched for, beside Find transfers', () => {
+      show([], 'suggested', [], { last_checked: '2026-10-26T09:30:00+00:00' });
+      expect(flat(root().querySelector('.head-tools'))).toMatch(/^Last checked 26 Oct( 2026)? Find transfers$/);
+    });
+
+    it('says nothing about a search that has not happened yet', () => {
+      show([]);
+      expect(flat(root().querySelector('.head-tools'))).toBe('Find transfers');
+    });
+
+    it('has Find transfers as the one primary button of the header', () => {
+      show([]);
+      expect(root().querySelector('.head-tools button.primary')?.textContent?.trim()).toBe('Find transfers');
     });
   });
 
@@ -126,7 +156,7 @@ describe('Transfers page', () => {
     it('shows a cash deposit coming from the cash account on the debit side', () => {
       show([cashInLink()], 'suggested', [account(), cashAccount()]);
       const legs = [...cards()[0].querySelectorAll('section.leg')].map((l) => l.textContent?.replace(/\s+/g, ' ').trim());
-      expect(cards()[0].querySelector('section.leg h3')?.textContent).toBe('Debit');
+      expect(cards()[0].querySelector('section.leg .lbl')?.textContent).toBe('Leaves');
       expect(legs[0]).toContain('Test Cash');
       expect(legs[0]).toContain('Your cash account has no statement.');
       expect(legs[1]).toContain('CSH DEP (CDM) TEST BRANCH');
@@ -146,14 +176,6 @@ describe('Transfers page', () => {
       );
     });
 
-    it('explains in the fold how cash is suggested', () => {
-      show([]);
-      const fold = root().querySelector('details.fold')!.textContent?.replace(/\s+/g, ' ') ?? '';
-      expect(fold).toContain('ATM withdrawal');
-      expect(fold).toContain('cash deposit');
-      expect(fold).toContain('exactly one cash account');
-    });
-
     it('says why nothing is suggested when there are two cash accounts', () => {
       show([], 'suggested', [account(), cashAccount(4), cashAccount(5)]);
       expect(text()).toContain('You have 2 cash accounts.');
@@ -170,6 +192,7 @@ describe('Transfers page', () => {
     describe('the points beside each reason', () => {
       const points = (card: Element) => [...card.querySelectorAll('.evidence li .pts')].map((p) => p.textContent?.trim());
       const total = (card: Element) => card.querySelector('.evidence .total')?.textContent?.replace(/\s+/g, ' ').trim();
+      const scoreRow = (card: Element) => card.querySelector('.reasons .sum')?.textContent?.replace(/\s+/g, ' ').trim();
 
       it('shows what each reason added, with its sign, beside its words', () => {
         show([link()]);
@@ -184,7 +207,8 @@ describe('Transfers page', () => {
         show([l]);
         const sum = l.reasons.reduce((n, r) => n + r.points, 0);
         expect(sum).toBe(l.score);
-        expect(total(cards()[0])).toBe('The points add up to 80 of 100.');
+        expect(scoreRow(cards()[0])).toBe('80 Score');
+        expect(total(cards()[0])).toBeUndefined();
       });
 
       it('shows a reason that took points away with a minus sign', () => {
@@ -193,7 +217,7 @@ describe('Transfers page', () => {
           { code: 'rivals', text: 'Another row fits as well.', points: -10 },
         ] })]);
         expect(points(cards()[0])).toEqual(['+70', '−10']);
-        expect(total(cards()[0])).toBe('The points add up to 60 of 100.');
+        expect(scoreRow(cards()[0])).toBe('60 Score');
       });
 
       it('says when the points add up to more than 100, and that 100 is the most', () => {
@@ -220,7 +244,7 @@ describe('Transfers page', () => {
       it('shows no points on a link you made by hand, which has no match strength', () => {
         show([link({ source: 'manual', score: null, status: 'suggested', reasons: [{ code: 'manual', text: 'You linked these two.', points: 0 }] })]);
         expect(cards()[0].querySelector('.evidence .pts')).toBeNull();
-        expect(cards()[0].querySelector('.evidence .total')).toBeNull();
+        expect(cards()[0].querySelector('.reasons .sum')).toBeNull();
         expect(cards()[0].textContent).toContain('You linked these two.');
       });
 
@@ -234,21 +258,14 @@ describe('Transfers page', () => {
       });
     });
 
-    it('marks the debit leg as out and the credit leg as in', () => {
-      show([link()]);
-      const legs = [...cards()[0].querySelectorAll('section.leg')];
-      expect(legs.map((l) => l.classList.contains('out'))).toEqual([true, false]);
-      expect(legs.map((l) => l.classList.contains('in'))).toEqual([false, true]);
-    });
-
     it('pairs the debit with the credit and shows the evidence in words', () => {
       show([link()]);
       const card = cards()[0].textContent?.replace(/\s+/g, ' ') ?? '';
       expect(card).toContain('₹2,500.00');
-      expect(card).toContain('Match strength 80 of 100');
-      expect([...cards()[0].querySelectorAll('section.leg h3')].map((h) => h.textContent?.trim())).toEqual([
-        'Debit',
-        'Credit',
+      expect(card).toContain('Score 80 of 100');
+      expect([...cards()[0].querySelectorAll('section.leg .lbl')].map((h) => h.textContent?.trim())).toEqual([
+        'Leaves',
+        'Arrives',
       ]);
       expect([...cards()[0].querySelectorAll('section.leg')].map((l) => l.getAttribute('aria-label'))).toEqual([
         'Debit leg',
@@ -269,10 +286,34 @@ describe('Transfers page', () => {
       ]);
     });
 
-    it('says what is counted and what is pending', () => {
+    it('titles the card with the amount and the two accounts, and the score with its meter', () => {
       show([link()]);
-      expect(text()).toContain('0 confirmed transfers are left out of income and spending totals.');
-      expect(text()).toContain('1 suggested transfer is not applied yet.');
+      expect(flat(cards()[0].querySelector('.ct'))).toBe('₹2,500.00 · Test Savings to Test Current');
+      expect(flat(cards()[0].querySelector('.score'))).toBe('Score 80 of 100');
+      expect(cards()[0].querySelector<HTMLElement>('.meter i')!.style.width).toBe('80%');
+    });
+
+    it('names each leg by its account, bank and last four digits, then its day and channel, then its narration', () => {
+      show([link({ debit: { ...link().debit, transaction: { ...link().debit.transaction!, channel: null } } })]);
+      const [out, into] = [...cards()[0].querySelectorAll('section.leg')];
+      expect(flat(out.querySelector('.account'))).toBe('Test Savings · HDFC ••0001');
+      expect(flat(out.querySelector('.when'))).toBe('Tue 10 Mar 2026');
+      expect(flat(into.querySelector('.account'))).toBe('Test Current · Indian Bank ••5530');
+      expect(flat(into.querySelector('.when'))).toBe('Wed 11 Mar 2026 · UPI');
+      expect(flat(out.querySelector('.narr'))).toBe('IMPS-TEST DEBIT NARRATION');
+    });
+
+    it('says only the account for a leg that has no bank or number', () => {
+      show([cashOutLink()], 'suggested', [account(), account({ id: 4, kind: 'cash', bank: null, name: 'Test Cash', account_no_masked: null })]);
+      expect(flat(cards()[0].querySelectorAll('section.leg .account')[1])).toBe('Test Cash');
+    });
+
+    it('has Confirm transfer and Not a transfer on each suggestion', () => {
+      show([link()]);
+      expect([...cards()[0].querySelectorAll('.actions button')].map((b) => flat(b))).toEqual([
+        'Confirm transfer',
+        'Not a transfer',
+      ]);
     });
 
     it('names the transfer on each button, so a screen reader can tell them apart', () => {
@@ -307,33 +348,33 @@ describe('Transfers page', () => {
   describe('confirm and reject', () => {
     it('confirm posts, reloads, announces, and can be undone', () => {
       show([link()]);
-      button('Confirm')!.click();
+      button('Confirm transfer')!.click();
       fixture.detectChanges();
-      expect(button('Confirm')!.disabled).toBe(true);
+      expect(button('Confirm transfer')!.disabled).toBe(true);
       const req = http.expectOne('/api/transfers/1/confirm');
       expect(req.request.method).toBe('POST');
       req.flush(link({ status: 'confirmed' }));
       reload([]);
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Confirmed. It is now left out');
+      expect(note()).toContain('Confirmed. It is now left out');
       expect(cards().length).toBe(0);
 
-      button('Undo')!.click();
+      TestBed.inject(Snackbar).undo();
       const undo = http.expectOne('/api/transfers/1/unlink');
       expect(undo.request.method).toBe('POST');
       undo.flush({ link: link() });
       reload([link()]);
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Back to suggestions.');
+      expect(note()).toContain('Back to suggestions.');
       expect(cards().length).toBe(1);
     });
 
     it('reject posts, says it will not come back, and undo restores it', () => {
       show([link()]);
-      button('Reject')!.click();
+      button('Not a transfer')!.click();
       http.expectOne('/api/transfers/1/reject').flush(link({ status: 'rejected' }));
       reload([]);
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('It will not be suggested again.');
+      expect(note()).toContain('It will not be suggested again.');
 
-      button('Undo')!.click();
+      TestBed.inject(Snackbar).undo();
       http.expectOne('/api/transfers/1/restore').flush(link());
       reload([link()]);
       expect(cards().length).toBe(1);
@@ -341,7 +382,7 @@ describe('Transfers page', () => {
 
     it('moves the focus to the list heading once the card is gone', async () => {
       show([link()]);
-      button('Confirm')!.click();
+      button('Confirm transfer')!.click();
       http.expectOne('/api/transfers/1/confirm').flush(link({ status: 'confirmed' }));
       reload([]);
       await fixture.whenStable();
@@ -350,78 +391,85 @@ describe('Transfers page', () => {
 
     it('shows a refusal beside the card and reloads when the list was out of date', () => {
       show([link()]);
-      button('Confirm')!.click();
+      button('Confirm transfer')!.click();
       refuse(http.expectOne('/api/transfers/1/confirm'), 'not_suggested', 'That transfer is no longer a suggestion.');
       expect(cards()[0].querySelector('[role="alert"]')?.textContent).toContain('no longer a suggestion');
       reload([]);
-      expect(button('Confirm')).toBeUndefined();
+      expect(button('Confirm transfer')).toBeUndefined();
     });
 
     it('keeps the card and enables the buttons again after a failure that changes nothing', () => {
       show([link()]);
-      button('Reject')!.click();
+      button('Not a transfer')!.click();
       refuse(http.expectOne('/api/transfers/1/reject'), 'failed', 'That did not work. Try again.', 500);
       expect(cards().length).toBe(1);
-      expect(button('Reject')!.disabled).toBe(false);
+      expect(button('Not a transfer')!.disabled).toBe(false);
     });
   });
 
   describe('the confirmed and rejected lists', () => {
     it('lists the confirmed with who confirmed them, and unlink returns a matcher link to the suggestions', () => {
       show([link()]);
-      openTab('Confirmed (0)', 'confirmed', [link({ status: 'confirmed', decided_at: '2026-03-12T09:00:00+00:00' })]);
+      openTab('Confirmed', 'confirmed', [link({ status: 'confirmed', decided_at: '2026-03-12T09:00:00+00:00' })]);
       expect(text()).toContain('Confirmed transfers');
       expect(text()).toContain('Confirmed on 12 Mar 2026');
-      expect(button('Confirm')).toBeUndefined();
+      expect(button('Confirm transfer')).toBeUndefined();
 
       button('Unlink')!.click();
       http.expectOne('/api/transfers/1/unlink').flush({ link: link() });
       reload([], 'confirmed');
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('It is a suggestion again.');
+      expect(note()).toContain('It is a suggestion again.');
     });
 
     it('says a link made by hand is removed when it is unlinked', () => {
       show([]);
-      openTab('Confirmed (0)', 'confirmed', [link({ status: 'confirmed', source: 'manual', score: null, decided_at: '2026-03-12T09:00:00+00:00' })]);
+      openTab('Confirmed', 'confirmed', [link({ status: 'confirmed', source: 'manual', score: null, decided_at: '2026-03-12T09:00:00+00:00' })]);
       expect(text()).toContain('Linked by you');
       expect(text()).not.toContain('Match strength');
       button('Unlink')!.click();
       http.expectOne('/api/transfers/1/unlink').flush({ link: null });
       reload([], 'confirmed');
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Unlinked and removed.');
+      expect(note()).toContain('Unlinked and removed.');
     });
 
     it('restores a rejected suggestion', () => {
       show([]);
-      openTab('Rejected (0)', 'rejected', [link({ status: 'rejected', decided_at: '2026-03-12T09:00:00+00:00' })]);
+      openTab('Rejected', 'rejected', [link({ status: 'rejected', decided_at: '2026-03-12T09:00:00+00:00' })]);
       expect(text()).toContain('Rejected suggestions');
       expect(text()).toContain('Rejected on 12 Mar 2026');
       button('Restore')!.click();
       http.expectOne('/api/transfers/1/restore').flush(link());
       reload([], 'rejected');
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Restored.');
+      expect(note()).toContain('Restored.');
     });
 
     it('says what to do when nothing is confirmed or rejected', () => {
       show([]);
-      openTab('Confirmed (0)', 'confirmed', []);
+      openTab('Confirmed', 'confirmed', []);
       expect(text()).toContain('No confirmed transfers');
       expect(button('Show suggestions')).toBeDefined();
-      openTab('Rejected (0)', 'rejected', []);
+      openTab('Rejected', 'rejected', []);
       expect(text()).toContain('Nothing rejected');
     });
 
-    it('shows the count in each tab and marks the one shown', () => {
+    it('shows how many are suggested on that chip, none on the others, and marks the one shown', () => {
       show([link(), link({ id: 5 })]);
-      expect(button('Suggested (2)')!.getAttribute('aria-pressed')).toBe('true');
-      expect(button('Confirmed (0)')!.getAttribute('aria-pressed')).toBe('false');
+      expect(chips().map((b) => flat(b))).toEqual(['Suggested 2', 'Possible misses', 'Confirmed', 'Rejected']);
+      expect(chip('Suggested')!.getAttribute('aria-pressed')).toBe('true');
+      expect(chip('Confirmed')!.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('is a group of chips like the other lists, not a bar of boxed tabs', () => {
+      show([]);
+      expect(root().querySelector('.chips')?.getAttribute('role')).toBe('group');
+      expect(chips().every((b) => b.classList.contains('chip'))).toBe(true);
     });
   });
 
   describe('possible misses', () => {
     const LIST = '/api/transfers/possible-misses';
 
-    const tabs = () => [...root().querySelectorAll('nav.tabs button')].map((b) => b.textContent?.trim());
+    const tabs = () => chips().map((b) => flat(b));
     // Open pairs that differ by their rows, so each is its own card.
     const pairs = (n: number) =>
       Array.from({ length: n }, (_, i) => {
@@ -435,12 +483,12 @@ describe('Transfers page', () => {
 
     it('has a tab between Suggested and Confirmed, with the count of pairs still to answer', () => {
       show([]);
-      expect(tabs()).toEqual(['Suggested (0)', 'Possible misses (0)', 'Confirmed (0)', 'Rejected (0)']);
+      expect(tabs()).toEqual(['Suggested', 'Possible misses', 'Confirmed', 'Rejected']);
     });
 
     it('counts the open pairs on the tab before it is opened', () => {
       show([], 'suggested', [], {}, pairs(3));
-      expect(tabs()[1]).toBe('Possible misses (3)');
+      expect(tabs()[1]).toBe('Possible misses · 3');
     });
 
     it('leaves the count off when the pairs cannot be loaded, rather than saying 0', () => {
@@ -453,9 +501,9 @@ describe('Transfers page', () => {
 
     it('keeps the count on the tab while the pairs are reloaded on opening it, and follows each answer', () => {
       show([], 'suggested', [], {}, pairs(2));
-      button('Possible misses (2)')!.click();
+      chip('Possible misses')!.click();
       fixture.detectChanges();
-      expect(tabs()[1]).toBe('Possible misses (2)');
+      expect(tabs()[1]).toBe('Possible misses · 2');
       http.expectOne(MISSES).flush(missedPage(pairs(2)));
       fixture.detectChanges();
       button('No')!.click();
@@ -463,23 +511,23 @@ describe('Transfers page', () => {
       http.expectOne(MISSES).flush(missedPage(pairs(2).slice(1), { answered: 1 }));
       http.expectOne(url('suggested')).flush(transferPage([])); // an answer refreshes the other tabs' counts
       fixture.detectChanges();
-      expect(tabs()[1]).toBe('Possible misses (1)');
+      expect(tabs()[1]).toBe('Possible misses · 1');
     });
 
     it('opens the pairs without asking for another page of links', () => {
       show([link()]);
-      button('Possible misses (0)')!.click();
+      chip('Possible misses')!.click();
       fixture.detectChanges();
       http.expectOne(LIST).flush(missedPage([missedPair()]));
       fixture.detectChanges();
-      expect(button('Possible misses (1)')!.getAttribute('aria-pressed')).toBe('true');
+      expect(chip('Possible misses')!.getAttribute('aria-pressed')).toBe('true');
       expect(root().querySelectorAll('li.miss').length).toBe(1);
       expect(root().querySelector('li.link')).toBeNull();
     });
 
     it('a Yes refreshes the counts, and going back to Suggested loads the links again', () => {
       show([link()]);
-      button('Possible misses (0)')!.click();
+      chip('Possible misses')!.click();
       fixture.detectChanges();
       http.expectOne(LIST).flush(missedPage([missedPair()]));
       fixture.detectChanges();
@@ -488,14 +536,14 @@ describe('Transfers page', () => {
       http.expectOne(LIST).flush(missedPage([], { answered: 1 }));
       http.expectOne(url('suggested')).flush(transferPage([link(), link({ id: 9, status: 'confirmed', source: 'manual' })]));
       fixture.detectChanges();
-      expect(button('Confirmed (1)')).toBeDefined();
-      openTab('Suggested (1)', 'suggested', [link()]);
+      expect(chip('Confirmed')).toBeDefined();
+      openTab('Suggested', 'suggested', [link()]);
       expect(cards().length).toBe(1);
     });
 
     it('Find transfers on this tab reloads the suggestions and not the pairs', () => {
       show([]);
-      button('Possible misses (0)')!.click();
+      chip('Possible misses')!.click();
       fixture.detectChanges();
       http.expectOne(LIST).flush(missedPage([]));
       fixture.detectChanges();
@@ -506,7 +554,15 @@ describe('Transfers page', () => {
   });
 
   describe('find transfers', () => {
-    it('asks the matcher, reports how many it added and reloads without confirming anything', () => {
+    let result: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      result = vi.spyOn(TestBed.inject(ResultService), 'show').mockImplementation(() => undefined);
+    });
+
+    const shown = () => result.mock.calls[0][0] as { found: boolean; title: string; body: string };
+
+    it('asks the matcher, says in a popup how many it added and reloads without confirming anything', () => {
       show([]);
       button('Find transfers')!.click();
       fixture.detectChanges();
@@ -515,8 +571,9 @@ describe('Transfers page', () => {
       expect(req.request.method).toBe('POST');
       req.flush({ suggested: 2, sweeps: 1, cash: 0 });
       reload([link(), link({ id: 2 }), sweepLink({ id: 3 })]);
-      const live = root().querySelector('[aria-live="polite"]')?.textContent ?? '';
-      expect(live).toContain('Found 3 new suggestions. Nothing is applied until you confirm it.');
+      expect(shown().found).toBe(true);
+      expect(shown().title).toBe('3 new transfers suggested');
+      expect(shown().body).toContain('Nothing counts as a transfer until you confirm it.');
       expect(cards().length).toBe(3);
     });
 
@@ -525,15 +582,15 @@ describe('Transfers page', () => {
       button('Find transfers')!.click();
       http.expectOne('/api/transfers/match').flush({ suggested: 0, sweeps: 0, cash: 2 });
       reload([cashOutLink(), cashInLink()]);
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Found 2 new suggestions.');
+      expect(shown().title).toBe('2 new transfers suggested');
     });
 
-    it('uses the singular for one cash suggestion', () => {
+    it('uses the singular for one', () => {
       show([]);
       button('Find transfers')!.click();
       http.expectOne('/api/transfers/match').flush({ suggested: 0, sweeps: 0, cash: 1 });
       reload([cashOutLink()]);
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Found 1 new suggestion.');
+      expect(shown().title).toBe('1 new transfer suggested');
     });
 
     it('says when there is nothing new', () => {
@@ -541,16 +598,29 @@ describe('Transfers page', () => {
       button('Find transfers')!.click();
       http.expectOne('/api/transfers/match').flush({ suggested: 0, sweeps: 0, cash: 0 });
       reload([]);
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('No new suggestions.');
+      expect(shown().found).toBe(false);
+      expect(shown().title).toBe('No new transfers found');
     });
 
-    it('shows why it failed', () => {
+    it('shows the Suggested chip after a search that found something, wherever you were', () => {
+      show([]);
+      openTab('Confirmed', 'confirmed', []);
+      button('Find transfers')!.click();
+      http.expectOne('/api/transfers/match').flush({ suggested: 1, sweeps: 0, cash: 0 });
+      http.expectOne(url('suggested')).flush(transferPage([link()]));
+      fixture.detectChanges();
+      expect(chip('Suggested')!.getAttribute('aria-pressed')).toBe('true');
+      expect(cards().length).toBe(1);
+    });
+
+    it('shows why it failed, and says nothing in a popup', () => {
       show([]);
       button('Find transfers')!.click();
       http.expectOne('/api/transfers/match').flush('down', { status: 0, statusText: 'Unknown' });
       fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not reach the local API');
       expect(button('Find transfers')!.disabled).toBe(false);
+      expect(result).not.toHaveBeenCalled();
     });
   });
 
@@ -589,7 +659,7 @@ describe('Transfers page opened from a link', () => {
     http.expectOne(url('confirmed')).flush(transferPage([link({ status: 'confirmed' })]));
     http.expectOne(MISSES).flush(missedPage([]));
     harness.detectChanges();
-    const selected = harness.routeNativeElement!.querySelector('nav.tabs [aria-pressed="true"]');
+    const selected = harness.routeNativeElement!.querySelector('.chips [aria-pressed="true"]');
     expect(selected?.textContent).toContain('Confirmed');
   });
 
@@ -599,7 +669,7 @@ describe('Transfers page opened from a link', () => {
     http.expectOne(url('suggested')).flush(transferPage([]));
     http.expectOne('/api/transfers/possible-misses').flush(missedPage([missedPair()]));
     harness.detectChanges();
-    expect(harness.routeNativeElement!.querySelector('nav.tabs [aria-pressed="true"]')?.textContent).toContain('Possible misses');
+    expect(harness.routeNativeElement!.querySelector('.chips [aria-pressed="true"]')?.textContent).toContain('Possible misses');
     expect(harness.routeNativeElement!.querySelectorAll('li.miss').length).toBe(1);
   });
 
@@ -609,6 +679,6 @@ describe('Transfers page opened from a link', () => {
     http.expectOne(url('suggested')).flush(transferPage([]));
     http.expectOne(MISSES).flush(missedPage([]));
     harness.detectChanges();
-    expect(harness.routeNativeElement!.querySelector('nav.tabs [aria-pressed="true"]')?.textContent).toContain('Suggested');
+    expect(harness.routeNativeElement!.querySelector('.chips [aria-pressed="true"]')?.textContent).toContain('Suggested');
   });
 });

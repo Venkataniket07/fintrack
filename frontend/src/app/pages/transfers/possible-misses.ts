@@ -14,7 +14,8 @@ import {
 import { importFailure } from '../../imports.service';
 import { MissAnswer, MissedPair } from '../../models/transfer';
 import { EmptyState } from '../../shared/empty-state';
-import { IsoDatePipe } from '../../shared/date';
+import { IsoDatePipe, formatIsoDate } from '../../shared/date';
+import { Icon } from '../../shared/icon';
 import { formatInr } from '../../shared/inr';
 import { Money } from '../../shared/money';
 import { TransfersService } from '../../transfers.service';
@@ -27,7 +28,7 @@ const STALE = ['already_answered', 'not_a_near_miss', 'transaction_not_found', '
 // also the key the matcher is measured against.
 @Component({
   selector: 'app-possible-misses',
-  imports: [EmptyState, IsoDatePipe, Money],
+  imports: [EmptyState, Icon, IsoDatePipe, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './possible-misses.scss',
   templateUrl: './possible-misses.html',
@@ -65,6 +66,18 @@ export class PossibleMisses implements OnInit {
 
   protected key(p: MissedPair): number {
     return p.debit.transaction?.id ?? 0;
+  }
+
+  // "₹12,000.00 · Account B to Account A"
+  protected title(p: MissedPair): string {
+    return `${formatInr(p.debit.transaction?.amount_paise)} · ${p.debit.account_name} to ${p.credit.account_name}`;
+  }
+
+  // "08 Sep 2026 to 10 Sep 2026", or the one date when both rows are on the same day.
+  protected dates(p: MissedPair): string {
+    const out = formatIsoDate(p.debit.transaction?.txn_date);
+    const into = formatIsoDate(p.credit.transaction?.txn_date);
+    return out === into ? out : `${out} to ${into}`;
   }
 
   protected days(p: MissedPair): string {

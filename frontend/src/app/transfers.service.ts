@@ -32,6 +32,8 @@ export class TransfersService {
   readonly total = signal(0);
   readonly offset = signal(0);
   readonly counts = signal<TransferCounts>(NO_COUNTS);
+  // When transfers were last searched for, ISO 8601 UTC; null before the first search.
+  readonly lastChecked = signal<string | null>(null);
   readonly state = signal<LoadState>('loading');
   private inflight: Subscription | null = null;
 
@@ -57,6 +59,7 @@ export class TransfersService {
         this.total.set(page.total);
         this.offset.set(page.offset);
         this.counts.set(page.counts);
+        this.lastChecked.set(page.last_checked);
         this.state.set('ready');
       },
       error: () => {

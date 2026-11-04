@@ -11,23 +11,35 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { importFailure } from '../../imports.service';
 import { Account } from '../../models/account';
+import { Transaction } from '../../models/transaction';
 import { TransferLink, TransferSide, TransferStatus } from '../../models/transfer';
 import { Badge } from '../../shared/badge';
-import { IsoDatePipe, formatIsoDate } from '../../shared/date';
+import { IsoDatePipe, dayLabel, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
+import { formatInr } from '../../shared/inr';
+import { InfoButton } from '../../shared/info';
 import { Money } from '../../shared/money';
+import { ResultService } from '../../shared/result-dialog';
+import { Snackbar } from '../../shared/snackbar';
 import { TRANSFER_PAGE_SIZE, TransfersService } from '../../transfers.service';
 import { PossibleMisses } from './possible-misses';
 
 interface Undo {
-  label: string;
   run: () => Observable<unknown>;
   done: string; // announced when it worked
+}
+
+// 'hdfc' is HDFC, 'indian_bank' is Indian Bank.
+function bankName(bank: string): string {
+  const words = bank.split('_');
+  return words.length === 1
+    ? bank.toUpperCase()
+    : words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
 // 'misses' is not a link status: it lists pairs the matcher could not offer, for the user to judge.
@@ -47,7 +59,7 @@ const STALE = ['not_suggested', 'not_confirmed', 'not_rejected', 'transfer_not_f
 // for the pairing. The matcher only suggests: confirming and rejecting are the user's clicks, each undoable.
 @Component({
   selector: 'app-transfers',
-  imports: [Badge, EmptyState, IsoDatePipe, Money, NgTemplateOutlet, PossibleMisses, RouterLink],
+  imports: [Badge, EmptyState, InfoButton, IsoDatePipe, Money, NgTemplateOutlet, PossibleMisses],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './transfers.scss',
   templateUrl: './transfers.html',
@@ -58,14 +70,14 @@ export class Transfers implements OnInit {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly route = inject(ActivatedRoute);
+  private readonly bar = inject(Snackbar);
+  private readonly results = inject(ResultService);
 
   protected readonly tabs = TABS;
   protected readonly shown = signal<Tab>('suggested');
   protected readonly finding = signal(false);
   protected readonly busyId = signal<number | null>(null);
   protected readonly problem = signal<{ id: number | null; message: string } | null>(null);
-  protected readonly notice = signal(''); // announced after an action
-  protected readonly undo = signal<Undo | null>(null);
   protected readonly first = computed(() => this.svc.offset() + 1);
   protected readonly last = computed(() => this.svc.offset() + this.svc.items().length);
   protected readonly hasNext = computed(() => this.svc.offset() + TRANSFER_PAGE_SIZE < this.svc.total());
@@ -77,6 +89,14 @@ export class Transfers implements OnInit {
   // What the page body shows: the misses tab, or the link list in the state it has loaded to.
   protected readonly view = computed(() => (this.shown() === 'misses' ? 'misses' : this.svc.state()));
   private readonly byId = computed(() => new Map(this.accounts.accounts().map((a) => [a.id, a])));
+  // "26 Oct", with the year when it is not this one; empty before the first search.
+  protected readonly checkedText = computed(() => {
+    const at = this.svc.lastChecked();
+    if (!at) return '';
+    const d = new Date(at);
+    const thisYear = d.getFullYear() === new Date().getFullYear();
+    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(thisYear ? {} : { year: 'numeric' }) }).format(d);
+  });
   // Cash is suggested only against exactly one cash account, so more than one needs saying.
   protected readonly cashAccounts = computed(() => this.accounts.accounts().filter((a) => a.kind === 'cash').length);
 
@@ -110,10 +130,15 @@ export class Transfers implements OnInit {
     this.svc.load('suggested', 0, true);
   }
 
-  protected tabLabel(t: { status: Tab; label: string }): string {
-    if (t.status !== 'misses') return `${t.label} (${this.svc.counts()[t.status]})`;
-    // Not known yet, or not loaded: no count rather than a wrong 0.
-    return this.svc.missesState() === 'ready' ? `${t.label} (${this.svc.misses().items.length})` : t.label;
+  // The count on the Suggested chip; the other chips of links carry none.
+  protected suggestedCount(t: { status: Tab }): number {
+    return t.status === 'suggested' ? this.svc.counts().suggested : 0;
+  }
+
+  // " · 3" after Possible misses. Not known yet, not loaded or none left: nothing, rather than a wrong 0.
+  protected missesCount(t: { status: Tab }): string {
+    const n = this.svc.missesState() === 'ready' ? this.svc.misses().items.length : 0;
+    return t.status === 'misses' && n > 0 ? ` · ${n}` : '';
   }
 
   protected plural(n: number, one: string, many: string): string {
@@ -147,12 +172,21 @@ export class Transfers implements OnInit {
       next: (r) => {
         this.finding.set(false);
         const n = r.suggested + r.sweeps + r.cash;
-        this.notice.set(
+        this.results.show(
           n === 0
-            ? 'No new suggestions.'
-            : `Found ${n} new ${this.plural(n, 'suggestion', 'suggestions')}. Nothing is applied until you confirm it.`,
+            ? { found: false, title: 'No new transfers found', body: 'Nothing new fits the rows imported so far.' }
+            : {
+                found: true,
+                title: `${n} new ${this.plural(n, 'transfer', 'transfers')} suggested`,
+                body: 'Nothing counts as a transfer until you confirm it.',
+              },
         );
-        this.svc.load(this.listed(), this.svc.offset(), true);
+        if (n > 0) {
+          this.shown.set('suggested');
+          this.svc.load('suggested', 0, true);
+        } else {
+          this.svc.load(this.listed(), this.svc.offset(), true);
+        }
       },
       error: (e: HttpErrorResponse) => {
         this.finding.set(false);
@@ -163,7 +197,6 @@ export class Transfers implements OnInit {
 
   protected confirm(l: TransferLink) {
     this.act(l, this.svc.confirm(l.id), 'Confirmed. It is now left out of spending and income totals.', {
-      label: 'Undo',
       run: () => this.svc.unlink(l.id),
       done: 'Back to suggestions.',
     });
@@ -171,7 +204,6 @@ export class Transfers implements OnInit {
 
   protected reject(l: TransferLink) {
     this.act(l, this.svc.reject(l.id), 'Rejected. It will not be suggested again.', {
-      label: 'Undo',
       run: () => this.svc.restore(l.id),
       done: 'Back to suggestions.',
     });
@@ -186,13 +218,11 @@ export class Transfers implements OnInit {
     this.act(l, this.svc.restore(l.id), 'Restored. It is a suggestion again.', null);
   }
 
-  protected undoLast() {
-    const u = this.undo();
-    if (!u) return;
+  private undoLast(u: Undo) {
     this.clearMessages();
     u.run().subscribe({
       next: () => {
-        this.notice.set(u.done);
+        this.bar.show(u.done);
         this.svc.load(this.listed(), this.svc.offset(), true);
         this.refocus();
       },
@@ -201,6 +231,23 @@ export class Transfers implements OnInit {
         this.svc.load(this.listed(), this.svc.offset(), true);
       },
     });
+  }
+
+  // "₹5,000.00 · Account A to Account C"
+  protected cardTitle(l: TransferLink): string {
+    return `${formatInr(l.amount_paise)} · ${l.debit.account_name} to ${l.credit.account_name}`;
+  }
+
+  // "Account A · HDFC ••4821"; a cash account has no bank or number.
+  protected accountLine(side: TransferSide): string {
+    const bank = side.bank ? bankName(side.bank) : '';
+    const number = side.last4 ? `••${side.last4}` : '';
+    return [side.account_name, [bank, number].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+  }
+
+  // "Fri 3 Oct 2026 · UPI"
+  protected when(t: Transaction): string {
+    return t.channel ? `${dayLabel(t.txn_date)} · ${t.channel}` : dayLabel(t.txn_date);
   }
 
   protected summary(l: TransferLink): string {
@@ -229,7 +276,7 @@ export class Transfers implements OnInit {
     if (Math.max(0, Math.min(100, sum)) !== l.score) return '';
     if (sum > 100) return `The points add up to ${sum}, and 100 of 100 is the most it can be.`;
     if (sum < 0) return `The points add up to −${-sum}, and 0 of 100 is the least it can be.`;
-    return `The points add up to ${sum} of 100.`;
+    return ''; // the Score row says it
   }
 
   // Names the row, so a screen reader hears which of many buttons it is on.
@@ -245,8 +292,7 @@ export class Transfers implements OnInit {
     call.subscribe({
       next: () => {
         this.busyId.set(null);
-        this.notice.set(message);
-        this.undo.set(undo);
+        this.bar.show(message, undo ? { run: () => this.undoLast(undo) } : undefined);
         this.svc.load(this.listed(), this.svc.offset(), true);
         this.refocus();
       },
@@ -260,9 +306,7 @@ export class Transfers implements OnInit {
   }
 
   private clearMessages() {
-    this.notice.set('');
     this.problem.set(null);
-    this.undo.set(null);
   }
 
   // The button that was pressed is gone with its card, so the list's heading takes the focus.

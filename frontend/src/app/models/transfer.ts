@@ -17,6 +17,8 @@ export interface TransferReason {
 export interface TransferSide {
   account_id: number;
   account_name: string;
+  bank: string | null; // the account's bank profile, such as 'hdfc' or 'indian_bank'; null for cash
+  last4: string | null; // the last four digits of its masked number
   transaction: Transaction | null;
 }
 
@@ -41,6 +43,7 @@ export interface TransferPage {
   counts: TransferCounts; // links in every status
   limit: number;
   offset: number;
+  last_checked: string | null; // when transfers were last searched for, ISO 8601 UTC
 }
 
 export interface MatchResult {

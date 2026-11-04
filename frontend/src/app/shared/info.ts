@@ -53,7 +53,7 @@ export const INFO: Readonly<Record<InfoTopic, Info>> = {
       'Each suggestion has a score out of 100. The points beside it show why.',
       'Confirm it and both rows leave your spends and income.',
     ],
-    note: 'Until you confirm, both rows still count. Possible misses are pairs with no proof. Your answers help check the matcher; a Yes links them.',
+    note: 'Until you confirm, both rows still count. Confirm your name on the Accounts page first, so the app can tell which rows are yours. ATM withdrawals and cash deposits are suggested against your cash account only when you have exactly one cash account. Possible misses are pairs with no proof. Your answers help check the matcher; a Yes links them.',
   },
   people: {
     title: 'About People & payees',

@@ -57,6 +57,7 @@ describe('PossibleMisses', () => {
   afterEach(() => http.verify());
 
   const root = () => fixture.nativeElement as HTMLElement;
+  const flat = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const text = () => root().textContent?.replace(/\s+/g, ' ') ?? '';
   const rows = () => [...root().querySelectorAll('li.miss')];
   const buttonIn = (row: Element, label: string) =>
@@ -258,9 +259,43 @@ describe('PossibleMisses', () => {
     expect(root().querySelector('li.miss')).toBeNull();
   });
 
-  it('explains what the answers do', () => {
+  it('has no intro paragraph: the info icon on the page says what the answers do', () => {
     open([missedPair()]);
-    expect(text()).toContain('no proof they are yours');
-    expect(text()).toContain('A “Yes” links them');
+    expect(root().querySelector('.intro')).toBeNull();
+    expect(text()).not.toContain('no proof they are yours');
+  });
+
+  describe('a row as the mockup draws it', () => {
+    it('is titled with the amount and the two accounts, with the dates, the gap and the reason beneath', () => {
+      open([missedPair()]);
+      const row = rows()[0];
+      expect(flat(row.querySelector('.rt'))).toBe('₹12,000.00 · Test Savings to Test Current');
+      expect(flat(row.querySelector('.rs'))).toBe('08 Sep 2026 to 10 Sep 2026 · 2 days apart · no name or account number');
+    });
+
+    it('names one date for a pair on the same day', () => {
+      open([second()]);
+      expect(flat(rows()[0].querySelector('.rs'))).not.toContain(' to ');
+      expect(flat(rows()[0].querySelector('.rs'))).toContain('same day');
+    });
+
+    it('has the three answers on the row, in the mockup\'s words', () => {
+      open([missedPair()]);
+      expect([...rows()[0].querySelectorAll('.actions button')].map((b) => flat(b))).toEqual(['Yes, link', 'No', 'Skip']);
+    });
+
+    it('keeps the rows themselves one click away, closed to begin with', () => {
+      open([missedPair()]);
+      const rowsFold = rows()[0].querySelector<HTMLDetailsElement>('details.rows')!;
+      expect(rowsFold.open).toBe(false);
+      expect(flat(rowsFold.querySelector('summary'))).toBe('Show the rows');
+      expect(rowsFold.querySelectorAll('section.leg').length).toBe(2);
+    });
+
+    it('sits in a card headed with the check and how many are done', () => {
+      open([missedPair()], { answered: 12 });
+      expect(flat(root().querySelector('.card .list-heading'))).toBe('Possible misses · one-off check');
+      expect(flat(root().querySelector('.card .meta'))).toBe('12 of 50 checked');
+    });
   });
 });

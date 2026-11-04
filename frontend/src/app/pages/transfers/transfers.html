@@ -1,27 +1,16 @@
-<header class="head">
-  <div class="title">
+<header class="head top">
+  <div class="ttl">
     <h1>Transfers</h1>
+    <app-info topic="transfers" />
+  </div>
+  <div class="head-tools">
+    @if (checkedText(); as when) {
+      <span class="faint">Last checked {{ when }}</span>
+    }
     <button type="button" class="primary" [disabled]="finding()" (click)="find()">
       {{ finding() ? 'Looking…' : 'Find transfers' }}
     </button>
   </div>
-  <p class="lede">
-    Money you move between your own accounts is not income or spending. Pairs are only suggested,
-    with the evidence, and nothing counts as a transfer until you confirm it.
-  </p>
-  <details class="fold how">
-    <summary>How suggestions work</summary>
-    <p>
-      A debit and a credit of the same amount, up to 3 days apart in two accounts, are suggested only
-      when they show your confirmed name or UPI ID, or the other account’s number. Confirm your name on
-      the <a routerLink="/accounts">Accounts</a> page.
-    </p>
-    <p>
-      An ATM withdrawal, or a cash deposit at a machine or the counter, is suggested as cash moving to
-      or from your cash account, but only when you have exactly one cash account. Add it on the
-      <a routerLink="/accounts">Accounts</a> page.
-    </p>
-  </details>
 </header>
 
 @if (cashAccounts() > 1) {
@@ -31,54 +20,41 @@
   </p>
 }
 
-<p class="notice" aria-live="polite">
-  {{ notice() }}
-  @if (undo(); as u) {
-    <button type="button" class="small" (click)="undoLast()">{{ u.label }}</button>
-  }
-</p>
 @if (problem(); as p) {
   @if (p.id === null) {
     <p class="error" role="alert">{{ p.message }}</p>
   }
 }
 
-@if (svc.state() === 'ready' && svc.counts().confirmed + svc.counts().suggested > 0) {
-  <p class="totals">
-    <strong>{{ svc.counts().confirmed }}</strong>
-    confirmed {{ plural(svc.counts().confirmed, 'transfer is', 'transfers are') }} left out of
-    income and spending totals.
-    <strong>{{ svc.counts().suggested }}</strong>
-    suggested {{ plural(svc.counts().suggested, 'transfer is', 'transfers are') }} not applied yet.
-  </p>
-}
-
-<nav class="tabs" aria-label="Show transfers that are">
+<div class="chips" role="group" aria-label="Show">
   @for (t of tabs; track t.status) {
-    <button type="button" [attr.aria-pressed]="shown() === t.status" (click)="show(t.status)">
-      {{ tabLabel(t) }}
+    <button type="button" class="chip" [attr.aria-pressed]="shown() === t.status" (click)="show(t.status)">
+      {{ t.label }}{{ missesCount(t) }}
+      @if (suggestedCount(t); as n) {
+        <span class="cnt">{{ n }}</span>
+      }
     </button>
   }
-</nav>
+</div>
 
 <ng-template #leg let-side let-kind="kind" let-dir="dir">
-  <section class="leg" [class.out]="dir === 'out'" [class.in]="dir === 'in'" [attr.aria-label]="kind + ' leg'">
-    <h3>{{ kind }}</h3>
-    <p class="account">{{ side.account_name }}</p>
+  <section class="leg" [attr.aria-label]="dir === 'out' ? 'Debit leg' : 'Credit leg'">
+    <span class="lbl">{{ kind }}</span>
+    <span class="account">{{ accountLine(side) }}</span>
     @if (side.transaction; as t) {
-      <p class="when">{{ t.txn_date | isoDate }}</p>
-      <p class="narr">{{ t.narration }}</p>
+      <span class="when faint">{{ when(t) }}</span>
+      <span class="narr code">{{ t.narration }}</span>
     } @else {
       @if (isCash(side)) {
-        <p class="sub">Your cash account has no statement.</p>
+        <span class="sub">Your cash account has no statement.</span>
       } @else {
-        <p class="sub">No statement rows for this account.</p>
+        <span class="sub">No statement rows for this account.</span>
       }
       @if (deposit(side); as d) {
-        <p class="sub">
+        <span class="sub">
           Balance as of {{ d.snapshot?.snapshot_date | isoDate }}, {{ snapshotSource(d) }}:
           <app-money [paise]="d.snapshot?.balance_paise ?? null" />
-        </p>
+        </span>
       }
     }
   </section>
@@ -102,7 +78,7 @@
     </div>
   }
   @default {
-    <h2 class="list-heading" tabindex="-1" data-list-heading>
+    <h2 class="sr-only" tabindex="-1" data-list-heading>
       {{ shown() === 'suggested' ? 'Suggested transfers' : shown() === 'confirmed' ? 'Confirmed transfers' : 'Rejected suggestions' }}
     </h2>
     @if (svc.total() === 0) {
@@ -137,29 +113,31 @@
       <ul class="links">
         @for (l of svc.items(); track l.id) {
           <li class="link">
-            <div class="top">
-              <app-money class="amount" [paise]="l.amount_paise" />
+            <div class="card-h">
+              <h3 class="ct">{{ cardTitle(l) }}</h3>
               @if (l.source === 'manual') {
                 <app-badge>Linked by you</app-badge>
               } @else if (l.score !== null) {
-                <app-badge tone="transfer">Match strength {{ l.score }} of 100</app-badge>
-              }
-              @if (summary(l); as s) {
-                <span class="sub">{{ s }}</span>
+                <span class="score">
+                  Score {{ l.score }} of 100
+                  <span class="meter" aria-hidden="true"><i [style.width.%]="l.score"></i></span>
+                </span>
               }
             </div>
+            @if (summary(l); as s) {
+              <p class="sub">{{ s }}</p>
+            }
             <div class="pair">
               <ng-container
-                *ngTemplateOutlet="leg; context: { $implicit: l.debit, kind: 'Debit', dir: 'out' }"
+                *ngTemplateOutlet="leg; context: { $implicit: l.debit, kind: 'Leaves', dir: 'out' }"
               />
               <span class="arrow" aria-hidden="true">→</span>
               <ng-container
-                *ngTemplateOutlet="leg; context: { $implicit: l.credit, kind: 'Credit', dir: 'in' }"
+                *ngTemplateOutlet="leg; context: { $implicit: l.credit, kind: 'Arrives', dir: 'in' }"
               />
             </div>
             <div class="evidence">
-              <h3>Why</h3>
-              <ul>
+              <ul class="reasons" aria-label="Why this was suggested">
                 @for (r of l.reasons; track r.code) {
                   <li>
                     @if (l.score !== null) {
@@ -167,6 +145,9 @@
                     }
                     <span class="why">{{ r.text }}</span>
                   </li>
+                }
+                @if (l.score !== null) {
+                  <li class="sum"><b class="num">{{ l.score }}</b> Score</li>
                 }
               </ul>
               @if (total(l); as t) {
@@ -183,7 +164,7 @@
                     [attr.aria-label]="label('Confirm', l)"
                     (click)="confirm(l)"
                   >
-                    Confirm
+                    Confirm transfer
                   </button>
                   <button
                     type="button"
@@ -191,7 +172,7 @@
                     [attr.aria-label]="label('Reject', l)"
                     (click)="reject(l)"
                   >
-                    Reject
+                    Not a transfer
                   </button>
                 }
                 @case ('confirmed') {

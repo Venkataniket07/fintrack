@@ -25,12 +25,6 @@
   color: var(--ft-text-2);
 }
 
-.intro {
-  margin: 0 0 12px;
-  max-width: 72ch;
-  color: var(--ft-text-2);
-}
-
 .misses {
   display: flex;
   flex-direction: column;
@@ -40,17 +34,72 @@
   list-style: none;
 }
 
-.miss {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px;
+// A card with a row per pair, as in the mockup: an icon, what and when, and the three answers.
+.card {
+  padding: 16px 20px 8px;
   border: 1px solid var(--ft-border);
-  border-radius: 12px;
+  border-radius: var(--ft-radius-nested);
   background: var(--ft-card);
+}
+
+.miss {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--ft-border);
+
+  &:first-child {
+    border-top: 0;
+  }
 
   p {
     margin: 0;
+  }
+}
+
+.av {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ft-raised);
+  color: var(--ft-text-2);
+}
+
+.rmain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rt {
+  font-weight: var(--ft-fw-medium);
+}
+
+.rs {
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-label);
+}
+
+button.quiet {
+  border-color: transparent;
+  color: var(--ft-text-2);
+}
+
+// The rows themselves, one click away, under the answers.
+.rows {
+  grid-column: 2 / -1;
+
+  summary {
+    color: var(--ft-text-2);
+    cursor: pointer;
+  }
+
+  .pair {
+    margin-top: 8px;
   }
 }
 
@@ -78,7 +127,7 @@
   gap: 2px;
   padding: 12px 14px;
   border-radius: 8px;
-  background: var(--ft-ground);
+  background: var(--ft-raised);
 
   h3 {
     margin: 0;
@@ -117,10 +166,24 @@
 }
 
 .actions {
-  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 @media (max-width: 720px) {
+  .miss {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+  }
+
+  .rows {
+    grid-column: 1 / -1;
+  }
+
   .pair {
     grid-template-columns: minmax(0, 1fr);
   }
