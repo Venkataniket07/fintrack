@@ -78,6 +78,31 @@ section {
   color: var(--ft-text-2);
 }
 
+.value {
+  font-weight: 500;
+}
+
+// A link that looks like the app's other buttons.
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ft-control-height);
+  padding: 0 16px;
+  border: 1px solid var(--ft-control);
+  border-radius: var(--ft-radius-control);
+  color: var(--ft-text);
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--ft-raised);
+  }
+}
+
+.links {
+  margin-top: 8px;
+}
+
 form {
   display: flex;
   flex-direction: column;

@@ -9,7 +9,7 @@
   </nav>
 
   <div class="areas">
-    <!-- Both areas stay in the page, in one grid cell: a half-typed password survives a look at the other one, and the
+    <!-- Every area stays in the page, in one grid cell: a half-typed password survives a look at the other one, and the
          popup keeps the height of the taller area instead of resizing at every click. -->
     <div class="area" [class.closed]="area() !== 'security'" [attr.inert]="area() !== 'security' ? '' : null">
       <section aria-labelledby="password-title">
@@ -55,6 +55,46 @@
       <section aria-labelledby="session-title">
         <h3 id="session-title">Session limits</h3>
         <app-session-limits />
+      </section>
+    </div>
+
+    <div class="area" [class.closed]="area() !== 'data'" [attr.inert]="area() !== 'data' ? '' : null">
+      <section aria-labelledby="backup-title">
+        <h3 id="backup-title">Backup</h3>
+        <p class="quiet">
+          The database, every stored statement file and the transactions as a CSV, in one zip. Keep it as private as the
+          database: it holds your password hash and your statements.
+        </p>
+        <div class="actions links">
+          <a class="button" href="/api/backup/zip" download>Download the backup</a>
+          <a class="button" routerLink="/backup" (click)="leave()">Other exports</a>
+        </div>
+      </section>
+
+      <section aria-labelledby="statements-title">
+        <h3 id="statements-title">Statements</h3>
+        <p class="quiet">Add a new statement to any account.</p>
+        <div class="actions links">
+          <a class="button" routerLink="/imports" (click)="leave()">Import a statement</a>
+        </div>
+      </section>
+
+      <section aria-labelledby="where-title">
+        <h3 id="where-title">Where your data lives</h3>
+        <p class="quiet">On this computer only. Nothing is sent anywhere.</p>
+      </section>
+    </div>
+
+    <div class="area" [class.closed]="area() !== 'about'" [attr.inert]="area() !== 'about' ? '' : null">
+      <section aria-labelledby="about-title">
+        <h3 id="about-title">FinTrack</h3>
+        <p class="quiet">Personal finance for Indian bank statements.</p>
+      </section>
+
+      <section aria-labelledby="address-title">
+        <h3 id="address-title">Address</h3>
+        <p class="quiet">Only this computer can open the app.</p>
+        <p class="value">{{ host }}</p>
       </section>
     </div>
   </div>

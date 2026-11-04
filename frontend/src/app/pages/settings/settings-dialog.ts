@@ -1,3 +1,4 @@
+import { DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -8,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { AuthService, authFailure } from '../../auth.service';
 import { DialogFrame } from '../../shared/dialog-frame';
 import { RecoveryCodeForm } from './recovery-code';
@@ -18,20 +20,26 @@ const MAX_LENGTH = 256;
 
 @Component({
   selector: 'app-settings-dialog',
-  imports: [DialogFrame, RecoveryCodeForm, SessionLimitsForm],
+  imports: [DialogFrame, RecoveryCodeForm, RouterLink, SessionLimitsForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './settings-dialog.scss',
   templateUrl: './settings-dialog.html',
 })
-// Opened from the profile menu; the password and the recovery code under Security, the session limits under Sessions.
+// Opened from the profile menu; the password and the recovery code under Security, the session limits under Sessions,
+// the downloads and the way to import under Backup & data, the app's name and address under About.
+
 export class SettingsDialog {
   protected readonly areas = [
     { id: 'security', label: 'Security' },
     { id: 'sessions', label: 'Sessions' },
+    { id: 'data', label: 'Backup & data' },
+    { id: 'about', label: 'About' },
   ] as const;
-  protected readonly area = signal<'security' | 'sessions'>('security');
+  protected readonly area = signal<'security' | 'sessions' | 'data' | 'about'>('security');
+  protected readonly host = window.location.host;
 
   private readonly auth = inject(AuthService);
+  private readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly current = viewChild.required<ElementRef<HTMLInputElement>>('current');
   private readonly first = viewChild.required<ElementRef<HTMLInputElement>>('first');
   private readonly second = viewChild.required<ElementRef<HTMLInputElement>>('second');
@@ -47,6 +55,11 @@ export class SettingsDialog {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
+  }
+
+  // A link to another page leaves the popup, which would otherwise stay open over it.
+  protected leave() {
+    this.ref.close();
   }
 
   protected submit(event: Event) {

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { AuthService } from '../../auth.service';
 import { SESSION_CHANNEL } from '../../session-sync';
@@ -18,6 +19,10 @@ describe('Settings popup', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([
+          { path: 'backup', children: [] },
+          { path: 'imports', children: [] },
+        ]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: SESSION_CHANNEL, useValue: new FakeSessionChannel() },
@@ -87,9 +92,18 @@ describe('Settings popup', () => {
     expect(root().textContent).toContain('Other logins end; this one stays');
   });
 
-  it('has the password section first, then the recovery code and the session limits, each a labelled section', () => {
+  it('has the password section first, then the recovery code, the session limits and the rest, each a labelled section', () => {
     const titles = [...root().querySelectorAll('section[aria-labelledby] h3')].map((h) => h.textContent?.trim());
-    expect(titles).toEqual(['Password', 'Recovery code', 'Session limits']);
+    expect(titles).toEqual([
+      'Password',
+      'Recovery code',
+      'Session limits',
+      'Backup',
+      'Statements',
+      'Where your data lives',
+      'FinTrack',
+      'Address',
+    ]);
     for (const s of root().querySelectorAll('section[aria-labelledby]')) {
       const id = s.getAttribute('aria-labelledby') ?? '';
       expect(s.querySelector(`#${id}`)).not.toBeNull();
@@ -101,9 +115,14 @@ describe('Settings popup', () => {
     const section = (titleId: string) => root().querySelector<HTMLElement>(`section[aria-labelledby="${titleId}"]`)!;
     const shown = (titleId: string) => section(titleId).closest('[inert]') === null;
 
-    it('lists Security and Sessions, with Security open', () => {
-      expect(areaButtons().map((b) => b.textContent?.trim())).toEqual(['Security', 'Sessions']);
-      expect(areaButtons().map((b) => b.getAttribute('aria-current'))).toEqual(['page', null]);
+    it('lists the four areas, with Security open', () => {
+      expect(areaButtons().map((b) => b.textContent?.trim())).toEqual([
+        'Security',
+        'Sessions',
+        'Backup & data',
+        'About',
+      ]);
+      expect(areaButtons().map((b) => b.getAttribute('aria-current'))).toEqual(['page', null, null, null]);
     });
 
     it('shows the password and the recovery code under Security and the session limits under Sessions only', () => {
@@ -111,20 +130,39 @@ describe('Settings popup', () => {
       areaButtons()[1].click();
       fixture.detectChanges();
       expect([shown('password-title'), shown('recovery-title'), shown('session-title')]).toEqual([false, false, true]);
-      expect(areaButtons().map((b) => b.getAttribute('aria-current'))).toEqual([null, 'page']);
+      expect(areaButtons().map((b) => b.getAttribute('aria-current'))).toEqual([null, 'page', null, null]);
+    });
+
+    it('opens each of the other areas on its own', () => {
+      areaButtons()[2].click();
+      fixture.detectChanges();
+      expect(['password-title', 'session-title', 'backup-title', 'about-title'].map(shown)).toEqual([
+        false,
+        false,
+        true,
+        false,
+      ]);
+      areaButtons()[3].click();
+      fixture.detectChanges();
+      expect(['password-title', 'session-title', 'backup-title', 'about-title'].map(shown)).toEqual([
+        false,
+        false,
+        false,
+        true,
+      ]);
     });
 
     it('keeps the closed area in the layout, invisible and inert, so the popup does not change size', () => {
       const closed = () => root().querySelectorAll('.area.closed');
       expect(root().querySelector('[hidden].area')).toBeNull();
-      expect(closed().length).toBe(1);
-      expect(closed()[0].hasAttribute('inert')).toBe(true);
+      expect(closed().length).toBe(3);
+      expect([...closed()].every((a) => a.hasAttribute('inert'))).toBe(true);
       areaButtons()[1].click();
       fixture.detectChanges();
       expect(root().querySelector('[hidden].area')).toBeNull();
-      expect(closed().length).toBe(1);
-      expect(closed()[0].querySelector('#password-title')).not.toBeNull();
-      expect(closed()[0].hasAttribute('inert')).toBe(true);
+      expect(closed().length).toBe(3);
+      expect(root().querySelector('.area.closed #password-title')).not.toBeNull();
+      expect([...closed()].every((a) => a.hasAttribute('inert'))).toBe(true);
     });
 
     it('keeps what was typed in the password fields while another area is open', () => {
@@ -139,6 +177,59 @@ describe('Settings popup', () => {
 
     it('is a wide popup, so the list of areas sits beside the section', () => {
       expect(root().querySelector('app-dialog-frame')?.classList.contains('wide')).toBe(true);
+    });
+  });
+
+  describe('Backup & data and About', () => {
+    const open = (i: number) => {
+      root().querySelectorAll<HTMLButtonElement>('nav[aria-label="Settings areas"] button')[i].click();
+      fixture.detectChanges();
+    };
+    const link = (name: string) =>
+      [...root().querySelectorAll<HTMLAnchorElement>('a')].find((a) => a.textContent?.replace(/\s+/g, ' ').trim() === name)!;
+
+    it('offers the full backup as a download of the zip', () => {
+      open(2);
+      const a = link('Download the backup');
+      expect(a.getAttribute('href')).toBe('/api/backup/zip');
+      expect(a.hasAttribute('download')).toBe(true);
+    });
+
+    it('leads to the other exports on the Back up page, and closes the popup on the way', async () => {
+      open(2);
+      const router = TestBed.inject(Router);
+      const go = vi.spyOn(router, 'navigateByUrl');
+      close.mockClear();
+      link('Other exports').click();
+      expect(go).toHaveBeenCalled();
+      expect(go.mock.calls[0][0].toString()).toBe('/backup');
+      expect(close).toHaveBeenCalled();
+    });
+
+    it('leads to Import a statement, and closes the popup on the way', () => {
+      open(2);
+      const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+      close.mockClear();
+      link('Import a statement').click();
+      expect(go.mock.calls[0][0].toString()).toBe('/imports');
+      expect(close).toHaveBeenCalled();
+    });
+
+    it('says where the data lives', () => {
+      open(2);
+      expect(root().querySelector('section[aria-labelledby="where-title"]')?.textContent).toContain(
+        'On this computer only. Nothing is sent anywhere.',
+      );
+    });
+
+    it('names the app and the address that opened it', () => {
+      open(3);
+      expect(root().querySelector('section[aria-labelledby="about-title"]')?.textContent).toContain(
+        'Personal finance for Indian bank statements.',
+      );
+      expect(root().querySelector('section[aria-labelledby="address-title"]')?.textContent).toContain(
+        window.location.host,
+      );
     });
   });
 
