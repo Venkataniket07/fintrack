@@ -6,7 +6,6 @@ const PLACES: [file: string, path: string[]][] = [
   ['styles/_controls.scss', ['button', '&.link']],
   ['styles/_controls.scss', ['button', '&.small']],
   ['styles/_controls.scss', ['button', '&.chip']],
-  ['app/pages/accounts/accounts.scss', ['button.open']],
   ['app/pages/history/history.scss', ['button.open']],
   ['app/pages/dashboard/dashboard.scss', ['button.line']],
   ['app/pages/people/people.scss', ['.row-actions', 'button']],

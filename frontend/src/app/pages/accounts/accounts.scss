@@ -1,9 +1,10 @@
 :host {
   display: block;
-  max-width: 960px;
+  max-width: 1100px;
 }
 
-.title {
+// The title with its info icon on the left and the one action on the right.
+.top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -11,112 +12,214 @@
   gap: 12px;
 }
 
-.form-card {
-  margin-bottom: 24px;
-  padding: 16px 24px 24px;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
-
-  h2 {
-    margin: 0 0 16px;
-    font-size: var(--ft-fs-section);
-  }
-}
-
-.suggestions {
-  margin-bottom: 24px;
-
-  h2 {
-    margin-bottom: 12px;
-    font-size: var(--ft-fs-section);
-  }
-}
-
-.suggestion {
+.ttl {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding: 16px;
-  border: 1px solid var(--ft-border);
-  border-left: 3px solid var(--ft-accent);
-  border-radius: 12px;
-  background: var(--ft-card);
-
-  p {
-    margin: 0;
-    max-width: 72ch;
-  }
-}
-
-.cash-note {
-  display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 24px;
-  padding: 16px;
+
+  h1 {
+    margin: 0;
+  }
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+}
+
+// Two cards side by side; one under the other on a narrow screen.
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 800px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  padding: 16px 20px 20px;
   border: 1px solid var(--ft-border);
-  border-left: 3px solid var(--ft-accent);
-  border-radius: 12px;
+  border-radius: var(--ft-radius-nested);
   background: var(--ft-card);
+}
+
+.card-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
 
   h2 {
     margin: 0;
     font-size: var(--ft-fs-section);
   }
+}
 
-  p {
-    margin: 0;
-    max-width: 72ch;
-  }
+.meta,
+.faint {
+  color: var(--ft-muted);
+}
+
+.meta {
+  font-size: var(--ft-fs-label);
+}
+
+p {
+  margin: 8px 0 0;
+  max-width: 72ch;
 }
 
 .error {
   color: var(--ft-expense);
 }
 
-tbody tr {
-  min-height: 44px;
+button,
+a.btn {
+  min-height: var(--ft-control-height);
 }
 
-.num {
-  text-align: right;
+// The link looks like the buttons beside it: it goes to the Import page.
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px solid var(--ft-control);
+  border-radius: 8px;
+  color: var(--ft-text);
+  font-weight: var(--ft-fw-medium);
+  text-decoration: none;
+  transition: background-color var(--ft-dur-fast);
+
+  &:hover {
+    background: var(--ft-raised);
+  }
+}
+
+button.quiet {
+  border-color: transparent;
+  color: var(--ft-text-2);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+// One account per row: a circle with its initials, its name and what is known of it, and what can be done.
+.acc-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acc {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 0;
+  border-top: 1px solid var(--ft-border);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  .actions {
+    margin: 0;
+  }
+}
+
+.av {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--ft-raised);
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-label);
+  font-weight: var(--ft-fw-strong);
+}
+
+.rmain {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rt {
+  overflow-wrap: anywhere;
+  font-weight: var(--ft-fw-medium);
+}
+
+.rs {
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-label);
 }
 
 .balance {
-  font-family: var(--ft-font);
   font-variant-numeric: tabular-nums;
 }
 
-button {
-  min-height: 36px;
+// A question on the left with its reason under it, and its answers on the right.
+.mini {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--ft-border);
+
+  &:first-of-type {
+    border-top: 0;
+  }
+
+  .actions {
+    margin: 0;
+  }
+
+  .error {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
 }
 
-// The account name is the row's button: it opens the account's details.
-button.open {
-  min-height: var(--ft-control-height);
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  font-weight: 500;
+.what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn {
   overflow-wrap: anywhere;
-
-  &:hover:not(:disabled) {
-    background: none;
-    text-decoration: underline;
-  }
+  font-weight: var(--ft-fw-medium);
 }
 
-tbody tr {
-  cursor: pointer;
-
-  &:hover > * {
-    background: var(--ft-selected);
-  }
+.s {
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-label);
 }
 
-.name {
-  display: block;
+.note {
+  margin-top: 12px;
+}
+
+// Under 600 px the buttons go under the account.
+@media (max-width: 600px) {
+  .acc {
+    grid-template-columns: 40px minmax(0, 1fr);
+
+    .actions {
+      grid-column: 2;
+    }
+  }
 }

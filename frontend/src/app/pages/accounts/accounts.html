@@ -1,17 +1,14 @@
-<header class="head">
-  <div class="title">
+<header class="head top">
+  <div class="ttl">
     <h1>Accounts</h1>
-    @if (svc.state() === 'ready' && form() === null) {
-      <button type="button" class="primary" (click)="open('new')">Add account</button>
-    }
+    <app-info topic="accounts" />
   </div>
-  <p class="lede">
-    Each balance is the last figure a statement or you recorded, with its date. FinTrack does not
-    work a balance out for you.
-  </p>
+  @if (svc.state() === 'ready') {
+    <button type="button" class="primary" (click)="open('new')">Add an account</button>
+  }
 </header>
 
-<p class="notice" aria-live="polite">{{ svc.notice() }}</p>
+<p class="sr-only" aria-live="polite">{{ svc.notice() }}</p>
 
 @switch (svc.state()) {
   @case ('loading') {
@@ -28,24 +25,6 @@
     </div>
   }
   @default {
-    @if (form() !== null) {
-      <section class="form-card" aria-labelledby="form-title">
-        <h2 id="form-title">
-          {{ edited() ? 'Edit ' + edited()?.name : 'Add an account' }}
-        </h2>
-        <app-account-form
-          [account]="edited()"
-          [initial]="preset()"
-          [parents]="svc.accounts()"
-          [bankHints]="banks"
-          [busy]="saving()"
-          [error]="formError()"
-          (submitted)="save($event)"
-          (cancelled)="close()"
-        />
-      </section>
-    }
-
     @if (svc.accounts().length === 0) {
       <app-empty-state
         icon="accounts"
@@ -55,111 +34,144 @@
         actionLink="/imports"
       />
     } @else {
-      @if (svc.pendingNames().length) {
-        <section class="suggestions" aria-labelledby="own-name">
-          <details class="fold">
-          <summary>
-            <h2 id="own-name">Is this your name?</h2>
-            <span class="sum">
-              {{ svc.pendingNames().length }} {{ svc.pendingNames().length === 1 ? 'name' : 'names' }} to confirm
-            </span>
-          </summary>
-          @for (a of svc.pendingNames(); track a.id) {
-            <div class="suggestion">
-              <p [id]="'suggestion-' + a.id">
-                The statement for <strong>{{ a.name }}</strong> is in the name
-                <strong>{{ a.holder_name }}</strong
-                >. If that is you, FinTrack can suggest transfers between your accounts from it.
-                Nothing is linked without your say-so.
-              </p>
-              <div class="actions">
-                <button
-                  type="button"
-                  class="primary"
-                  [disabled]="svc.busyId() === a.id"
-                  [attr.aria-describedby]="'suggestion-' + a.id"
-                  (click)="svc.confirmOwnName(a.id)"
-                >
-                  Yes, that’s me
-                </button>
-                <button
-                  type="button"
-                  [disabled]="svc.busyId() === a.id"
-                  [attr.aria-describedby]="'suggestion-' + a.id"
-                  (click)="svc.rejectOwnName(a.id)"
-                >
-                  No, not me
-                </button>
-              </div>
-              @if (svc.actionError()?.id === a.id) {
-                <p class="error" role="alert">{{ svc.actionError()?.message }}</p>
-              }
-            </div>
-          }
-          </details>
-        </section>
-      }
-
-      <app-own-payees />
-
-      @if (cashCount() === 0 && form() === null) {
-        <section class="cash-note" aria-labelledby="cash-offer">
-          <h2 id="cash-offer">Track cash</h2>
-          <p>
-            Add a cash account and FinTrack will suggest ATM withdrawals and cash deposits as money
-            moving to and from it, so they are not counted as spending or income. Nothing is linked
-            without your say-so.
-          </p>
-          <div class="actions">
-            <button type="button" (click)="open('new', { kind: 'cash' })">Add a cash account</button>
-          </div>
-        </section>
-      } @else if (cashCount() > 1) {
-        <section class="cash-note" aria-labelledby="cash-many">
-          <h2 id="cash-many">Cash</h2>
-          <p>
-            You have {{ cashCount() }} cash accounts. ATM withdrawals and cash deposits are suggested
-            only when there is exactly one, because FinTrack cannot tell which one you mean.
-          </p>
-        </section>
-      }
-
-      <table class="ft-table accounts">
-        <caption class="sr-only">
-          Accounts and their last recorded balance
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Account</th>
-            <th scope="col">Type</th>
-            <th scope="col" class="num">Balance</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (a of svc.accounts(); track a.id) {
-            <tr (click)="details(a)">
-              <th scope="row">
-                <button type="button" class="open" [attr.data-open]="a.id" (click)="$event.stopPropagation(); details(a)">
-                  {{ a.name }}
-                </button>
-              </th>
-              <td>{{ kind(a) }}</td>
-              <td class="num">
-                @if (a.snapshot; as s) {
-                  <span class="balance"
-                    ><app-money [paise]="abs(s.balance_paise)" />@if (s.balance_paise < 0) {
-                      Dr
-                    }</span
+      <div class="stack">
+        <section class="card" aria-labelledby="accounts-title">
+          <header class="card-h">
+            <h2 id="accounts-title">Your accounts</h2>
+            <span class="meta">{{ accountCount() }}</span>
+          </header>
+          <ul class="acc-list">
+            @for (a of svc.accounts(); track a.id) {
+              <li class="acc">
+                <span class="av" aria-hidden="true">{{ initials(a.name) }}</span>
+                <span class="rmain">
+                  <span class="rt">{{ title(a) }}</span>
+                  <span class="rs">
+                    {{ kind(a) }} ·
+                    @if (a.snapshot; as s) {
+                      <span class="balance"
+                        ><app-money [paise]="abs(s.balance_paise)" />@if (s.balance_paise < 0) {
+                          Dr
+                        }</span
+                      >
+                      as of {{ s.snapshot_date | isoDate }}
+                    } @else {
+                      No balance recorded
+                    }
+                    @if (sweepsFrom(a); as parent) {
+                      · Sweeps from {{ parent }}
+                    }
+                  </span>
+                </span>
+                <span class="actions">
+                  <a class="btn" routerLink="/imports" [attr.aria-label]="'Import a statement for ' + a.name"
+                    >Import statement</a
                   >
-                  <span class="sub">as of {{ s.snapshot_date | isoDate }}</span>
-                } @else {
-                  <span class="sub">No balance recorded</span>
+                  <button type="button" class="quiet" [attr.data-edit]="a.id" [attr.aria-label]="'Edit ' + a.name" (click)="open(a)">
+                    Edit
+                  </button>
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <div class="two">
+          <section class="card" aria-labelledby="own-name">
+            <header class="card-h">
+              <h2 id="own-name">Is this your name?</h2>
+              <span class="meta" aria-live="polite">{{ nameCount() }}</span>
+            </header>
+            @for (a of svc.pendingNames(); track a.id) {
+              <div class="mini">
+                <div class="what">
+                  <span class="pn">{{ title(a) }}</span>
+                  <span class="s" [id]="'suggestion-' + a.id">The statement is in the name {{ a.holder_name }}</span>
+                </div>
+                <div class="actions">
+                  <button
+                    type="button"
+                    [disabled]="svc.busyId() === a.id"
+                    [attr.aria-describedby]="'suggestion-' + a.id"
+                    (click)="svc.confirmOwnName(a.id)"
+                  >
+                    Yes, that’s me
+                  </button>
+                  <button
+                    type="button"
+                    [disabled]="svc.busyId() === a.id"
+                    [attr.aria-describedby]="'suggestion-' + a.id"
+                    (click)="svc.rejectOwnName(a.id)"
+                  >
+                    No
+                  </button>
+                </div>
+                @if (svc.actionError()?.id === a.id) {
+                  <p class="error" role="alert">{{ svc.actionError()?.message }}</p>
                 }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+              </div>
+            } @empty {
+              <p class="faint">
+                Nothing to answer. A name shows up here when an account’s statement is in a name you have not
+                answered for.
+              </p>
+            }
+            <p class="faint note">
+              If a name is yours, transfers between your accounts can be suggested from it. Nothing is linked
+              without your say-so.
+            </p>
+          </section>
+
+          <section class="card" aria-labelledby="cash-title">
+            <header class="card-h">
+              <h2 id="cash-title">Track cash</h2>
+              <span class="meta">
+                @switch (cash().length) {
+                  @case (0) {
+                    No cash account
+                  }
+                  @case (1) {
+                    1 cash account
+                  }
+                  @default {
+                    {{ cash().length }} cash accounts
+                  }
+                }
+              </span>
+            </header>
+            @switch (cash().length) {
+              @case (0) {
+                <p>
+                  Add a cash account and ATM withdrawals and cash deposits are suggested as money moving to and from
+                  it, so they are not counted as spending or income. Nothing is linked without your say-so.
+                </p>
+                <p class="faint">
+                  Suggested only while you have exactly one cash account, because we cannot tell which one you mean
+                  when there are two.
+                </p>
+                <div class="actions">
+                  <button type="button" (click)="open('new', { kind: 'cash' })">Add a cash account</button>
+                </div>
+              }
+              @case (1) {
+                <p>
+                  ATM withdrawals and cash deposits are suggested as money moving to and from {{ cash()[0].name }}
+                  on the Transfers page, so they are not counted as spending or income. Nothing is linked without
+                  your say-so.
+                </p>
+              }
+              @default {
+                <p>
+                  You have {{ cash().length }} cash accounts. ATM withdrawals and cash deposits are not suggested
+                  while there is more than one, because we cannot tell which one you mean.
+                </p>
+              }
+            }
+          </section>
+        </div>
+
+        <app-own-payees />
+      </div>
     }
   }
 }

@@ -5,9 +5,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Account } from '../../models/account';
 import { OwnPayee } from '../../models/transfer';
+import { Snackbar } from '../../shared/snackbar';
 import { account } from '../../testing/account-fixture';
-import { ownPayee } from '../../testing/transfer-fixture';
 import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
+import { ownPayee } from '../../testing/transfer-fixture';
 import { Accounts } from './accounts';
 
 describe('Accounts page', () => {
@@ -31,17 +32,13 @@ describe('Accounts page', () => {
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => root().textContent?.replace(/\s+/g, ' ') ?? '';
-  const button = (label: string) =>
-    [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
-
-  // A row opens the account's details in a CDK dialog on the page body.
-  const detail = () => document.querySelector('app-account-detail') as HTMLElement | null;
-
-  function details(row = 0) {
-    root().querySelectorAll<HTMLButtonElement>('tbody button.open')[row].click();
-    tick();
-    fixture.detectChanges();
-  }
+  const button = (label: string) => buttonIn(root(), label);
+  const bar = () => TestBed.inject(Snackbar);
+  const rows = () => [...root().querySelectorAll<HTMLElement>('.acc')];
+  const card = (title: string) =>
+    [...root().querySelectorAll<HTMLElement>('section.card')].find((c) => flat(c.querySelector('h2')) === title)!;
+  // The add and edit form is a popup on the page body.
+  const popup = () => document.querySelector('app-account-dialog') as HTMLElement | null;
 
   function show(accounts: Account[], payees: OwnPayee[] = []) {
     http.expectOne('/api/accounts').flush(accounts);
@@ -52,8 +49,25 @@ describe('Accounts page', () => {
     fixture.detectChanges();
   }
 
-  const suggested = () =>
-    account({ id: 1, holder_name: 'Test User One', holder_name_status: 'suggested' });
+  const suggested = () => account({ id: 1, holder_name: 'Test User One', holder_name_status: 'suggested' });
+
+  describe('the page', () => {
+    it('has a title with an info button, and one primary action, in place of a lede', () => {
+      show([account()]);
+      expect(root().querySelector('h1')?.textContent).toBe('Accounts');
+      expect(root().querySelector('.lede')).toBeNull();
+      expect(root().querySelector('app-info button')?.getAttribute('aria-label')).toBe('About Accounts');
+      expect(root().querySelectorAll('button.primary').length).toBe(1);
+      expect(button('Add an account')).toBeDefined();
+    });
+
+    it('says what the page is for in the info popup', () => {
+      show([account()]);
+      root().querySelector<HTMLButtonElement>('app-info button')!.click();
+      tick();
+      expect(document.querySelector('.cdk-overlay-container')?.textContent).toContain('payees you say are you');
+    });
+  });
 
   describe('states', () => {
     it('says it is loading while the request is out', () => {
@@ -64,9 +78,9 @@ describe('Accounts page', () => {
     it('says what to do when there are no accounts', () => {
       show([]);
       expect(text()).toContain('No accounts yet');
-      const link = root().querySelector('a');
-      expect(link?.getAttribute('href')).toBe('/imports');
-      expect(root().querySelector('table')).toBeNull();
+      expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
+      expect(root().querySelector('.acc')).toBeNull();
+      expect(text()).not.toContain('Is this payee you?');
     });
 
     it('shows a plain error with a working retry', () => {
@@ -78,78 +92,72 @@ describe('Accounts page', () => {
       expect(root().querySelector('[role="alert"]')).toBeNull();
       expect(text()).toContain('Test Savings');
     });
+
+    it('offers nothing to add while the list is loading or failed', () => {
+      expect(button('Add an account')).toBeUndefined();
+      http.expectOne('/api/accounts').flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(button('Add an account')).toBeUndefined();
+    });
+
+    it('offers to add an account when there are none yet', () => {
+      show([]);
+      expect(button('Add an account')).toBeDefined();
+    });
   });
 
-  describe('list', () => {
-    it('shows name, type and balance in a labelled table, and leaves the rest for the details', () => {
+  describe('the accounts', () => {
+    it('are a card of rows: a circle, the name with bank and last four digits, what is known, and two buttons', () => {
       show([
         account({ id: 1, name: 'Test Savings', bank: 'HDFC', account_no_masked: 'XXXX0001' }),
         account({ id: 2, kind: 'credit_card', name: 'Test Card', bank: null, account_no_masked: null }),
       ]);
-      const headers = [...root().querySelectorAll('thead th')].map((h) => h.textContent?.trim());
-      expect(headers).toEqual(['Account', 'Type', 'Balance']);
-      const rows = root().querySelectorAll('tbody tr');
-      expect(rows.length).toBe(2);
-      expect(rows[0].textContent).toContain('Test Savings');
-      expect(rows[0].textContent).toContain('Savings');
-      expect(rows[1].textContent).toContain('Credit card');
-      expect(rows[0].textContent).not.toContain('HDFC');
-      expect(rows[0].textContent).not.toContain('XXXX0001');
-      expect(button('Edit')).toBeUndefined();
+      expect(flat(card('Your accounts').querySelector('.meta'))).toBe('2 accounts');
+      expect(rows().length).toBe(2);
+      expect(flat(rows()[0].querySelector('.av'))).toBe('TS');
+      expect(flat(rows()[0].querySelector('.rt'))).toBe('Test Savings · HDFC ••0001');
+      expect(flat(rows()[0].querySelector('.rs'))).toBe('Savings · No balance recorded');
+      expect(flat(rows()[1].querySelector('.rt'))).toBe('Test Card');
+      expect(flat(rows()[1].querySelector('.rs'))).toContain('Credit card');
+      expect(flat(rows()[0].querySelector('.actions'))).toBe('Import statement Edit');
     });
 
-    it('shows a snapshot balance with its date in the list, and where it came from in the details', () => {
-      show([
-        account({
-          snapshot: { snapshot_date: '2026-03-31', balance_paise: 33_535_000, source: 'statement_header' },
-        }),
-      ]);
-      expect(text()).toContain('₹3,35,350.00');
-      expect(text()).toContain('as of 31 Mar 2026');
-      expect(text()).not.toContain('from statement header');
-      details();
-      expect(flat(detail())).toContain('₹3,35,350.00 as of 31 Mar 2026, from statement header');
-    });
-
-    it('labels each source of a balance', () => {
-      show([
-        account({ id: 1, snapshot: { snapshot_date: '2026-03-31', balance_paise: 100, source: 'statement_footer' } }),
-        account({ id: 2, snapshot: { snapshot_date: '2026-04-30', balance_paise: 100, source: 'manual' } }),
-      ]);
-      details(0);
-      expect(flat(detail())).toContain('as of 31 Mar 2026, from statement footer');
-      TestBed.inject(Dialog).closeAll();
-      tick();
-      details(1);
-      expect(flat(detail())).toContain('as of 30 Apr 2026, entered by you');
-    });
-
-    it('does not invent a balance when none was recorded', () => {
+    it('counts one account in the singular', () => {
       show([account()]);
-      expect(text()).toContain('No balance recorded');
-      expect(text()).not.toContain('₹');
+      expect(flat(card('Your accounts').querySelector('.meta'))).toBe('1 account');
     });
 
-    it('writes a negative balance as an amount followed by Dr', () => {
-      show([
-        account({
-          kind: 'credit_card',
-          snapshot: { snapshot_date: '2026-03-31', balance_paise: -15_000, source: 'manual' },
-        }),
-      ]);
-      expect(text()).toContain('₹150.00 Dr');
+    it('send Import statement to the Import page, naming the account', () => {
+      show([account({ name: 'Test Savings' })]);
+      const link = rows()[0].querySelector('a')!;
+      expect(link.getAttribute('href')).toBe('/imports');
+      expect(link.getAttribute('aria-label')).toBe('Import a statement for Test Savings');
+    });
+
+    it('show the last balance with its date', () => {
+      show([account({ snapshot: { snapshot_date: '2026-03-31', balance_paise: 33_535_000, source: 'statement_header' } })]);
+      expect(flat(rows()[0].querySelector('.rs'))).toBe('Savings · ₹3,35,350.00 as of 31 Mar 2026');
+    });
+
+    it('do not invent a balance when none was recorded', () => {
+      show([account()]);
+      expect(flat(rows()[0].querySelector('.rs'))).toContain('No balance recorded');
+      expect(rows()[0].textContent).not.toContain('₹');
+    });
+
+    it('write a negative balance as an amount followed by Dr', () => {
+      show([account({ kind: 'credit_card', snapshot: { snapshot_date: '2026-03-31', balance_paise: -15_000, source: 'manual' } })]);
+      expect(flat(rows()[0].querySelector('.rs'))).toContain('₹150.00 Dr as of 31 Mar 2026');
       expect(text()).not.toContain('−');
-      details();
-      expect(flat(detail())).toContain('₹150.00 Dr as of 31 Mar 2026');
     });
 
-    it('shows a zero balance as a balance', () => {
+    it('show a zero balance as a balance', () => {
       show([account({ snapshot: { snapshot_date: '2026-03-31', balance_paise: 0, source: 'manual' } })]);
-      expect(text()).toContain('₹0.00');
+      expect(flat(rows()[0].querySelector('.rs'))).toContain('₹0.00');
       expect(text()).not.toContain('No balance recorded');
     });
 
-    it('names the savings account a deposit is swept from', () => {
+    it('name the savings account a deposit is swept from', () => {
       show([
         account({ id: 1, name: 'Test SBI Savings', bank: 'SBI' }),
         account({
@@ -161,109 +169,45 @@ describe('Accounts page', () => {
           snapshot: { snapshot_date: '2026-10-21', balance_paise: 32_000_000, source: 'statement_header' },
         }),
       ]);
-      const rows = root().querySelectorAll('tbody tr');
-      expect(rows[1].textContent).toContain('Deposit');
-      expect(rows[1].textContent).toContain('as of 21 Oct 2026');
-      details(1);
-      expect(flat(detail())).toContain('Sweeps from Test SBI Savings');
-      expect(flat(detail())).toContain('as of 21 Oct 2026, from statement header');
-    });
-  });
-
-  describe('the details', () => {
-    it('opens from the account name or from a click on the row, once, as a labelled dialog', () => {
-      show([account({ id: 1, name: 'Test Savings' })]);
-      details();
-      expect(document.querySelectorAll('app-account-detail').length).toBe(1);
-      expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-labelledby')).toBe('account-detail-title');
-      expect(detail()!.querySelector('h2')?.textContent).toBe('Test Savings');
-      buttonIn(detail()!, 'Close')!.click();
-      tick();
-      expect(detail()).toBeNull();
-      root().querySelector<HTMLElement>('tbody td')!.click();
-      tick();
-      expect(document.querySelectorAll('app-account-detail').length).toBe(1);
-    });
-
-    it('shows the bank, the masked number, the type and the balance', () => {
-      show([
-        account({
-          id: 1,
-          name: 'Test Savings',
-          bank: 'HDFC',
-          account_no_masked: 'XXXX0001',
-          snapshot: { snapshot_date: '2026-03-31', balance_paise: 100, source: 'manual' },
-        }),
-      ]);
-      details();
-      const d = flat(detail());
-      expect(d).toContain('Savings');
-      expect(d).toContain('HDFC · XXXX0001');
-      expect(d).toContain('₹1.00');
-    });
-
-    it('says when nothing is recorded, and does not invent a balance', () => {
-      show([account({ id: 1, bank: null, account_no_masked: null })]);
-      details();
-      expect(flat(detail())).toContain('None recorded');
-      expect(flat(detail())).toContain('No balance recorded');
-    });
-
-    it('gives the focus back to the account’s button when it closes', async () => {
-      show([account({ id: 1 })]);
-      const open = root().querySelector<HTMLButtonElement>('tbody button.open')!;
-      open.focus();
-      details();
-      buttonIn(detail()!, 'Close')!.click();
-      tick();
-      await fixture.whenStable();
-      expect(document.activeElement).toBe(open);
+      expect(flat(rows()[1].querySelector('.rs'))).toBe('Deposit · ₹3,20,000.00 as of 21 Oct 2026 · Sweeps from Test SBI Savings');
     });
   });
 
   describe('add and edit', () => {
     const control = (label: string) => {
-      const id = [...root().querySelectorAll('label')].find((l) => l.textContent?.trim() === label)?.htmlFor;
-      return root().querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
+      const id = [...document.querySelectorAll('label')].find((l) => l.textContent?.trim() === label)?.htmlFor;
+      return document.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
     };
 
     function type(label: string, value: string) {
       const el = control(label);
       el.value = value;
       el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input'));
-      fixture.detectChanges();
+      tick();
     }
 
     function send() {
-      root().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
-      fixture.detectChanges();
+      popup()!.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      tick();
     }
 
-    it('shows no form until asked, and Add account opens one', () => {
+    function addPopup() {
+      button('Add an account')!.click();
+      tick();
+    }
+
+    it('shows no form until asked, and Add an account opens it as a popup with its own title', () => {
       show([account()]);
+      expect(popup()).toBeNull();
+      addPopup();
+      expect(popup()).not.toBeNull();
+      expect(flat(popup()!.querySelector('h2'))).toBe('Add an account');
       expect(root().querySelector('form')).toBeNull();
-      button('Add account')!.click();
-      fixture.detectChanges();
-      expect(root().querySelector('form')).not.toBeNull();
-      expect(text()).toContain('Add an account');
     });
 
-    it('offers Add account when there are no accounts yet', () => {
-      show([]);
-      expect(button('Add account')).toBeDefined();
-    });
-
-    it('offers nothing to add while the list is loading or failed', () => {
-      expect(button('Add account')).toBeUndefined();
-      http.expectOne('/api/accounts').flush('down', { status: 500, statusText: 'Server Error' });
-      fixture.detectChanges();
-      expect(button('Add account')).toBeUndefined();
-    });
-
-    it('creates the account, closes the form, lists it and announces it', () => {
+    it('creates the account, closes the popup, lists it and says so in the note', () => {
       show([account()]);
-      button('Add account')!.click();
-      fixture.detectChanges();
+      addPopup();
       type('Name', 'Test Savings Two');
       type('Bank', 'HDFC');
       send();
@@ -277,264 +221,220 @@ describe('Accounts page', () => {
         parent_account_id: null,
       });
       req.flush(account({ id: 2, name: 'Test Savings Two' }), { status: 201, statusText: 'Created' });
+      tick();
       fixture.detectChanges();
-      expect(root().querySelector('form')).toBeNull();
-      expect(root().querySelectorAll('tbody tr').length).toBe(2);
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Added Test Savings Two.');
+      expect(popup()).toBeNull();
+      expect(rows().length).toBe(2);
+      expect(bar().current()?.text).toBe('Added Test Savings Two.');
     });
 
-    it('keeps the form open with the server reason when the create is refused', () => {
+    it('keeps the popup open with the server reason when the create is refused', () => {
       show([account()]);
-      button('Add account')!.click();
-      fixture.detectChanges();
+      addPopup();
       type('Name', 'Test Deposit');
       send();
       http.expectOne('/api/accounts').flush({ detail: 'parent account not found' }, { status: 400, statusText: 'Bad Request' });
-      fixture.detectChanges();
-      expect(root().querySelector('form')).not.toBeNull();
-      expect(root().querySelector('[role="alert"]')?.textContent).toContain('parent account not found');
-      expect(button('Create account')!.disabled).toBe(false);
+      tick();
+      expect(popup()).not.toBeNull();
+      expect(popup()!.querySelector('[role="alert"]')?.textContent).toContain('parent account not found');
+      expect(control('Name').value).toBe('Test Deposit');
+      expect(buttonIn(popup()!, 'Create account')!.disabled).toBe(false);
     });
 
     it('sends nothing for a blank name', () => {
       show([account()]);
-      button('Add account')!.click();
-      fixture.detectChanges();
+      addPopup();
       send();
       http.expectNone('/api/accounts');
     });
 
-    it('Cancel closes the form without sending', () => {
+    it('Cancel closes the popup without sending, and gives the focus back to the button', async () => {
       show([account()]);
-      button('Add account')!.click();
-      fixture.detectChanges();
-      button('Cancel')!.click();
-      fixture.detectChanges();
-      expect(root().querySelector('form')).toBeNull();
+      const add = button('Add an account')!;
+      add.focus();
+      add.click();
+      tick();
+      buttonIn(popup()!, 'Cancel')!.click();
+      tick();
+      await fixture.whenStable();
+      expect(popup()).toBeNull();
+      expect(document.activeElement).toBe(add);
     });
 
-    it('Edit opens the form on that account, with its name and a fixed type', () => {
+    it('Edit opens the popup on that account, with its name and a fixed type', () => {
       show([account({ id: 1, name: 'Test Savings' }), account({ id: 2, name: 'Test Savings Two' })]);
-      details(1);
-      detail()!.querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings Two"]')!.click();
+      root().querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings Two"]')!.click();
       tick();
-      fixture.detectChanges();
-      expect(detail()).toBeNull();
-      expect(text()).toContain('Edit Test Savings Two');
+      expect(flat(popup()!.querySelector('h2'))).toBe('Edit Test Savings Two');
       expect(control('Name').value).toBe('Test Savings Two');
-      expect([...root().querySelectorAll('label')].some((l) => l.textContent?.trim() === 'Type')).toBe(false);
+      expect([...popup()!.querySelectorAll('label')].some((l) => l.textContent?.trim() === 'Type')).toBe(false);
     });
 
-    it('saves an edit with a PATCH and shows the new name', () => {
+    it('saves an edit with a PATCH, shows the new name and says so', () => {
       show([account({ id: 1, name: 'Test Savings' })]);
-      details();
-      detail()!.querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings"]')!.click();
+      root().querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings"]')!.click();
       tick();
-      fixture.detectChanges();
       type('Name', 'Test Renamed');
       send();
       const req = http.expectOne('/api/accounts/1');
       expect(req.request.method).toBe('PATCH');
-      expect(req.request.body).toEqual({
-        name: 'Test Renamed',
-        account_no_masked: 'XXXX0001',
-        parent_account_id: null,
-      });
+      expect(req.request.body).toEqual({ name: 'Test Renamed', account_no_masked: 'XXXX0001', parent_account_id: null });
       req.flush(account({ id: 1, name: 'Test Renamed' }));
+      tick();
       fixture.detectChanges();
-      expect(root().querySelector('form')).toBeNull();
+      expect(popup()).toBeNull();
       expect(text()).toContain('Test Renamed');
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Saved Test Renamed.');
-    });
-
-    it('opening Edit on another account replaces the open form', () => {
-      show([account({ id: 1, name: 'Test Savings' }), account({ id: 2, name: 'Test Savings Two' })]);
-      details(0);
-      detail()!.querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings"]')!.click();
-      tick();
-      fixture.detectChanges();
-      details(1);
-      detail()!.querySelector<HTMLButtonElement>('button[aria-label="Edit Test Savings Two"]')!.click();
-      tick();
-      fixture.detectChanges();
-      expect(root().querySelectorAll('form').length).toBe(1);
-      expect(control('Name').value).toBe('Test Savings Two');
+      expect(bar().current()?.text).toBe('Saved Test Renamed.');
     });
   });
 
-  describe('cash', () => {
+  describe('Track cash', () => {
     const cash = (id = 2, name = 'Test Cash') => account({ id, kind: 'cash', bank: null, name, account_no_masked: null });
     const control = (label: string) => {
-      const id = [...root().querySelectorAll('label')].find((l) => l.textContent?.trim() === label)?.htmlFor;
-      return root().querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
+      const id = [...document.querySelectorAll('label')].find((l) => l.textContent?.trim() === label)?.htmlFor;
+      return document.querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`)!;
     };
 
     it('offers to add a cash account when there are accounts but none is cash', () => {
       show([account()]);
-      expect(text()).toContain('Track cash');
-      expect(text()).toContain('ATM withdrawals and cash deposits');
-      expect(text()).toContain('Nothing is linked without your say-so');
-      expect(button('Add a cash account')).toBeDefined();
+      const c = card('Track cash');
+      expect(flat(c.querySelector('.meta'))).toBe('No cash account');
+      expect(flat(c)).toContain('ATM withdrawals and cash deposits');
+      expect(flat(c)).toContain('Nothing is linked without your say-so');
+      expect(flat(c)).toContain('exactly one cash account');
+      expect(buttonIn(c, 'Add a cash account')).toBeDefined();
     });
 
-    it('opens the account form on the Cash type, with no bank, and sends nothing until saved', () => {
+    it('opens the popup on the Cash type, with no bank, and sends nothing until saved', () => {
       show([account()]);
-      button('Add a cash account')!.click();
-      fixture.detectChanges();
-      expect(text()).toContain('Add an account');
+      buttonIn(card('Track cash'), 'Add a cash account')!.click();
+      tick();
+      expect(flat(popup()!.querySelector('h2'))).toBe('Add an account');
       expect((control('Type') as HTMLSelectElement).value).toBe('cash');
-      expect([...root().querySelectorAll('label')].some((l) => l.textContent?.trim().startsWith('Bank'))).toBe(false);
+      expect([...popup()!.querySelectorAll('label')].some((l) => l.textContent?.trim().startsWith('Bank'))).toBe(false);
       http.expectNone('/api/accounts');
     });
 
-    it('creates it as a cash account through the same form', () => {
+    it('creates it as a cash account through the same form, and the offer turns into a note', () => {
       show([account()]);
-      button('Add a cash account')!.click();
-      fixture.detectChanges();
+      buttonIn(card('Track cash'), 'Add a cash account')!.click();
+      tick();
       const name = control('Name');
       name.value = 'Wallet';
       name.dispatchEvent(new Event('input'));
-      root().querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+      popup()!.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
       const req = http.expectOne('/api/accounts');
       expect(req.request.body).toEqual({ kind: 'cash', name: 'Wallet', bank: null, account_no_masked: null, parent_account_id: null });
       req.flush(cash(2, 'Wallet'), { status: 201, statusText: 'Created' });
+      tick();
       fixture.detectChanges();
-      expect(root().querySelector('form')).toBeNull();
-      expect(text()).not.toContain('Track cash');
+      expect(popup()).toBeNull();
+      expect(flat(card('Track cash').querySelector('.meta'))).toBe('1 cash account');
+      expect(buttonIn(card('Track cash'), 'Add a cash account')).toBeUndefined();
     });
 
-    it('the plain Add account button still starts on the first kind', () => {
+    it('the plain Add an account button still starts on the first kind', () => {
       show([account()]);
-      button('Add account')!.click();
-      fixture.detectChanges();
+      button('Add an account')!.click();
+      tick();
       expect((control('Type') as HTMLSelectElement).value).toBe('savings');
     });
 
-    it('does not suggest cash before there is any account', () => {
-      show([]);
-      expect(text()).not.toContain('Track cash');
-    });
-
-    it('hides the offer when the form is open', () => {
-      show([account()]);
-      button('Add account')!.click();
-      fixture.detectChanges();
-      expect(button('Add a cash account')).toBeUndefined();
+    it('says what feeds the one cash account, with no button to add another', () => {
+      show([account(), cash()]);
+      const c = flat(card('Track cash'));
+      expect(c).toContain('1 cash account');
+      expect(c).toContain('ATM withdrawals and cash deposits are suggested as money moving to and from Test Cash');
+      expect(c).toContain('Transfers page');
     });
 
     it('lists a cash account like any other, with no balance invented', () => {
       show([account(), cash()]);
-      const rows = root().querySelectorAll('tbody tr');
-      expect(rows[1].textContent).toContain('Test Cash');
-      expect(rows[1].textContent).toContain('Cash');
-      expect(rows[1].textContent).toContain('No balance recorded');
-      expect(text()).not.toContain('Track cash');
+      expect(flat(rows()[1].querySelector('.rt'))).toBe('Test Cash');
+      expect(flat(rows()[1].querySelector('.rs'))).toBe('Cash · No balance recorded');
     });
 
-    it('says in the details what feeds a cash account', () => {
-      show([account(), cash()]);
-      details(1);
-      const d = flat(detail());
-      expect(d).toContain('A cash account has no statement.');
-      expect(d).toContain('ATM withdrawals and cash deposits');
-      expect(d).toContain('Transfers page');
-      TestBed.inject(Dialog).closeAll();
-      tick();
-      details(0);
-      expect(flat(detail())).not.toContain('A cash account has no statement.');
-    });
-
-    it('warns when there is more than one cash account', () => {
+    it('says nothing is suggested while there is more than one cash account', () => {
       show([account(), cash(2, 'Test Cash One'), cash(3, 'Test Cash Two')]);
-      expect(text()).toContain('You have 2 cash accounts.');
-      expect(text()).toContain('exactly one');
-      expect(text()).not.toContain('Track cash');
-    });
-
-    it('says nothing about cash when there is exactly one', () => {
-      show([account(), cash()]);
-      expect(text()).not.toContain('cash accounts.');
-      expect(text()).not.toContain('Track cash');
+      const c = flat(card('Track cash'));
+      expect(c).toContain('2 cash accounts');
+      expect(c).toContain('You have 2 cash accounts.');
+      expect(c).toContain('are not suggested');
+      expect(buttonIn(card('Track cash'), 'Add a cash account')).toBeUndefined();
     });
   });
 
-  describe('own-name suggestion', () => {
-    it('asks, with the reason, and sends nothing by itself', () => {
+  describe('Is this your name?', () => {
+    const asked = () => card('Is this your name?');
+    const yes = () => buttonIn(asked(), 'Yes, that’s me')!;
+    const no = () => buttonIn(asked(), 'No')!;
+
+    it('asks with the reason, by account, and sends nothing by itself', () => {
       show([suggested()]);
-      expect(text()).toContain('Is this your name?');
-      expect(text()).toContain('Test User One');
-      expect(text()).toContain('Nothing is linked without your say-so');
+      expect(flat(asked().querySelector('.meta'))).toBe('1 to answer');
+      expect(flat(asked().querySelector('.pn'))).toBe('Test Savings · HDFC ••0001');
+      expect(flat(asked().querySelector('.s'))).toBe('The statement is in the name Test User One');
+      expect(flat(asked())).toContain('Nothing is linked without your say-so');
       http.expectNone('/api/accounts/1/own-name/confirm');
       http.expectNone('/api/accounts/1/own-name/reject');
     });
 
-    it('folds the questions into one line that counts them, closed to begin with', () => {
+    it('counts the questions', () => {
       show([suggested(), account({ id: 2, name: 'Test Two', holder_name: 'Test User One', holder_name_status: 'suggested' })]);
-      const fold = root().querySelector('details.fold')!;
-      expect(fold.hasAttribute('open')).toBe(false);
-      expect(flat(fold.querySelector('summary'))).toBe('Is this your name? 2 names to confirm');
-      expect(fold.querySelectorAll('.suggestion').length).toBe(2);
+      expect(flat(asked().querySelector('.meta'))).toBe('2 to answer');
+      expect(asked().querySelectorAll('.mini').length).toBe(2);
     });
 
-    it('counts one name in the singular', () => {
+    it('has separate yes and no buttons tied to the question', () => {
       show([suggested()]);
-      expect(flat(root().querySelector('details.fold summary'))).toBe('Is this your name? 1 name to confirm');
-    });
-
-    it('has separate confirm and reject buttons tied to the question', () => {
-      show([suggested()]);
-      for (const label of ['Yes, that’s me', 'No, not me']) {
-        const b = button(label)!;
-        const target = root().querySelector(`#${b.getAttribute('aria-describedby')}`);
-        expect(target?.textContent).toContain('Test User One');
+      for (const b of [yes(), no()]) {
+        expect(root().querySelector(`#${b.getAttribute('aria-describedby')}`)?.textContent).toContain('Test User One');
       }
     });
 
-    it('confirms on click, then drops the question and announces it', () => {
+    it('confirms on click, then drops the question, counts none and says so in the note', () => {
       show([suggested()]);
-      button('Yes, that’s me')!.click();
+      yes().click();
       fixture.detectChanges();
-      expect(button('Yes, that’s me')!.disabled).toBe(true); // no double click while saving
-      http
-        .expectOne('/api/accounts/1/own-name/confirm')
-        .flush({ ...suggested(), holder_name_status: 'confirmed' });
+      expect(yes().disabled).toBe(true); // no double click while saving
+      http.expectOne('/api/accounts/1/own-name/confirm').flush({ ...suggested(), holder_name_status: 'confirmed' });
       fixture.detectChanges();
-      expect(text()).not.toContain('Is this your name?');
-      const live = root().querySelector('[aria-live="polite"]');
-      expect(live?.textContent).toContain('Saved “Test User One” as your own name.');
+      expect(asked().querySelectorAll('.mini').length).toBe(0);
+      expect(flat(asked().querySelector('.meta'))).toBe('None to answer');
+      expect(flat(asked())).toContain('Nothing to answer.');
+      expect(bar().current()?.text).toBe('Saved “Test User One” as your own name.');
     });
 
     it('rejects on click and says nothing was saved', () => {
       show([suggested()]);
-      button('No, not me')!.click();
-      http
-        .expectOne('/api/accounts/1/own-name/reject')
-        .flush({ ...suggested(), holder_name_status: 'rejected' });
+      no().click();
+      http.expectOne('/api/accounts/1/own-name/reject').flush({ ...suggested(), holder_name_status: 'rejected' });
       fixture.detectChanges();
-      expect(text()).not.toContain('Is this your name?');
-      expect(root().querySelector('[aria-live="polite"]')?.textContent).toContain('Not saved.');
+      expect(asked().querySelectorAll('.mini').length).toBe(0);
+      expect(bar().current()?.text).toContain('Not saved.');
     });
 
     it('keeps the question and shows why when the name cannot be saved', () => {
       show([suggested()]);
-      button('Yes, that’s me')!.click();
+      yes().click();
       http
         .expectOne('/api/accounts/1/own-name/confirm')
         .flush({ detail: 'name alias already belongs to another party' }, { status: 409, statusText: 'Conflict' });
       fixture.detectChanges();
-      expect(root().querySelector('[role="alert"]')?.textContent).toContain('already belongs to another party');
-      expect(text()).toContain('Is this your name?');
-      expect(button('Yes, that’s me')!.disabled).toBe(false);
+      expect(asked().querySelector('[role="alert"]')?.textContent).toContain('already belongs to another party');
+      expect(asked().querySelectorAll('.mini').length).toBe(1);
+      expect(yes().disabled).toBe(false);
     });
 
-    it('asks nothing about names that are decided or absent', () => {
+    it('keeps its frame and says nothing is waiting when names are decided or absent', () => {
       show([
         account({ id: 1, holder_name: 'Test User One', holder_name_status: 'confirmed' }),
         account({ id: 2, holder_name: 'Test User One', holder_name_status: 'rejected' }),
         account({ id: 3 }),
       ]);
-      expect(text()).not.toContain('Is this your name?');
-      expect(button('Yes, that’s me')).toBeUndefined();
+      expect(asked().querySelectorAll('.mini').length).toBe(0);
+      expect(flat(asked().querySelector('.meta'))).toBe('None to answer');
+      expect(flat(asked())).toContain('Nothing to answer.');
     });
   });
 
