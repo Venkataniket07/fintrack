@@ -62,6 +62,7 @@ export class DashTrend {
   readonly retry = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly width = signal(640);
 
   protected readonly names = computed(() => TITLES[this.kind()]);
@@ -87,7 +88,7 @@ export class DashTrend {
     const ms = this.months();
     const rangeOnly = ms.every((m) => m.inRange);
     const part = ms.some((m) => m.part);
-    return (rangeOnly ? 'Your range' : 'Bright: your range · grey: months before') + (part ? ' · lighter: part of a month' : '');
+    return (rangeOnly ? 'Your range' : 'Blue: your range · grey: months before') + (part ? ' · lighter: part of a month' : '');
   });
 
   protected readonly summary = computed(() => {
@@ -146,13 +147,14 @@ export class DashTrend {
   constructor() {
     // The chart is drawn to the width it has; a resize draws it again.
     afterNextRender(() => {
-      const box = this.host.nativeElement.querySelector<HTMLElement>('.chart');
-      if (!box || typeof ResizeObserver === 'undefined') return;
+      // The host is always there, whatever the card shows; the chart is as wide as it.
+      const box = this.host.nativeElement;
+      if (typeof ResizeObserver === 'undefined') return;
       const watch = new ResizeObserver(() => {
         if (box.clientWidth > 0) this.width.set(box.clientWidth);
       });
       watch.observe(box);
-      inject(DestroyRef, { optional: true })?.onDestroy(() => watch.disconnect());
+      this.destroyRef.onDestroy(() => watch.disconnect());
     });
   }
 

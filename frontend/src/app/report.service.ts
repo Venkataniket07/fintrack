@@ -64,10 +64,11 @@ export class ReportService {
   }
 
   // `within` is the range itself; `before` the whole months that fill the chart up to six, or null. Two asks,
-  // because the range's first month may count only part of its days and the months before are whole.
-  loadMonths(within: Period, before: Period | null) {
+  // because the range's first month may count only part of its days and the months before are whole. `quiet`
+  // keeps the chart on screen while it loads, and when it fails, for a reload after the user changed rows.
+  loadMonths(within: Period, before: Period | null, quiet = false) {
     this.inflightMonths?.unsubscribe();
-    this.monthsState.set('loading');
+    if (!quiet) this.monthsState.set('loading');
     const ask = (p: Period) =>
       this.http.get<MonthlyReport>('/api/reports/monthly', {
         params: new HttpParams().set('date_from', p.from).set('date_to', p.to),
@@ -78,6 +79,7 @@ export class ReportService {
         this.monthsState.set('ready');
       },
       error: () => {
+        if (quiet) return;
         this.months.set(null);
         this.monthsState.set('error');
       },

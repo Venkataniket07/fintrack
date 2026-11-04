@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { MonthTotals } from '../../models/report';
 import { LoadState } from '../../accounts.service';
 import { flat } from '../../testing/dialog-helpers';
@@ -58,7 +59,7 @@ describe('DashTrend (the months chart)', () => {
     expect(bars().length).toBe(4);
     expect(bars().map((b) => b.classList.contains('on'))).toEqual([false, false, false, true]);
     expect(bars().map((b) => b.classList.contains('part'))).toEqual([false, false, false, true]);
-    expect(flat(root().querySelector('.meta'))).toBe('Bright: your range · grey: months before · lighter: part of a month');
+    expect(flat(root().querySelector('.meta'))).toBe('Blue: your range · grey: months before · lighter: part of a month');
   });
 
   it('makes the tallest bar the month with the most', () => {
@@ -125,5 +126,33 @@ describe('DashTrend (the months chart)', () => {
     expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not load the months');
     [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
     expect(retried).toBe(1);
+  });
+
+  it('is drawn to the width it has, watches for a resize, and stops watching when it goes', () => {
+    const watched: string[] = [];
+    let resized: () => void = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          resized = cb;
+        }
+        observe() {
+          watched.push('observe');
+        }
+        disconnect() {
+          watched.push('disconnect');
+        }
+      },
+    );
+    try {
+      show('spend');
+      expect(watched).toEqual(['observe']);
+      resized();
+      fixture.destroy();
+      expect(watched).toEqual(['observe', 'disconnect']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

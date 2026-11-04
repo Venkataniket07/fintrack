@@ -2,20 +2,34 @@ import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { ReportSummary } from '../../models/report';
+import { MonthTotals, ReportSummary } from '../../models/report';
 import { account } from '../../testing/account-fixture';
 import { buttonIn, flat, tick, type as typeInto } from '../../testing/dialog-helpers';
-import { group, investedGroup, summary } from '../../testing/report-fixture';
+import { group, summary } from '../../testing/report-fixture';
 import { category, page, txn } from '../../testing/transaction-fixture';
 import { Dashboard } from './dashboard';
+
+const month = (m: string, from: string, to: string, spend: number): MonthTotals => ({
+  month: m,
+  date_from: from,
+  date_to: to,
+  spend_paise: spend,
+  spend_count: spend ? 1 : 0,
+  income_paise: 0,
+  income_count: 0,
+  invested_paise: 0,
+  invested_count: 0,
+});
 
 describe('Dashboard page', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<Dashboard>;
 
-  async function open() {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 26, 12, 0, 0)); // 26 Oct 2026 in this computer's calendar
     await TestBed.configureTestingModule({
       imports: [Dashboard],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -23,12 +37,6 @@ describe('Dashboard page', () => {
     http = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();
-  }
-
-  beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 26, 12, 0, 0)); // 26 Oct 2026 in this computer's calendar
-    await open();
   });
 
   afterEach(() => {
@@ -41,401 +49,183 @@ describe('Dashboard page', () => {
   const text = () => root().textContent?.replace(/\s+/g, ' ') ?? '';
   const button = (label: string) =>
     [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
-  const request = () => http.expectOne((r) => r.url === '/api/reports/summary');
-  const asked = (r: TestRequest) => `${r.request.params.get('date_from')}..${r.request.params.get('date_to')}`;
-  const noRequest = () => http.expectNone((r) => r.url === '/api/reports/summary');
 
-  function show(s: ReportSummary = summary()) {
-    request().flush(s);
-    fixture.detectChanges();
-  }
-
-  function type(label: 'From' | 'To', value: string) {
-    const input = [...root().querySelectorAll('label')]
-      .find((l) => l.textContent?.trim().startsWith(label))!
-      .querySelector('input')!;
-    input.value = value;
-    input.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-  }
-
-  const table = (name: string) =>
-    [...root().querySelectorAll('table')].find((t) => t.querySelector('caption')?.textContent?.trim() === name)!;
-  const rowTexts = (t: Element) =>
-    [...t.querySelectorAll('tbody tr')].map((r) =>
-      [...r.children].map((c) => c.textContent?.replace(/\s+/g, ' ').trim()).join(' '),
+  const summaryAsk = (from: string, to: string): TestRequest =>
+    http.expectOne(
+      (r) => r.url === '/api/reports/summary' && r.params.get('date_from') === from && r.params.get('date_to') === to,
     );
+  const noSummaryAsk = () => http.expectNone((r) => r.url === '/api/reports/summary');
+  const monthsAsks = () => http.match((r) => r.url === '/api/reports/monthly');
+  const noMonthsAsk = () => http.expectNone((r) => r.url === '/api/reports/monthly');
+  const dates = (r: TestRequest) => `${r.request.params.get('date_from')}..${r.request.params.get('date_to')}`;
+
+  // Answers what the page asks for when it opens: the accounts, the totals, the same days of the month before, and the
+  // months (this one so far, and the five before it).
+  function start(now: ReportSummary = summary(), before: ReportSummary | null = summary({ date_from: '2026-09-01' })) {
+    http.expectOne('/api/accounts').flush([account({ id: 1, name: 'Test Savings', bank: 'HDFC', account_no_masked: 'XXXX0001' })]);
+    summaryAsk('2026-10-01', '2026-10-26').flush(now);
+    const prev = summaryAsk('2026-09-01', '2026-09-26');
+    if (before) prev.flush(before);
+    else prev.flush('down', { status: 500, statusText: 'Server Error' });
+    const [within, earlier] = monthsAsks();
+    within.flush({ months: [month('2026-10', '2026-10-01', '2026-10-26', 150_000)] });
+    earlier.flush({ months: [month('2026-09', '2026-09-01', '2026-09-30', 200_000)] });
+    fixture.detectChanges();
+  }
 
   describe('states', () => {
-    it('asks for this month so far and says it is loading', () => {
+    it('asks for this month so far, the same days of the month before, and the months, and says it is loading', () => {
       expect(root().querySelector('[role="status"]')?.textContent).toContain('Loading');
-      const r = request();
-      expect(asked(r)).toBe('2026-10-01..2026-10-26');
-      r.flush(summary());
+      http.expectOne('/api/accounts').flush([]);
+      expect(dates(summaryAsk('2026-10-01', '2026-10-26'))).toBe('2026-10-01..2026-10-26');
+      summaryAsk('2026-09-01', '2026-09-26');
+      const [within, before] = monthsAsks();
+      expect(dates(within)).toBe('2026-10-01..2026-10-26');
+      expect(dates(before)).toBe('2026-05-01..2026-09-30');
     });
 
     it('says what to do when nothing is imported', () => {
-      show(summary({ has_imports: false }));
+      start(summary({ has_imports: false }));
       expect(text()).toContain('Import your first statement');
       expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
-      expect(root().querySelector('table')).toBeNull();
+      expect(root().querySelector('app-dash-kpis')).toBeNull();
     });
 
     it('shows a plain error with a working retry', () => {
-      request().flush('down', { status: 500, statusText: 'Server Error' });
+      http.expectOne('/api/accounts').flush([]);
+      summaryAsk('2026-10-01', '2026-10-26').flush('down', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not load the totals');
       button('Retry')!.click();
-      show();
+      summaryAsk('2026-10-01', '2026-10-26').flush(summary());
+      fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')).toBeNull();
-      expect(text()).toContain('Left out of the totals');
-    });
-  });
-
-  describe('the totals', () => {
-    beforeEach(() => show());
-
-    it('says in one sentence what the chart shows', () => {
-      expect(root().querySelector('.sentence')?.textContent).toBe(
-        'From 01 Oct 2026 to 26 Oct 2026: income ₹91,000.00, expense ₹5,000.00, and ₹20,000.00 put into investments (₹5,000.00 taken out).',
-      );
-    });
-
-    it('pairs the chart with a table of the same figures', () => {
-      expect(rowTexts(table('Totals for the period'))).toEqual([
-        'Income 2 ₹91,000.00',
-        'Investment put in 1 ₹20,000.00',
-        'Investment taken out Not income 1 ₹5,000.00',
-        'Expense 6 ₹5,000.00',
-      ]);
-    });
-
-    it('draws three labelled bars, with the amounts in words for a screen reader', () => {
-      const svg = root().querySelector('svg[role="img"]')!;
-      const bars = [...svg.querySelectorAll('path')].map((p) => p.getAttribute('d')!);
-      expect(bars.length).toBe(3);
-      expect(svg.textContent).toContain('Income');
-      expect(svg.textContent).toContain('₹91,000.00');
-      expect(svg.querySelector('desc')?.textContent).toBe('Income ₹91,000.00; Invested ₹20,000.00; Expense ₹5,000.00');
-      expect(bars[0]).not.toBe(bars[2]); // income is drawn longer than expense; the chart has its own spec
-    });
-  });
-
-  describe('a period with no income, investment or expense', () => {
-    it('draws no chart and says so', () => {
-      show(summary({ income: group(), expense: group(), investment: { invested: investedGroup(), redeemed: group() } }));
-      expect(root().querySelector('svg')).toBeNull();
-      expect(text()).toContain('No income, investment or expense between 01 Oct 2026 and 26 Oct 2026.');
-    });
-  });
-
-  describe('what is left out and what is pending', () => {
-    it('lists the left-out rows with debit and credit, not netted', () => {
-      show();
-      const t = table('Rows left out of the totals');
-      expect(rowTexts(t)[0]).toContain('Confirmed transfers');
-      expect(rowTexts(t)[0]).toContain('Between your own accounts, confirmed by you');
-      expect([...t.querySelectorAll('thead th')].map((h) => h.textContent?.trim())).toEqual(['Left out', 'Rows', 'Debit', 'Credit']);
-      const total = [...t.querySelectorAll('tfoot td')].map((c) => c.textContent?.trim());
-      expect(t.querySelector('tfoot th')?.textContent).toBe('Total left out');
-      expect(total).toEqual(['2', '₹2,500.00', '₹2,500.00']);
-      expect(text()).toContain('2 rows are not counted as income or expense');
-    });
-
-    it('says when nothing was left out', () => {
-      show(summary({ excluded: { count: 0, debit_paise: 0, credit_paise: 0, lines: [] } }));
-      expect(text()).toContain('Nothing was left out.');
-    });
-
-    it('names a category left out as not spending', () => {
-      show(
-        summary({
-          excluded: {
-            count: 1,
-            debit_paise: 400000,
-            credit_paise: 0,
-            lines: [
-              { reason: 'category', key: 'cash_withdrawal', label: 'Cash withdrawal', count: 1, debit_paise: 400000, credit_paise: 0 },
-            ],
-          },
-        }),
-      );
-      expect(rowTexts(table('Rows left out of the totals'))).toEqual([
-        'Cash withdrawal A category marked as not spending 1 ₹4,000.00 ₹0.00',
-      ]);
-      expect(text()).toContain('1 row is not counted');
-    });
-
-    it('counts suggested transfers not yet applied and links to them', () => {
-      show(summary({ pending: { count: 2, amount_paise: 350000 } }));
-      expect(text()).toContain('2 suggested transfers not yet applied (₹3,500.00)');
-      expect(text()).toContain('still counted above until you confirm them');
-      expect(root().querySelector('a[href="/transfers?status=suggested"]')).not.toBeNull();
-    });
-
-    it('uses the singular for one', () => {
-      show(summary({ pending: { count: 1, amount_paise: 1000 } }));
-      expect(text()).toContain('1 suggested transfer not yet applied');
-    });
-
-    it('says no suggestions are waiting when there are none', () => {
-      show();
-      expect(text()).toContain('No suggested transfers are waiting.');
-    });
-  });
-
-  describe('statement coverage', () => {
-    it('says nothing when every date is covered', () => {
-      show();
-      expect(root().querySelector('#coverage-title')).toBeNull();
-    });
-
-    it('says where the statements stop, and that it is normal while the period runs', () => {
-      show(
-        summary({
-          coverage: [
-            {
-              account_id: 1,
-              account_name: 'Test Savings',
-              last_covered: '2026-10-20',
-              missing: [{ date_from: '2026-10-21', date_to: '2026-10-26' }],
-            },
-          ],
-        }),
-      );
-      expect(text()).toContain('Test Savings. Statements cover up to 20 Oct 2026.');
-      expect(text()).toContain('Normal while the period is still running.');
-    });
-
-    it('flags missing days at the end of a period that is already over', () => {
-      show(
-        summary({
-          date_from: '2026-09-01',
-          date_to: '2026-09-30',
-          coverage: [
-            {
-              account_id: 1,
-              account_name: 'Test Savings',
-              last_covered: '2026-09-20',
-              missing: [{ date_from: '2026-09-21', date_to: '2026-09-30' }],
-            },
-          ],
-        }),
-      );
-      expect(text()).toContain('Test Savings. No statement covers 21 Sep 2026 to 30 Sep 2026.');
-      expect(text()).toContain('Totals for these dates may be low');
-      expect(text()).not.toContain('Normal while the period is still running.');
-    });
-
-    it('flags a running period when the statements end before it starts', () => {
-      show(
-        summary({
-          coverage: [
-            {
-              account_id: 1,
-              account_name: 'Test Savings',
-              last_covered: '2026-09-30',
-              missing: [{ date_from: '2026-10-01', date_to: '2026-10-26' }],
-            },
-          ],
-        }),
-      );
-      expect(text()).toContain('Test Savings. No statement covers 01 Oct 2026 to 26 Oct 2026.');
-      expect(text()).toContain('Statements cover up to 30 Sep 2026.');
-      expect(text()).toContain('Totals for these dates may be low');
-      expect(text()).not.toContain('Normal while the period is still running.');
-    });
-
-    it('flags a hole inside the period and an account with no statement', () => {
-      show(
-        summary({
-          coverage: [
-            {
-              account_id: 1,
-              account_name: 'Test Savings',
-              last_covered: '2026-10-26',
-              missing: [{ date_from: '2026-10-05', date_to: '2026-10-09' }],
-            },
-            {
-              account_id: 2,
-              account_name: 'Test Current',
-              last_covered: null,
-              missing: [{ date_from: '2026-10-01', date_to: '2026-10-26' }],
-            },
-          ],
-        }),
-      );
-      expect(text()).toContain('Test Savings. No statement covers 05 Oct 2026 to 09 Oct 2026.');
-      expect(text()).toContain('Test Current. No statement imported for 01 Oct 2026 to 26 Oct 2026.');
-      expect(text()).toContain('Totals for these dates may be low');
-    });
-  });
-
-  describe('by category', () => {
-    it('lists each group with its categories, amounts and shares of the group', () => {
-      show();
-      expect(rowTexts(table('Expense by category'))).toEqual([
-        'Groceries 3 ₹3,000.00 60.0%',
-        'Food & Dining 1 ₹1,000.00 20.0%',
-        'Untagged 2 ₹1,000.00 20.0%',
-      ]);
-      expect(rowTexts(table('Income by category'))).toEqual([
-        'Salary 1 ₹90,000.00 98.9%',
-        'Refund 1 ₹1,000.00 1.1%',
-      ]);
-    });
-
-    it('shows investment put in and taken out as two groups', () => {
-      show();
-      expect(rowTexts(table('Investment put in by category'))).toEqual(['Investments 1 ₹20,000.00 100.0%']);
-      expect(rowTexts(table('Investment taken out by category'))).toEqual(['Investments 1 ₹5,000.00 100.0%']);
-    });
-
-    it('says when a group has nothing in the period', () => {
-      show(summary({ income: group() }));
-      expect(table('Income by category')).toBeUndefined();
-      expect(text()).toContain('Nothing in this period.');
-    });
-  });
-
-  describe('the period', () => {
-    beforeEach(() => show());
-
-    it('starts on this month, marked as chosen', () => {
-      expect(button('This month')!.getAttribute('aria-pressed')).toBe('true');
-      expect(button('Last month')!.getAttribute('aria-pressed')).toBe('false');
-      const inputs = [...root().querySelectorAll('input[type="date"]')] as HTMLInputElement[];
-      expect(inputs.map((i) => i.value)).toEqual(['2026-10-01', '2026-10-26']);
-    });
-
-    it('loads last month as a whole month', () => {
-      button('Last month')!.click();
-      fixture.detectChanges();
-      const r = request();
-      expect(asked(r)).toBe('2026-09-01..2026-09-30');
-      r.flush(summary({ date_from: '2026-09-01', date_to: '2026-09-30' }));
-      fixture.detectChanges();
-      expect(button('Last month')!.getAttribute('aria-pressed')).toBe('true');
-      expect(text()).toContain('From 01 Sep 2026 to 30 Sep 2026');
-    });
-
-    it('loads the dates the user types', () => {
-      type('From', '2026-08-15');
-      const r = request();
-      expect(asked(r)).toBe('2026-08-15..2026-10-26');
-      r.flush(summary());
-    });
-
-    it('accepts a range of a year minus a day', () => {
-      type('From', '2025-10-27');
-      const r = request();
-      expect(asked(r)).toBe('2025-10-27..2026-10-26');
-      r.flush(summary());
-    });
-
-    it('does not send a range over a year, and says why beside the dates', () => {
-      type('From', '2025-10-26');
-      noRequest();
-      expect(root().querySelector('#period-problem')?.textContent).toContain('Choose up to one year');
-      expect(root().querySelector('input[type="date"]')!.getAttribute('aria-invalid')).toBe('true');
-    });
-
-    it('does not send a start after the end', () => {
-      type('To', '2026-09-30');
-      noRequest();
-      expect(root().querySelector('#period-problem')?.textContent).toContain('The start date is after the end date.');
-    });
-
-    it('does not send a cleared date', () => {
-      type('To', '');
-      noRequest();
-      expect(root().querySelector('#period-problem')?.textContent).toContain('Choose both dates.');
-    });
-
-    it('clears the message once the dates are right again', () => {
-      type('From', '2025-10-26');
-      type('From', '2025-10-27');
-      request().flush(summary());
-      fixture.detectChanges();
-      expect(root().querySelector('#period-problem')).toBeNull();
+      expect(root().querySelector('app-dash-kpis')).not.toBeNull();
+      http.match((r) => r.url === '/api/reports/summary' || r.url === '/api/reports/monthly');
     });
 
     it("shows the API's refusal if one comes back anyway, instead of old totals", () => {
-      type('From', '2026-08-15');
-      request().flush(
+      http.expectOne('/api/accounts').flush([]);
+      summaryAsk('2026-10-01', '2026-10-26').flush(
         { detail: { code: 'range_too_long', message: 'Choose up to one year.' } },
         { status: 400, statusText: 'Bad Request' },
       );
       fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')?.textContent).toContain('Choose up to one year.');
-      expect(root().querySelector('.sentence')).toBeNull();
+      expect(root().querySelector('app-dash-kpis')).toBeNull();
+      http.match((r) => r.url === '/api/reports/summary' || r.url === '/api/reports/monthly');
     });
   });
 
-  describe('what is folded', () => {
-    const fold = (title: string) =>
-      [...root().querySelectorAll<HTMLDetailsElement>('details.fold')].find((d) =>
-        d.querySelector('summary h2')?.textContent?.includes(title),
-      )!;
-    const sum = (d: Element) =>
-      [...d.querySelector('summary')!.children].map((c) => c.textContent?.replace(/\s+/g, ' ').trim()).join(' ');
-    const cover = (last: string, from: string, to: string, over = {}) =>
-      summary({
-        date_from: '2026-09-01',
-        date_to: '2026-09-30',
-        coverage: [{ account_id: 1, account_name: 'Test Savings', last_covered: last, missing: [{ date_from: from, date_to: to }] }],
-        ...over,
-      });
+  describe('the page', () => {
+    beforeEach(() => start());
 
-    it('folds what is left out into one line with its counts and amounts, closed to begin with', () => {
-      show();
-      const d = fold('Left out of the totals');
-      expect(d.open).toBe(false);
-      expect(sum(d)).toBe('Left out of the totals 2 rows left out · debit ₹2,500.00 · credit ₹2,500.00');
-      expect(d.querySelector('table')).not.toBeNull();
+    it('has the title with its info icon, and the dates and Import statement at the top', () => {
+      expect(flat(root().querySelector('h1'))).toBe('Dashboard');
+      expect(root().querySelector('button[aria-label="About the Dashboard"]')).not.toBeNull();
+      expect(root().querySelector('app-date-range button[aria-label^="Dates: 1–26 Oct 2026"]')).not.toBeNull();
+      expect(button('Import statement')).toBeDefined();
     });
 
-    it('opens the left-out table on a click on its line', () => {
-      show();
-      const d = fold('Left out of the totals');
-      d.querySelector<HTMLElement>('summary')!.click();
-      expect(d.open).toBe(true);
+    it('says in one line what was spent and how it compares with the month before', () => {
+      expect(flat(root().querySelector('.sub'))).toBe(
+        'You spent ₹5,000.00 in 1–26 Oct 2026, the same as 1–26 Sep.',
+      );
     });
 
-    it('does not fold anything when nothing was left out', () => {
-      show(summary({ excluded: { count: 0, debit_paise: 0, credit_paise: 0, lines: [] } }));
-      expect(fold('Left out of the totals')).toBeUndefined();
-      expect(text()).toContain('Nothing was left out.');
+    it('lists the figures, the categories, the months, what is left out and the statements, in that order', () => {
+      const order = ['app-dash-kpis', 'app-dash-categories', 'app-dash-trend', 'app-dash-left-out', 'app-dash-coverage'];
+      const all = [...root().querySelectorAll(order.join(','))].map((e) => e.tagName.toLowerCase());
+      expect(all).toEqual(order);
     });
 
-    it('keeps the pending transfers line outside the fold, with its amount', () => {
-      show(summary({ pending: { count: 1, amount_paise: 15_500_000 } }));
-      const p = root().querySelector('p.problem')!;
-      expect(p.closest('details')).toBeNull();
-      expect(p.textContent?.replace(/\s+/g, ' ')).toContain('1 suggested transfer not yet applied (₹1,55,000.00)');
+    it('shows the months that were asked for', () => {
+      expect(root().querySelectorAll('.chart rect.bar').length).toBe(2);
     });
 
-    it('folds the coverage notes, closed when they are only the normal days after the last statement', () => {
-      show(cover('2026-09-25', '2026-09-26', '2026-09-30', { date_to: '2026-10-30' }));
-      const d = fold('Statement coverage');
-      expect(d.open).toBe(false);
-      expect(sum(d)).toContain('Statements end before the period does, which is normal while it is still running');
+    it('shows the bank and last four digits of an account under its name', () => {
+      expect(flat(root().querySelector('app-dash-coverage .nm'))).toBe('Test SavingsHDFC ••0001');
+    });
+  });
+
+  describe('the sentence under the title', () => {
+    it('says how much more or less than the month before', () => {
+      start(
+        summary(),
+        summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 400_000 }]) }),
+      );
+      expect(flat(root().querySelector('.sub'))).toBe('You spent ₹5,000.00 in 1–26 Oct 2026, ₹1,000.00 more than 1–26 Sep.');
     });
 
-    it('opens the coverage on a real gap, and counts it in its line', () => {
-      show(cover('2026-09-10', '2026-09-11', '2026-09-30'));
-      const d = fold('Statement coverage');
-      expect(d.open).toBe(true);
-      expect(sum(d)).toContain('1 gap to look at: totals for those dates may be low');
-      expect(text()).toContain('Totals for these dates may be low');
+    it('says how many suggested transfers wait, with the amount', () => {
+      start(summary({ pending: { count: 2, amount_paise: 450_000 } }));
+      expect(flat(root().querySelector('.sub'))).toContain('₹4,500.00 of it is 2 possible transfers waiting for you.');
+    });
+
+    it('says it in the singular for one', () => {
+      start(summary({ pending: { count: 1, amount_paise: 100_000 } }));
+      expect(flat(root().querySelector('.sub'))).toContain('₹1,000.00 of it is 1 possible transfer waiting for you.');
+    });
+
+    it('says what was spent alone when the month before cannot be read', () => {
+      start(summary(), null);
+      expect(flat(root().querySelector('.sub'))).toBe('You spent ₹5,000.00 in 1–26 Oct 2026.');
+      expect(root().querySelector('.kd .faint')).toBeNull();
+    });
+  });
+
+  describe('a new range', () => {
+    beforeEach(() => start());
+
+    it('is asked for in every card: the totals, the period before and the months', () => {
+      root().querySelector<HTMLButtonElement>('button[aria-label="Earlier dates"]')!.click();
+      fixture.detectChanges();
+      expect(root().querySelector('[role="status"]')?.textContent).toContain('Loading');
+      summaryAsk('2026-09-01', '2026-09-30');
+      summaryAsk('2026-08-01', '2026-08-31');
+      const [within, before] = monthsAsks();
+      expect(dates(within)).toBe('2026-09-01..2026-09-30');
+      expect(dates(before)).toBe('2026-04-01..2026-08-31');
+    });
+  });
+
+  describe('choosing a figure', () => {
+    beforeEach(() => start());
+
+    it('changes the categories and the months below it, with no new request', () => {
+      root().querySelector<HTMLButtonElement>('[role="tab"][data-kind="income"]')!.click();
+      fixture.detectChanges();
+      expect(flat(root().querySelector('app-dash-categories h2'))).toBe('Income by source');
+      expect(flat(root().querySelector('app-dash-trend h2'))).toBe('Income by month');
+      noSummaryAsk();
+      noMonthsAsk();
+    });
+  });
+
+  describe('the months chart failing', () => {
+    it('says so and asks only for the months again on Retry', () => {
+      http.expectOne('/api/accounts').flush([]);
+      summaryAsk('2026-10-01', '2026-10-26').flush(summary());
+      summaryAsk('2026-09-01', '2026-09-26').flush(summary());
+      const [within, before] = monthsAsks();
+      within.flush({ months: [] });
+      before.flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(root().querySelector('app-dash-trend [role="alert"]')?.textContent).toContain('Could not load the months');
+      expect(root().querySelector('app-dash-kpis')).not.toBeNull();
+      buttonIn(root().querySelector('app-dash-trend')!, 'Retry')!.click();
+      noSummaryAsk();
+      expect(monthsAsks().length).toBe(2);
     });
   });
 
   describe('a line opens its rows', () => {
     const TX = '/api/transactions?limit=50&offset=0&date_from=2026-10-01&date_to=2026-10-26';
     const dialog = () => document.querySelector('app-line-rows') as HTMLElement | null;
-    const lineButton = (scope: ParentNode, label: string) =>
-      [...scope.querySelectorAll<HTMLButtonElement>('button.line')].find((b) => b.textContent?.trim() === label)!;
+    const nameButton = (scope: ParentNode, label: string) =>
+      [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label)!;
+
+    beforeEach(() => start());
 
     // The dialog's list asks for the accounts, the categories and the first page of exactly this line.
     function listArrives(query: string, count: number) {
@@ -448,7 +238,7 @@ describe('Dashboard page', () => {
     }
 
     function openLine(scope: ParentNode, label: string, query: string, count: number) {
-      lineButton(scope, label).click();
+      nameButton(scope, label).click();
       tick();
       listArrives(query, count);
     }
@@ -460,121 +250,99 @@ describe('Dashboard page', () => {
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
       typeInto(document.querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
-      // Closing the row sends what was typed.
       document.querySelector<HTMLButtonElement>('app-tx-detail button[aria-label="Close"]')!.click();
       tick();
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
       tick();
     }
 
-    it('makes each category line a button that says what it opens', () => {
-      show();
-      const b = lineButton(table('Expense by category'), 'Groceries');
+    it('makes each category a button that says what it opens', () => {
+      const b = nameButton(root().querySelector('app-dash-categories')!, 'Groceries');
       expect(b.getAttribute('aria-label')).toBe('Show the 3 rows of Groceries');
-      expect(b.getAttribute('type')).toBe('button');
-      expect(rowTexts(table('Expense by category'))[0]).toBe('Groceries 3 ₹3,000.00 60.0%');
     });
 
-    it('opens the rows of a spending line with its label, period, count and amount', () => {
-      show();
-      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+    it('opens the rows of a spending category with its label, period, count and amount', () => {
+      openLine(root().querySelector('app-dash-categories')!, 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
       expect(dialog()!.querySelector('h2')?.textContent).toBe('Groceries');
-      expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-labelledby')).toBe('line-rows-title');
       expect(flat(dialog())).toContain('01 Oct 2026 to 26 Oct 2026');
       expect(flat(dialog())).toContain('3 rows · ₹3,000.00');
-    });
-
-    it('lists as many rows as the line counts', () => {
-      show();
-      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
       expect(dialog()!.querySelectorAll('.list .row').length).toBe(3);
-      expect(flat(dialog())).toContain('Showing 1–3 of 3');
     });
 
-    it('asks for rows with no category on the Untagged line', () => {
-      show();
-      openLine(table('Expense by category'), 'Untagged', '&uncategorised=true&transfer=not_confirmed&direction=debit', 2);
-      expect(flat(dialog())).toContain('2 rows · ₹1,000.00');
-    });
-
-    it('asks for the credit side on an income line', () => {
-      show();
-      openLine(table('Income by category'), 'Salary', '&category=salary&transfer=not_confirmed&direction=credit', 1);
+    it('asks for the credit side on an income source', () => {
+      root().querySelector<HTMLButtonElement>('[role="tab"][data-kind="income"]')!.click();
+      fixture.detectChanges();
+      openLine(root().querySelector('app-dash-categories')!, 'Salary', '&category=salary&transfer=not_confirmed&direction=credit', 1);
       expect(flat(dialog())).toContain('1 row · ₹90,000.00');
     });
 
-    it('asks for the debit side on money put into investments', () => {
-      show();
-      openLine(
-        table('Investment put in by category'),
-        'Investments',
-        '&category=investments&transfer=not_confirmed&direction=debit',
-        1,
-      );
-      expect(flat(dialog())).not.toContain('Not income');
+    it('opens the untagged rows from Set categories, in the ring card and in the left-out card', () => {
+      openLine(root().querySelector('app-dash-categories')!, 'Set categories', '&uncategorised=true&transfer=not_confirmed&direction=debit', 2);
+      expect(flat(dialog())).toContain('2 rows · ₹1,000.00');
+      buttonIn(dialog()!, 'Close')!.click();
+      tick();
+      openLine(root().querySelector('app-dash-left-out')!, 'Set categories', '&uncategorised=true&transfer=not_confirmed&direction=debit', 2);
+      expect(flat(dialog())).toContain('2 rows · ₹1,000.00');
     });
 
-    it('asks for the credit side on money taken out of investments, and keeps it labelled Not income', () => {
-      show();
-      openLine(
-        table('Investment taken out by category'),
-        'Investments',
-        '&category=investments&transfer=not_confirmed&direction=credit',
-        1,
-      );
-      expect(flat(dialog())).toContain('Not income');
-    });
-
-    it('asks only for confirmed transfers on the confirmed-transfer line, and shows both sides', () => {
-      show();
-      openLine(table('Rows left out of the totals'), 'Confirmed transfers', '&transfer=confirmed', 2);
+    it('asks only for confirmed transfers on the line for money moved between accounts, and shows both sides', () => {
+      openLine(root().querySelector('app-dash-left-out')!, 'Moved between your own accounts', '&transfer=confirmed', 2);
       expect(flat(dialog())).toContain('2 rows · debit ₹2,500.00 · credit ₹2,500.00');
-      expect(dialog()!.querySelectorAll('.list .row').length).toBe(2);
     });
 
-    it('asks for a left-out category with its own category and no side', () => {
-      const line = { reason: 'category' as const, key: 'groceries', label: 'Groceries', count: 1, debit_paise: 5_000, credit_paise: 0 };
-      show(summary({ excluded: { count: 1, debit_paise: 5_000, credit_paise: 0, lines: [line] } }));
-      openLine(table('Rows left out of the totals'), 'Groceries', '&category=groceries&transfer=not_confirmed', 1);
-      expect(flat(dialog())).toContain('1 row · debit ₹50.00 · credit ₹0.00');
+    it('opens a payee on Transactions, searched by its name, for money put into investments', () => {
+      root().querySelector<HTMLButtonElement>('[role="tab"][data-kind="invest"]')!.click();
+      fixture.detectChanges();
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      nameButton(root().querySelector('app-dash-categories')!, 'Test Fund One').click();
+      expect(go).toHaveBeenCalledWith(['/transactions'], { queryParams: { q: 'Test Fund One' } });
+      expect(dialog()).toBeNull();
     });
 
     it('closes with the Close button and leaves the totals alone when nothing changed', () => {
-      show();
-      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      openLine(root().querySelector('app-dash-categories')!, 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
       buttonIn(dialog()!, 'Close')!.click();
       tick();
       expect(dialog()).toBeNull();
-      noRequest();
+      noSummaryAsk();
+      noMonthsAsk();
     });
 
-    it('reads the totals again, in place, when a row was changed in the dialog', () => {
-      show();
-      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+    it('reads the totals and the months again, in place, when a row was changed in the dialog', () => {
+      openLine(root().querySelector('app-dash-categories')!, 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
       saveNoteOnFirstRow();
-      noRequest(); // not yet: the dialogs are still open
+      noSummaryAsk(); // not yet: the dialogs are still open
       TestBed.inject(Dialog).closeAll();
       tick();
-      const r = request();
-      expect(asked(r)).toBe('2026-10-01..2026-10-26');
+      const r = summaryAsk('2026-10-01', '2026-10-26');
+      const [within] = monthsAsks();
+      expect(dates(within)).toBe('2026-10-01..2026-10-26');
       fixture.detectChanges();
       expect(root().querySelector('[role="status"]')).toBeNull(); // the totals stay on screen while it loads
-      expect(text()).toContain('Groceries');
+      expect(root().querySelector('.chart rect.bar')).not.toBeNull();
       r.flush(summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 2, amount_paise: 200_000 }]) }));
       fixture.detectChanges();
-      expect(rowTexts(table('Expense by category'))).toEqual(['Groceries 2 ₹2,000.00 100.0%']);
+      expect(flat(root().querySelector('app-dash-kpis .kv'))).toBe('₹2,000.00');
     });
 
     it('keeps the totals when the quiet reload fails', () => {
-      show();
-      openLine(table('Expense by category'), 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      openLine(root().querySelector('app-dash-categories')!, 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
       saveNoteOnFirstRow();
       TestBed.inject(Dialog).closeAll();
       tick();
-      request().flush('down', { status: 500, statusText: 'Server Error' });
+      summaryAsk('2026-10-01', '2026-10-26').flush('down', { status: 500, statusText: 'Server Error' });
+      monthsAsks()[0].flush('down', { status: 500, statusText: 'Server Error' }); // the other ask is cancelled with it
       fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')).toBeNull();
-      expect(rowTexts(table('Expense by category'))[0]).toBe('Groceries 3 ₹3,000.00 60.0%');
+      expect(flat(root().querySelector('app-dash-kpis .kv'))).toBe('₹5,000.00');
     });
+  });
+
+  it('opens Import from the button at the top', () => {
+    start();
+    expect(button('Import statement')).toBeDefined();
+    const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    button('Import statement')!.click();
+    expect(go).toHaveBeenCalled();
   });
 });

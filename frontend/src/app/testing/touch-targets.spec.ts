@@ -7,7 +7,9 @@ const PLACES: [file: string, path: string[]][] = [
   ['styles/_controls.scss', ['button', '&.small']],
   ['styles/_controls.scss', ['button', '&.chip']],
   ['app/pages/history/history.scss', ['button.open']],
-  ['app/pages/dashboard/dashboard.scss', ['button.line']],
+  ['app/pages/dashboard/dash-categories.scss', ['.linkbtn']],
+  ['app/pages/dashboard/dash-categories.scss', ['button.quiet', '&.small']],
+  ['app/pages/dashboard/dash-left-out.scss', ['.linkbtn']],
   ['app/pages/people/people.scss', ['.row-actions', 'button']],
 ];
 

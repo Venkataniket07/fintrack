@@ -167,6 +167,20 @@ describe('ReportService', () => {
       expect(service.months()).toBeNull();
     });
 
+    it('keeps the months on screen during a quiet reload, and keeps them if it fails', () => {
+      service.loadMonths({ from: '2026-01-01', to: '2026-08-15' }, null);
+      monthsCall()[0].flush({ months: [month('2026-01', 5)] });
+      service.loadMonths({ from: '2026-01-01', to: '2026-08-15' }, null, true);
+      expect(service.monthsState()).toBe('ready');
+      expect(service.months()).not.toBeNull();
+      monthsCall()[0].flush({ months: [month('2026-01', 9)] });
+      expect(service.months()?.within[0].spend_paise).toBe(9);
+      service.loadMonths({ from: '2026-01-01', to: '2026-08-15' }, null, true);
+      monthsCall()[0].flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.monthsState()).toBe('ready');
+      expect(service.months()?.within[0].spend_paise).toBe(9);
+    });
+
     it('a newer ask cancels an older one still in flight', () => {
       service.loadMonths({ from: '2026-01-01', to: '2026-08-15' }, null);
       const [slow] = monthsCall();

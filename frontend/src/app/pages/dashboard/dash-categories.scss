@@ -141,8 +141,8 @@ tr.go {
 }
 
 .linkbtn {
-  min-height: 0;
-  padding: 0;
+  min-height: var(--ft-control-height);
+  padding: 0 4px;
   border: 0;
   border-radius: 6px;
   background: transparent;
@@ -165,7 +165,7 @@ button.quiet {
   color: var(--ft-text-2);
 
   &.small {
-    min-height: 28px;
+    min-height: var(--ft-control-height);
   }
 }
 
@@ -173,7 +173,15 @@ button.quiet {
   margin-top: 8px;
 }
 
+// On a phone the Rows column and the inline Set categories go; the left-out card has the second, and a row opens
+// its rows when pressed.
 @media (max-width: 640px) {
+  th:nth-child(3),
+  td:nth-child(3),
+  .set {
+    display: none;
+  }
+
   .cat-wrap {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;

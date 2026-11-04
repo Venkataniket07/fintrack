@@ -2,6 +2,8 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  DestroyRef,
+  afterNextRender,
   afterRenderEffect,
   computed,
   inject,
@@ -41,6 +43,7 @@ export class DashKpis {
   readonly kind = model<Kind>('spend');
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
   protected readonly inkX = signal(0);
   protected readonly inkW = signal(0);
   protected readonly inkY = signal(0);
@@ -88,7 +91,7 @@ export class DashKpis {
   protected readonly splitParts = computed(() => {
     const sp = this.split();
     if (!sp) return [];
-    const colours = ['var(--ft-accent)', '#e6e6e6', sp.over ? 'var(--ft-expense)' : '#6b6b6b'];
+    const colours = ['var(--ft-select)', '#e6e6e6', sp.over ? 'var(--ft-expense)' : '#6b6b6b'];
     return sp.parts.map((p, i) => ({
       ...p,
       colour: colours[i],
@@ -113,14 +116,21 @@ export class DashKpis {
       this.tabs();
       this.measure();
     });
+    // The layout settles after the first draw (fonts, a phone's grid), so it is placed again when the width changes.
+    afterNextRender(() => {
+      if (typeof ResizeObserver === 'undefined') return;
+      const watch = new ResizeObserver(() => this.measure());
+      watch.observe(this.host.nativeElement);
+      this.destroyRef.onDestroy(() => watch.disconnect());
+    });
   }
 
   protected measure() {
     const tab = this.host.nativeElement.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
     if (!tab || tab.offsetWidth === 0) return;
     const style = getComputedStyle(tab);
-    const left = parseFloat(style.paddingLeft);
-    const right = parseFloat(style.paddingRight);
+    const left = parseFloat(style.paddingLeft) || 0;
+    const right = parseFloat(style.paddingRight) || 0;
     this.inkX.set(tab.offsetLeft + left);
     this.inkW.set(tab.offsetWidth - left - right);
     this.inkY.set(tab.offsetTop + tab.offsetHeight - 2);

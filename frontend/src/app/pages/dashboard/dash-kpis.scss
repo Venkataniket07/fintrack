@@ -55,7 +55,7 @@
     background: #e6e6e6;
 
     &[data-kind='spend'] {
-      background: var(--ft-accent);
+      background: var(--ft-select);
     }
 
     &[data-kind='invest'] {
@@ -167,18 +167,29 @@
   vertical-align: 1px;
 }
 
+// On a phone Spends has a row of its own, and Income and Invested share the one below it.
 @media (max-width: 640px) {
-  .kpi {
-    padding: 4px 10px 14px;
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
-    &.lead .kv {
-      font-size: var(--ft-fs-kpi);
-      line-height: var(--ft-lh-kpi);
+  .kpi {
+    padding: 4px 12px 14px;
+
+    &.lead {
+      grid-column: 1 / -1;
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    &:nth-child(2) {
+      padding-left: 0;
+      border-left: 0;
     }
 
     .kv {
-      font-size: var(--ft-fs-section);
-      line-height: var(--ft-lh-section);
+      font-size: var(--ft-fs-kpi);
+      line-height: var(--ft-lh-kpi);
     }
   }
 }

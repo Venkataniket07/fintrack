@@ -23,7 +23,7 @@ const NAMES: Record<Kind, { title: string; word: string; head: string }> = {
 };
 
 // The base of each figure's ring; the parts step down in strength from it.
-const BASE: Record<Kind, string> = { spend: 'var(--ft-accent)', income: '#e6e6e6', invest: '#b4b4b4' };
+const BASE: Record<Kind, string> = { spend: 'var(--ft-select)', income: '#e6e6e6', invest: '#b4b4b4' };
 const STEPS = [1, 0.74, 0.54, 0.38, 0.26];
 const OTHER = '#4a4a4a';
 const RADIUS = 86;

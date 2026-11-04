@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 import { ReportSummary } from '../../models/report';
 import { flat } from '../../testing/dialog-helpers';
 import { group, investedGroup, summary } from '../../testing/report-fixture';
@@ -149,6 +150,34 @@ describe('DashKpis (the three figures and where the income went)', () => {
       show(summary({ income: group() }));
       expect(split().querySelector('.sbar i')).toBeNull();
       expect(flat(split().querySelector('.skey'))).toBe('No income in this range.');
+    });
+  });
+
+  describe('the underline', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('is placed under the chosen tab again when the width changes', () => {
+      let resized: () => void = () => undefined;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(cb: () => void) {
+            resized = cb;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const sizes = { offsetWidth: 120, offsetLeft: 40, offsetTop: 4, offsetHeight: 60 };
+      for (const [k, v] of Object.entries(sizes)) vi.spyOn(HTMLElement.prototype, k as 'offsetWidth', 'get').mockReturnValue(v);
+      show();
+      resized();
+      fixture.detectChanges();
+      const ink = root().querySelector<HTMLElement>('.tab-ink')!;
+      expect(ink.style.width).toBe('98px'); // the tab's width less its own padding
+      expect(ink.style.top).toBe('62px');
+      expect(ink.style.transform).toBe('translateX(40px)');
+      vi.restoreAllMocks();
     });
   });
 });
