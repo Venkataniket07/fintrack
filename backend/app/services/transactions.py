@@ -90,6 +90,11 @@ def transfer_marks(conn: Connection, txn_ids: Sequence[int]) -> dict[int, tuple[
     return transfers.live_links(conn, txn_ids)
 
 
+def transfer_scores(conn: Connection, link_ids: Sequence[int]) -> dict[int, int]:
+    """For these transfer links: the match score of each that has one."""
+    return transfers.link_scores(conn, list(link_ids))
+
+
 def _require_category(key: str) -> None:
     if active_categories().get(key) is None:
         raise UnknownCategory(f"'{key}' is not a category in categories.yaml.")

@@ -195,6 +195,17 @@ def live_links(conn: sqlite3.Connection, txn_ids: Sequence[int]) -> dict[int, tu
     return out
 
 
+def link_scores(conn: sqlite3.Connection, link_ids: Sequence[int]) -> dict[int, int]:
+    """The match score of each of these links that has one."""
+    out: dict[int, int] = {}
+    ids = sorted(set(link_ids))
+    for i in range(0, len(ids), _CHUNK):
+        part = ids[i:i + _CHUNK]
+        marks = ", ".join("?" * len(part))
+        out.update(conn.execute(f"SELECT id, score FROM transfer_link WHERE score IS NOT NULL AND id IN ({marks})", part))
+    return out
+
+
 def labelled_pairs(conn: sqlite3.Connection, kind: str) -> set[tuple[int, int]]:
     """(debit id, credit id) of every pair the user has answered, yes or no."""
     return {(d, c) for d, c in conn.execute(

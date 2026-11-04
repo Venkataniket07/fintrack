@@ -296,6 +296,14 @@ def test_the_transactions_list_shows_each_rows_live_link(client: TestClient, db:
     assert rows[rejected]["transfer_status"] is None  # a rejected pair does not hold the row
 
 
+def test_the_transactions_list_gives_a_linked_rows_score(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
+    free = add_txn(db, pair.sav, "debit", 111, "2026-03-01")
+    suggested(db, pair)
+    rows = {t["id"]: t for t in client.get("/api/transactions").json()["items"]}
+    assert rows[pair.d]["transfer_score"] == 80 and rows[pair.c]["transfer_score"] == 80
+    assert rows[free]["transfer_score"] is None
+
+
 def test_a_category_change_keeps_the_rows_link_marking(client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
     link = suggested(db, pair)
     r = client.patch(f"/api/transactions/{pair.d}", json={"category_key": "cash_withdrawal"})
