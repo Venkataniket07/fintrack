@@ -4,6 +4,7 @@ deciding links. Nothing here confirms a link by itself; the caller says which st
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from app.repo.db import transaction, utc_now
 from app.repo.transactions import _TXN, Transaction, _txn
@@ -153,6 +154,22 @@ def list_links(conn: sqlite3.Connection, status: str, limit: int, offset: int) -
         ' LEFT JOIN "transaction" c ON c.id = l.credit_txn_id WHERE l.status = ?'
         " ORDER BY COALESCE(d.txn_date, c.txn_date) DESC, l.id DESC LIMIT ? OFFSET ?", (status, limit, offset))
     return [Link(*r) for r in rows], total
+
+
+CHECKED_KEY = "transfers_checked_at"  # app_setting holds whole numbers, so the time is kept as epoch seconds
+
+
+def set_checked(conn: sqlite3.Connection) -> None:
+    """Note that transfers were just searched for, whether or not the search found anything."""
+    at = int(datetime.fromisoformat(utc_now()).timestamp())
+    conn.execute("INSERT INTO app_setting (key, value) VALUES (?, ?)"
+                 " ON CONFLICT (key) DO UPDATE SET value = excluded.value", (CHECKED_KEY, at))
+
+
+def last_checked(conn: sqlite3.Connection) -> str | None:
+    """When transfers were last searched for, as ISO 8601 UTC; None before the first search."""
+    row = conn.execute("SELECT value FROM app_setting WHERE key = ?", (CHECKED_KEY,)).fetchone()
+    return None if row is None else datetime.fromtimestamp(row[0], UTC).isoformat()
 
 
 def link_counts(conn: sqlite3.Connection) -> dict[str, int]:

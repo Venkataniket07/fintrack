@@ -27,6 +27,8 @@ class ReasonOut(BaseModel):
 class SideOut(BaseModel):
     account_id: int
     account_name: str
+    bank: str | None  # the account's bank profile; null for cash
+    last4: str | None  # the last four digits of its masked number
     transaction: TransactionOut | None  # null: an account with no statement row for this leg
 
 
@@ -49,6 +51,7 @@ class LinkPageOut(BaseModel):
     counts: dict[str, int]  # suggested, confirmed, rejected
     limit: int
     offset: int
+    last_checked: str | None  # when transfers were last searched for; null before the first search
 
 
 class MatchOut(BaseModel):
@@ -129,7 +132,7 @@ def _marks(conn: Connection, views: list[LinkView]) -> Marks:
 
 def _side(s: Side, marks: Marks) -> SideOut:
     t = s.txn
-    return SideOut(account_id=s.account_id, account_name=s.account_name,
+    return SideOut(account_id=s.account_id, account_name=s.account_name, bank=s.bank, last4=s.last4,
                    transaction=None if t is None else row_out(t, marks.get(t.id)))
 
 
@@ -161,7 +164,7 @@ def list_links(
     page = service.list_links(conn, status, limit, offset)
     marks = _marks(conn, page.items)
     return LinkPageOut(items=[_out(v, marks) for v in page.items], total=page.total, counts=page.counts,
-                       limit=page.limit, offset=page.offset)
+                       limit=page.limit, offset=page.offset, last_checked=page.last_checked)
 
 
 @router.get("/possible-misses", response_model=MissedPageOut)

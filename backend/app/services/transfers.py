@@ -108,6 +108,8 @@ class Side:
     account_id: int
     account_name: str
     txn: Transaction | None  # None: this leg is an account with no statement row
+    bank: str | None = None  # the account's bank profile; None for cash
+    last4: str | None = None  # the last four digits of its masked number
 
 
 @dataclass(frozen=True)
@@ -154,6 +156,7 @@ class LinkPage:
     counts: dict[str, int]  # links by status: suggested, confirmed, rejected
     limit: int
     offset: int
+    last_checked: str | None = None  # when transfers were last searched for
 
 
 def identity(conn: Connection) -> Identity:
@@ -197,6 +200,7 @@ def run_matcher(conn: Connection) -> MatchResult:
     new.extend(_cash_links(conn, cash_legs))
     if new:
         repo.insert_links(conn, new)
+    repo.set_checked(conn)
     return MatchResult(pairs, sweep_count, len(new) - pairs - sweep_count)
 
 
@@ -347,7 +351,8 @@ for _hooks, _hook in ((imports.POST_IMPORT_HOOKS, after_import), (imports.POST_U
 
 def _side(conn: Connection, names: dict[int, Account], account_id: int, txn_id: int | None) -> Side:
     txn = None if txn_id is None else txn_repo.get_transaction(conn, txn_id)
-    return Side(account_id, names[account_id].name, txn)
+    a = names[account_id]
+    return Side(account_id, a.name, txn, a.bank, a.account_no_masked[-4:] if a.account_no_masked else None)
 
 
 def _view(conn: Connection, link: Link, accts: dict[int, Account], ident: Identity) -> LinkView:
@@ -378,7 +383,7 @@ def _views(conn: Connection, links: list[Link]) -> list[LinkView]:
 
 def list_links(conn: Connection, status: str, limit: int, offset: int) -> LinkPage:
     links, total = repo.list_links(conn, status, limit, offset)
-    return LinkPage(_views(conn, links), total, repo.link_counts(conn), limit, offset)
+    return LinkPage(_views(conn, links), total, repo.link_counts(conn), limit, offset, repo.last_checked(conn))
 
 
 def get_link(conn: Connection, link_id: int) -> LinkView:

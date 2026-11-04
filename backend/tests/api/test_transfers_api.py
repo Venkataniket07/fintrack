@@ -55,7 +55,7 @@ def test_every_route_needs_a_session(anon: TestClient) -> None:
 
 def test_an_empty_database_lists_nothing(client: TestClient) -> None:
     assert listing(client) == {"items": [], "total": 0, "counts": {"suggested": 0, "confirmed": 0, "rejected": 0},
-                               "limit": 100, "offset": 0}
+                               "limit": 100, "offset": 0, "last_checked": None}
 
 
 def test_a_suggestion_is_listed_with_both_rows_accounts_and_reasons(client: TestClient, db: sqlite3.Connection,
@@ -88,7 +88,7 @@ def test_a_sweep_link_has_no_credit_row_and_says_why(client: TestClient, db: sql
     t = add_txn(db, sav, "debit", 15_500_000, "2026-09-17", narration=SWEEP)
     add_link(db, sav, mod, 15_500_000, t, None)
     (item,) = listing(client)["items"]
-    assert item["credit"] == {"account_id": mod, "account_name": "Test SBI MOD", "transaction": None}
+    assert item["credit"] == {"account_id": mod, "account_name": "Test SBI MOD", "bank": "sbi", "last4": "0001", "transaction": None}
     assert [r["code"] for r in item["reasons"]] == ["sweep"]
 
 
@@ -98,7 +98,7 @@ def test_a_cash_link_has_no_row_on_the_cash_side_and_says_why(client: TestClient
     t = add_txn(db, sav, "debit", 500000, "2026-03-10", narration="ATM WDL 400000000001 TESTBR")
     assert post(client, "/match").json() == {"suggested": 0, "sweeps": 0, "cash": 1}
     (item,) = listing(client)["items"]
-    assert item["credit"] == {"account_id": cash, "account_name": "Test Cash", "transaction": None}
+    assert item["credit"] == {"account_id": cash, "account_name": "Test Cash", "bank": None, "last4": "0001", "transaction": None}
     assert item["debit"]["transaction"]["id"] == t and item["status"] == "suggested"
     assert [r["code"] for r in item["reasons"]] == ["cash"]
 
@@ -219,7 +219,7 @@ def test_a_one_sided_link_from_a_debit_to_an_account_with_no_statement(client: T
     assert r.status_code == 201
     body = r.json()
     assert body["status"] == "confirmed" and body["debit"]["transaction"]["id"] == pair.d
-    assert body["credit"] == {"account_id": cash, "account_name": "Test Wallet", "transaction": None}
+    assert body["credit"] == {"account_id": cash, "account_name": "Test Wallet", "bank": None, "last4": "0001", "transaction": None}
     assert body["amount_paise"] == 250000
 
 
@@ -227,7 +227,7 @@ def test_a_one_sided_link_from_a_credit_row(client: TestClient, db: sqlite3.Conn
     cash = add_account(db, "cash", "Test Wallet", None)
     r = post(client, "", transaction_id=pair.c, account_id=cash)
     assert r.status_code == 201
-    assert r.json()["debit"] == {"account_id": cash, "account_name": "Test Wallet", "transaction": None}
+    assert r.json()["debit"] == {"account_id": cash, "account_name": "Test Wallet", "bank": None, "last4": "0001", "transaction": None}
     assert r.json()["credit"]["transaction"]["id"] == pair.c
 
 
