@@ -20,6 +20,14 @@ export interface AccountValues {
   parent_account_id: number | null;
 }
 
+// What an account's active, dated statements say together. Mirrors `statements` on GET /api/accounts.
+export interface Statements {
+  period_from: string; // the first date any of them covers
+  period_to: string; // the last
+  balance_check: 'pass' | 'fail' | 'accepted' | 'not_run'; // over all of them; accepted: the user accepted the breaks
+  behind: boolean; // the last one ends over 14 days before the newest statement of any account
+}
+
 export interface Account {
   id: number;
   kind: AccountKind;
@@ -30,4 +38,5 @@ export interface Account {
   snapshot: Snapshot | null;
   holder_name: string | null;
   holder_name_status: HolderNameStatus | null;
+  statements: Statements | null; // null: no active statement with dates
 }

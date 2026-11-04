@@ -9,6 +9,12 @@
   </p>
 </header>
 
+@if (preferredName(); as name) {
+  <p class="from-account">
+    Opened from {{ name }}. When a statement could belong to more than one account, {{ name }} is chosen for you.
+  </p>
+}
+
 <div class="picker">
   <input
     id="statement-files"
@@ -38,6 +44,7 @@
       <app-import-card
         [entry]="e"
         [accounts]="accounts.accounts()"
+        [preferred]="preferred()"
         (unlock)="read(e.id, $event)"
         (bankChosen)="chooseBank(e.id, $event)"
         (confirm)="commit(e.id, $event)"

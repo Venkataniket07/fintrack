@@ -44,6 +44,8 @@ interface NewAccount {
 export class ImportCard {
   readonly entry = input.required<Entry>();
   readonly accounts = input<Account[]>([]);
+  // The account the user came from; chosen when the statement could go into several and it is one of them.
+  readonly preferred = input<number | null>(null);
   readonly unlock = output<string>(); // the password for an encrypted PDF; used once, never kept
   readonly bankChosen = output<string>();
   readonly confirm = output<CommitChoice>();
@@ -87,13 +89,16 @@ export class ImportCard {
       duplicates: c.rows_duplicate,
     }));
   });
-  // Nothing is chosen for the user unless the API matched one account or proposed the only possibility.
+  // Nothing is chosen for the user unless the API matched one account, proposed the only possibility, or the user came
+  // from one of the accounts it offers.
   protected readonly selected = computed<number | 'new' | null>(() => {
     const a = this.preview()?.account;
     const mine = this.picked();
     if (mine !== null) return mine;
     if (a?.status === 'matched') return a.account_id;
     if (a?.status === 'proposed') return 'new';
+    const wanted = this.preferred();
+    if (a?.status === 'choose' && wanted !== null && this.options().some((o) => o.id === wanted)) return wanted;
     return null;
   });
   protected readonly counts = computed(() => {

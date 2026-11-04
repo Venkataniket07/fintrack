@@ -211,6 +211,29 @@ describe('ImportCard', () => {
       ]);
     });
 
+    it('chooses the account the user came from when it is one of those offered, and imports into it', () => {
+      fixture.componentRef.setInput('preferred', 2);
+      fixture.detectChanges();
+      expect(radios().map((r) => r.checked)).toEqual([false, true, false]);
+      expect(button('Import')!.disabled).toBe(false);
+      button('Import')!.click();
+      expect(confirmed).toEqual([{ account_id: 2, accept_breaks: false, skip_deposit: false, expected_rows_new: 12 }]);
+    });
+
+    it('lets the user pick another account over the one they came from', () => {
+      fixture.componentRef.setInput('preferred', 2);
+      fixture.detectChanges();
+      choose(0);
+      expect(radios().map((r) => r.checked)).toEqual([true, false, false]);
+    });
+
+    it('guesses nothing when the account the user came from is not one of those offered', () => {
+      fixture.componentRef.setInput('preferred', 9);
+      fixture.detectChanges();
+      expect(radios().filter((r) => r.checked)).toEqual([]);
+      expect(button('Import')!.disabled).toBe(true);
+    });
+
     it('can create a new account instead, from the proposal', () => {
       choose(2);
       expect(text()).toContain('HDFC savings ending 0001');

@@ -12,6 +12,7 @@ export function account(over: Partial<Account> = {}): Account {
     snapshot: null,
     holder_name: null,
     holder_name_status: null,
+    statements: null,
     ...over,
   };
 }

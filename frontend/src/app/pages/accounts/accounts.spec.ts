@@ -130,7 +130,7 @@ describe('Accounts page', () => {
     it('send Import statement to the Import page, naming the account', () => {
       show([account({ name: 'Test Savings' })]);
       const link = rows()[0].querySelector('a')!;
-      expect(link.getAttribute('href')).toBe('/imports');
+      expect(link.getAttribute('href')).toBe('/imports?account=1');
       expect(link.getAttribute('aria-label')).toBe('Import a statement for Test Savings');
     });
 
@@ -170,6 +170,49 @@ describe('Accounts page', () => {
         }),
       ]);
       expect(flat(rows()[1].querySelector('.rs'))).toBe('Deposit · ₹3,20,000.00 as of 21 Oct 2026 · Sweeps from Test SBI Savings');
+    });
+  });
+
+  describe('what the statements say', () => {
+    const st = (over = {}) => ({ period_from: '2025-11-01', period_to: '2026-10-27', balance_check: 'pass' as const, behind: false, ...over });
+    const pill = () => rows()[0].querySelector<HTMLElement>('.pill');
+
+    it('names the dates the statements cover, before the balance', () => {
+      show([account({ statements: st() })]);
+      expect(flat(rows()[0].querySelector('.rs'))).toBe(
+        'Savings · statements from 01 Nov 2025 to 27 Oct 2026 · No balance recorded',
+      );
+    });
+
+    it('says the balance matches when every check passed and the account is up to date', () => {
+      show([account({ statements: st() })]);
+      expect(flat(pill())).toBe('Balance matches');
+      expect(pill()?.getAttribute('data-tone')).toBe('good');
+    });
+
+    it('says there is no statement after the last date when the account is behind, and not that the balance matches', () => {
+      show([account({ statements: st({ period_to: '2026-09-30', behind: true }) })]);
+      expect(flat(pill())).toBe('No statement after 30 Sep 2026');
+      expect(pill()?.getAttribute('data-tone')).toBe('quiet');
+      expect(rows()[0].querySelectorAll('.pill').length).toBe(1);
+    });
+
+    it('says a failed check even when the account is behind', () => {
+      show([account({ statements: st({ balance_check: 'fail', behind: true }) })]);
+      expect(flat(pill())).toBe('Balance check failed');
+      expect(pill()?.getAttribute('data-tone')).toBe('bad');
+    });
+
+    it('says breaks the user accepted are not a match', () => {
+      show([account({ statements: st({ balance_check: 'accepted' }) })]);
+      expect(flat(pill())).toBe('Balance breaks accepted');
+    });
+
+    it('says nothing when a check was not run, or when there is no statement', () => {
+      show([account({ id: 1, statements: st({ balance_check: 'not_run' }) }), account({ id: 2 })]);
+      expect(rows()[0].querySelector('.pill')).toBeNull();
+      expect(rows()[1].querySelector('.pill')).toBeNull();
+      expect(flat(rows()[1].querySelector('.rs'))).not.toContain('statements from');
     });
   });
 

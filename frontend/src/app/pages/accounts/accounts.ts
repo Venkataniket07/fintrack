@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, u
 import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { Account, AccountValues } from '../../models/account';
-import { IsoDatePipe } from '../../shared/date';
+import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { InfoButton } from '../../shared/info';
@@ -71,6 +71,17 @@ export class Accounts implements OnInit {
     const last4 = /(\d{4})$/.exec(a.account_no_masked ?? '')?.[1];
     const bank = [a.bank, last4 ? `••${last4}` : null].filter(Boolean).join(' ');
     return bank ? `${a.name} · ${bank}` : a.name;
+  }
+
+  // What the balance check and the dates say about the account, as a pill: tone and words. A failed check is always
+  // said; a pass only while the account is up to date, because "no statement after" is then the news.
+  protected pill(a: Account): { tone: 'good' | 'bad' | 'warn' | 'quiet'; text: string } | null {
+    const s = a.statements;
+    if (!s) return null;
+    if (s.balance_check === 'fail') return { tone: 'bad', text: 'Balance check failed' };
+    if (s.balance_check === 'accepted') return { tone: 'warn', text: 'Balance breaks accepted' };
+    if (s.behind) return { tone: 'quiet', text: 'No statement after ' + formatIsoDate(s.period_to) };
+    return s.balance_check === 'pass' ? { tone: 'good', text: 'Balance matches' } : null;
   }
 
   // The account a deposit is swept from, when it has one.

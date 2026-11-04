@@ -47,7 +47,11 @@
                 <span class="rmain">
                   <span class="rt">{{ title(a) }}</span>
                   <span class="rs">
-                    {{ kind(a) }} ·
+                    {{ kind(a) }}
+                    @if (a.statements; as st) {
+                      · statements from {{ st.period_from | isoDate }} to {{ st.period_to | isoDate }}
+                    }
+                    ·
                     @if (a.snapshot; as s) {
                       <span class="balance"
                         ><app-money [paise]="abs(s.balance_paise)" />@if (s.balance_paise < 0) {
@@ -63,8 +67,11 @@
                     }
                   </span>
                 </span>
+                @if (pill(a); as p) {
+                  <span class="pill" [attr.data-tone]="p.tone">{{ p.text }}</span>
+                }
                 <span class="actions">
-                  <a class="btn" routerLink="/imports" [attr.aria-label]="'Import a statement for ' + a.name"
+                  <a class="btn" routerLink="/imports" [queryParams]="{ account: a.id }" [attr.aria-label]="'Import a statement for ' + a.name"
                     >Import statement</a
                   >
                   <button type="button" class="quiet" [attr.data-edit]="a.id" [attr.aria-label]="'Edit ' + a.name" (click)="open(a)">

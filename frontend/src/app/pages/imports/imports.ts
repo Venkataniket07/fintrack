@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { ImportsService, importFailure } from '../../imports.service';
 import { ImportFailure } from '../../models/import';
@@ -29,6 +31,20 @@ function readFailure(failure: ImportFailure): string {
 export class Imports implements OnInit {
   private readonly api = inject(ImportsService);
   protected readonly accounts = inject(AccountsService);
+  // The account the user came from (`?account=` on the address): chosen for a statement that could go into more than
+  // one account, never over what the API matched.
+  protected readonly preferred = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(
+      map((p) => {
+        const id = Number(p.get('account'));
+        return Number.isInteger(id) && id > 0 ? id : null;
+      }),
+    ),
+    { initialValue: null },
+  );
+  protected readonly preferredName = computed(
+    () => this.accounts.accounts().find((a) => a.id === this.preferred())?.name ?? null,
+  );
 
   protected readonly entries = signal<Entry[]>([]);
   protected readonly notice = signal(''); // announced when a file is imported

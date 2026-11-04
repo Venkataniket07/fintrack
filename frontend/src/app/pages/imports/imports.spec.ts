@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import { Router, provideRouter } from '@angular/router';
 import { account } from '../../testing/account-fixture';
 import { commitResult, preview } from '../../testing/import-fixture';
 import { Imports } from './imports';
@@ -9,13 +10,15 @@ import { Imports } from './imports';
 describe('Imports page', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<Imports>;
+  let router: Router;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Imports],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([{ path: 'imports', children: [] }]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
     fixture = TestBed.createComponent(Imports);
     fixture.detectChanges();
     http.expectOne('/api/accounts').flush([account({ id: 1, name: 'Test Savings' })]);
@@ -59,6 +62,36 @@ describe('Imports page', () => {
 
     it('sends nothing until files are chosen', () => {
       http.expectNone('/api/imports/preview');
+    });
+  });
+
+  describe('opened from an account', () => {
+    it('says which account the statements will go into when they could go into several', async () => {
+      await router.navigateByUrl('/imports?account=1');
+      fixture.detectChanges();
+      expect(text()).toContain('Opened from Test Savings.');
+      expect(text()).toContain('When a statement could belong to more than one account, Test Savings is chosen for you.');
+    });
+
+    it('hands the account to each statement card', async () => {
+      await router.navigateByUrl('/imports?account=1');
+      choose('one.xlsx');
+      flush(previewReq(), preview());
+      const card = fixture.debugElement.query(By.css('app-import-card'));
+      expect(card.componentInstance.preferred()).toBe(1);
+    });
+
+    it('says nothing when there is no account in the address, or it is not a number', async () => {
+      expect(text()).not.toContain('Opened from');
+      await router.navigateByUrl('/imports?account=abc');
+      fixture.detectChanges();
+      expect(text()).not.toContain('Opened from');
+    });
+
+    it('says nothing about an account that is not in the list', async () => {
+      await router.navigateByUrl('/imports?account=99');
+      fixture.detectChanges();
+      expect(text()).not.toContain('Opened from');
     });
   });
 
