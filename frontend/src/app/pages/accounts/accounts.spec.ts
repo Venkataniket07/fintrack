@@ -4,9 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Account } from '../../models/account';
-import { OwnUpiId } from '../../models/transfer';
+import { OwnPayee } from '../../models/transfer';
 import { account } from '../../testing/account-fixture';
-import { ownUpiId } from '../../testing/transfer-fixture';
+import { ownPayee } from '../../testing/transfer-fixture';
 import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
 import { Accounts } from './accounts';
 
@@ -43,10 +43,12 @@ describe('Accounts page', () => {
     fixture.detectChanges();
   }
 
-  function show(accounts: Account[], upiIds: OwnUpiId[] = []) {
+  function show(accounts: Account[], payees: OwnPayee[] = []) {
     http.expectOne('/api/accounts').flush(accounts);
     fixture.detectChanges();
-    for (const r of http.match('/api/transfers/own-upi-ids')) r.flush({ items: upiIds });
+    for (const r of http.match('/api/transfers/own-payees')) r.flush({ items: payees });
+    for (const r of http.match('/api/people/mine')) r.flush({ items: [] });
+    for (const r of http.match('/api/parties')) r.flush({ items: [] });
     fixture.detectChanges();
   }
 
@@ -536,16 +538,17 @@ describe('Accounts page', () => {
     });
   });
 
-  describe('own UPI IDs', () => {
-    it('asks about the UPI IDs after the question about the name', () => {
-      show([suggested()], [ownUpiId()]);
-      const folds = [...root().querySelectorAll('details.fold summary')].map((s) => flat(s));
-      expect(folds).toEqual(['Is this your name? 1 name to confirm', 'Is this your own UPI ID? 1 UPI ID to confirm']);
+  describe('own payees', () => {
+    it('asks about the payees after the question about the name', () => {
+      show([suggested()], [ownPayee()]);
+      const titles = [...root().querySelectorAll('h2')].map((h) => flat(h));
+      expect(titles.indexOf('Is this your name?')).toBeLessThan(titles.indexOf('Is this payee you?'));
+      expect(titles).toContain('Your payees');
     });
 
     it('asks nothing when no account is shown', () => {
       show([]);
-      expect(text()).not.toContain('UPI ID');
+      expect(text()).not.toContain('Is this payee you?');
     });
   });
 });

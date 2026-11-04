@@ -4,11 +4,14 @@ import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
 import {
   KeptApart,
+  MarkedPayee,
+  MarkedPayeeList,
   Merged,
   MergePreview,
   Offer,
   Party,
   PartyList,
+  PayeeMarked,
   SameBusinessList,
   SimilarNameList,
   Unmerged,
@@ -31,6 +34,9 @@ export class PartiesService {
   // until the page asks.
   readonly offers = signal<Offer[]>([]);
   readonly offersState = signal<LoadState | 'idle'>('idle');
+  // The payees the user said are them, newest first.
+  readonly mine = signal<MarkedPayee[]>([]);
+  readonly mineState = signal<LoadState>('loading');
 
   load() {
     this.state.set('loading');
@@ -41,6 +47,30 @@ export class PartiesService {
       },
       error: () => this.state.set('error'),
     });
+  }
+
+  // `quiet` keeps what is on screen while it loads.
+  loadMine(quiet = false) {
+    if (!quiet) this.mineState.set('loading');
+    this.http.get<MarkedPayeeList>('/api/people/mine').subscribe({
+      next: (list) => {
+        this.mine.set(list.items);
+        this.mineState.set('ready');
+      },
+      error: () => {
+        if (!quiet) this.mineState.set('error');
+      },
+    });
+  }
+
+  // Say a payee is the user. Its rows read "You" and it leaves the payee list until the answer's `save_id` is undone.
+  markMine(payeeId: number): Observable<PayeeMarked> {
+    return this.http.post<PayeeMarked>('/api/people/mine', { payee_id: payeeId }).pipe(
+      tap(() => {
+        this.loadMine(true);
+        this.load();
+      }),
+    );
   }
 
   // The caller shows a refusal (see partyReason); the list and the notice change only on success.

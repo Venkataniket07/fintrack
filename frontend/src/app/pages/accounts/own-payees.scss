@@ -1,0 +1,112 @@
+// Two cards side by side; one under the other on a narrow screen.
+:host {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 800px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card {
+  padding: 16px 20px 20px;
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-card);
+}
+
+.card-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+
+  h2 {
+    margin: 0;
+    font-size: var(--ft-fs-section);
+  }
+}
+
+.meta,
+.faint {
+  color: var(--ft-muted);
+}
+
+.meta {
+  font-size: var(--ft-fs-label);
+}
+
+p {
+  margin: 8px 0 0;
+}
+
+// A payee on the left with its reason under it, and its answers on the right.
+.mini {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--ft-border);
+
+  &:first-of-type {
+    border-top: 0;
+  }
+
+  .error {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+}
+
+.what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pn {
+  overflow-wrap: anywhere;
+  font-weight: var(--ft-fw-medium);
+}
+
+.s {
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-label);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ft-border);
+
+  select {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.error {
+  color: var(--ft-expense);
+}
+
+.note {
+  margin-top: 12px;
+}
+
+button {
+  min-height: var(--ft-control-height);
+}

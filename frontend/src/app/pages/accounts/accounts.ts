@@ -8,7 +8,7 @@ import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
 import { AccountDetail, AccountDetailData } from './account-detail';
 import { AccountForm, KIND_LABEL } from './account-form';
-import { OwnUpiIds } from './own-upi-ids';
+import { OwnPayees } from './own-payees';
 
 // Suggested in the bank field; the banks with a statement profile.
 const REFERENCE_BANKS = ['HDFC', 'Indian Bank', 'SBI'];
@@ -24,7 +24,7 @@ const CASH_NOTE =
 
 @Component({
   selector: 'app-accounts',
-  imports: [AccountForm, EmptyState, Money, IsoDatePipe, OwnUpiIds],
+  imports: [AccountForm, EmptyState, Money, IsoDatePipe, OwnPayees],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './accounts.scss',
   templateUrl: './accounts.html',

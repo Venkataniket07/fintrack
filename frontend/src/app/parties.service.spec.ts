@@ -332,4 +332,42 @@ describe('PartiesService', () => {
       req.flush({ items: [] });
     });
   });
+
+  describe('payees marked as yours', () => {
+    const mine = (over = {}) => ({ payee_id: 7, payee_name: 'Test Shop One', save_id: 3, saved_at: '2026-10-22T08:00:00+00:00', ...over });
+
+    it('loads the list newest first, and keeps it during a quiet load that fails', () => {
+      service.loadMine();
+      expect(service.mineState()).toBe('loading');
+      http.expectOne('/api/people/mine').flush({ items: [mine()] });
+      expect(service.mineState()).toBe('ready');
+      expect(service.mine().map((m) => m.payee_name)).toEqual(['Test Shop One']);
+      service.loadMine(true);
+      http.expectOne('/api/people/mine').flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.mineState()).toBe('ready');
+      expect(service.mine().length).toBe(1);
+    });
+
+    it('says error when a normal load fails', () => {
+      service.loadMine();
+      http.expectOne('/api/people/mine').flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.mineState()).toBe('error');
+    });
+
+    it('marks a payee, then reads the list and the payees again', () => {
+      service.markMine(7).subscribe();
+      const req = http.expectOne({ method: 'POST', url: '/api/people/mine' });
+      expect(req.request.body).toEqual({ payee_id: 7 });
+      req.flush({ save_id: 3 });
+      http.expectOne('/api/people/mine').flush({ items: [mine()] });
+      http.expectOne('/api/parties').flush({ items: [] });
+      expect(service.mine().length).toBe(1);
+    });
+
+    it('does not read anything again when the mark is refused', () => {
+      service.markMine(7).subscribe({ error: () => undefined });
+      http.expectOne('/api/people/mine').flush({}, { status: 409, statusText: 'Conflict' });
+      http.expectNone('/api/parties');
+    });
+  });
 });

@@ -18,6 +18,23 @@ export interface LinkedPerson {
   rows: number; // rows of this payee given to that person
 }
 
+// A payee the user said is them, with the save that undoes it. Mirrors GET /api/people/mine.
+export interface MarkedPayee {
+  payee_id: number;
+  payee_name: string;
+  save_id: number;
+  saved_at: string; // an ISO timestamp
+}
+
+export interface MarkedPayeeList {
+  items: MarkedPayee[];
+}
+
+// The answer to marking a payee as the user's own: `save_id` undoes it.
+export interface PayeeMarked {
+  save_id: number;
+}
+
 export interface PartyList {
   items: Party[];
 }

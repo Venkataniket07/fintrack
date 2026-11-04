@@ -71,9 +71,9 @@ export const INFO: Readonly<Record<InfoTopic, Info>> = {
     steps: [
       'Add an account, then import its statements.',
       'The balance check compares each statement with its running balance.',
-      'If a UPI ID shows up on your own transfers, we ask whether it is yours.',
+      'Say whether the name on a statement is yours, and whether a payee on your transfers is you.',
     ],
-    note: 'A UPI ID you say is yours helps the matcher find transfers between your accounts. It never counts a person’s ID.',
+    note: 'Your name and the payees you say are you help the matcher find transfers between your accounts. A person’s payee is never counted as yours. ATM withdrawals and cash deposits are suggested against your cash account only when you have exactly one.',
   },
   settings: {
     title: 'About Settings',

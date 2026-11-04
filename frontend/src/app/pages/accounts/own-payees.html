@@ -1,0 +1,100 @@
+<section class="card" aria-labelledby="own-payee-title">
+  <header class="card-h">
+    <h2 id="own-payee-title">Is this payee you?</h2>
+    <span class="meta" aria-live="polite">{{ toAnswer() }}</span>
+  </header>
+  @if (transfers.ownPayeeState() === 'error') {
+    <p class="error" role="alert">Could not load the payees. Check that the local API is running, then try again.</p>
+    <div class="actions">
+      <button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else {
+    @for (o of transfers.ownPayees(); track o.payee_id) {
+      <div class="mini">
+        <div class="what">
+          <span class="pn">{{ o.payee_name }}</span>
+          <span class="s" [id]="'own-payee-' + o.payee_id">
+            On {{ seen(o) }} you confirmed, the last on {{ o.last_date | isoDate }}
+          </span>
+        </div>
+        <div class="actions">
+          <button
+            type="button"
+            [disabled]="busyId() !== null"
+            [attr.aria-describedby]="'own-payee-' + o.payee_id"
+            (click)="answer(o, 'yes')"
+          >
+            Yes, it’s me
+          </button>
+          <button
+            type="button"
+            [disabled]="busyId() !== null"
+            [attr.aria-describedby]="'own-payee-' + o.payee_id"
+            (click)="answer(o, 'no')"
+          >
+            No
+          </button>
+        </div>
+        @if (problem()?.id === o.payee_id) {
+          <p class="error" role="alert">{{ problem()?.message }}</p>
+        }
+      </div>
+    } @empty {
+      <p class="faint">
+        Nothing to answer. A payee shows up here when it is on a transfer you confirmed.
+      </p>
+    }
+    <div class="pick">
+      <select aria-label="Choose one of your payees" [value]="picked()" (change)="choose($event)">
+        <option value="">Not listed? Choose a payee</option>
+        @for (p of pickable(); track p.id) {
+          <option [value]="p.id">{{ p.name }}</option>
+        }
+      </select>
+      <button type="button" [disabled]="!picked() || busyId() !== null" (click)="pick()">It’s me</button>
+    </div>
+    @if (problem()?.id === -1) {
+      <p class="error" role="alert">{{ problem()?.message }}</p>
+    }
+  }
+</section>
+
+<section class="card" aria-labelledby="your-payees-title">
+  <header class="card-h">
+    <h2 id="your-payees-title">Your payees</h2>
+    <span class="meta" aria-live="polite">{{ yours() }}</span>
+  </header>
+  @if (parties.mineState() === 'error') {
+    <p class="error" role="alert">Could not load your payees. Check that the local API is running, then try again.</p>
+    <div class="actions">
+      <button type="button" (click)="reload()">Retry</button>
+    </div>
+  } @else {
+    @for (m of parties.mine(); track m.save_id) {
+      <div class="mini">
+        <div class="what">
+          <span class="pn">{{ m.payee_name }}</span>
+          <span class="s">You said yes on {{ day(m) | isoDate }}</span>
+        </div>
+        <div class="actions">
+          <button
+            type="button"
+            [disabled]="busyId() !== null"
+            [attr.aria-label]="'Undo: ' + m.payee_name + ' is you'"
+            (click)="takeBack(m)"
+          >
+            Undo
+          </button>
+        </div>
+        @if (problem()?.id === m.payee_id) {
+          <p class="error" role="alert">{{ problem()?.message }}</p>
+        }
+      </div>
+    } @empty {
+      <p class="faint">None yet. A payee you say is you is listed here, and you can take it back.</p>
+    }
+    <p class="faint note">
+      Money to or from these payees is read as your own. A person’s payee never counts here.
+    </p>
+  }
+</section>

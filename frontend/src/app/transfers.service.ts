@@ -8,9 +8,9 @@ import {
   MissedAnswerBody,
   MissedAnswerResult,
   MissedPage,
-  OwnUpiId,
-  OwnUpiIdAnswered,
-  OwnUpiIdList,
+  OwnPayee,
+  OwnPayeeAnswered,
+  OwnPayeeList,
   TransferCounts,
   TransferLink,
   TransferPage,
@@ -42,10 +42,10 @@ export class TransfersService {
   readonly missesState = signal<LoadState>('loading');
   private missesInflight: Subscription | null = null;
 
-  // The UPI IDs the user is asked about ("is this yours?"), apart from the links.
-  readonly ownUpiIds = signal<OwnUpiId[]>([]);
-  readonly ownUpiState = signal<LoadState>('loading');
-  private ownUpiInflight: Subscription | null = null;
+  // The payees the user is asked about ("is this you?"), apart from the links.
+  readonly ownPayees = signal<OwnPayee[]>([]);
+  readonly ownPayeeState = signal<LoadState>('loading');
+  private ownPayeeInflight: Subscription | null = null;
 
   // One page of the links with `status`, newest first. `quiet` keeps what is on screen while it loads. A newer
   // call cancels an older one still in flight, so a slow answer never overwrites a fresher one.
@@ -89,26 +89,26 @@ export class TransfersService {
   }
 
   // `quiet` keeps what is on screen while it loads, like `load`.
-  loadOwnUpiIds(quiet = false) {
-    this.ownUpiInflight?.unsubscribe();
-    if (!quiet) this.ownUpiState.set('loading');
-    this.ownUpiInflight = this.http.get<OwnUpiIdList>('/api/transfers/own-upi-ids').subscribe({
+  loadOwnPayees(quiet = false) {
+    this.ownPayeeInflight?.unsubscribe();
+    if (!quiet) this.ownPayeeState.set('loading');
+    this.ownPayeeInflight = this.http.get<OwnPayeeList>('/api/transfers/own-payees').subscribe({
       next: (list) => {
-        this.ownUpiIds.set(list.items);
-        this.ownUpiState.set('ready');
+        this.ownPayees.set(list.items);
+        this.ownPayeeState.set('ready');
       },
       error: () => {
-        if (!quiet) this.ownUpiState.set('error');
+        if (!quiet) this.ownPayeeState.set('error');
       },
     });
   }
 
-  // "yes" makes the ID the user's own (the answer carries what undoes it); "no" is kept for good. The ID leaves the
-  // list only once the answer is saved; the caller shows a refusal.
-  answerOwnUpiId(aliasId: number, answer: 'yes' | 'no'): Observable<OwnUpiIdAnswered> {
+  // "yes" marks the payee as the user's own (the answer carries what undoes it); "no" is kept for good. The payee
+  // leaves the list only once the answer is saved; the caller shows a refusal.
+  answerOwnPayee(payeeId: number, answer: 'yes' | 'no'): Observable<OwnPayeeAnswered> {
     return this.http
-      .post<OwnUpiIdAnswered>('/api/transfers/own-upi-ids/answer', { alias_id: aliasId, answer })
-      .pipe(tap(() => this.ownUpiIds.update((list) => list.filter((o) => o.alias_id !== aliasId))));
+      .post<OwnPayeeAnswered>('/api/transfers/own-payees/answer', { payee_id: payeeId, answer })
+      .pipe(tap(() => this.ownPayees.update((list) => list.filter((o) => o.payee_id !== payeeId))));
   }
 
   // Look for new suggestions. Nothing is confirmed.

@@ -1,4 +1,4 @@
-import { MissedPage, MissedPair, OwnUpiId, TransferLink, TransferPage, TransferSide } from '../models/transfer';
+import { MissedPage, MissedPair, OwnPayee, TransferLink, TransferPage, TransferSide } from '../models/transfer';
 import { txn } from './transaction-fixture';
 
 export function side(over: Partial<TransferSide> = {}): TransferSide {
@@ -101,7 +101,7 @@ export function missedPage(items: MissedPair[], over: Partial<MissedPage> = {}):
   return { items, answered: 0, size: 50, ...over };
 }
 
-// An invented UPI ID seen on two confirmed transfers.
-export function ownUpiId(over: Partial<OwnUpiId> = {}): OwnUpiId {
-  return { alias_id: 21, vpa: 'test.user@testbank', payee_id: 7, payee_name: 'Test User', transfers: 2, last_date: '2026-03-12', ...over };
+// An invented payee seen on two confirmed transfers.
+export function ownPayee(over: Partial<OwnPayee> = {}): OwnPayee {
+  return { payee_id: 7, payee_name: 'Test User', transfers: 2, last_date: '2026-03-12', ...over };
 }
