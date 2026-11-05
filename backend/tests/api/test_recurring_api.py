@@ -90,6 +90,28 @@ def test_a_series_has_a_score_and_the_reasons_it_adds_up_from(client: TestClient
     assert got["score"] == sum(r["points"] for r in got["reasons"])
 
 
+def test_a_series_of_rows_in_an_investment_category_says_so(client: TestClient, db: sqlite3.Connection) -> None:
+    acct = add_account(db)
+    sip = suggested(db, acct, add_party(db, "Test Fund One"), amount=500_000)
+    for i in occurrences(db, sip):
+        db.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', ("investments", "rule", i))
+    rent = suggested(db, acct, add_party(db, "Test Landlord"), amount=900_000)
+    for i in occurrences(db, rent):
+        db.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', ("groceries", "rule", i))
+    plain = suggested(db, acct, add_party(db, "Test Loan Company"))
+    got = {s["id"]: s["invest"] for s in ok(client.get("/api/recurring"))["items"]}
+    assert got == {sip: True, rent: False, plain: False}
+
+
+def test_a_series_is_an_investment_only_when_most_of_its_rows_are(client: TestClient, db: sqlite3.Connection) -> None:
+    sid = suggested(db, add_account(db), add_party(db, "Test Fund One"), amount=500_000)
+    first, second, third = occurrences(db, sid)
+    db.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', ("investments", "rule", first))
+    assert one(client, sid)["invest"] is False
+    db.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', ("investments", "rule", second))
+    assert one(client, sid)["invest"] is True
+
+
 def test_a_dismissed_series_has_no_score_to_show(client: TestClient, db: sqlite3.Connection) -> None:
     sid = suggested(db, add_account(db), add_party(db, "Test Loan Company"))
     ok(client.post(f"/api/recurring/{sid}/dismiss"))
@@ -166,6 +188,7 @@ def test_a_series_is_listed_with_its_names_rows_and_dates(client: TestClient, db
         "party_name": "Test Loan Company", "direction": "debit", "cadence": "monthly", "due_day": 5,
         "expected_amount_paise": 1_500_000, "status": "suggested", "occurrences": 3, "first_date": "2026-01-05",
         "last_date": "2026-03-05", "next_due": "2026-05-05", "missed": 1, "drift_paise": None, "drift_date": None,
+        "invest": False,
         "expected": [{"date": "2026-03-05", "state": "paid"}, {"date": "2026-04-05", "state": "no_statement"},
                      {"date": "2026-05-05", "state": "upcoming"}],
         "score": 79, "reasons": [

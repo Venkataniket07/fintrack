@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from app import coverage
+from app.categorize import active_categories
 from app.recurring import (MISSED, AmountGroup, Occurrence, Reason, Row, changing_amount_groups, detect, occurrences, score,
                            timing)
 from app.repo import recurring as repo
@@ -39,6 +40,7 @@ class SeriesView:
     expected: tuple[Occurrence, ...]  # the last payment and each expected one after it; empty when there is none
     score: int | None = None  # how much it looks like a real recurring payment, 0 to 100; None when it has no rows
     reasons: tuple[Reason, ...] = ()
+    invest: bool = False  # most of its rows are in an investment category (a SIP)
 
 
 def today() -> date:
@@ -49,7 +51,17 @@ def _ranges(conn: Connection) -> dict[int, tuple[coverage.Range, ...]]:
     return {c.account_id: c.ranges for c in history.account_coverage(conn)}
 
 
-def _view(conn: Connection, s: SeriesRow, now: date, ranges: dict[int, tuple[coverage.Range, ...]]) -> SeriesView:
+def _invests(counts: dict[str | None, int]) -> bool:
+    """Most rows are in an investment category that the totals do not leave out."""
+    cats = active_categories()
+    invested = sum(n for key, n in counts.items()
+                   if key is not None and (c := cats.get(key)) is not None and c.kind == "investment"
+                   and not c.exclude_from_spend)
+    return invested * 2 > sum(counts.values())
+
+
+def _view(conn: Connection, s: SeriesRow, now: date, ranges: dict[int, tuple[coverage.Range, ...]],
+          counts: dict[str | None, int]) -> SeriesView:
     if s.status == "dismissed" or s.last_date is None or s.first_date is None:
         return SeriesView(s, None, 0, None, None, ())
     other = repo.latest_other(conn, s)
@@ -59,12 +71,12 @@ def _view(conn: Connection, s: SeriesRow, now: date, ranges: dict[int, tuple[cov
     states = tuple(occurrences(paid, s.cadence, s.due_day, now, ranges.get(s.account_id, ())))
     total, reasons = score(s.cadence, s.due_day, s.occurrences, s.first_date, s.last_date)
     return SeriesView(s, t.next_due if t else None, t.missed if t else 0, drift, other.txn_date if other else None, states,
-                      total, reasons)
+                      total, reasons, _invests(counts))
 
 
 def listing(conn: Connection, status: str | None = None) -> list[SeriesView]:
-    now, ranges = today(), _ranges(conn)
-    return [_view(conn, s, now, ranges) for s in repo.list_series(conn, status)]
+    now, ranges, counts = today(), _ranges(conn), repo.category_counts(conn)
+    return [_view(conn, s, now, ranges, counts.get(s.id, {})) for s in repo.list_series(conn, status)]
 
 
 def decide(conn: Connection, series_id: int, status: str) -> SeriesView:
@@ -79,7 +91,7 @@ def decide(conn: Connection, series_id: int, status: str) -> SeriesView:
             repo.set_status(conn, series_id, status)
     s = repo.get_series(conn, series_id)
     assert s is not None
-    return _view(conn, s, today(), _ranges(conn))
+    return _view(conn, s, today(), _ranges(conn), repo.category_counts(conn, series_id).get(series_id, {}))
 
 
 def run_detector(conn: Connection) -> Saved:

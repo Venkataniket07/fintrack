@@ -96,6 +96,17 @@ def list_series(conn: sqlite3.Connection, status: str | None = None) -> list[Ser
     return [SeriesRow(*r) for r in cur]
 
 
+def category_counts(conn: sqlite3.Connection, series_id: int | None = None) -> dict[int, dict[str | None, int]]:
+    """For each series (or the one asked for): how many of its rows carry each category key; None is no category."""
+    where, params = ("", ()) if series_id is None else (" WHERE s.series_id = ?", (series_id,))
+    out: dict[int, dict[str | None, int]] = {}
+    for sid, key, n in conn.execute(
+            "SELECT s.series_id, t.category_key, COUNT(*) FROM recurring_series_txn s"
+            f' JOIN "transaction" t ON t.id = s.transaction_id{where} GROUP BY s.series_id, t.category_key', params):
+        out.setdefault(sid, {})[key] = n
+    return out
+
+
 def count_series(conn: sqlite3.Connection, status: str) -> int:
     """How many live series have this status, without reading their rows."""
     return conn.execute("SELECT count(*) FROM recurring_series WHERE dropped_into_id IS NULL AND status = ?",
