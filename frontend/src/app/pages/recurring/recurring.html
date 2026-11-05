@@ -125,12 +125,23 @@
               </span>
             </header>
             @for (s of suggested(); track s.id) {
-              <article class="rev">
+              <article class="rev scored">
                 <span class="rt">{{ s.party_name }}</span>
                 <p class="muted">
                   {{ schedule(s) }} · <app-money [paise]="s.expected_amount_paise" /> ·
                   {{ seen(s) }}{{ s.direction === 'credit' ? ' · money in' : '' }}
                 </p>
+                @if (s.score !== null) {
+                  <div class="score">
+                    Score {{ s.score }} of 100
+                    <span class="meter" aria-hidden="true"><i [style.width.%]="s.score"></i></span>
+                  </div>
+                  <ul class="reasons" aria-label="Why this was suggested">
+                    @for (r of s.reasons; track $index) {
+                      <li><b>+{{ r.points }}</b> {{ r.text }}</li>
+                    }
+                  </ul>
+                }
                 @if (s.drift_paise !== null && s.drift_date) {
                   <p class="muted">
                     On {{ s.drift_date | isoDate }} it was paid

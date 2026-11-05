@@ -1,5 +1,5 @@
 @if (fits().length > 0) {
-  <section class="suggest" aria-labelledby="d-suggestion">
+  <section class="suggest scored" aria-labelledby="d-suggestion">
     <h3 id="d-suggestion">{{ heading() }} <app-badge tone="warn">Suggestion</app-badge></h3>
     @for (f of fits(); track f.person_id) {
       <div class="fit">

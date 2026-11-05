@@ -108,53 +108,6 @@
       }
     }
 
-    .score {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 8px;
-      color: var(--ft-text);
-      font-weight: var(--ft-fw-medium);
-    }
-
-    .meter {
-      position: relative;
-      flex: 0 1 120px;
-      height: 6px;
-      overflow: hidden;
-      border-radius: 999px;
-      background: var(--ft-selected);
-
-      i {
-        position: absolute;
-        inset: 0 auto 0 0;
-        border-radius: 999px;
-        background: var(--ft-select);
-      }
-    }
-
-    .reasons {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      margin: 10px 0 0;
-      padding: 0;
-      color: var(--ft-text-2);
-      list-style: none;
-
-      li {
-        display: flex;
-        gap: 10px;
-      }
-
-      b {
-        flex: none;
-        min-width: 2.5em;
-        color: var(--ft-text);
-        font-variant-numeric: tabular-nums;
-      }
-    }
-
     p {
       margin: 8px 0 0;
       color: var(--ft-text-2);

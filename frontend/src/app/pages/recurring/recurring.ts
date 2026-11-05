@@ -27,8 +27,9 @@ import { Snackbar } from '../../shared/snackbar';
 import { MonthItem, Tally, monthFigures, monthItems, monthName } from './month-timeline';
 import { ImportLauncher } from '../../shared/open-import';
 
-// What the chips keep: everything, money out, money in, or only the payments that wait for an answer.
-type View = 'all' | 'spend' | 'income' | 'review';
+// What the chips keep: everything, money out (apart from investments), money in, investments (a SIP: rows in an
+// investment category), or only the payments that wait for an answer.
+type View = 'all' | 'spend' | 'income' | 'invest' | 'review';
 
 const WORD: Record<OccurrenceState, string> = {
   paid: 'Paid',
@@ -91,14 +92,20 @@ export class Recurring implements OnInit {
     const own = this.confirmed();
     return [
       { view: 'all', label: 'All', count: own.length, badge: false },
-      { view: 'spend', label: 'Spends', count: own.filter((s) => s.direction === 'debit').length, badge: false },
-      { view: 'income', label: 'Income', count: own.filter((s) => s.direction === 'credit').length, badge: false },
+      { view: 'spend', label: 'Spends', count: own.filter((s) => this.on('spend', s)).length, badge: false },
+      { view: 'income', label: 'Income', count: own.filter((s) => this.on('income', s)).length, badge: false },
+      { view: 'invest', label: 'Investments', count: own.filter((s) => this.on('invest', s)).length, badge: false },
       { view: 'review', label: 'Review', count: this.suggested().length, badge: true },
     ];
   });
+  // Whether a payment is on the side of the money a chip names.
+  private on(view: View, s: { direction: 'debit' | 'credit'; invest: boolean }): boolean {
+    if (view === 'invest') return s.invest;
+    if (view === 'spend') return s.direction === 'debit' && !s.invest;
+    return view === 'income' ? s.direction === 'credit' : true;
+  }
   // The chips narrow the dates and the list of payments by the side of the money; Review keeps only the questions.
-  protected readonly keeps = (s: { direction: 'debit' | 'credit' }) =>
-    this.view() === 'all' || (this.view() === 'spend' ? s.direction === 'debit' : s.direction === 'credit');
+  protected readonly keeps = (s: { direction: 'debit' | 'credit'; invest: boolean }) => this.on(this.view(), s);
   protected readonly showPayments = computed(() => this.view() !== 'review');
   protected readonly allMonth = computed(() => monthItems(this.svc.items(), this.today));
   protected readonly month = computed(() => this.allMonth().filter(this.keeps));

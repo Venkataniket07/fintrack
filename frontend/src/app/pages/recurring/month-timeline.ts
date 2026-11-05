@@ -9,6 +9,7 @@ export interface MonthItem {
   seriesId: number;
   name: string;
   direction: 'debit' | 'credit';
+  invest: boolean; // most of its rows are in an investment category
   date: string;
   state: OccurrenceState;
   amount_paise: number;
@@ -46,6 +47,7 @@ export function monthItems(list: Series[], today: string): MonthItem[] {
         seriesId: s.id,
         name: s.party_name,
         direction: s.direction,
+        invest: s.invest,
         date: o.date,
         state: o.state,
         amount_paise: s.expected_amount_paise,

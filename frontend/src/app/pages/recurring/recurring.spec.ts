@@ -149,12 +149,13 @@ describe('Recurring page', () => {
       old(),
     ];
 
-    it('are All, Spends, Income and Review, with the counts of what is confirmed and what waits', () => {
+    it('are All, Spends, Income, Investments and Review, with the counts of what is confirmed and what waits', () => {
       show(mixed());
       expect([...root().querySelectorAll('.chips button')].map((b) => flat(b))).toEqual([
         'All · 2',
         'Spends · 1',
         'Income · 1',
+        'Investments · 0',
         'Review 1',
       ]);
       expect(pressed()).toEqual(['All · 2']);
@@ -174,6 +175,27 @@ describe('Recurring page', () => {
       expect(payments().length).toBe(2);
     });
 
+    it('Investments keeps the payments whose rows are in an investment category, and Spends leaves them out', () => {
+      show([
+        series({ id: 1, party_name: 'Test Landlord', status: 'confirmed', next_due: '2026-11-03' }),
+        series({ id: 2, party_name: 'Test Fund One', status: 'confirmed', invest: true, next_due: '2026-11-05' }),
+        series({ id: 3, party_name: 'Test Employer', direction: 'credit', status: 'confirmed', next_due: '2026-11-01' }),
+      ]);
+      expect([...root().querySelectorAll('.chips button')].map((b) => flat(b))).toEqual([
+        'All · 3',
+        'Spends · 1',
+        'Income · 1',
+        'Investments · 1',
+        'Review 0',
+      ]);
+      chip('Investments').click();
+      fixture.detectChanges();
+      expect(payments().map((p) => flat(p.querySelector('.pn')))).toEqual(['Test Fund One']);
+      chip('Spends').click();
+      fixture.detectChanges();
+      expect(payments().map((p) => flat(p.querySelector('.pn')))).toEqual(['Test Landlord']);
+    });
+
     it('Review keeps only the questions, full width', () => {
       show(mixed());
       chip('Review').click();
@@ -187,6 +209,24 @@ describe('Recurring page', () => {
   });
 
   describe('Looks recurring?', () => {
+    it('shows the score out of 100 of each suggestion with a bar, and the points of each reason', () => {
+      show([series({ id: 1, party_name: 'Test Lender One', score: 79 })]);
+      const card = suggestions()[0];
+      expect(flat(card.querySelector('.score'))).toBe('Score 79 of 100');
+      expect(card.querySelector<HTMLElement>('.meter i')!.style.width).toBe('79%');
+      expect([...card.querySelectorAll('.reasons li')].map((r) => flat(r))).toEqual([
+        '+18 6 payments seen',
+        '+25 Paid every month it could be seen',
+        '+25 Exactly the same amount every time',
+        '+20 On or just after the 5th every time',
+      ]);
+    });
+
+    it('shows no score for a suggestion that has none', () => {
+      show([series({ id: 1, score: null, reasons: [] })]);
+      expect(suggestions()[0].querySelector('.score')).toBeNull();
+    });
+
     it('counts what waits in a pill, and says none when nothing does', () => {
       show([emi(), series({ id: 2, party_name: 'Test Lender Two' })]);
       expect(flat(card('Looks recurring?').querySelector('.pill'))).toBe('2 to review');

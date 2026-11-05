@@ -29,6 +29,9 @@ export interface Series {
   drift_paise: number | null; // a newer payment at another amount, minus the expected one
   drift_date: string | null;
   expected: Occurrence[];
+  score: number | null; // 0 to 100: how much it looks like a real recurring payment; null for a dismissed series
+  reasons: { points: number; text: string }[]; // what the score adds up from
+  invest: boolean; // most of its rows are in an investment category (a SIP)
 }
 
 // The answer to looking for repeats again: what changed among the suggestions.

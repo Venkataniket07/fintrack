@@ -378,3 +378,49 @@ input[type='file'] {
     border-bottom: none;
   }
 }
+
+// A score out of 100 with a bar, and the reasons it adds up from, inside a block that carries `scored`: a person
+// suggested for a row, and a recurring payment that looks like one.
+.scored {
+  .score {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    color: var(--ft-text);
+    font-weight: var(--ft-fw-medium);
+  }
+
+  .meter {
+    position: relative;
+    flex: 0 1 120px;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--ft-selected);
+
+    i {
+      position: absolute;
+      inset: 0 auto 0 0;
+      border-radius: 999px;
+      background: var(--ft-select);
+    }
+  }
+
+  .reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 10px 0 0;
+    padding: 0;
+    color: var(--ft-text-2);
+    list-style: none;
+
+    b {
+      display: inline-block;
+      min-width: 2.5em;
+      color: var(--ft-text);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}

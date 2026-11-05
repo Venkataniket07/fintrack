@@ -20,6 +20,14 @@ export function series(over: Partial<Series> = {}): Series {
     expected: [],
     drift_paise: null,
     drift_date: null,
+    score: 79,
+    reasons: [
+      { points: 18, text: '6 payments seen' },
+      { points: 25, text: 'Paid every month it could be seen' },
+      { points: 25, text: 'Exactly the same amount every time' },
+      { points: 20, text: 'On or just after the 5th every time' },
+    ],
+    invest: false,
     ...over,
   };
 }
