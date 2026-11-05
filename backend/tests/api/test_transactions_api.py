@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import categorize
-from tests.repo.conftest import add_account, add_link, add_txn
+from tests.repo.conftest import add_account, add_party, add_link, add_txn
 
 CATS = """
 refund_category: refund
@@ -57,7 +57,28 @@ def test_needs_a_session(anon: TestClient) -> None:
 def test_an_empty_database_lists_nothing(client: TestClient) -> None:
     r = client.get("/api/transactions")
     assert r.status_code == 200
-    assert r.json() == {"items": [], "total": 0, "limit": 100, "offset": 0}
+    assert r.json() == {"items": [], "total": 0, "amount_paise": 0, "limit": 100, "offset": 0}
+
+
+def test_a_page_says_how_much_money_every_matching_row_comes_to_not_only_its_own(client: TestClient,
+                                                                                 db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    put(db, acc, "2026-01-05", "debit", 100, SWIGGY, category="food", source="rule")
+    put(db, acc, "2026-01-06", "credit", 200, "NEFT-TEST EMPLOYER ONE")
+    put(db, acc, "2026-01-07", "debit", 400, SWIGGY, category="food", source="rule")
+    body = client.get("/api/transactions", params={"limit": 1}).json()
+    assert (len(body["items"]), body["total"], body["amount_paise"]) == (1, 3, 700)
+    assert client.get("/api/transactions", params={"category": "food"}).json()["amount_paise"] == 500
+
+
+def test_a_row_says_who_set_its_person(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    by_hand, by_link, nobody, untouched = (put(db, acc, f"2026-01-0{i}", "debit", 100 + i, "UPI-TEST SHOP") for i in range(1, 5))
+    person = add_party(db, "Test Person", "person")
+    for t, source, who in ((by_hand, "manual", person), (by_link, "link", person), (nobody, "manual", None)):
+        db.execute('UPDATE "transaction" SET person_id = ?, person_source = ? WHERE id = ?', (who, source, t))
+    got = {t["id"]: t["person_source"] for t in client.get("/api/transactions").json()["items"]}
+    assert got == {by_hand: "manual", by_link: "link", nobody: "manual", untouched: None}
 
 
 def test_rows_come_newest_first_with_their_fields(client: TestClient, db: sqlite3.Connection) -> None:
@@ -75,7 +96,8 @@ def test_rows_come_newest_first_with_their_fields(client: TestClient, db: sqlite
         "balance_paise": 90000, "narration": SWIGGY, "ref_no": None, "channel": None,
         "flags": ["balance-break", "long-narration"], "category_key": "food", "category_source": "rule",
         "transfer_link_id": None, "transfer_status": None, "transfer_score": None, "person_suggested": False,
-        "note": None, "payee_id": None, "payee_name": None, "person_id": None, "person_name": None, "description": "Swiggy",
+        "note": None, "payee_id": None, "payee_name": None, "person_id": None, "person_name": None,
+        "person_source": None, "description": "Swiggy",
     }
     assert r.json()["items"][1]["flags"] == []
 

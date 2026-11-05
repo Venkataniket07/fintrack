@@ -90,20 +90,67 @@ class UnknownRow(PersonError):
 
 
 @dataclass(frozen=True)
+class Reason:
+    points: int
+    text: str
+
+
+@dataclass(frozen=True)
 class PersonFit:
     person_id: int
     name: str
     matched: str  # name: the person's own name; linked_row: a name on a row already given to them
+    score: int = 0  # 0 to 100: the points of the reasons added up
+    reasons: tuple[Reason, ...] = ()
+
+
+# What each piece of evidence is worth. They add up to 100 at most: the person's own name 50, the name on rows given
+# to them 10 and 4 for each such row up to five, and rows of the same payee given to them 5 each up to four.
+_OWN_NAME = 50
+_LINKED_BASE, _LINKED_EACH, _LINKED_ROWS = 10, 4, 5
+_PAYEE_EACH, _PAYEE_ROWS = 5, 4
+
+
+@dataclass(frozen=True)
+class _Match:
+    person_id: int
+    name: str
+    own_name: bool  # the row's name is the person's own name
+    linked_rows: int  # rows given to the person that carry the same cleaned name
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return one if n == 1 else many
 
 
 def person_suggestions_for_row(conn: Connection, txn_id: int) -> list[PersonFit]:
     """The people whose name a row carries, by the rule of `name_suggestions` seen from the row: its cleaned name
     equals the person's name or a name on a row given to them. Nothing for a row that has a person or whose person the
-    user chose (even "nobody"), or one that names nobody. Two people with one name are both suggested. Changes nothing."""
+    user chose (even "nobody"), or one that names nobody. Two people with one name are both suggested. Each comes with
+    a score and the reasons it adds up from, the strongest first. Changes nothing."""
     t = transactions.get_transaction(conn, txn_id)
     if t is None:
         raise UnknownRow("That row no longer exists. Reload the list.")
-    return _fits(conn, t, {p.id: p for p in parties.list_people(conn)}, {})
+    matches = _matches(conn, t, {p.id: p for p in parties.list_people(conn)}, {})
+    given = transactions.rows_of_payee_by_person(conn, t.party_id) if matches and t.party_id is not None else {}
+    fits = [_fit(m, given.get(m.person_id, 0)) for m in matches]
+    return sorted(fits, key=lambda f: (-f.score, names.normalise(f.name), f.person_id))
+
+
+def _fit(m: _Match, payee_rows: int) -> PersonFit:
+    reasons: list[Reason] = []
+    if m.own_name:
+        reasons.append(Reason(_OWN_NAME, f"The name on this row is {m.name}'s name."))
+    if m.linked_rows:
+        points = _LINKED_BASE + _LINKED_EACH * min(m.linked_rows, _LINKED_ROWS)
+        reasons.append(Reason(points, f"That name is on {m.linked_rows} {_plural(m.linked_rows, 'row', 'rows')} "
+                                      f"you gave to {m.name}."))
+    if payee_rows:
+        points = _PAYEE_EACH * min(payee_rows, _PAYEE_ROWS)
+        reasons.append(Reason(points, f"{payee_rows} other {_plural(payee_rows, 'row', 'rows')} of this payee "
+                                      f"{_plural(payee_rows, 'is', 'are')} given to {m.name}."))
+    return PersonFit(m.person_id, m.name, "name" if m.own_name else "linked_row", sum(r.points for r in reasons),
+                     tuple(reasons))
 
 
 def rows_with_person_suggestion(conn: Connection, rows: Sequence[Transaction]) -> set[int]:
@@ -112,24 +159,24 @@ def rows_with_person_suggestion(conn: Connection, rows: Sequence[Transaction]) -
     by_id = {p.id: p for p in parties.list_people(conn)}
     if not by_id:
         return set()
-    cache: dict[str, list[tuple[int, str]]] = {}
-    return {t.id for t in rows if _fits(conn, t, by_id, cache)}
+    cache: dict[str, list[tuple[int, str, int]]] = {}
+    return {t.id for t in rows if _matches(conn, t, by_id, cache)}
 
 
-def _fits(conn: Connection, t: Transaction, by_id: dict[int, Person],
-          cache: dict[str, list[tuple[int, str]]]) -> list[PersonFit]:
+def _matches(conn: Connection, t: Transaction, by_id: dict[int, Person],
+             cache: dict[str, list[tuple[int, str, int]]]) -> list[_Match]:
     name = _row_name(t.narration)
     if t.person_id is not None or t.person_source is not None or len(name.replace(" ", "")) < _MIN_NAME:
         return []
-    fits: dict[int, PersonFit] = {p.id: PersonFit(p.id, p.name, "name")
-                                  for p in by_id.values() if names.normalise(p.name) == name}
+    own = {p.id for p in by_id.values() if names.normalise(p.name) == name}
     word = max(name.split(), key=len)
     if word not in cache:
-        cache[word] = list(transactions.person_narrations_containing(conn, word))
-    for person_id, narration in cache[word]:
-        if person_id in by_id and person_id not in fits and _row_name(narration) == name:
-            fits[person_id] = PersonFit(person_id, by_id[person_id].name, "linked_row")
-    return sorted(fits.values(), key=lambda f: (names.normalise(f.name), f.person_id))
+        cache[word] = transactions.person_narrations_containing(conn, word)
+    linked: dict[int, int] = {}
+    for person_id, narration, count in cache[word]:
+        if person_id in by_id and _row_name(narration) == name:
+            linked[person_id] = linked.get(person_id, 0) + count
+    return [_Match(i, by_id[i].name, i in own, linked.get(i, 0)) for i in sorted(own | linked.keys())]
 
 
 def name_suggestions(conn: Connection, person_id: int, limit: int = 50, offset: int = 0) -> NameSuggestions:

@@ -41,12 +41,14 @@ class TransactionOut(BaseModel):
     payee_name: str | None = None
     person_id: int | None = None  # who the money went to or came from, when the user said so
     person_name: str | None = None
+    person_source: str | None = None  # manual: chosen by the user (no person: chose nobody) | link: by a saved link
     description: str = ""  # a short line for lists: the person, the counterparty, or the cleaned narration
 
 
 class PageOut(BaseModel):
     items: list[TransactionOut]
     total: int  # rows matching the filters, not only this page
+    amount_paise: int  # the amounts of every matching row added up (debits and credits alike), not only this page's
     limit: int
     offset: int
 
@@ -114,7 +116,7 @@ def row_out(t: Transaction, transfer: tuple[int, str] | None = None, names: Mapp
         transfer_status=None if transfer is None else transfer[1], transfer_score=score,
         person_suggested=suggested, note=t.note,
         payee_id=None if payee is None else t.party_id, payee_name=payee,
-        person_id=None if person is None else t.person_id, person_name=person,
+        person_id=None if person is None else t.person_id, person_name=person, person_source=t.person_source,
         description=service.description(t, person))
 
 
@@ -167,7 +169,8 @@ def list_transactions(
         page = service.list_page(conn, f, limit, offset)
     except TransactionError as e:
         raise _http(e) from None
-    return PageOut(items=_outs(conn, page.items), total=page.total, limit=page.limit, offset=page.offset)
+    return PageOut(items=_outs(conn, page.items), total=page.total, amount_paise=page.amount_paise, limit=page.limit,
+                   offset=page.offset)
 
 
 @router.patch("/{txn_id}", response_model=TransactionOut)

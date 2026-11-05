@@ -323,6 +323,12 @@ def query_transactions(conn: sqlite3.Connection, f: TxnFilter, limit: int, offse
     return [_txn(r) for r in rows], total
 
 
+def sum_transactions(conn: sqlite3.Connection, f: TxnFilter) -> int:
+    """The amounts of every row matching `f` added up, debits and credits alike, in paise."""
+    where, params = _where(f)
+    return conn.execute(f'SELECT COALESCE(SUM(amount_paise), 0) FROM "transaction"{where}', params).fetchone()[0]
+
+
 def link_candidates(conn: sqlite3.Connection, t: Transaction) -> list[Transaction]:
     """Rows a link by hand could pair `t` with: the opposite direction, the same amount, another account, and
     in no suggested or confirmed link."""
@@ -462,13 +468,21 @@ def narrations_of_person(conn: sqlite3.Connection, person_id: int) -> list[str]:
     return [r[0] for r in conn.execute('SELECT DISTINCT narration FROM "transaction" WHERE person_id = ?', (person_id,))]
 
 
-def person_narrations_containing(conn: sqlite3.Connection, text: str) -> list[tuple[int, str]]:
-    """(person id, narration) of the rows given to a person whose narration contains `text` in any case, each pair
-    once. A coarse filter: the caller checks each narration's parsed name."""
+def person_narrations_containing(conn: sqlite3.Connection, text: str) -> list[tuple[int, str, int]]:
+    """(person id, narration, how many rows) for the rows given to a person whose narration contains `text` in any
+    case, each pair once. A coarse filter: the caller checks each narration's parsed name."""
     rows = conn.execute(
-        'SELECT DISTINCT person_id, narration FROM "transaction"'
-        " WHERE person_id IS NOT NULL AND upper(narration) LIKE ? ESCAPE '\\'", (f"%{_like(text.upper())}%",))
-    return [(r[0], r[1]) for r in rows]
+        'SELECT person_id, narration, COUNT(*) FROM "transaction"'
+        " WHERE person_id IS NOT NULL AND upper(narration) LIKE ? ESCAPE '\\'"
+        " GROUP BY person_id, narration", (f"%{_like(text.upper())}%",))
+    return [(r[0], r[1], r[2]) for r in rows]
+
+
+def rows_of_payee_by_person(conn: sqlite3.Connection, party_id: int) -> dict[int, int]:
+    """How many rows of this payee are given to each person."""
+    rows = conn.execute('SELECT person_id, COUNT(*) FROM "transaction" WHERE party_id = ? AND person_id IS NOT NULL'
+                        " GROUP BY person_id", (party_id,))
+    return {r[0]: r[1] for r in rows}
 
 
 def unassigned_rows_containing(conn: sqlite3.Connection, text: str) -> list[NameRow]:

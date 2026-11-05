@@ -56,10 +56,17 @@ class NameSuggestionsOut(BaseModel):
     total: int
 
 
+class ReasonOut(BaseModel):
+    points: int
+    text: str
+
+
 class PersonFitOut(BaseModel):
     person_id: int
     name: str
     matched: str  # name: the person's own name; linked_row: a name on a row already given to them
+    score: int  # 0 to 100: the points of the reasons added up
+    reasons: list[ReasonOut]  # strongest first
 
 
 class PersonFitsOut(BaseModel):
@@ -145,7 +152,9 @@ def row_suggestions(txn_id: int, conn: Conn) -> PersonFitsOut:
         fits = service.person_suggestions_for_row(conn, txn_id)
     except PersonError as e:
         raise _refuse(e) from None
-    return PersonFitsOut(items=[PersonFitOut(person_id=f.person_id, name=f.name, matched=f.matched) for f in fits])
+    return PersonFitsOut(items=[
+        PersonFitOut(person_id=f.person_id, name=f.name, matched=f.matched, score=f.score,
+                     reasons=[ReasonOut(points=r.points, text=r.text) for r in f.reasons]) for f in fits])
 
 
 @router.get("/{person_id}/name-suggestions", response_model=NameSuggestionsOut)

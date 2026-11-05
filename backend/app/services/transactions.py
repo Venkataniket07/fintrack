@@ -65,6 +65,7 @@ class Page:
     total: int  # rows matching the filter, not only this page
     limit: int
     offset: int
+    amount_paise: int = 0  # the amounts of every matching row added up, not only this page's
 
 
 @dataclass(frozen=True)
@@ -110,7 +111,7 @@ def list_page(conn: Connection, f: TxnFilter, limit: int, offset: int) -> Page:
         f = replace(f, left_out_keys=tuple(c.key for c in cats if c.exclude_from_spend),
                     invest_keys=tuple(c.key for c in cats if c.kind == "investment"))
     items, total = repo.query_transactions(conn, f, limit, offset)
-    return Page(items, total, limit, offset)
+    return Page(items, total, limit, offset, repo.sum_transactions(conn, f))
 
 
 def set_category(conn: Connection, txn_id: int, category_key: str) -> Transaction:
