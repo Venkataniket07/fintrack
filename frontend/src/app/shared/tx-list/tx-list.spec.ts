@@ -375,10 +375,10 @@ describe('TxList', () => {
   });
 
   describe('the filter', () => {
-    it('sends each filter it is given, and starts again from the first page when it changes', () => {
+    it('sends each filter it is given, and starts again from the first rows when it changes', () => {
       show([txn()], { total: 120 });
-      button('Next')!.click();
-      http.expectOne('/api/transactions?limit=50&offset=50').flush(page([txn({ id: 51 })], { total: 120, offset: 50 }));
+      button('Show 50 more')!.click();
+      http.expectOne('/api/transactions?limit=50&offset=1').flush(page([txn({ id: 51 })], { total: 120, offset: 1 }));
       settle();
       filterTo({ category: 'food', direction: 'debit', transfer: 'not_confirmed', date_from: '2026-01-01', date_to: '2026-01-31' });
       http
@@ -400,152 +400,66 @@ describe('TxList', () => {
     });
   });
 
-  describe('paging', () => {
-    it('says which rows are shown out of how many, and which page', () => {
+  describe('showing more', () => {
+    const footer = () => root().querySelector('.more');
+
+    it('says how many of the rows are shown, and offers the next rows', () => {
       show([txn()], { total: 120 });
-      expect(text()).toContain('Showing 1–1 of 120');
-      expect(text()).toContain('of 3');
-      expect(field('Page').value).toBe('1');
+      expect(flat(footer()?.querySelector('span'))).toBe('1 of 120');
+      expect(button('Show 50 more')).toBeDefined();
     });
 
-    it('has no previous or first page on the first page, and no next or last on the last', () => {
-      show([txn()], { total: 120 });
-      expect(button('First')!.disabled).toBe(true);
-      expect(button('Previous')!.disabled).toBe(true);
-      expect(button('Next')!.disabled).toBe(false);
-      expect(button('Last')!.disabled).toBe(false);
-      button('Last')!.click();
-      http.expectOne('/api/transactions?limit=50&offset=100').flush(page([txn({ id: 101 })], { total: 120, offset: 100 }));
-      settle();
-      expect(button('Next')!.disabled).toBe(true);
-      expect(button('Last')!.disabled).toBe(true);
-      expect(button('First')!.disabled).toBe(false);
-      expect(field('Page').value).toBe('3');
+    it('offers only as many as are left', () => {
+      show([txn({ id: 1 }), txn({ id: 2 })], { total: 12 });
+      expect(button('Show 10 more')).toBeDefined();
     });
 
-    it('has one page, with every move disabled, when the rows fit', () => {
+    it('has no pager, no page box and no rows-per-page list', () => {
+      show([txn()], { total: 120 });
+      for (const b of ['First', 'Previous', 'Next', 'Last', 'Go']) expect(button(b)).toBeUndefined();
+      expect(root().querySelector('nav.pager')).toBeNull();
+      expect(text()).not.toContain('Rows per page');
+    });
+
+    it('says nothing when every row is shown', () => {
       show([txn()], { total: 1 });
-      for (const b of ['First', 'Previous', 'Next', 'Last']) expect(button(b)!.disabled).toBe(true);
-      expect(text()).toContain('of 1');
+      expect(footer()).toBeNull();
     });
 
-    it('goes to the next page and back, keeping the filters', () => {
-      show([txn()], { total: 120 });
+    it('asks for the rows after those shown, keeping the filters, and adds them below', () => {
+      show([txn({ id: 1 })], { total: 120 });
       filterTo({ category: 'food' });
-      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn()], { total: 120 }));
+      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn({ id: 1 })], { total: 120 }));
       settle();
-      button('Next')!.click();
+      button('Show 50 more')!.click();
       http
-        .expectOne('/api/transactions?limit=50&offset=50&category=food')
-        .flush(page([txn({ id: 51 })], { total: 120, offset: 50 }));
+        .expectOne('/api/transactions?limit=50&offset=1&category=food')
+        .flush(page([txn({ id: 2 })], { total: 120, offset: 1 }));
       settle();
-      expect(text()).toContain('Showing 51–51 of 120');
-      expect(field('Page').value).toBe('2');
-      button('Previous')!.click();
-      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn()], { total: 120 }));
+      expect(rows().length).toBe(2);
+      expect(flat(footer()?.querySelector('span'))).toBe('2 of 120');
     });
 
-    it('goes to the first and the last page, keeping the filters', () => {
+    it('keeps the rows and offers to try again when the next rows cannot be read', () => {
       show([txn()], { total: 120 });
-      filterTo({ category: 'food' });
-      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn()], { total: 120 }));
+      button('Show 50 more')!.click();
+      http.expectOne('/api/transactions?limit=50&offset=1').flush('down', { status: 500, statusText: 'Server Error' });
       settle();
-      button('Last')!.click();
-      http
-        .expectOne('/api/transactions?limit=50&offset=100&category=food')
-        .flush(page([txn({ id: 101 })], { total: 120, offset: 100 }));
+      expect(rows().length).toBe(1);
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not load more rows.');
+      button('Try again')!.click();
+      http.expectOne('/api/transactions?limit=50&offset=1').flush(page([txn({ id: 2 })], { total: 120, offset: 1 }));
       settle();
-      button('First')!.click();
-      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn()], { total: 120 }));
-    });
-
-    function jump(value: string) {
-      const input = field('Page');
-      input.value = value;
-      root().querySelector('form.jump')!.dispatchEvent(new Event('submit', { cancelable: true }));
-      settle();
-    }
-
-    it('goes to a typed page, keeping the filters', () => {
-      show([txn()], { total: 120 });
-      filterTo({ category: 'food' });
-      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn()], { total: 120 }));
-      settle();
-      jump('3');
-      http
-        .expectOne('/api/transactions?limit=50&offset=100&category=food')
-        .flush(page([txn({ id: 101 })], { total: 120, offset: 100 }));
-      settle();
-      expect(field('Page').value).toBe('3');
-    });
-
-    it('uses the Go button for a typed page', () => {
-      show([txn()], { total: 120 });
-      field('Page').value = '2';
-      button('Go')!.click();
-      http.expectOne('/api/transactions?limit=50&offset=50').flush(page([txn({ id: 51 })], { total: 120, offset: 50 }));
-    });
-
-    it.each(['0', '4', '-1', '2.5', 'abc', '', '  '])('does not send the page %j, says the range, and puts the page back', (typed) => {
-      show([txn()], { total: 120 });
-      jump(typed);
-      http.expectNone((r) => r.url === '/api/transactions');
-      expect(root().querySelector('[role="alert"]')?.textContent).toContain('Enter a page from 1 to 3.');
-      expect(field('Page').value).toBe('1');
-      expect(field('Page').getAttribute('aria-invalid')).toBe('true');
-    });
-
-    it('does not ask again for the page it is on', () => {
-      show([txn()], { total: 120 });
-      jump('1');
-      http.expectNone((r) => r.url === '/api/transactions');
-    });
-
-    it('takes the message away once a good page is sent', () => {
-      show([txn()], { total: 120 });
-      jump('9');
-      jump('2');
-      http.expectOne('/api/transactions?limit=50&offset=50').flush(page([txn({ id: 51 })], { total: 120, offset: 50 }));
-      settle();
+      expect(rows().length).toBe(2);
       expect(root().querySelector('[role="alert"]')).toBeNull();
     });
 
-    it('offers 25, 50, 75 and 100 rows per page, 50 to begin with', () => {
+    it('waits for the answer before offering more again', () => {
       show([txn()], { total: 120 });
-      const sizes = [...field('Rows per page').querySelectorAll('option')].map((o) => o.textContent?.trim());
-      expect(sizes).toEqual(['25', '50', '75', '100']);
-      expect(field('Rows per page').value).toBe('50');
-    });
-
-    it('changes the page size, starting again from the first page with the filters kept', () => {
-      show([txn()], { total: 120 });
-      filterTo({ category: 'food' });
-      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn()], { total: 120 }));
+      button('Show 50 more')!.click();
       settle();
-      button('Next')!.click();
-      http
-        .expectOne('/api/transactions?limit=50&offset=50&category=food')
-        .flush(page([txn({ id: 51 })], { total: 120, offset: 50 }));
-      settle();
-      choose(field('Rows per page'), '25');
-      http.expectOne('/api/transactions?limit=25&offset=0&category=food').flush(page([txn()], { total: 120, limit: 25 }));
-      settle();
-      expect(field('Rows per page').value).toBe('25');
-      expect(text()).toContain('of 5');
-      button('Next')!.click();
-      http
-        .expectOne('/api/transactions?limit=25&offset=25&category=food')
-        .flush(page([txn({ id: 26 })], { total: 120, limit: 25, offset: 25 }));
-    });
-
-    it('has no next page when the page size covers every row', () => {
-      show([txn()], { total: 80 });
-      expect(button('Next')!.disabled).toBe(false);
-      choose(field('Rows per page'), '100');
-      http.expectOne('/api/transactions?limit=100&offset=0').flush(page([txn()], { total: 80, limit: 100 }));
-      settle();
-      expect(button('Next')!.disabled).toBe(true);
-      expect(button('Last')!.disabled).toBe(true);
+      expect(button('Show 50 more')!.disabled).toBe(true);
+      http.expectOne('/api/transactions?limit=50&offset=1').flush(page([txn({ id: 2 })], { total: 120, offset: 1 }));
     });
   });
 

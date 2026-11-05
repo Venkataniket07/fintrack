@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { Account } from '../../models/account';
 import { Category } from '../../models/category';
 import { Transaction } from '../../models/transaction';
@@ -289,7 +289,7 @@ describe('Transactions page', () => {
       expect(text()).toContain('No rows match these filters');
       expect(text()).not.toContain('No transactions');
       expect(root().querySelector('.list')).toBeNull();
-      expect(field('Category')).not.toBeNull(); // the filters stay, so they can be changed
+      expect(root().querySelector('.active-filter')).not.toBeNull(); // the filters stay, so they can be changed
       button('Clear filters')!.click();
       fixture.detectChanges();
       http.expectOne(FIRST).flush(page([txn()]));
@@ -297,16 +297,67 @@ describe('Transactions page', () => {
       expect(rows().length).toBe(1);
     });
 
-    it('keeps the filters when it goes to another page', () => {
+    describe('the category as a pill', () => {
+      const pill = () => root().querySelector<HTMLElement>('.active-filter');
+      const remove = () => root().querySelector<HTMLButtonElement>('.active-filter button')!;
+
+      it('is a pill with a remove button in place of the list once a category is chosen', () => {
+        expect(pill()).toBeNull();
+        choose('Category', 'refund');
+        http.expectOne(`/api/transactions?limit=50&offset=0&${RANGE}&category=refund`).flush(page([txn()]));
+        fixture.detectChanges();
+        expect(pill()?.textContent?.trim()).toBe('Category: Refund');
+        expect(remove().getAttribute('aria-label')).toBe('Remove the category filter');
+        expect(root().querySelector('select[aria-label="Category"]')).toBeNull();
+      });
+
+      it('names the rows with no category as Untagged', () => {
+        choose('Category', '@uncategorised');
+        http.expectOne(`/api/transactions?limit=50&offset=0&${RANGE}&uncategorised=true`).flush(page([txn()]));
+        fixture.detectChanges();
+        expect(pill()?.textContent?.trim()).toBe('Category: Untagged');
+      });
+
+      it('goes when removed: every category again, and the list is asked for once more', () => {
+        choose('Category', 'refund');
+        http.expectOne(`/api/transactions?limit=50&offset=0&${RANGE}&category=refund`).flush(page([txn()]));
+        fixture.detectChanges();
+        remove().click();
+        fixture.detectChanges();
+        http.expectOne(FIRST).flush(page([txn()]));
+        fixture.detectChanges();
+        expect(pill()).toBeNull();
+        expect(field('Category').value).toBe('');
+        expect(TestBed.inject(Router).url).not.toContain('category');
+      });
+
+      it('gives focus to the remove button when it appears, and back to the list when it goes', async () => {
+        document.body.appendChild(root());
+        choose('Category', 'refund');
+        http.expectOne(`/api/transactions?limit=50&offset=0&${RANGE}&category=refund`).flush(page([txn()]));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(remove());
+        remove().click();
+        fixture.detectChanges();
+        http.expectOne(FIRST).flush(page([txn()]));
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(document.activeElement).toBe(field('Category'));
+        root().remove();
+      });
+    });
+
+    it('keeps the filters when it shows more rows', () => {
       choose('Category', 'refund');
       http
         .expectOne(`/api/transactions?limit=50&offset=0&${RANGE}&category=refund`)
         .flush(page([txn()], { total: 120 }));
       fixture.detectChanges();
-      button('Next')!.click();
+      button('Show 50 more')!.click();
       http
-        .expectOne(`/api/transactions?limit=50&offset=50&${RANGE}&category=refund`)
-        .flush(page([txn({ id: 51 })], { total: 120, offset: 50 }));
+        .expectOne(`/api/transactions?limit=50&offset=1&${RANGE}&category=refund`)
+        .flush(page([txn({ id: 51 })], { total: 120, offset: 1 }));
     });
   });
 });

@@ -12,7 +12,7 @@ import {
   TransferMark,
 } from './models/transaction';
 
-export const PAGE_SIZES = [25, 50, 75, 100] as const;
+// Rows asked for at a time: the first rows of a list, and each Show more.
 export const DEFAULT_PAGE_SIZE = 50;
 // The category filter's value for rows with no category yet.
 export const UNCATEGORISED = '@uncategorised';
@@ -51,42 +51,36 @@ export function filterParams(
   return p;
 }
 
-// Rows per page, kept while the user moves between screens: every list (the page, and each dashboard
-// dialog) has its own TransactionsService, so the choice lives here.
-@Injectable({ providedIn: 'root' })
-export class ListPrefs {
-  readonly pageSize = signal<number>(DEFAULT_PAGE_SIZE);
-}
-
-// One list's rows and page. Root-provided for the services that read it; TxList provides its own, so each
-// list keeps its own page.
+// One list's rows. Root-provided for the services that read it; TxList provides its own, so each list keeps its own
+// rows. The list starts at the newest row and grows by Show more: the rows already shown stay where they are.
 @Injectable({ providedIn: 'root' })
 export class TransactionsService {
   private readonly http = inject(HttpClient);
 
   readonly items = signal<Transaction[]>([]);
   readonly total = signal(0);
-  readonly offset = signal(0);
-  readonly pageSize = inject(ListPrefs).pageSize;
-  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.total() / this.pageSize())));
-  readonly pageNumber = computed(() => Math.floor(this.offset() / this.pageSize()) + 1);
+  readonly remaining = computed(() => Math.max(0, this.total() - this.items().length));
   readonly state = signal<LoadState>('loading');
+  // Asking for more rows: the ones on screen stay whatever the answer.
+  readonly moreState = signal<'idle' | 'loading' | 'error'>('idle');
   // The API's reason when a load is refused (for example a start date after the end date).
   readonly problem = signal('');
   private inflight: Subscription | null = null;
+  private moreInflight: Subscription | null = null;
 
-  // One page, newest first. `quiet` keeps what is on screen while the page loads. A newer call
-  // cancels an older one still in flight, so a slow answer never overwrites a fresher one.
-  load(filter: TransactionFilter, offset = 0, quiet = false) {
+  // The first `size` rows, newest first. `quiet` keeps what is on screen while they load. A newer call cancels an
+  // older one still in flight, so a slow answer never overwrites a fresher one.
+  load(filter: TransactionFilter, quiet = false, size = DEFAULT_PAGE_SIZE) {
     this.inflight?.unsubscribe();
+    this.moreInflight?.unsubscribe();
+    this.moreState.set('idle');
     if (!quiet) this.state.set('loading');
     this.inflight = this.http
-      .get<TransactionPage>('/api/transactions', { params: filterParams(filter, offset, this.pageSize()) })
+      .get<TransactionPage>('/api/transactions', { params: filterParams(filter, 0, size) })
       .subscribe({
         next: (page) => {
           this.items.set(page.items);
           this.total.set(page.total);
-          this.offset.set(page.offset);
           this.problem.set('');
           this.state.set('ready');
         },
@@ -96,6 +90,26 @@ export class TransactionsService {
           this.problem.set(failure.code === 'bad_range' ? failure.message : '');
           this.state.set('error');
         },
+      });
+  }
+
+  // The next rows after those on screen, added below them. A row that moved into the rows already shown while the
+  // list was open is not added twice.
+  loadMore(filter: TransactionFilter) {
+    if (this.moreState() === 'loading') return;
+    this.moreState.set('loading');
+    this.moreInflight = this.http
+      .get<TransactionPage>('/api/transactions', {
+        params: filterParams(filter, this.items().length, DEFAULT_PAGE_SIZE),
+      })
+      .subscribe({
+        next: (page) => {
+          const shown = new Set(this.items().map((t) => t.id));
+          this.items.update((list) => [...list, ...page.items.filter((t) => !shown.has(t.id))]);
+          this.total.set(page.total);
+          this.moreState.set('idle');
+        },
+        error: () => this.moreState.set('error'),
       });
   }
 

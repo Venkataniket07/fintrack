@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { account } from '../../testing/account-fixture';
+import { flat } from '../../testing/dialog-helpers';
 import { category, page, txn } from '../../testing/transaction-fixture';
 import { UNCATEGORISED } from '../../transactions.service';
 import { Transactions } from './transactions';
@@ -62,7 +63,7 @@ describe('Transactions page filters from the address', () => {
     rows({ date_from: '2026-09-01', date_to: '2026-09-30', kind: 'spend', category: 'groceries' }).flush(page([txn()]));
     harness.detectChanges();
     expect(pressed()).toEqual(['Spends']);
-    expect(select('Category').value).toBe('groceries');
+    expect(flat(root().querySelector('.active-filter'))).toBe('Category: Groceries');
     expect(root().querySelectorAll('.list .row').length).toBe(1);
     expect(root().textContent).toContain('Sep 2026');
   });
@@ -71,7 +72,7 @@ describe('Transactions page filters from the address', () => {
     await openWith(`/transactions?kind=spend&category=${encodeURIComponent(UNCATEGORISED)}`);
     rows({ kind: 'spend', uncategorised: 'true' }).flush(page([]));
     harness.detectChanges();
-    expect(select('Category').value).toBe(UNCATEGORISED);
+    expect(flat(root().querySelector('.active-filter'))).toBe('Category: Untagged');
   });
 
   it('keeps this month and every kind when the address says nothing', async () => {
@@ -135,18 +136,17 @@ describe('Transactions page filters from the address', () => {
       expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&category=groceries');
     });
 
-    it('writes the category chosen, and takes it out for All categories', async () => {
+    it('takes the category out when its pill is removed, and writes the one chosen from the list after it', async () => {
+      root().querySelector<HTMLButtonElement>('.active-filter button')!.click();
+      await settled();
+      rows({ kind: 'spend', category: null }).flush(page([]));
+      expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&kind=spend');
       const list = root().querySelector<HTMLSelectElement>('select[aria-label="Category"]')!;
       list.value = UNCATEGORISED;
       list.dispatchEvent(new Event('change'));
       await settled();
       rows({ kind: 'spend', uncategorised: 'true' }).flush(page([]));
       expect(url()).toContain(`category=${UNCATEGORISED}`);
-      list.value = '';
-      list.dispatchEvent(new Event('change'));
-      await settled();
-      rows({ kind: 'spend', category: null }).flush(page([]));
-      expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&kind=spend');
     });
   });
 

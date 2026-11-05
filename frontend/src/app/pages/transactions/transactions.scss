@@ -33,6 +33,32 @@
 
 // The search takes what room the chips and the selects leave, and never less than a usable box.
 .search {
-  flex: 1 1 180px;
+  flex: 1 1 140px;
   min-width: 0;
+}
+
+// The category chosen, with a way to take it off; it stands where the category list is, which comes back when it goes.
+.active-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--ft-control-height);
+  padding: 0 4px 0 14px;
+  border-radius: 999px;
+  background: var(--ft-raised);
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+
+    &:hover {
+      background: var(--ft-selected);
+    }
+  }
 }

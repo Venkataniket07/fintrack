@@ -214,66 +214,22 @@ ul {
   vertical-align: middle;
 }
 
-.pager {
+// The rows shown out of all of them, and the button for the next ones.
+.more {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 8px 16px;
   margin-top: 16px;
+  padding: 0 8px;
 
-  p {
-    flex: 1 1 160px;
-    margin: 0;
+  span {
     color: var(--ft-text-2);
   }
 
   .error {
     flex-basis: 100%;
     margin: 0;
-  }
-
-  label {
-    color: var(--ft-text-2);
-  }
-
-  .size,
-  .moves,
-  .jump {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .moves {
-    flex-wrap: wrap;
-  }
-
-  .jump input {
-    width: 4.5em;
-    min-height: 32px;
-    padding: 0 8px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-
-    &[aria-invalid='true'] {
-      border-color: var(--ft-expense);
-    }
-  }
-}
-
-// Too narrow for the columns: the category and account fold under the description.
-@container (max-width: 680px) {
-  .txhead,
-  .col {
-    display: none;
-  }
-
-  .list .row,
-  .list.no-account .row {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-  }
-
-  .narrow {
-    display: inline;
   }
 }

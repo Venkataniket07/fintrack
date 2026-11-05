@@ -3,6 +3,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -17,6 +19,7 @@ import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
 import { KindFilter, TransactionFilter } from '../../models/transaction';
 import { DateRange } from '../../shared/date-range/date-range';
+import { Icon } from '../../shared/icon';
 import { InfoButton } from '../../shared/info';
 import { Period, problemOf, thisMonth, todayIso } from '../../shared/period';
 import { TxList } from '../../shared/tx-list/tx-list';
@@ -50,7 +53,7 @@ function linkedOf(p: ParamMap): Linked {
 // row's full details (narration, balance, category, person, note, transfer) in a dialog.
 @Component({
   selector: 'app-transactions',
-  imports: [DateRange, InfoButton, TxList],
+  imports: [DateRange, Icon, InfoButton, TxList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './transactions.scss',
   templateUrl: './transactions.html',
@@ -61,6 +64,9 @@ export class Transactions {
   private readonly counts = inject(TransactionsService);
   private readonly router = inject(Router);
   private readonly search = viewChild.required<ElementRef<HTMLInputElement>>('search');
+  private readonly injector = inject(Injector);
+  private readonly pill = viewChild<ElementRef<HTMLButtonElement>>('pillRemove');
+  private readonly categoryList = viewChild<ElementRef<HTMLSelectElement>>('categoryList');
   private pause: ReturnType<typeof setTimeout> | undefined;
   private readonly route = inject(ActivatedRoute);
   // The words the top bar's search put in the address; the address is where they live.
@@ -88,6 +94,11 @@ export class Transactions {
     ...this.chosen(linkedOf(this.route.snapshot.queryParamMap)),
   });
   protected readonly uncategorised = UNCATEGORISED;
+  // The category chosen, in words, for its pill.
+  protected readonly categoryName = computed(() => {
+    const key = this.filter().category;
+    return key === UNCATEGORISED ? 'Untagged' : (this.cats.categories().find((c) => c.key === key)?.label ?? key);
+  });
   protected readonly chips = CHIPS;
   // How many rows in the range still need a look; null until the first answer.
   protected readonly reviewCount = signal<number | null>(null);
@@ -222,5 +233,13 @@ export class Transactions {
     const category = (e.target as HTMLSelectElement).value;
     this.set({ category });
     this.write({ category: category || null });
+    // The list gives way to the pill, so focus goes to the pill's button rather than to nothing.
+    if (category) afterNextRender(() => this.pill()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  protected removeCategory() {
+    this.set({ category: '' });
+    this.write({ category: null });
+    afterNextRender(() => this.categoryList()?.nativeElement.focus(), { injector: this.injector });
   }
 }

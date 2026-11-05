@@ -111,34 +111,17 @@
   }
 </div>
 
-<nav class="pager" aria-label="Pages">
-  <p aria-live="polite">Showing {{ first() }}–{{ last() }} of {{ svc.total() }}</p>
-  <div class="size">
-    <label for="tx-size">Rows per page</label>
-    <select id="tx-size" (change)="pickSize($event)">
-      @for (n of pageSizes; track n) {
-      <option [value]="n" [selected]="svc.pageSize() === n">{{ n }}</option>
-      }
-    </select>
-  </div>
-  <div class="moves">
-    <button type="button" class="small" [disabled]="svc.pageNumber() === 1" (click)="toFirst()">First</button>
-    <button type="button" class="small" [disabled]="svc.pageNumber() === 1" (click)="previous()">Previous</button>
-    <form class="jump" (submit)="$event.preventDefault(); jump(pageInput)">
-      <label for="tx-page">Page</label>
-      <input #pageInput id="tx-page" type="text" inputmode="numeric" autocomplete="off" [value]="svc.pageNumber()"
-        [attr.aria-describedby]="pageProblem() ? 'tx-page-problem' : null" [attr.aria-invalid]="pageProblem() ? 'true' : null"
-        />
-      <span>of {{ svc.pageCount() }}</span>
-      <button type="submit" class="small">Go</button>
-    </form>
-    <button type="button" class="small" [disabled]="!hasNext()" (click)="next()">Next</button>
-    <button type="button" class="small" [disabled]="!hasNext()" (click)="toLast()">Last</button>
-  </div>
-  @if (pageProblem()) {
-  <p id="tx-page-problem" class="error" role="alert">{{ pageProblem() }}</p>
+@if (svc.remaining() > 0) {
+<div class="more">
+  <span aria-live="polite">{{ svc.items().length }} of {{ svc.total() }}</span>
+  @if (svc.moreState() === 'error') {
+  <p class="error" role="alert">Could not load more rows.</p>
   }
-</nav>
+  <button type="button" [disabled]="svc.moreState() === 'loading'" (click)="more()">
+    {{ svc.moreState() === 'error' ? 'Try again' : 'Show ' + nextCount() + ' more' }}
+  </button>
+</div>
+}
 }
 }
 }

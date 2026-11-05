@@ -10,13 +10,12 @@ import {
   inject,
   input,
   output,
-  signal,
   untracked,
 } from '@angular/core';
 import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
 import { RowFlag, Transaction, TransactionFilter } from '../../models/transaction';
-import { NO_FILTER, PAGE_SIZES, TransactionsService } from '../../transactions.service';
+import { DEFAULT_PAGE_SIZE, NO_FILTER, TransactionsService } from '../../transactions.service';
 import { dayLabel } from '../date';
 import { EmptyState } from '../empty-state';
 import { Icon } from '../icon';
@@ -53,8 +52,6 @@ export class TxList implements OnInit {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly pageSizes = PAGE_SIZES;
-  protected readonly pageProblem = signal('');
   protected readonly showAccount = computed(() => this.filter().account_id === null);
   // A filter other than the dates: what an empty result is blamed on first.
   protected readonly active = computed(() => {
@@ -69,9 +66,8 @@ export class TxList implements OnInit {
     );
   });
   protected readonly ranged = computed(() => this.filter().date_from !== '' || this.filter().date_to !== '');
-  protected readonly first = computed(() => this.svc.offset() + 1);
-  protected readonly last = computed(() => this.svc.offset() + this.svc.items().length);
-  protected readonly hasNext = computed(() => this.svc.pageNumber() < this.svc.pageCount());
+  // How many rows Show more adds: a full page, or what is left.
+  protected readonly nextCount = computed(() => Math.min(DEFAULT_PAGE_SIZE, this.svc.remaining()));
   // The rows in the order the API gave them, under a heading for each run of rows with the same date.
   protected readonly days = computed(() => {
     const out: { date: string; label: string; rows: Transaction[] }[] = [];
@@ -125,50 +121,13 @@ export class TxList implements OnInit {
     return [category, this.showAccount() ? this.accountName(t.account_id) : ''].filter(Boolean).join(' · ');
   }
 
+  // The rows shown are asked for again, as many as there are, so a change does not drop the ones added by Show more.
   protected reload(quiet = false) {
-    this.svc.load(this.filter(), this.svc.offset(), quiet);
+    this.svc.load(this.filter(), quiet, Math.max(DEFAULT_PAGE_SIZE, this.svc.items().length));
   }
 
-  private goTo(page: number) {
-    this.pageProblem.set('');
-    this.svc.load(this.filter(), (page - 1) * this.svc.pageSize());
-  }
-
-  protected toFirst() {
-    this.goTo(1);
-  }
-
-  protected previous() {
-    this.goTo(Math.max(1, this.svc.pageNumber() - 1));
-  }
-
-  protected next() {
-    this.goTo(Math.min(this.svc.pageCount(), this.svc.pageNumber() + 1));
-  }
-
-  protected toLast() {
-    this.goTo(this.svc.pageCount());
-  }
-
-  // A page typed by the user: only a whole number from 1 to the last page is sent.
-  protected jump(input: HTMLInputElement) {
-    const text = input.value.trim();
-    const n = Number(text);
-    const last = this.svc.pageCount();
-    if (text === '' || !Number.isInteger(n) || n < 1 || n > last) {
-      this.pageProblem.set(`Enter a page from 1 to ${last}.`);
-      input.value = String(this.svc.pageNumber());
-      return;
-    }
-    if (n !== this.svc.pageNumber()) this.goTo(n);
-    else this.pageProblem.set('');
-  }
-
-  // A new page size starts again from the first page, with the filters kept.
-  protected pickSize(e: Event) {
-    this.svc.pageSize.set(Number((e.target as HTMLSelectElement).value));
-    this.pageProblem.set('');
-    this.svc.load(this.filter());
+  protected more() {
+    this.svc.loadMore(this.filter());
   }
 
   protected open(t: Transaction) {

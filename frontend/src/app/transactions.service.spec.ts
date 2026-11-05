@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { TransactionFilter } from './models/transaction';
 import { page, similarRows, txn } from './testing/transaction-fixture';
-import { ListPrefs, NO_FILTER, TransactionsService, UNCATEGORISED, filterParams } from './transactions.service';
+import { NO_FILTER, TransactionsService, UNCATEGORISED, filterParams } from './transactions.service';
 
 describe('TransactionsService', () => {
   let http: HttpTestingController;
@@ -94,20 +94,11 @@ describe('TransactionsService', () => {
       expect(service.state()).toBe('ready');
       expect(service.items().map((t) => t.id)).toEqual([1]);
       expect(service.total()).toBe(120);
-      expect(service.offset()).toBe(0);
     });
 
-    it('pages 50 rows at a time until told otherwise, then by the chosen size', () => {
-      expect(service.pageSize()).toBe(50);
-      service.pageSize.set(100);
-      service.load(NO_FILTER);
-      http.expectOne('/api/transactions?limit=100&offset=0').flush(page([txn()], { limit: 100 }));
-    });
-
-    it('asks for the page at the offset', () => {
-      service.load(NO_FILTER, 50);
-      http.expectOne('/api/transactions?limit=50&offset=50').flush(page([txn()], { total: 60, offset: 50 }));
-      expect(service.offset()).toBe(50);
+    it('asks for 50 rows, or for as many as it is told to', () => {
+      service.load(NO_FILTER, false, 150);
+      http.expectOne('/api/transactions?limit=150&offset=0').flush(page([txn()], { limit: 150 }));
     });
 
     it('reports a failed load without the API reason, and recovers on retry', () => {
@@ -135,7 +126,7 @@ describe('TransactionsService', () => {
     it('keeps what is on screen during a quiet reload, and when a quiet reload fails', () => {
       service.load(NO_FILTER);
       http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn()]));
-      service.load(NO_FILTER, 0, true);
+      service.load(NO_FILTER, true);
       expect(service.state()).toBe('ready');
       http.expectOne('/api/transactions?limit=50&offset=0').flush('down', { status: 500, statusText: 'Server Error' });
       expect(service.state()).toBe('ready');
@@ -241,33 +232,70 @@ describe('TransactionsService', () => {
     expect(changed).toBe(2);
   });
 
-  describe('pages', () => {
-    it('counts the pages from the total and the page size, at least one', () => {
-      expect(service.pageCount()).toBe(1);
+  describe('showing more', () => {
+    const first = () => {
       service.load(NO_FILTER);
-      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn()], { total: 120 }));
-      expect(service.pageCount()).toBe(3);
-      expect(service.pageNumber()).toBe(1);
-      service.load(NO_FILTER, 100);
-      http.expectOne('/api/transactions?limit=50&offset=100').flush(page([txn()], { total: 120, offset: 100 }));
-      expect(service.pageNumber()).toBe(3);
+      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn({ id: 1 }), txn({ id: 2 })], { total: 120 }));
+    };
+
+    it('says how many rows are not shown yet', () => {
+      expect(service.remaining()).toBe(0);
+      first();
+      expect(service.remaining()).toBe(118);
     });
 
-    it('has exactly as many pages as full pages when the total divides evenly', () => {
-      service.load(NO_FILTER);
-      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([txn()], { total: 100 }));
-      expect(service.pageCount()).toBe(2);
+    it('asks for the next rows after those on screen and adds them below, keeping the filter', () => {
+      service.load({ ...NO_FILTER, category: 'food' });
+      http
+        .expectOne('/api/transactions?limit=50&offset=0&category=food')
+        .flush(page([txn({ id: 1 }), txn({ id: 2 })], { total: 120 }));
+      service.loadMore({ ...NO_FILTER, category: 'food' });
+      expect(service.moreState()).toBe('loading');
+      http
+        .expectOne('/api/transactions?limit=50&offset=2&category=food')
+        .flush(page([txn({ id: 3 })], { total: 120, offset: 2 }));
+      expect(service.items().map((t) => t.id)).toEqual([1, 2, 3]);
+      expect(service.moreState()).toBe('idle');
+      expect(service.remaining()).toBe(117);
     });
 
-    it('has one page for no rows', () => {
-      service.load(NO_FILTER);
-      http.expectOne('/api/transactions?limit=50&offset=0').flush(page([], { total: 0 }));
-      expect(service.pageCount()).toBe(1);
+    it('keeps the rows on screen when more cannot be read, and tries again on request', () => {
+      first();
+      service.loadMore(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=2').flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.moreState()).toBe('error');
+      expect(service.state()).toBe('ready');
+      expect(service.items().length).toBe(2);
+      service.loadMore(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=2').flush(page([txn({ id: 3 })], { total: 120, offset: 2 }));
+      expect(service.moreState()).toBe('idle');
     });
 
-    it('keeps the page size the user chose across lists', () => {
-      service.pageSize.set(25);
-      expect(TestBed.inject(ListPrefs).pageSize()).toBe(25);
+    it('does not ask twice while more is on its way', () => {
+      first();
+      service.loadMore(NO_FILTER);
+      service.loadMore(NO_FILTER);
+      http.expectOne('/api/transactions?limit=50&offset=2').flush(page([txn({ id: 3 })], { total: 120, offset: 2 }));
+    });
+
+    it('drops an answer for more rows when the filter was changed in the meantime', () => {
+      first();
+      service.loadMore(NO_FILTER);
+      const late = http.expectOne('/api/transactions?limit=50&offset=2');
+      service.load({ ...NO_FILTER, category: 'food' });
+      expect(late.cancelled).toBe(true);
+      expect(service.moreState()).toBe('idle');
+      http.expectOne('/api/transactions?limit=50&offset=0&category=food').flush(page([txn({ id: 9 })], { total: 1 }));
+      expect(service.items().map((t) => t.id)).toEqual([9]);
+    });
+
+    it('does not add a row that is already shown, when rows moved between the two asks', () => {
+      first();
+      service.loadMore(NO_FILTER);
+      http
+        .expectOne('/api/transactions?limit=50&offset=2')
+        .flush(page([txn({ id: 2 }), txn({ id: 3 })], { total: 121, offset: 2 }));
+      expect(service.items().map((t) => t.id)).toEqual([1, 2, 3]);
     });
   });
 
