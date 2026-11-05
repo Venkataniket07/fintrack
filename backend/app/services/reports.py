@@ -44,6 +44,8 @@ class Line:
     label: str
     count: int
     amount_paise: int
+    pending_count: int = 0  # of these rows, the legs of a suggested transfer that still waits for a decision
+    pending_paise: int = 0
 
 
 @dataclass(frozen=True)
@@ -162,9 +164,10 @@ def _side(g: RowGroup, cats: Categories) -> str:
 
 def _lines(totals: dict[str | None, list[int]], cats: Categories) -> tuple[Line, ...]:
     out: list[Line] = []
-    for key, (count, amount) in totals.items():
+    for key, (count, amount, waiting, waiting_paise) in totals.items():
         cat = None if key is None else cats.get(key)
-        out.append(Line(key, UNCATEGORISED if key is None else (key if cat is None else cat.label), count, amount))
+        label = UNCATEGORISED if key is None else (key if cat is None else cat.label)
+        out.append(Line(key, label, count, amount, waiting, waiting_paise))
     return tuple(sorted(out, key=lambda ln: (ln.key is None, -ln.amount_paise, ln.label)))
 
 
@@ -173,7 +176,7 @@ def _group(totals: dict[str | None, list[int]], cats: Categories) -> Group:
 
 
 def _add(totals: dict[str | None, list[int]], g: RowGroup) -> None:
-    t = totals.setdefault(g.category_key, [0, 0])
+    t = totals.setdefault(g.category_key, [0, 0, 0, 0])  # count, amount, then the part that waits
     t[0] += g.count
     t[1] += g.amount_paise
 
@@ -227,6 +230,16 @@ def summary(conn: Connection, date_from: date | None = None, date_to: date | Non
             left_out.append(g)
         else:
             _add({"invested": invested, "redeemed": redeemed, "expense": expense, "income": income}[side], g)
+
+    # The rows of a suggested transfer are already in the lines above; they are counted again as the part of their
+    # line that waits, so the totals do not change.
+    sides = {"invested": invested, "redeemed": redeemed, "expense": expense, "income": income}
+    for g in reports.suggested_row_groups(conn, first, last):
+        side = _side(g, cats)
+        if side != "left_out":
+            t = sides[side].setdefault(g.category_key, [0, 0, 0, 0])
+            t[2] += g.count
+            t[3] += g.amount_paise
 
     keys = [c.key for c in cats.items if c.kind == "investment" and not c.exclude_from_spend]
     put_in = replace(_group(invested, cats), payees=_payees(reports.payee_groups(conn, first, last, keys)))

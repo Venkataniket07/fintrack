@@ -46,6 +46,20 @@ def row_groups(conn: sqlite3.Connection, date_from: str, date_to: str) -> list[R
     return [RowGroup(r[0], r[1], bool(r[2]), r[3], r[4]) for r in rows]
 
 
+def suggested_row_groups(conn: sqlite3.Connection, date_from: str, date_to: str) -> list[RowGroup]:
+    """The rows of the period that are a leg of a suggested transfer link and of no confirmed one, grouped as
+    `row_groups` does: the part of each group that still waits for a decision."""
+    rows = conn.execute(
+        "SELECT t.category_key, t.direction, COUNT(*), SUM(t.amount_paise)"
+        ' FROM "transaction" t WHERE t.txn_date BETWEEN ? AND ?'
+        " AND (EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'suggested' AND l.debit_txn_id = t.id)"
+        "   OR EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'suggested' AND l.credit_txn_id = t.id))"
+        " AND NOT (EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'confirmed' AND l.debit_txn_id = t.id)"
+        "   OR EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'confirmed' AND l.credit_txn_id = t.id))"
+        " GROUP BY t.category_key, t.direction", (date_from, date_to))
+    return [RowGroup(r[0], r[1], False, r[2], r[3]) for r in rows]
+
+
 _LINKED = (
     "CASE WHEN EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'confirmed' AND l.debit_txn_id = t.id)"
     "       OR EXISTS (SELECT 1 FROM transfer_link l WHERE l.status = 'confirmed' AND l.credit_txn_id = t.id)"

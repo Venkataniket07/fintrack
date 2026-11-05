@@ -273,6 +273,51 @@ def test_a_suggestion_counts_when_either_leg_is_in_the_period(client: TestClient
     assert summary(client, date_from="2026-08-01", date_to="2026-08-31")["pending"] == {"count": 0, "amount_paise": 0}
 
 
+def test_a_line_says_how_much_of_it_is_a_suggested_transfer_on_its_own_side(client: TestClient,
+                                                                          db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")
+    d1, c1 = row(db, a, "debit", 1000, category="groceries", note="1"), row(db, b, "credit", 1000, note="1")
+    d2, c2 = row(db, a, "debit", 2000, category="groceries", note="2"), row(db, b, "credit", 2000, note="2")
+    row(db, a, "debit", 500, category="groceries", note="3")
+    add_link(db, a, b, 1000, d1, c1, "suggested")
+    add_link(db, a, b, 2000, d2, c2, "suggested")
+    body = summary(client)
+    spend = {ln["key"]: ln for ln in body["expense"]["lines"]}
+    assert (spend["groceries"]["count"], spend["groceries"]["amount_paise"]) == (3, 3500)
+    assert (spend["groceries"]["pending_count"], spend["groceries"]["pending_paise"]) == (2, 3000)
+    income = body["income"]["lines"]
+    assert [(ln["key"], ln["pending_count"], ln["pending_paise"]) for ln in income] == [(None, 2, 3000)]
+    assert body["expense"]["total_paise"] == 3500 and body["income"]["total_paise"] == 3000
+
+
+def test_only_a_suggested_link_counts_as_a_transfer_that_waits(client: TestClient, db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")
+    d1, c1 = row(db, a, "debit", 100, category="groceries", note="1"), row(db, b, "credit", 100, note="1")
+    d2, c2 = row(db, a, "debit", 200, category="groceries", note="2"), row(db, b, "credit", 200, note="2")
+    add_link(db, a, b, 100, d1, c1, "rejected")
+    add_link(db, a, b, 200, d2, c2, "confirmed")
+    line = summary(client)["expense"]["lines"][0]
+    assert (line["amount_paise"], line["pending_count"], line["pending_paise"]) == (100, 0, 0)
+
+
+def test_a_suggested_transfer_in_a_category_left_out_of_spend_is_not_on_a_line(client: TestClient,
+                                                                             db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")
+    d, c = row(db, a, "debit", 700, category="self_transfer", note="1"), row(db, b, "credit", 700, note="1")
+    add_link(db, a, b, 700, d, c, "suggested")
+    body = summary(client)
+    assert body["expense"]["lines"] == []
+    assert body["pending"] == {"count": 1, "amount_paise": 700}
+
+
+def test_a_line_of_money_put_into_investments_says_it_too(client: TestClient, db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")
+    d, c = row(db, a, "debit", 900, category="investments", note="1"), row(db, b, "credit", 900, note="1")
+    add_link(db, a, b, 900, d, c, "suggested")
+    line = summary(client)["investment"]["invested"]["lines"][0]
+    assert (line["amount_paise"], line["pending_count"], line["pending_paise"]) == (900, 1, 900)
+
+
 def test_no_imports_means_no_data(client: TestClient, db: sqlite3.Connection) -> None:
     add_account(db)
     assert summary(client)["has_imports"] is False

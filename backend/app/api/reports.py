@@ -15,6 +15,8 @@ class LineOut(BaseModel):
     label: str
     count: int
     amount_paise: int
+    pending_count: int  # of these rows, the legs of a suggested transfer that waits (counted in the line)
+    pending_paise: int
 
 
 class PayeeLineOut(BaseModel):
@@ -102,7 +104,8 @@ class SummaryOut(BaseModel):
 
 def _group(g: Group) -> GroupOut:
     return GroupOut(total_paise=g.total_paise, count=g.count,
-                    lines=[LineOut(key=ln.key, label=ln.label, count=ln.count, amount_paise=ln.amount_paise)
+                    lines=[LineOut(key=ln.key, label=ln.label, count=ln.count, amount_paise=ln.amount_paise,
+                                   pending_count=ln.pending_count, pending_paise=ln.pending_paise)
                            for ln in g.lines])
 
 
