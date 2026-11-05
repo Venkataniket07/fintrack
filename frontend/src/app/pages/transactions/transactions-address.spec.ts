@@ -113,14 +113,41 @@ describe('Transactions page filters from the address', () => {
     expect(pressed()).toEqual(['Income']);
   });
 
-  it('takes a filter out of the address when the page changes it, so a reload shows what is on screen', async () => {
-    await openWith('/transactions?from=2026-09-01&to=2026-09-30&kind=spend&category=groceries');
-    rows({ kind: 'spend', category: 'groceries' }).flush(page([]));
-    root().querySelectorAll<HTMLButtonElement>('.chip')[0].click(); // All
-    harness.detectChanges();
-    await harness.fixture.whenStable();
-    rows({ kind: null, category: 'groceries' }).flush(page([]));
-    expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&category=groceries');
+  describe('when the page changes a filter, the address says so, so a reload shows what is on screen', () => {
+    beforeEach(async () => {
+      await openWith('/transactions?from=2026-09-01&to=2026-09-30&kind=spend&category=groceries');
+      rows({ kind: 'spend', category: 'groceries' }).flush(page([]));
+    });
+
+    async function settled() {
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+    }
+
+    it('writes the chip chosen, and takes the kind out for All', async () => {
+      root().querySelectorAll<HTMLButtonElement>('.chip')[2].click(); // Income
+      await settled();
+      rows({ kind: 'income', category: 'groceries' }).flush(page([]));
+      expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&kind=income&category=groceries');
+      root().querySelectorAll<HTMLButtonElement>('.chip')[0].click(); // All
+      await settled();
+      rows({ kind: null, category: 'groceries' }).flush(page([]));
+      expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&category=groceries');
+    });
+
+    it('writes the category chosen, and takes it out for All categories', async () => {
+      const list = root().querySelector<HTMLSelectElement>('select[aria-label="Category"]')!;
+      list.value = UNCATEGORISED;
+      list.dispatchEvent(new Event('change'));
+      await settled();
+      rows({ kind: 'spend', uncategorised: 'true' }).flush(page([]));
+      expect(url()).toContain(`category=${UNCATEGORISED}`);
+      list.value = '';
+      list.dispatchEvent(new Event('change'));
+      await settled();
+      rows({ kind: 'spend', category: null }).flush(page([]));
+      expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&kind=spend');
+    });
   });
 
   it('Clear filters takes every filter out of the address', async () => {

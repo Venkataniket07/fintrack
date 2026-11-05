@@ -157,16 +157,12 @@ export class Transactions {
     if (Object.entries(patch).some(([k, v]) => now[k as keyof TransactionFilter] !== v)) this.set(patch);
   }
 
-  // A filter the page changes itself no longer comes from the address, so it leaves it: a reload then shows what is
-  // on screen.
-  private leave(...names: string[]) {
+  // A filter the page changes itself is written to the address, so a reload shows what is on screen; a value that is
+  // the default (All, All categories) is taken out instead.
+  private write(params: Record<string, string | null>) {
     const here = this.route.snapshot.queryParamMap;
-    if (!names.some((n) => here.has(n))) return;
-    void this.router.navigate([], {
-      queryParams: Object.fromEntries(names.map((n) => [n, null])),
-      queryParamsHandling: 'merge',
-      replaceUrl: true,
-    });
+    if (Object.entries(params).every(([k, v]) => here.get(k) === v)) return;
+    void this.router.navigate([], { queryParams: params, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   private rangeOf(p: Period) {
@@ -186,17 +182,17 @@ export class Transactions {
 
   protected pickRange(p: Period) {
     this.set(this.rangeOf(p));
-    this.leave('from', 'to');
+    this.write({ from: p.from, to: p.to });
   }
 
   protected pickKind(kind: KindFilter) {
     this.set({ kind });
-    this.leave('kind');
+    this.write({ kind: kind || null });
   }
 
   protected clear() {
     this.filter.update((f) => ({ ...NO_FILTER, date_from: f.date_from, date_to: f.date_to }));
-    this.leave('q', 'kind', 'category');
+    this.write({ q: null, kind: null, category: null });
   }
 
   // The words live in the address, as when the top bar sends them, so there is one place they are read from.
@@ -223,7 +219,8 @@ export class Transactions {
   }
 
   protected pickCategory(e: Event) {
-    this.set({ category: (e.target as HTMLSelectElement).value });
-    this.leave('category');
+    const category = (e.target as HTMLSelectElement).value;
+    this.set({ category });
+    this.write({ category: category || null });
   }
 }
