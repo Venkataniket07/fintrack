@@ -68,8 +68,15 @@ describe('PeopleService', () => {
     service.fitsFor(7).subscribe((f) => (got = f));
     const req = http.expectOne('/api/people/row-suggestions/7');
     expect(req.request.method).toBe('GET');
-    req.flush({ items: [{ person_id: 1, name: 'Test Person One', matched: 'name' }] });
-    expect(got).toEqual([{ person_id: 1, name: 'Test Person One', matched: 'name' }]);
+    const one = {
+      person_id: 1,
+      name: 'Test Person One',
+      matched: 'name',
+      score: 50,
+      reasons: [{ points: 50, text: "The name on this row is Test Person One's name." }],
+    };
+    req.flush({ items: [one] });
+    expect(got).toEqual([one]);
     expect(service.people()).toEqual([]);
   });
 });

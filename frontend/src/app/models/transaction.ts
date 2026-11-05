@@ -26,6 +26,7 @@ export interface Transaction {
   transfer_status: TransferMark | null;
   transfer_score: number | null; // how strong that link's match is, 0 to 100
   person_suggested: boolean; // the row has no person and its popup would suggest one
+  person_source: 'manual' | 'link' | null; // who set the person: the user, or a link the user saved
   note: string | null; // the user's own text, 1 to 500 characters
   payee_id: number | null; // who the narration names, found by the app
   payee_name: string | null;
@@ -37,6 +38,7 @@ export interface Transaction {
 export interface TransactionPage {
   items: Transaction[];
   total: number; // rows matching the filters, not only this page
+  amount_paise: number; // the amounts of every matching row added up, debits and credits alike
   limit: number;
   offset: number;
 }

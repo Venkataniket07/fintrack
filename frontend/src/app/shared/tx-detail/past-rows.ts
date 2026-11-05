@@ -40,7 +40,7 @@ import { Money } from '../money';
           <div>
             {{ t.txn_date | isoDate }}
             <div class="s">
-              {{ t.person_name ?? 'No person' }} · {{ accountName(t.account_id) }}
+              {{ t.person_name ?? 'No person' }}{{ origin(t) }} · {{ accountName(t.account_id) }}
             </div>
           </div>
           <app-money
@@ -56,6 +56,11 @@ import { Money } from '../money';
 export class PastRows {
   readonly rows = input.required<Transaction[]>();
   private readonly accounts = inject(AccountsService);
+
+  // Whose choice the person is, when the row has one.
+  protected origin(t: Transaction): string {
+    return t.person_name === null ? '' : t.person_source === 'manual' ? ' · set by you' : t.person_source === 'link' ? ' · linked by you' : '';
+  }
 
   protected accountName(id: number): string {
     return this.accounts.accounts().find((a) => a.id === id)?.name ?? 'Account ' + id;

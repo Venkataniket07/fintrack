@@ -71,6 +71,11 @@ export class TxPerson {
     this.save(f.person_id);
   }
 
+  // "Not a person": nobody is chosen for this row, as with None in the list, and its suggestion does not come back.
+  notAPerson() {
+    this.save(null);
+  }
+
   // "Someone else…" in the suggestion: the choice is the Person list above, so it takes the focus and opens.
   pickOther() {
     const list = this.host.nativeElement.querySelector('select');

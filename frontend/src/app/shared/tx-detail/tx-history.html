@@ -8,7 +8,7 @@
   <section class="sect" aria-labelledby="d-history">
     <div class="sect-h">
       <h3 id="d-history">Past payments to {{ payee() }}</h3>
-      <span class="hint">{{ count() }} {{ count() === 1 ? 'row' : 'rows' }}</span>
+      <span class="hint">{{ count() }} {{ count() === 1 ? 'row' : 'rows' }} · {{ money(amount()) }}</span>
     </div>
     <app-past-rows [rows]="others()" />
     @if (count() > preview) {

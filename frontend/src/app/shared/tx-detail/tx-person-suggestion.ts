@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { PersonFit } from '../../models/person';
 import { Badge } from '../badge';
 import { TxDetailSession } from './tx-detail-session';
 import { TxPerson } from './tx-person';
 
-// The people the row's name fits, offered under the fields while the row has no person. Pressing Set is the same
-// save as choosing the person from the list, for this row only; nothing is set until then.
+// The people the row's name fits, offered under the fields while the row has no person, each with its score and the
+// reasons it adds up from. Pressing Set is the same save as choosing the person from the list, for this row only;
+// nothing is set until then. Not a person is the same save as choosing None: the row is not suggested one again.
 @Component({
   selector: 'app-tx-person-suggestion',
   imports: [Badge],
@@ -23,9 +23,4 @@ export class TxPersonSuggestion {
     const [only] = this.fits();
     return this.several() ? 'This payee could be one of these people' : `This payee could be ${only?.name}`;
   });
-
-  protected why(f: PersonFit): string {
-    const reason = f.matched === 'name' ? 'Same name as the person' : 'Same name as a row already given to them';
-    return this.several() ? `${f.name}: ${reason}` : reason;
-  }
 }

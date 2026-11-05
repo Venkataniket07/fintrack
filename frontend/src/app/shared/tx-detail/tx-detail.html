@@ -39,8 +39,10 @@
         <p class="stamp" aria-live="polite">
           @if (notice()) {
             <app-icon name="check" />
+            {{ notice() }}
+          } @else {
+            {{ origin() }}
           }
-          {{ notice() }}
         </p>
       </div>
       <app-tx-transfer />

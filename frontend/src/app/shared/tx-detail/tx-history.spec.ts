@@ -62,13 +62,13 @@ describe('TxDetail past payments', () => {
   }
 
   // The payee's rows as the API returns them: newest first, this row among them.
-  function answer(items: Transaction[], total = items.length, offset = 0, limit = 4) {
+  function answer(items: Transaction[], total = items.length, offset = 0, limit = 4, amount_paise = items.reduce((n, t) => n + t.amount_paise, 0)) {
     const req = http.expectOne(
       (r) => r.url === '/api/transactions' && r.params.get('party_id') === '5',
     );
     expect(req.request.params.get('limit')).toBe(String(limit));
     expect(req.request.params.get('offset')).toBe(String(offset));
-    req.flush({ items, total, limit, offset });
+    req.flush({ items, total, amount_paise, limit, offset });
     tick();
   }
 
@@ -86,6 +86,27 @@ describe('TxDetail past payments', () => {
     expect(rows(section()!)[0]).toContain('Test Savings');
     expect(rows(section()!)[0]).toContain('No person');
     expect(rows(section()!)[0]).toContain('−₹123.45');
+  });
+
+  it('says what the other payments come to, without this row', () => {
+    open();
+    answer([HERE, past(1), past(2), past(3)], 9, 0, 4, 1_000_000);
+    expect(flat(section()!.querySelector('.hint'))).toBe('8 rows · ₹9,876.55');
+  });
+
+  it('says whose choice a past row person is, set by you or linked by you', () => {
+    open();
+    answer([
+      HERE,
+      past(1, { person_name: 'Test Person One', person_source: 'manual' }),
+      past(2, { person_name: 'Test Person One', person_source: 'link' }),
+      past(3, { person_name: 'Test Person One', person_source: null }),
+    ]);
+    expect(rows(section()!).map((r) => /Test Person One( · (set|linked) by you)?/.exec(r)?.[0])).toEqual([
+      'Test Person One · set by you',
+      'Test Person One · linked by you',
+      'Test Person One',
+    ]);
   });
 
   it('shows the person a past row went to, and a credit as plus', () => {

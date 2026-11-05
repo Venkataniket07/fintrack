@@ -1,11 +1,22 @@
 @if (fits().length > 0) {
   <section class="suggest" aria-labelledby="d-suggestion">
     <h3 id="d-suggestion">{{ heading() }} <app-badge tone="warn">Suggestion</app-badge></h3>
-    <ul class="reasons" aria-label="Why">
-      @for (f of fits(); track f.person_id) {
-        <li>{{ why(f) }}</li>
-      }
-    </ul>
+    @for (f of fits(); track f.person_id) {
+      <div class="fit">
+        @if (several()) {
+          <h4>{{ f.name }}</h4>
+        }
+        <div class="score">
+          Score {{ f.score }} of 100
+          <span class="meter" aria-hidden="true"><i [style.width.%]="f.score"></i></span>
+        </div>
+        <ul class="reasons" aria-label="Why">
+          @for (r of f.reasons; track $index) {
+            <li><b>+{{ r.points }}</b>{{ r.text }}</li>
+          }
+        </ul>
+      </div>
+    }
     <div class="actions">
       @for (f of fits(); track f.person_id; let first = $first) {
         <button type="button" [class.primary]="first" [disabled]="person().saving()" (click)="person().accept(f)">
@@ -13,6 +24,7 @@
         </button>
       }
       <button type="button" (click)="person().pickOther()">Someone else…</button>
+      <button type="button" class="quiet" [disabled]="person().saving()" (click)="person().notAPerson()">Not a person</button>
     </div>
     <p class="faint">Sets this row only. To link every row of this payee, use People.</p>
   </section>

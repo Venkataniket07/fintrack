@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Transaction } from '../../models/transaction';
+import { formatInr } from '../inr';
 import { TransactionsService } from '../../transactions.service';
 import { FRAME_CONFIG } from '../dialog-frame';
 import { PastRows } from './past-rows';
@@ -36,6 +37,7 @@ export class TxHistory {
   protected readonly payee = computed(() => this.session.row().payee_name ?? '');
   protected readonly others = signal<Transaction[]>([]);
   protected readonly count = signal(0); // payments to the payee apart from this row
+  protected readonly amount = signal(0); // what they come to, in paise, debits and credits alike
   protected readonly failed = signal(false);
 
   constructor() {
@@ -53,6 +55,7 @@ export class TxHistory {
           const id = this.session.data.row.id;
           this.others.set(page.items.filter((t) => t.id !== id).slice(0, PREVIEW));
           this.count.set(Math.max(0, page.total - 1));
+          this.amount.set(Math.max(0, page.amount_paise - this.session.data.row.amount_paise));
         },
         error: () => this.failed.set(true),
       });
@@ -70,4 +73,5 @@ export class TxHistory {
   }
 
   protected readonly preview = PREVIEW;
+  protected readonly money = formatInr;
 }

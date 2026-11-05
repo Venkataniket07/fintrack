@@ -26,13 +26,21 @@ export function txn(over: Partial<Transaction> = {}): Transaction {
     payee_name: null,
     person_id: null,
     person_name: null,
+    person_source: null,
     description: 'Test Shop Two',
     ...over,
   };
 }
 
 export function page(items: Transaction[], over: Partial<TransactionPage> = {}): TransactionPage {
-  return { items, total: items.length, limit: 50, offset: 0, ...over };
+  return {
+    items,
+    total: items.length,
+    amount_paise: items.reduce((n, t) => n + t.amount_paise, 0),
+    limit: 50,
+    offset: 0,
+    ...over,
+  };
 }
 
 export function category(over: Partial<Category> = {}): Category {

@@ -52,6 +52,11 @@ export class TxDetail {
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
   protected readonly notice = this.session.notice;
+  // Under the fields while nothing has just been saved: whose choice the row's person is.
+  protected readonly origin = computed(() => {
+    const { person_id: id, person_source: source } = this.session.row();
+    return id === null ? '' : source === 'manual' ? 'Person set by you' : source === 'link' ? 'Person linked by you' : '';
+  });
   protected readonly accountName = computed(
     () =>
       this.accounts.accounts().find((a) => a.id === this.row().account_id)?.name ??

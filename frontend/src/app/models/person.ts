@@ -50,6 +50,8 @@ export interface PersonFit {
   person_id: number;
   name: string;
   matched: 'name' | 'linked_row'; // the person's own name, or a name on a row already given to them
+  score: number; // 0 to 100: the points of the reasons added up
+  reasons: { points: number; text: string }[]; // strongest first
 }
 
 export interface PersonFitList {

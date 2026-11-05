@@ -443,10 +443,15 @@ describe('TxDetail', () => {
   });
 
   describe('person suggestion', () => {
-    const fit = (id: number, name: string, matched: PersonFit['matched'] = 'name'): PersonFit => ({
+    const fit = (id: number, name: string, matched: PersonFit['matched'] = 'name', score = 50): PersonFit => ({
       person_id: id,
       name,
       matched,
+      score,
+      reasons:
+        matched === 'name'
+          ? [{ points: 50, text: `The name on this row is ${name}'s name.` }]
+          : [{ points: score, text: `That name is on 1 row you gave to ${name}.` }],
     });
     const suggestion = () => d().querySelector<HTMLElement>('[aria-labelledby="d-suggestion"]');
 
@@ -470,25 +475,37 @@ describe('TxDetail', () => {
     it('says the payee could be the person, marks it a suggestion and says why', () => {
       open(txn(), PEOPLE, [fit(1, 'Test Person One')]);
       expect(flat(suggestion()!.querySelector('h3'))).toBe('This payee could be Test Person One Suggestion');
-      expect(flat(suggestion()!.querySelector('.reasons'))).toBe('Same name as the person');
+      expect(flat(suggestion()!.querySelector('.reasons'))).toBe("+50The name on this row is Test Person One's name.");
       expect(buttonIn(suggestion()!, 'Set Test Person One')).toBeDefined();
       expect(buttonIn(suggestion()!, 'Someone else…')).toBeDefined();
       expect(flat(suggestion())).toContain('Sets this row only. To link every row of this payee, use People.');
     });
 
-    it('shows no score, because the API gives none', () => {
+    it('shows the score out of 100 as a number and a bar, and the points of each reason', () => {
+      open(txn(), PEOPLE, [fit(1, 'Test Person One', 'name', 64)]);
+      expect(flat(suggestion()!.querySelector('.score'))).toBe('Score 64 of 100');
+      expect(suggestion()!.querySelector<HTMLElement>('.meter i')!.style.width).toBe('64%');
+      expect(suggestion()!.querySelector('.meter')!.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('says Not a person, which chooses nobody for this row and takes the suggestion away', () => {
       open(txn(), PEOPLE, [fit(1, 'Test Person One')]);
-      expect(flat(suggestion())).not.toContain('Score');
-      expect(suggestion()!.querySelector('.meter')).toBeNull();
+      buttonIn(suggestion()!, 'Not a person')!.click();
+      const patch = http.expectOne('/api/transactions/1');
+      expect(patch.request.body).toEqual({ person_id: null });
+      patch.flush(txn({ id: 1, person_id: null, person_name: null, person_source: 'manual' }));
+      tick();
+      expect(suggestion()).toBeNull();
+      expect(notice()).toContain('Saved · no person');
     });
 
     it('lists every person when two share the name, with a Set button for each, and links nobody', () => {
       open(txn(), PEOPLE, [fit(1, 'Test Person One'), fit(2, 'Test Person Two', 'linked_row')]);
       expect(flat(suggestion()!.querySelector('h3'))).toBe('This payee could be one of these people Suggestion');
-      expect(suggestion()!.querySelectorAll('.reasons li').length).toBe(2);
-      expect(flat(suggestion()!.querySelectorAll('.reasons li')[1])).toBe(
-        'Test Person Two: Same name as a row already given to them',
-      );
+      const fits = [...suggestion()!.querySelectorAll('.fit')];
+      expect(fits.map((f) => flat(f.querySelector('h4')))).toEqual(['Test Person One', 'Test Person Two']);
+      expect(fits.map((f) => flat(f.querySelector('.score')))).toEqual(['Score 50 of 100', 'Score 50 of 100']);
+      expect(flat(fits[1].querySelector('.reasons'))).toBe('+50That name is on 1 row you gave to Test Person Two.');
       expect(buttonIn(suggestion()!, 'Set Test Person One')).toBeDefined();
       expect(buttonIn(suggestion()!, 'Set Test Person Two')).toBeDefined();
       http.expectNone('/api/transactions/1');
@@ -531,6 +548,34 @@ describe('TxDetail', () => {
       open(txn(), PEOPLE, 'fail');
       expect(suggestion()).toBeNull();
       expect(d().querySelector('[role="alert"]')).toBeNull();
+    });
+  });
+
+  describe('who set the person', () => {
+    it('says Person set by you when the row opens with a person the user chose', () => {
+      open(txn({ person_id: 1, person_name: 'Test Person One', person_source: 'manual' }));
+      expect(notice()).toBe('Person set by you');
+    });
+
+    it('says Person linked by you for a person a saved link gave', () => {
+      open(txn({ person_id: 1, person_name: 'Test Person One', person_source: 'link' }));
+      expect(notice()).toBe('Person linked by you');
+    });
+
+    it('says nothing for a row with no person, or whose person was chosen to be nobody', () => {
+      open(txn());
+      expect(notice()).toBe('');
+    });
+
+    it('gives way to what was just saved', () => {
+      open(txn({ person_id: 1, person_name: 'Test Person One', person_source: 'manual' }));
+      const list = d().querySelector<HTMLSelectElement>('[aria-labelledby="d-person"] select')!;
+      list.value = '2';
+      list.dispatchEvent(new Event('change'));
+      http.expectOne('/api/transactions/1').flush(txn({ id: 1, person_id: 2, person_name: 'Test Person Two', person_source: 'manual' }));
+      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      tick();
+      expect(notice()).toBe('Saved · person Test Person Two');
     });
   });
 
