@@ -269,3 +269,52 @@ def detect(rows: list[Row]) -> list[Series]:
                             dated[0][1].txn_date, dated[-1][1].txn_date))
     found.sort(key=lambda s: s.key)
     return found
+
+
+@dataclass(frozen=True)
+class Reason:
+    points: int
+    text: str
+
+
+_PAYMENT_POINTS, _PAYMENTS_COUNTED = 3, 10  # 30 at most
+_REGULAR_POINTS = 25  # all of it when every period it could be seen in holds a payment
+_SAME_AMOUNT_POINTS = 25  # a series is always one exact amount
+_DAY_POINTS = 20  # a fixed day of the month
+_PERIODS = {"monthly": "month", "quarterly": "quarter", "half_yearly": "half year", "yearly": "year"}
+
+
+def _ordinal(day: int) -> str:
+    if 10 <= day % 100 <= 20:
+        return f"{day}th"
+    return f"{day}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(day % 10, 'th') }"
+
+
+def score(cadence: str, due_day: int | None, payments: int, first_date: str, last_date: str) -> tuple[int, tuple[Reason, ...]]:
+    """How much the series looks like a real recurring payment, 0 to 100, and the reasons the points come from:
+    how many payments it has (3 each up to 10), how regularly its periods hold one (up to 25), the same amount every
+    time (25), and a fixed day of the month (20). The reasons add up to the score. It judges only the series."""
+    reasons = [Reason(_PAYMENT_POINTS * min(payments, _PAYMENTS_COUNTED), f"{payments} payments seen")]
+    if cadence == "weekly":
+        reasons.append(Reason(_REGULAR_POINTS, "Every week, 6 to 8 days apart"))
+    else:
+        step = _MONTHS[cadence]
+        first, last = date.fromisoformat(first_date), date.fromisoformat(last_date)
+        slots = (_month_index(last) - _month_index(first)) // step + 1
+        held = min(payments, slots)
+        noun = _PERIODS[cadence]
+        if held == slots:
+            text = "Paid every month it could be seen" if noun == "month" else f"Paid every {noun}"
+        else:
+            text = f"Paid in {held} of {slots} {noun}s"
+        reasons.append(Reason((_REGULAR_POINTS * held + slots // 2) // slots, text))
+    reasons.append(Reason(_SAME_AMOUNT_POINTS, "Exactly the same amount every time"))
+    if cadence != "weekly":
+        if due_day is None:
+            reasons.append(Reason(0, "The day of the month changes"))
+        else:
+            when = "At the end of the month" if due_day >= 29 else f"On or just after the {_ordinal(due_day)}"
+            reasons.append(Reason(_DAY_POINTS, f"{when} every time"))
+    if payments < MIN_ROWS + 1:
+        reasons.append(Reason(0, f"Only {payments} payments so far"))
+    return sum(r.points for r in reasons), tuple(reasons)

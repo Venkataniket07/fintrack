@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from datetime import date
 
 from app import coverage
-from app.recurring import MISSED, AmountGroup, Occurrence, Row, changing_amount_groups, detect, occurrences, timing
+from app.recurring import (MISSED, AmountGroup, Occurrence, Reason, Row, changing_amount_groups, detect, occurrences, score,
+                           timing)
 from app.repo import recurring as repo
 from app.repo.db import Connection, transaction
 from app.repo.recurring import Saved, SeriesRow
@@ -36,6 +37,8 @@ class SeriesView:
     drift_paise: int | None  # the newest other amount paid since, minus the expected one
     drift_date: str | None
     expected: tuple[Occurrence, ...]  # the last payment and each expected one after it; empty when there is none
+    score: int | None = None  # how much it looks like a real recurring payment, 0 to 100; None when it has no rows
+    reasons: tuple[Reason, ...] = ()
 
 
 def today() -> date:
@@ -47,14 +50,16 @@ def _ranges(conn: Connection) -> dict[int, tuple[coverage.Range, ...]]:
 
 
 def _view(conn: Connection, s: SeriesRow, now: date, ranges: dict[int, tuple[coverage.Range, ...]]) -> SeriesView:
-    if s.status == "dismissed" or s.last_date is None:
+    if s.status == "dismissed" or s.last_date is None or s.first_date is None:
         return SeriesView(s, None, 0, None, None, ())
     other = repo.latest_other(conn, s)
     paid = max(s.last_date, other.txn_date) if other else s.last_date  # a payment at a new amount was still made
     t = timing(paid, s.cadence, s.due_day, now)
     drift = other.amount_paise - s.expected_amount_paise if other else None
     states = tuple(occurrences(paid, s.cadence, s.due_day, now, ranges.get(s.account_id, ())))
-    return SeriesView(s, t.next_due if t else None, t.missed if t else 0, drift, other.txn_date if other else None, states)
+    total, reasons = score(s.cadence, s.due_day, s.occurrences, s.first_date, s.last_date)
+    return SeriesView(s, t.next_due if t else None, t.missed if t else 0, drift, other.txn_date if other else None, states,
+                      total, reasons)
 
 
 def listing(conn: Connection, status: str | None = None) -> list[SeriesView]:

@@ -76,6 +76,27 @@ def test_needs_a_session(anon: TestClient) -> None:
     assert anon.post("/api/recurring/1/dismiss").status_code == 401
 
 
+def test_a_series_has_a_score_and_the_reasons_it_adds_up_from(client: TestClient, db: sqlite3.Connection) -> None:
+    sid = suggested(db, add_account(db), add_party(db, "Test Loan Company"))
+    got = one(client, sid)
+    assert got["score"] == 79
+    assert got["reasons"] == [
+        {"points": 9, "text": "3 payments seen"},
+        {"points": 25, "text": "Paid every month it could be seen"},
+        {"points": 25, "text": "Exactly the same amount every time"},
+        {"points": 20, "text": "On or just after the 5th every time"},
+        {"points": 0, "text": "Only 3 payments so far"},
+    ]
+    assert got["score"] == sum(r["points"] for r in got["reasons"])
+
+
+def test_a_dismissed_series_has_no_score_to_show(client: TestClient, db: sqlite3.Connection) -> None:
+    sid = suggested(db, add_account(db), add_party(db, "Test Loan Company"))
+    ok(client.post(f"/api/recurring/{sid}/dismiss"))
+    got = one(client, sid)
+    assert got["score"] is None and got["reasons"] == []
+
+
 def test_confirming_a_suggestion_sets_the_status_and_the_time(client: TestClient, db: sqlite3.Connection) -> None:
     sid = suggested(db, add_account(db), add_party(db, "Test Loan Company"))
     assert status_of(db, sid) == ("suggested", None)
@@ -146,7 +167,11 @@ def test_a_series_is_listed_with_its_names_rows_and_dates(client: TestClient, db
         "expected_amount_paise": 1_500_000, "status": "suggested", "occurrences": 3, "first_date": "2026-01-05",
         "last_date": "2026-03-05", "next_due": "2026-05-05", "missed": 1, "drift_paise": None, "drift_date": None,
         "expected": [{"date": "2026-03-05", "state": "paid"}, {"date": "2026-04-05", "state": "no_statement"},
-                     {"date": "2026-05-05", "state": "upcoming"}]}
+                     {"date": "2026-05-05", "state": "upcoming"}],
+        "score": 79, "reasons": [
+            {"points": 9, "text": "3 payments seen"}, {"points": 25, "text": "Paid every month it could be seen"},
+            {"points": 25, "text": "Exactly the same amount every time"},
+            {"points": 20, "text": "On or just after the 5th every time"}, {"points": 0, "text": "Only 3 payments so far"}]}
 
 
 def test_the_list_filters_by_status_and_puts_suggestions_first(client: TestClient, db: sqlite3.Connection) -> None:

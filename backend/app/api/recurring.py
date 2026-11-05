@@ -16,6 +16,11 @@ class ExpectedOut(BaseModel):
     state: State
 
 
+class ReasonOut(BaseModel):
+    points: int
+    text: str
+
+
 class SeriesOut(BaseModel):
     id: int
     account_id: int
@@ -35,6 +40,8 @@ class SeriesOut(BaseModel):
     drift_paise: int | None  # a newer payment at another amount, minus the expected amount
     drift_date: str | None
     expected: list[ExpectedOut]  # the last payment (paid), then each expected one; empty for a dismissed series
+    score: int | None  # 0 to 100: how much it looks like a real recurring payment; null for a dismissed series
+    reasons: list[ReasonOut]  # the points the score adds up from; empty for a dismissed series
 
 
 class SeriesListOut(BaseModel):
@@ -54,7 +61,8 @@ def _out(v: SeriesView) -> SeriesOut:
         direction=s.direction, cadence=s.cadence, due_day=s.due_day, expected_amount_paise=s.expected_amount_paise,
         status=s.status, occurrences=s.occurrences, first_date=s.first_date, last_date=s.last_date,
         next_due=v.next_due, missed=v.missed, drift_paise=v.drift_paise, drift_date=v.drift_date,
-        expected=[ExpectedOut(date=o.date, state=o.state) for o in v.expected])
+        expected=[ExpectedOut(date=o.date, state=o.state) for o in v.expected],
+        score=v.score, reasons=[ReasonOut(points=r.points, text=r.text) for r in v.reasons])
 
 
 def _refuse(e: SeriesError) -> HTTPException:
