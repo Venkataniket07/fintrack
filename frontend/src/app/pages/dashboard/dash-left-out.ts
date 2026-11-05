@@ -31,9 +31,13 @@ export class DashLeftOut {
   protected readonly money = formatInr;
 
   protected readonly pending = computed(() => this.summary().pending);
-  protected readonly untagged = computed(
-    () => this.summary().expense.lines.find((l) => l.key === null) ?? { count: 0, amount_paise: 0 },
-  );
+  // A suggested transfer without a category is listed on its own line, so it is not counted here as well.
+  protected readonly untagged = computed(() => {
+    const l = this.summary().expense.lines.find((x) => x.key === null);
+    return l
+      ? { count: l.count - l.pending_count, amount_paise: l.amount_paise - l.pending_paise }
+      : { count: 0, amount_paise: 0 };
+  });
 
   protected readonly items = computed<Item[]>(() => {
     const s = this.summary();

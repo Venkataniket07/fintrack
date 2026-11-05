@@ -38,12 +38,17 @@
       </thead>
       <tbody>
         @for (r of rows(); track r.label) {
-          <tr [class.go]="!r.group" (click)="r.group ? null : go(r)">
+          <tr [class.go]="!r.group" (click)="r.group ? null : r.waiting ? openWaiting.emit() : go(r)">
             <td>
               <span class="catname">
                 <i class="sw" [style.background]="r.colour"></i>
                 @if (r.group) {
                   {{ r.label }}
+                } @else if (r.waiting) {
+                  <button type="button" class="linkbtn" (click)="openWaiting.emit(); $event.stopPropagation()">
+                    {{ r.label }}
+                  </button>
+                  &ngsp;<app-badge tone="warn">waiting</app-badge>
                 } @else {
                   <button
                     type="button"

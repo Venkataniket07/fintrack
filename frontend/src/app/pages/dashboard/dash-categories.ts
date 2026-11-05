@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { ReportLine, ReportSummary } from '../../models/report';
+import { Badge } from '../../shared/badge';
 import { formatInr } from '../../shared/inr';
-import { RingPart, ringParts, share } from './dash-math';
+import { RING_PARTS, RingPart, ringParts, share, waitingSplit } from './dash-math';
 import { Kind } from './dash-kpis';
 
 export interface OpenLine {
@@ -14,6 +15,7 @@ interface Row extends RingPart {
   share: string;
   group: boolean;
   untagged: boolean;
+  waiting: boolean; // the suggested transfers that wait for a decision, as a part of their own
 }
 
 const NAMES: Record<Kind, { title: string; word: string; head: string }> = {
@@ -26,14 +28,17 @@ const NAMES: Record<Kind, { title: string; word: string; head: string }> = {
 const BASE: Record<Kind, string> = { spend: 'var(--ft-select)', income: '#e6e6e6', invest: '#b4b4b4' };
 const STEPS = [1, 0.74, 0.54, 0.38, 0.26];
 const OTHER = '#4a4a4a';
+const WAITING = 'var(--ft-warn)';
 const RADIUS = 86;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const SEAM = 3;
 
 // The category (or source, or payee) breakdown of the chosen figure: a ring of five parts and the rest as Other, and
-// a table with the same numbers. A name opens the rows behind it.
+// a table with the same numbers, and the suggested transfers that wait as a part of their own in amber. A name opens
+// the rows behind it; the waiting part opens the Transfers page, where they are decided.
 @Component({
   selector: 'app-dash-categories',
+  imports: [Badge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './dash-categories.scss',
   templateUrl: './dash-categories.html',
@@ -43,6 +48,7 @@ export class DashCategories {
   readonly kind = input.required<Kind>();
   readonly rangeLabel = input('');
   readonly open = output<OpenLine>();
+  readonly openWaiting = output<void>();
 
   // Show the small ones one by one instead of as Other.
   protected readonly all = signal(false);
@@ -62,6 +68,8 @@ export class DashCategories {
           label: p.name ?? 'No payee',
           count: p.count,
           amount_paise: p.amount_paise,
+          pending_count: 0,
+          pending_paise: 0,
         }));
     }
   });
@@ -69,12 +77,27 @@ export class DashCategories {
   protected readonly total = computed(() => this.lines().reduce((t, l) => t + l.amount_paise, 0));
   protected readonly count = computed(() => this.lines().reduce((t, l) => t + l.count, 0));
 
-  private readonly parts = computed(() => ringParts(this.lines()));
+  // The lines less the suggested transfers that wait, which are drawn and listed apart. Money put into investments is
+  // by payee, so none of it waits.
+  private readonly split = computed(() =>
+    this.kind() === 'invest'
+      ? { lines: this.lines(), waiting: { count: 0, amount_paise: 0 } }
+      : waitingSplit(this.lines()),
+  );
+  private readonly waiting = computed<RingPart | null>(() => {
+    const w = this.split().waiting;
+    return w.amount_paise > 0
+      ? { key: '@waiting', label: 'Possible transfer', count: w.count, amount_paise: w.amount_paise, pending_count: 0, pending_paise: 0 }
+      : null;
+  });
+  private readonly parts = computed(() => ringParts(this.split().lines, this.waiting() ? RING_PARTS - 1 : RING_PARTS));
+  // What the ring draws: the parts, then the one that waits.
+  private readonly drawn = computed(() => [...this.parts(), ...(this.waiting() ? [this.waiting()!] : [])]);
 
   // The ring's parts with their colours; a part's share is of the whole figure.
   protected readonly ring = computed(() => {
     const total = this.total();
-    const parts = this.parts();
+    const parts = this.drawn();
     const seam = parts.length > 1 ? SEAM : 0;
     let offset = 0;
     return parts.map((p, i) => {
@@ -82,7 +105,7 @@ export class DashCategories {
       const arc = {
         label: p.label,
         money: formatInr(p.amount_paise),
-        colour: this.colour(p, i),
+        colour: p === this.waiting() ? WAITING : this.colour(p, i),
         dash: `${Math.max(0, len - seam).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}`,
         offset: (-offset).toFixed(2),
       };
@@ -105,11 +128,16 @@ export class DashCategories {
         colour,
         group,
         untagged: !group && l.key === null && this.kind() === 'spend',
+        waiting: false,
         share: share(l.amount_paise, total),
       });
       if (p.group && this.all()) out.push(...(p.members ?? []).map((m) => make(m, false)));
       else out.push(make(p, !!p.group));
     });
+    const w = this.waiting();
+    if (w) {
+      out.push({ ...w, colour: WAITING, group: false, untagged: false, waiting: true, share: share(w.amount_paise, total) });
+    }
     return out;
   });
 
@@ -120,7 +148,7 @@ export class DashCategories {
   protected readonly ringLabel = computed(
     () =>
       `${this.names().title}: ` +
-      this.parts()
+      this.drawn()
         .map((p) => `${p.label} ${formatInr(p.amount_paise)}`)
         .join(', '),
   );

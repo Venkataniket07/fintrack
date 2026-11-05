@@ -96,6 +96,19 @@ describe('DashLeftOut (what is left out, and what waits for you)', () => {
       );
     });
 
+    it('leaves out the rows of a suggested transfer, which are listed on their own line above', () => {
+      show(
+        summary({
+          expense: group([
+            { key: null, label: 'Untagged', count: 3, amount_paise: 500_000, pending_count: 1, pending_paise: 300_000 },
+          ]),
+        }),
+      );
+      expect(items()[2]).toBe(
+        'Untagged spends waiting₹2,000.002 rows. In spends, but not in any category total.',
+      );
+    });
+
     it('says every spend has a category when none is untagged', () => {
       show(summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 100 }]) }));
       expect(items()[2]).toBe('Untagged spends waiting₹0.00Every spend has a category.');

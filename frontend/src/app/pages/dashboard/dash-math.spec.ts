@@ -4,6 +4,7 @@ import {
   previousLabel,
   previousPeriod,
   ringParts,
+  waitingSplit,
   share,
   splitOf,
   trendMonths,
@@ -101,6 +102,8 @@ describe('ringParts', () => {
     label,
     count,
     amount_paise: amount,
+    pending_count: 0,
+    pending_paise: 0,
   });
 
   it('keeps five parts at most, largest first, and groups the rest as Other', () => {
@@ -264,5 +267,47 @@ describe('trendMonths', () => {
   it('keeps the months of the range even when they are empty', () => {
     const rows = trendMonths({ before: [month('2026-09', '2026-09-01', '2026-09-30')], within: [month('2026-10', '2026-10-01', '2026-10-04')] });
     expect(rows.map((r) => r.label)).toEqual(['Oct']);
+  });
+});
+
+describe('waitingSplit (what waits for a decision, taken out of the lines)', () => {
+  const line = (key: string, count: number, amount: number, pc = 0, pp = 0) => ({
+    key,
+    label: key,
+    count,
+    amount_paise: amount,
+    pending_count: pc,
+    pending_paise: pp,
+  });
+
+  it('takes the suggested transfers out of each line and adds them up apart, so nothing is counted twice', () => {
+    const split = waitingSplit([line('A', 3, 3500, 2, 3000), line('B', 1, 500), line('C', 2, 900, 1, 400)]);
+    expect(split.lines.map((l) => [l.key, l.count, l.amount_paise])).toEqual([
+      ['A', 1, 500],
+      ['B', 1, 500],
+      ['C', 1, 500],
+    ]);
+    expect(split.waiting).toEqual({ count: 3, amount_paise: 3400 });
+  });
+
+  it('drops a line that is all waiting, and says nothing waits when nothing does', () => {
+    const split = waitingSplit([line('A', 2, 3000, 2, 3000), line('B', 1, 500)]);
+    expect(split.lines.map((l) => l.key)).toEqual(['B']);
+    expect(waitingSplit([line('B', 1, 500)]).waiting).toEqual({ count: 0, amount_paise: 0 });
+  });
+});
+
+describe('ringParts with a part that waits', () => {
+  it('keeps four parts when asked to leave room for the waiting one', () => {
+    const lines = ['A', 'B', 'C', 'D', 'E'].map((k, i) => ({
+      key: k,
+      label: k,
+      count: 1,
+      amount_paise: 500 - i * 10,
+      pending_count: 0,
+      pending_paise: 0,
+    }));
+    const parts = ringParts(lines, 4);
+    expect(parts.map((p) => p.label)).toEqual(['A', 'B', 'C', 'D', 'Other (1)']);
   });
 });

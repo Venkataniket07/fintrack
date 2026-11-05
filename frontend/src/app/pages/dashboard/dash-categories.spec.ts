@@ -10,19 +10,24 @@ const line = (key: string | null, label: string, count: number, amount_paise: nu
   label,
   count,
   amount_paise,
+  pending_count: 0,
+  pending_paise: 0,
 });
 
 describe('DashCategories (the ring and the table of the chosen figure)', () => {
   let fixture: ComponentFixture<DashCategories>;
   let opened: OpenLine[];
+  let waitingOpened: number;
 
   function show(kind: Kind = 'spend', s: ReportSummary = summary()) {
     opened = [];
+    waitingOpened = 0;
     fixture = TestBed.createComponent(DashCategories);
     fixture.componentRef.setInput('summary', s);
     fixture.componentRef.setInput('kind', kind);
     fixture.componentRef.setInput('rangeLabel', 'Oct 2026');
     fixture.componentInstance.open.subscribe((o) => opened.push(o));
+    fixture.componentInstance.openWaiting.subscribe(() => waitingOpened++);
     fixture.detectChanges();
   }
 
@@ -71,6 +76,66 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
       const set = [...root().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Set categories')!;
       set.click();
       expect(opened.map((o) => [o.kind, o.line.key, o.line.label])).toEqual([['spend', null, 'Untagged']]);
+    });
+  });
+
+  describe('a suggested transfer that waits', () => {
+    const waiting = (kind: 'expense' | 'income') =>
+      summary({
+        [kind]: group([
+          { key: 'a', label: 'Groceries', count: 3, amount_paise: 300_000, pending_count: 1, pending_paise: 100_000 },
+          { key: 'b', label: 'Food & Dining', count: 1, amount_paise: 100_000 },
+        ]),
+      });
+
+    it('is a part of its own in amber, last, and the categories show what is left once it is taken out', () => {
+      show('spend', waiting('expense'));
+      expect(rows().map(cells)).toEqual([
+        ['Groceries', '50.0%', '2', '₹2,000.00'],
+        ['Food & Dining', '25.0%', '1', '₹1,000.00'],
+        ['Possible transfer waiting', '25.0%', '1', '₹1,000.00'],
+      ]);
+      const drawn = [...arcs()] as SVGElement[];
+      expect(drawn.length).toBe(3);
+      expect(drawn[2].style.stroke).toBe('var(--ft-warn)');
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹4,000.00spends · 4 rows');
+      expect(root().querySelector('.ring')?.getAttribute('aria-label')).toContain('Possible transfer ₹1,000.00');
+    });
+
+    it('is on the income side too, and opens the Transfers page rather than rows of a category', () => {
+      show('income', waiting('income'));
+      expect(rows().map(cells)[2][0]).toBe('Possible transfer waiting');
+      [...root().querySelectorAll<HTMLButtonElement>('tbody button')].find((b) => b.textContent?.includes('Possible transfer'))!.click();
+      expect(waitingOpened).toBe(1);
+      expect(opened).toEqual([]);
+    });
+
+    it('leaves room for it in the ring: four categories, then Other', () => {
+      const lines = ['A', 'B', 'C', 'D', 'E'].map((k, i) => ({
+        key: k,
+        label: k,
+        count: 1,
+        amount_paise: 500_000 - i * 10_000,
+        pending_count: i === 0 ? 1 : 0,
+        pending_paise: i === 0 ? 100_000 : 0,
+      }));
+      show('spend', summary({ expense: group(lines) }));
+      expect(rows().map((r) => cells(r)[0].replace(' waiting', ''))).toEqual([
+        'B',
+        'C',
+        'D',
+        'E',
+        'Other (1)',
+        'Possible transfer',
+      ]);
+      expect(arcs().length).toBe(6);
+    });
+
+    it('is not shown for money put into investments, which is by payee, nor when nothing waits', () => {
+      show('invest');
+      expect(root().textContent).not.toContain('Possible transfer');
+      show('spend');
+      expect(root().textContent).not.toContain('Possible transfer');
     });
   });
 

@@ -1,17 +1,23 @@
 import { InvestedGroup, PayeeLine, ReportGroup, ReportSummary } from '../models/report';
 
-export function group(lines: { key: string | null; label: string; count: number; amount_paise: number }[] = []): ReportGroup {
+type LineInput = {
+  key: string | null;
+  label: string;
+  count: number;
+  amount_paise: number;
+  pending_count?: number;
+  pending_paise?: number;
+};
+
+export function group(lines: LineInput[] = []): ReportGroup {
   return {
     total_paise: lines.reduce((t, l) => t + l.amount_paise, 0),
     count: lines.reduce((t, l) => t + l.count, 0),
-    lines,
+    lines: lines.map((l) => ({ pending_count: 0, pending_paise: 0, ...l })),
   };
 }
 
-export function investedGroup(
-  lines: { key: string | null; label: string; count: number; amount_paise: number }[] = [],
-  payees: PayeeLine[] = [],
-): InvestedGroup {
+export function investedGroup(lines: LineInput[] = [], payees: PayeeLine[] = []): InvestedGroup {
   return { ...group(lines), payees };
 }
 

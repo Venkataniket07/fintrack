@@ -6,6 +6,8 @@ export interface ReportLine {
   label: string;
   count: number;
   amount_paise: number;
+  pending_count: number; // of these rows, the legs of a suggested transfer that waits; counted in the line
+  pending_paise: number;
 }
 
 export interface ReportGroup {

@@ -101,17 +101,39 @@ export interface RingPart extends ReportLine {
 
 export const RING_PARTS = 5;
 
-// The five largest, by amount, and the rest as one "Other (n)" part, so the ring stays readable.
-export function ringParts(lines: ReportLine[]): RingPart[] {
+export interface WaitingSplit {
+  lines: ReportLine[]; // the lines with the suggested transfers taken out
+  waiting: { count: number; amount_paise: number };
+}
+
+// A suggested transfer is counted in its line until it is decided. The ring and the table show it as a part of its
+// own, so it is taken out of the lines here and the two add up to what the lines did.
+export function waitingSplit(lines: ReportLine[]): WaitingSplit {
+  const waiting = { count: 0, amount_paise: 0 };
+  const rest: ReportLine[] = [];
+  for (const l of lines) {
+    waiting.count += l.pending_count;
+    waiting.amount_paise += l.pending_paise;
+    const kept = { ...l, count: l.count - l.pending_count, amount_paise: l.amount_paise - l.pending_paise };
+    if (kept.amount_paise > 0) rest.push(kept);
+  }
+  return { lines: rest, waiting };
+}
+
+// The largest `keep` by amount (five, or four to leave room for the part that waits), and the rest as one
+// "Other (n)" part, so the ring stays readable.
+export function ringParts(lines: ReportLine[], keep = RING_PARTS): RingPart[] {
   const sorted = lines.filter((l) => l.amount_paise > 0).sort((a, b) => b.amount_paise - a.amount_paise);
-  const top: RingPart[] = sorted.slice(0, RING_PARTS);
-  const tail = sorted.slice(RING_PARTS);
+  const top: RingPart[] = sorted.slice(0, keep);
+  const tail = sorted.slice(keep);
   if (tail.length > 0) {
     top.push({
       key: null,
       label: `Other (${tail.length})`,
       count: tail.reduce((s, l) => s + l.count, 0),
       amount_paise: tail.reduce((s, l) => s + l.amount_paise, 0),
+      pending_count: 0,
+      pending_paise: 0,
       group: true,
       members: tail,
     });

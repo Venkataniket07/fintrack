@@ -122,6 +122,11 @@ export class Dashboard implements OnInit {
     }
   }
 
+  // Suggested transfers are decided on the Transfers page.
+  protected openWaiting() {
+    void this.router.navigate(['/transfers']);
+  }
+
   protected openUntagged() {
     this.showRows('spend', { category: UNCATEGORISED });
   }

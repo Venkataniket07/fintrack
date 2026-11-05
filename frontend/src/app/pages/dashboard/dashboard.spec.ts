@@ -354,6 +354,23 @@ describe('Dashboard page', () => {
     });
   });
 
+  it('shows the suggested transfers that wait as a part of the spends, and opens the Transfers page from it', () => {
+    start(
+      summary({
+        expense: group([
+          { key: 'groceries', label: 'Groceries', count: 3, amount_paise: 300_000, pending_count: 1, pending_paise: 100_000 },
+        ]),
+      }),
+    );
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const open = [...root().querySelectorAll<HTMLButtonElement>('app-dash-categories tbody button')].find((b) =>
+      b.textContent?.includes('Possible transfer'),
+    )!;
+    expect(flat(open.closest('tr'))).toContain('waiting');
+    open.click();
+    expect(go).toHaveBeenCalledWith(['/transfers']);
+  });
+
   it('opens the Import popup from the button at the top', () => {
     start();
     expect(button('Import statement')).toBeDefined();
