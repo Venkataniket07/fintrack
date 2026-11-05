@@ -224,6 +224,7 @@ describe('Dashboard page', () => {
     const dialog = () => document.querySelector('app-line-rows') as HTMLElement | null;
     const nameButton = (scope: ParentNode, label: string) =>
       [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label)!;
+    const RANGE = { from: '2026-10-01', to: '2026-10-26' };
 
     beforeEach(() => start());
 
@@ -243,6 +244,10 @@ describe('Dashboard page', () => {
       listArrives(query, count);
     }
 
+    // Opens the rows of the left-out line for money moved between own accounts.
+    const openMoved = () =>
+      openLine(root().querySelector('app-dash-left-out')!, 'Moved between your own accounts', '&transfer=confirmed', 2);
+
     // Saves a note on the first row of the open dialog: a change the dashboard has to hear about.
     function saveNoteOnFirstRow() {
       dialog()!.querySelector<HTMLButtonElement>('.list .row')!.click();
@@ -261,46 +266,54 @@ describe('Dashboard page', () => {
       expect(b.getAttribute('aria-label')).toBe('Show the 3 rows of Groceries');
     });
 
-    it('opens the rows of a spending category with its label, period, count and amount', () => {
-      openLine(root().querySelector('app-dash-categories')!, 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
-      expect(dialog()!.querySelector('h2')?.textContent).toBe('Groceries');
-      expect(flat(dialog())).toContain('01 Oct 2026 to 26 Oct 2026');
-      expect(flat(dialog())).toContain('3 rows · ₹3,000.00');
-      expect(dialog()!.querySelectorAll('.list .row').length).toBe(3);
+    it('opens Transactions on the range, the spends and the category of a spending line', () => {
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      nameButton(root().querySelector('app-dash-categories')!, 'Groceries').click();
+      expect(go).toHaveBeenCalledWith(['/transactions'], {
+        queryParams: { ...RANGE, kind: 'spend', category: 'groceries' },
+      });
+      expect(dialog()).toBeNull();
     });
 
-    it('asks for the credit side on an income source', () => {
+    it('opens the income side for an income source', () => {
       root().querySelector<HTMLButtonElement>('[role="tab"][data-kind="income"]')!.click();
       fixture.detectChanges();
-      openLine(root().querySelector('app-dash-categories')!, 'Salary', '&category=salary&transfer=not_confirmed&direction=credit', 1);
-      expect(flat(dialog())).toContain('1 row · ₹90,000.00');
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      nameButton(root().querySelector('app-dash-categories')!, 'Salary').click();
+      expect(go).toHaveBeenCalledWith(['/transactions'], {
+        queryParams: { ...RANGE, kind: 'income', category: 'salary' },
+      });
     });
 
-    it('opens the untagged rows from Set categories, in the ring card and in the left-out card', () => {
-      openLine(root().querySelector('app-dash-categories')!, 'Set categories', '&uncategorised=true&transfer=not_confirmed&direction=debit', 2);
-      expect(flat(dialog())).toContain('2 rows · ₹1,000.00');
-      buttonIn(dialog()!, 'Close')!.click();
-      tick();
-      openLine(root().querySelector('app-dash-left-out')!, 'Set categories', '&uncategorised=true&transfer=not_confirmed&direction=debit', 2);
-      expect(flat(dialog())).toContain('2 rows · ₹1,000.00');
+    it('opens the untagged spends from Set categories, in the ring card and in the left-out card', () => {
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      nameButton(root().querySelector('app-dash-categories')!, 'Set categories').click();
+      nameButton(root().querySelector('app-dash-left-out')!, 'Set categories').click();
+      const untagged = { queryParams: { ...RANGE, kind: 'spend', category: '@uncategorised' } };
+      expect(go.mock.calls).toEqual([
+        [['/transactions'], untagged],
+        [['/transactions'], untagged],
+      ]);
     });
 
     it('asks only for confirmed transfers on the line for money moved between accounts, and shows both sides', () => {
-      openLine(root().querySelector('app-dash-left-out')!, 'Moved between your own accounts', '&transfer=confirmed', 2);
+      openMoved();
       expect(flat(dialog())).toContain('2 rows · debit ₹2,500.00 · credit ₹2,500.00');
     });
 
-    it('opens a payee on Transactions, searched by its name, for money put into investments', () => {
+    it('opens a payee on Transactions, on the range and the investments, searched by its name', () => {
       root().querySelector<HTMLButtonElement>('[role="tab"][data-kind="invest"]')!.click();
       fixture.detectChanges();
       const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       nameButton(root().querySelector('app-dash-categories')!, 'Test Fund One').click();
-      expect(go).toHaveBeenCalledWith(['/transactions'], { queryParams: { q: 'Test Fund One' } });
+      expect(go).toHaveBeenCalledWith(['/transactions'], {
+        queryParams: { ...RANGE, kind: 'invest', q: 'Test Fund One' },
+      });
       expect(dialog()).toBeNull();
     });
 
     it('closes with the Close button and leaves the totals alone when nothing changed', () => {
-      openLine(root().querySelector('app-dash-categories')!, 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      openMoved();
       buttonIn(dialog()!, 'Close')!.click();
       tick();
       expect(dialog()).toBeNull();
@@ -309,7 +322,7 @@ describe('Dashboard page', () => {
     });
 
     it('reads the totals and the months again, in place, when a row was changed in the dialog', () => {
-      openLine(root().querySelector('app-dash-categories')!, 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      openMoved();
       saveNoteOnFirstRow();
       noSummaryAsk(); // not yet: the dialogs are still open
       TestBed.inject(Dialog).closeAll();
@@ -326,7 +339,7 @@ describe('Dashboard page', () => {
     });
 
     it('keeps the totals when the quiet reload fails', () => {
-      openLine(root().querySelector('app-dash-categories')!, 'Groceries', '&category=groceries&transfer=not_confirmed&direction=debit', 3);
+      openMoved();
       saveNoteOnFirstRow();
       TestBed.inject(Dialog).closeAll();
       tick();

@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
-import { ExcludedLine, ReportLine } from '../../models/report';
+import { ExcludedLine } from '../../models/report';
 import { ReportService } from '../../report.service';
 import { formatIsoDate } from '../../shared/date';
 import { DateRange } from '../../shared/date-range/date-range';
@@ -10,6 +10,7 @@ import { EmptyState } from '../../shared/empty-state';
 import { InfoButton } from '../../shared/info';
 import { formatInr } from '../../shared/inr';
 import { Period, thisMonth, todayIso } from '../../shared/period';
+import { UNCATEGORISED } from '../../transactions.service';
 import { rangeLabel } from '../../shared/range';
 import { DashCategories, OpenLine } from './dash-categories';
 import { DashCoverage } from './dash-coverage';
@@ -17,7 +18,7 @@ import { DashKpis, Kind } from './dash-kpis';
 import { DashLeftOut } from './dash-left-out';
 import { previousLabel, previousPeriod, trendWindow } from './dash-math';
 import { DashTrend } from './dash-trend';
-import { SectionId, excludedLineFilter, sectionLineFilter } from './line-filter';
+import { excludedLineFilter } from './line-filter';
 import { LineRows, LineRowsData } from './line-rows';
 
 // The range, as figures that choose what the cards below show: where the money went by category, by month, what the
@@ -110,30 +111,26 @@ export class Dashboard implements OnInit {
     this.loadMonths();
   }
 
-  // A category or source opens the rows behind it; a payee opens Transactions searched by its name.
+  // A line opens Transactions on the same range, narrowed to its kind and category, which lists the rows its figure
+  // adds up; a payee is found by its name among the investments.
   protected openLine(o: OpenLine) {
     if (o.kind === 'invest') {
-      void this.router.navigate(['/transactions'], {
-        queryParams: o.line.label === 'No payee' ? {} : { q: o.line.label },
-      });
-      return;
+      this.showRows('invest', { q: o.line.label === 'No payee' ? null : o.line.label });
+    } else {
+      this.showRows(o.kind, { category: o.line.key ?? UNCATEGORISED });
     }
-    this.openSection(o.kind === 'spend' ? 'expense' : 'income', o.line);
   }
 
   protected openUntagged() {
-    const line = this.svc.summary()?.expense.lines.find((l) => l.key === null);
-    if (line) this.openSection('expense', line);
+    this.showRows('spend', { category: UNCATEGORISED });
   }
 
-  private openSection(id: SectionId, l: ReportLine) {
+  private showRows(kind: Kind, more: { category?: string; q?: string | null }) {
     const s = this.svc.summary();
     if (!s) return;
-    this.openRows(
-      { title: l.label, figures: `${this.rows(l.count)} · ${formatInr(l.amount_paise)}`, filter: sectionLineFilter(id, l, s.date_from, s.date_to) },
-      s.date_from,
-      s.date_to,
-    );
+    const queryParams: Record<string, string> = { from: s.date_from, to: s.date_to, kind };
+    for (const [k, v] of Object.entries(more)) if (v) queryParams[k] = v;
+    void this.router.navigate(['/transactions'], { queryParams });
   }
 
   protected openExcluded(l: ExcludedLine) {
