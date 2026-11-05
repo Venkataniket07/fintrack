@@ -11,14 +11,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
-import { map } from 'rxjs';
+import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { distinctUntilChanged, map } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
 import { KindFilter, TransactionFilter } from '../../models/transaction';
 import { DateRange } from '../../shared/date-range/date-range';
 import { InfoButton } from '../../shared/info';
-import { Period, thisMonth, todayIso } from '../../shared/period';
+import { Period, problemOf, thisMonth, todayIso } from '../../shared/period';
 import { TxList } from '../../shared/tx-list/tx-list';
 import { NO_FILTER, TransactionsService, UNCATEGORISED } from '../../transactions.service';
 
@@ -33,6 +33,17 @@ const CHIPS: readonly { value: KindFilter; label: string }[] = [
 ];
 
 const SEARCH_PAUSE_MS = 300;
+
+interface Linked {
+  from: string | null;
+  to: string | null;
+  kind: string | null;
+  category: string | null;
+}
+
+function linkedOf(p: ParamMap): Linked {
+  return { from: p.get('from'), to: p.get('to'), kind: p.get('kind'), category: p.get('category') };
+}
 
 // The rows of every account, newest first, under a heading for each day. The range, the chips, the account and
 // the category are chosen here and sent to the API by the shared list, which also holds the paging and opens a
@@ -51,15 +62,31 @@ export class Transactions {
   private readonly router = inject(Router);
   private readonly search = viewChild.required<ElementRef<HTMLInputElement>>('search');
   private pause: ReturnType<typeof setTimeout> | undefined;
+  private readonly route = inject(ActivatedRoute);
   // The words the top bar's search put in the address; the address is where they live.
-  private readonly searched = toSignal(
-    inject(ActivatedRoute).queryParamMap.pipe(map((p) => (p.get('q') ?? '').trim())),
-    { initialValue: '' },
+  private readonly searched = toSignal(this.route.queryParamMap.pipe(map((p) => (p.get('q') ?? '').trim())), {
+    initialValue: '',
+  });
+  // The filters a link from another page chose (the Dashboard sends the range, kind and category of a line). Only a
+  // change in these four reads the address again, so typing a search never puts back a chip the user has moved.
+  private readonly linked = toSignal(
+    this.route.queryParamMap.pipe(
+      map(linkedOf),
+      distinctUntilChanged(
+        (a, b) => a.from === b.from && a.to === b.to && a.kind === b.kind && a.category === b.category,
+      ),
+    ),
+    { initialValue: linkedOf(this.route.snapshot.queryParamMap) },
   );
 
   protected readonly today = todayIso();
   private readonly month = this.rangeOf(thisMonth(this.today));
-  protected readonly filter = signal<TransactionFilter>({ ...NO_FILTER, ...this.month });
+  // The page opens already on what the address chose, so the first rows asked for are the right ones.
+  protected readonly filter = signal<TransactionFilter>({
+    ...NO_FILTER,
+    ...this.month,
+    ...this.chosen(linkedOf(this.route.snapshot.queryParamMap)),
+  });
   protected readonly uncategorised = UNCATEGORISED;
   protected readonly chips = CHIPS;
   // How many rows in the range still need a look; null until the first answer.
@@ -102,7 +129,44 @@ export class Transactions {
         if (box.value.trim() !== q && document.activeElement !== box) box.value = q;
       });
     });
+    effect(() => {
+      const l = this.linked();
+      untracked(() => this.take(l));
+    });
     inject(DestroyRef).onDestroy(() => clearTimeout(this.pause));
+  }
+
+  // What the address chose, less anything that makes no sense: a range must be whole, no more than a year and not
+  // after today, and a kind must be one of the chips. A category is left to the API, which finds no rows for a key
+  // it does not know.
+  private chosen(l: Linked): Partial<TransactionFilter> {
+    const patch: Partial<TransactionFilter> = {};
+    if (l.from && l.to && problemOf(l.from, l.to) === null && l.to <= this.today) {
+      patch.date_from = l.from;
+      patch.date_to = l.to;
+    }
+    if (l.kind !== null && CHIPS.some((c) => c.value === l.kind && c.value !== '')) patch.kind = l.kind as KindFilter;
+    if (l.category) patch.category = l.category;
+    return patch;
+  }
+
+  // Nothing is asked again for what the page already shows.
+  private take(l: Linked) {
+    const patch = this.chosen(l);
+    const now = this.filter();
+    if (Object.entries(patch).some(([k, v]) => now[k as keyof TransactionFilter] !== v)) this.set(patch);
+  }
+
+  // A filter the page changes itself no longer comes from the address, so it leaves it: a reload then shows what is
+  // on screen.
+  private leave(...names: string[]) {
+    const here = this.route.snapshot.queryParamMap;
+    if (!names.some((n) => here.has(n))) return;
+    void this.router.navigate([], {
+      queryParams: Object.fromEntries(names.map((n) => [n, null])),
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private rangeOf(p: Period) {
@@ -122,17 +186,17 @@ export class Transactions {
 
   protected pickRange(p: Period) {
     this.set(this.rangeOf(p));
+    this.leave('from', 'to');
   }
 
   protected pickKind(kind: KindFilter) {
     this.set({ kind });
+    this.leave('kind');
   }
 
   protected clear() {
     this.filter.update((f) => ({ ...NO_FILTER, date_from: f.date_from, date_to: f.date_to }));
-    if (this.searched()) {
-      void this.router.navigate([], { queryParams: { q: null }, queryParamsHandling: 'merge' });
-    }
+    this.leave('q', 'kind', 'category');
   }
 
   // The words live in the address, as when the top bar sends them, so there is one place they are read from.
@@ -160,5 +224,6 @@ export class Transactions {
 
   protected pickCategory(e: Event) {
     this.set({ category: (e.target as HTMLSelectElement).value });
+    this.leave('category');
   }
 }
