@@ -25,6 +25,7 @@ export interface Transaction {
   transfer_link_id: number | null;
   transfer_status: TransferMark | null;
   transfer_score: number | null; // how strong that link's match is, 0 to 100
+  person_suggested: boolean; // the row has no person and its popup would suggest one
   note: string | null; // the user's own text, 1 to 500 characters
   payee_id: number | null; // who the narration names, found by the app
   payee_name: string | null;

@@ -20,6 +20,7 @@ export function txn(over: Partial<Transaction> = {}): Transaction {
     transfer_link_id: null,
     transfer_status: null,
     transfer_score: null,
+    person_suggested: false,
     note: null,
     payee_id: null,
     payee_name: null,

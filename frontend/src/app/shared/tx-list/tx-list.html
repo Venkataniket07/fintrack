@@ -70,6 +70,9 @@
             } @else if (leftOut(t)) {
             <span class="pill neutral">Left out of totals</span>
             }
+            @if (t.person_suggested) {
+            <span class="pill warn" title="A person may fit this name. Open the row to choose.">Person suggested</span>
+            }
             @if (t.flags.length) {
             <span class="mark flagged" [attr.title]="flagTitle(t.flags)">
               <app-icon name="flag" /><span class="sr-only">Flagged: {{ flagTitle(t.flags) }}</span>

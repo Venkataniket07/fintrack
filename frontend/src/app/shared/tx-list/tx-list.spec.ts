@@ -362,6 +362,15 @@ describe('TxList', () => {
       expect(rows()[1].querySelector('.pill')?.getAttribute('title')).toBe('Transfer: suggested, not yet applied');
     });
 
+    it('says a person is suggested for a row that has none, and says nothing for the others', () => {
+      show([txn({ id: 2, person_suggested: true }), txn({ id: 1 })]);
+      expect(under(rows()[0])).toContain('Person suggested');
+      expect(rows()[0].querySelector('.pill.warn')?.getAttribute('title')).toBe(
+        'A person may fit this name. Open the row to choose.',
+      );
+      expect(under(rows()[1])).not.toContain('Person suggested');
+    });
+
     it('says a row has a note', () => {
       show([txn({ id: 2, note: 'Test note text' }), txn({ id: 1 })]);
       expect(under(rows()[0])).toContain('Has a note');
