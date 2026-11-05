@@ -9,7 +9,7 @@ from app.api.deps import Conn
 from app.repo.db import Connection
 from app.repo.transactions import Transaction, TxnFilter
 from app.services import transactions as service
-from app.services.people import PersonError
+from app.services.people import PersonError, rows_with_person_suggestion
 from app.services.transactions import Edit, TransactionError
 
 router = APIRouter(prefix="/api/transactions", tags=["transactions"])
@@ -35,6 +35,7 @@ class TransactionOut(BaseModel):
     transfer_link_id: int | None = None  # the suggested or confirmed transfer this row is in
     transfer_status: str | None = None  # suggested | confirmed; a rejected link does not hold the row
     transfer_score: int | None = None  # how strong that link's match is, 0 to 100; null when the row is in none
+    person_suggested: bool = False  # the row has no person and its popup would suggest one (suggests only)
     note: str | None = None  # the user's own text
     payee_id: int | None = None  # who the narration names, found by the app
     payee_name: str | None = None
@@ -97,10 +98,11 @@ class AppliedOut(BaseModel):
 
 
 def row_out(t: Transaction, transfer: tuple[int, str] | None = None, names: Mapping[int, str] | None = None,
-            me: int | None = None, score: int | None = None) -> TransactionOut:
+            me: int | None = None, score: int | None = None, suggested: bool = False) -> TransactionOut:
     """`transfer` is (link id, status) when the row is in a suggested or confirmed transfer; `names` maps party ids
     to names, for the row's payee and person (left out, the row names neither). A row whose person is `me`, the user's
-    own party, reads "You": that is how a payee marked as yours shows. `score` is the transfer link's match score."""
+    own party, reads "You": that is how a payee marked as yours shows. `score` is the transfer link's match score and
+    `suggested` says a person is suggested for the row."""
     names = names or {}
     payee = None if t.party_id is None else names.get(t.party_id)
     person = None if t.person_id is None else "You" if t.person_id == me else names.get(t.person_id)
@@ -109,7 +111,8 @@ def row_out(t: Transaction, transfer: tuple[int, str] | None = None, names: Mapp
         balance_paise=t.balance_paise, narration=t.narration, ref_no=t.ref_no, channel=t.channel,
         flags=list(t.flags), category_key=t.category_key, category_source=t.category_source,
         transfer_link_id=None if transfer is None else transfer[0],
-        transfer_status=None if transfer is None else transfer[1], transfer_score=score, note=t.note,
+        transfer_status=None if transfer is None else transfer[1], transfer_score=score,
+        person_suggested=suggested, note=t.note,
         payee_id=None if payee is None else t.party_id, payee_name=payee,
         person_id=None if person is None else t.person_id, person_name=person,
         description=service.description(t, person))
@@ -120,7 +123,9 @@ def _outs(conn: Connection, rows: list[Transaction]) -> list[TransactionOut]:
     names = service.party_names(conn, rows)
     me = service.self_party_id(conn)
     scores = service.transfer_scores(conn, [m[0] for m in marks.values()])
-    return [row_out(t, marks.get(t.id), names, me, None if t.id not in marks else scores.get(marks[t.id][0]))
+    suggested = rows_with_person_suggestion(conn, rows)
+    return [row_out(t, marks.get(t.id), names, me, None if t.id not in marks else scores.get(marks[t.id][0]),
+                    t.id in suggested)
             for t in rows]
 
 

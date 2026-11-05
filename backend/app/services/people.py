@@ -1,6 +1,7 @@
 """The persons a row can be given. A person says who money went to or came from; the category still
 says what it was for, so a person changes no total."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app import names
@@ -8,7 +9,7 @@ from app.narration import parse
 from app.repo import parties, transactions
 from app.repo.db import Connection, transaction
 from app.repo.parties import Person
-from app.repo.transactions import LinkRow, NameRow
+from app.repo.transactions import LinkRow, NameRow, Transaction
 
 NAME_MAX = 100
 
@@ -102,13 +103,30 @@ def person_suggestions_for_row(conn: Connection, txn_id: int) -> list[PersonFit]
     t = transactions.get_transaction(conn, txn_id)
     if t is None:
         raise UnknownRow("That row no longer exists. Reload the list.")
+    return _fits(conn, t, {p.id: p for p in parties.list_people(conn)}, {})
+
+
+def rows_with_person_suggestion(conn: Connection, rows: Sequence[Transaction]) -> set[int]:
+    """The ids of these rows for which `person_suggestions_for_row` finds someone, asked for the whole page at once:
+    the people are read once, and the rows given to a person once for each distinct longest word."""
+    by_id = {p.id: p for p in parties.list_people(conn)}
+    if not by_id:
+        return set()
+    cache: dict[str, list[tuple[int, str]]] = {}
+    return {t.id for t in rows if _fits(conn, t, by_id, cache)}
+
+
+def _fits(conn: Connection, t: Transaction, by_id: dict[int, Person],
+          cache: dict[str, list[tuple[int, str]]]) -> list[PersonFit]:
     name = _row_name(t.narration)
     if t.person_id is not None or t.person_source is not None or len(name.replace(" ", "")) < _MIN_NAME:
         return []
-    by_id = {p.id: p for p in parties.list_people(conn)}
     fits: dict[int, PersonFit] = {p.id: PersonFit(p.id, p.name, "name")
                                   for p in by_id.values() if names.normalise(p.name) == name}
-    for person_id, narration in transactions.person_narrations_containing(conn, max(name.split(), key=len)):
+    word = max(name.split(), key=len)
+    if word not in cache:
+        cache[word] = list(transactions.person_narrations_containing(conn, word))
+    for person_id, narration in cache[word]:
         if person_id in by_id and person_id not in fits and _row_name(narration) == name:
             fits[person_id] = PersonFit(person_id, by_id[person_id].name, "linked_row")
     return sorted(fits.values(), key=lambda f: (names.normalise(f.name), f.person_id))
