@@ -28,10 +28,10 @@
 } @else if (ranged()) {
 <app-empty-state icon="transactions" heading="No transactions in these dates"
   message="Pick other dates above, or import a statement that covers them." actionLabel="Import a statement"
-  actionLink="/imports" />
+  (action)="importer.open()" />
 } @else {
 <app-empty-state icon="upload" heading="No transactions yet" message="Import a statement and its rows appear here."
-  actionLabel="Import a statement" actionLink="/imports" />
+  actionLabel="Import a statement" (action)="importer.open()" />
 }
 } @else {
 <div class="list" role="region" aria-label="Transactions" [class.no-account]="!showAccount()">

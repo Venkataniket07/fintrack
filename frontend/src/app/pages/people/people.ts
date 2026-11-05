@@ -23,6 +23,7 @@ import { MergeParty, MergePartyData } from './merge-party';
 import { NameMatches, NameMatchesData } from './name-matches';
 import { MergeReview, MergeReviewData } from './merge-review';
 import { RenameParty, RenamePartyData } from './rename-party';
+import { ImportLauncher } from '../../shared/open-import';
 
 const KIND_LABEL: Record<PartyKind, string> = {
   self: 'You',
@@ -56,6 +57,7 @@ type Tab = 'people' | 'payees';
 })
 export class People implements OnInit {
   protected readonly svc = inject(PartiesService);
+  protected readonly importer = inject(ImportLauncher);
   private readonly dialogs = inject(Dialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly bar = inject(Snackbar);

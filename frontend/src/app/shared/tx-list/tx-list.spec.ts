@@ -12,6 +12,7 @@ import { buttonIn, choose, flat, tick } from '../../testing/dialog-helpers';
 import { category, page, similarRows, txn } from '../../testing/transaction-fixture';
 import { NO_FILTER } from '../../transactions.service';
 import { TxList } from './tx-list';
+import { ImportLauncher } from '../open-import';
 
 @Component({
   imports: [TxList],
@@ -92,7 +93,9 @@ describe('TxList', () => {
     it('says what to do when there are no rows at all', () => {
       show([]);
       expect(text()).toContain('No transactions yet');
-      expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      expect(opens).toHaveBeenCalled();
       expect(root().querySelector('.list')).toBeNull();
       expect(text()).not.toContain('No rows match these filters');
     });
@@ -114,7 +117,9 @@ describe('TxList', () => {
       settle();
       expect(text()).toContain('No transactions in these dates');
       expect(text()).not.toContain('No rows match these filters');
-      expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      expect(opens).toHaveBeenCalled();
     });
 
     it('says a fixed line has no rows, without talking about filters the user did not choose', () => {

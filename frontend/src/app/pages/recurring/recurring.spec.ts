@@ -10,6 +10,7 @@ import { Snackbar } from '../../shared/snackbar';
 import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
 import { series } from '../../testing/series-fixture';
 import { Recurring } from './recurring';
+import { ImportLauncher } from '../../shared/open-import';
 
 describe('Recurring page', () => {
   let http: HttpTestingController;
@@ -85,7 +86,9 @@ describe('Recurring page', () => {
     it('says what to do when nothing was found, and still offers to look', () => {
       show([]);
       expect(text()).toContain('No recurring payments yet');
-      expect(root().querySelector('a')?.getAttribute('href')).toBe('/imports');
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      expect(opens).toHaveBeenCalled();
       expect(buttonIn(root(), 'Find repeats again')).toBeDefined();
     });
 

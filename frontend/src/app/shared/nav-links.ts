@@ -4,6 +4,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NAV, NAV_SETUP } from '../app.routes';
 import { WaitingService } from '../waiting.service';
 import { Icon } from './icon';
+import { ImportLauncher } from './open-import';
 import { openSettings } from './open-settings';
 
 // The sidebar's links, also shown in the menu sheet on narrow screens.
@@ -106,6 +107,10 @@ import { openSettings } from './open-settings';
           <span>{{ item.label }}</span>
         </a>
       }
+      <button type="button" (click)="importStatement($event)">
+        <app-icon name="upload" />
+        <span>Import a statement</span>
+      </button>
       <button type="button" (click)="backUp($event)">
         <app-icon name="download" />
         <span>Back up now</span>
@@ -119,6 +124,13 @@ export class NavLinks {
   readonly chosen = output<void>();
   private readonly counts = inject(WaitingService).counts;
   private readonly dialog = inject(Dialog);
+  private readonly importer = inject(ImportLauncher);
+
+  // Import is a popup over the page on screen, not a page of its own.
+  protected importStatement(e: Event) {
+    this.chosen.emit();
+    void this.importer.open(e.currentTarget as HTMLElement);
+  }
 
   // Backups live in the Settings popup, under Backup & data.
   protected backUp(e: Event) {

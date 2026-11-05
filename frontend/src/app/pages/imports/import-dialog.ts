@@ -1,16 +1,21 @@
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { ImportsService, importFailure } from '../../imports.service';
 import { ImportFailure } from '../../models/import';
-import { EmptyState } from '../../shared/empty-state';
-import { CommitChoice, Entry } from './entry';
+import { DialogFrame } from '../../shared/dialog-frame';
+import { CommitChoice, Entry, autoChoice } from './entry';
 import { ImportCard } from './import-card';
+import { Imported } from './import-summary';
 
 const MAX_FILES = 20;
+
+export interface ImportData {
+  account: number | null; // the account the popup was opened from
+  done: Imported[]; // filled as statements are imported; the opener says what happened when the popup closes
+}
 
 // Reading a file saves nothing, so a refused read says what happened rather than "Not saved".
 function readFailure(failure: ImportFailure): string {
@@ -19,38 +24,38 @@ function readFailure(failure: ImportFailure): string {
     : failure.message;
 }
 
-// Choose statements, read and check each one, then import the ones the user confirms. Files are read one
-// at a time; nothing is saved until Import is pressed on a file.
+// Import a statement: choose the account and the files, then Import and check reads each one and checks it against
+// its running balance. A statement with nothing left to decide is imported at once; any other waits on its card for the
+// user's choice (the bank, the account, a failed check, a new account). The popup closes when every file is in, and
+// the opener answers with what was added.
 @Component({
-  selector: 'app-imports',
-  imports: [EmptyState, ImportCard, RouterLink],
+  selector: 'app-import-dialog',
+  imports: [DialogFrame, ImportCard, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styleUrl: './imports.scss',
-  templateUrl: './imports.html',
+  styleUrl: './import-dialog.scss',
+  templateUrl: './import-dialog.html',
 })
-export class Imports implements OnInit {
+export class ImportDialog implements OnInit {
+  protected readonly data = inject<ImportData>(DIALOG_DATA);
+  protected readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly api = inject(ImportsService);
   protected readonly accounts = inject(AccountsService);
-  // The account the user came from (`?account=` on the address): chosen for a statement that could go into more than
-  // one account, never over what the API matched.
-  protected readonly preferred = toSignal(
-    inject(ActivatedRoute).queryParamMap.pipe(
-      map((p) => {
-        const id = Number(p.get('account'));
-        return Number.isInteger(id) && id > 0 ? id : null;
-      }),
-    ),
-    { initialValue: null },
-  );
-  protected readonly preferredName = computed(
-    () => this.accounts.accounts().find((a) => a.id === this.preferred())?.name ?? null,
-  );
 
+  // The account chosen above the files: used for a statement that could go into several, never over what the file
+  // itself matched.
+  protected readonly account = signal<number | null>(this.data.account);
+  protected readonly chosen = signal<File[]>([]);
   protected readonly entries = signal<Entry[]>([]);
-  protected readonly notice = signal(''); // announced when a file is imported
   protected readonly leftOut = signal('');
   protected readonly maxFiles = MAX_FILES;
   private nextId = 1;
+  // Files imported without asking; their cards stay out of sight unless something goes wrong.
+  private readonly byItself = new Set<number>();
+
+  protected readonly checking = computed(() => this.entries().length > 0);
+  protected readonly working = computed(() =>
+    this.entries().some((e) => e.status === 'reading' || e.status === 'waiting'),
+  );
 
   ngOnInit() {
     this.accounts.load();
@@ -59,20 +64,36 @@ export class Imports implements OnInit {
   protected pick(event: Event) {
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
-    input.value = ''; // the same file can be chosen again
-    const room = Math.max(0, MAX_FILES - this.entries().length);
-    const taken = files.slice(0, room);
+    const taken = files.slice(0, MAX_FILES);
     this.leftOut.set(
       files.length > taken.length
-        ? `Only ${MAX_FILES} files at a time: ${files.length - taken.length} were left out. Import or remove some, then choose them again.`
+        ? `Only ${MAX_FILES} files at a time: ${files.length - taken.length} were left out. Import these, then choose the rest.`
         : '',
     );
-    this.entries.update((list) => [
-      ...list,
-      ...taken.map(
-        (file): Entry => ({ id: this.nextId++, file, status: 'waiting', preview: null, message: '', result: null, notSaved: null }),
-      ),
-    ]);
+    this.chosen.set(taken);
+  }
+
+  protected setAccount(event: Event) {
+    const value = (event.target as HTMLSelectElement).value;
+    this.account.set(value === '' ? null : Number(value));
+  }
+
+  protected start(event: Event) {
+    event.preventDefault();
+    const files = this.chosen();
+    if (!files.length) return;
+    this.chosen.set([]);
+    this.entries.set(
+      files.map((file): Entry => ({
+        id: this.nextId++,
+        file,
+        status: 'waiting',
+        preview: null,
+        message: '',
+        result: null,
+        notSaved: null,
+      })),
+    );
     this.next();
   }
 
@@ -99,6 +120,11 @@ export class Imports implements OnInit {
     this.api.preview(entry.file, password).subscribe({
       next: (preview) => {
         this.patch(id, { status: 'ready', preview });
+        const choice = autoChoice(preview, this.account());
+        if (choice) {
+          this.byItself.add(id);
+          this.commit(id, choice);
+        }
         this.next();
       },
       error: (e: HttpErrorResponse) => {
@@ -118,8 +144,7 @@ export class Imports implements OnInit {
     if (!token) return;
     this.api.refresh(token, bank).subscribe({
       next: (preview) => this.patch(id, { preview, message: '' }),
-      error: (e: HttpErrorResponse) =>
-        this.patch(id, { status: 'failed', message: readFailure(importFailure(e)) }),
+      error: (e: HttpErrorResponse) => this.patch(id, { status: 'failed', message: readFailure(importFailure(e)) }),
     });
   }
 
@@ -132,9 +157,18 @@ export class Imports implements OnInit {
       next: (result) => {
         this.patch(id, { status: 'done', result });
         this.accounts.load();
-        this.notice.set(`Imported ${result.rows_new} new ${result.rows_new === 1 ? 'row' : 'rows'} from ${entry.file.name}.`);
+        this.data.done.push({
+          file: entry.file.name,
+          account:
+            this.accounts.accounts().find((a) => a.id === result.account_id)?.name ?? `Account ${result.account_id}`,
+          from: preview.period_from,
+          to: preview.period_to,
+          result,
+        });
+        this.finishIfAllIn();
       },
       error: (e: HttpErrorResponse) => {
+        this.byItself.delete(id);
         const failure = importFailure(e);
         if (failure.code === 'preview_expired') {
           this.patch(id, { status: 'failed', message: failure.message });
@@ -153,7 +187,20 @@ export class Imports implements OnInit {
   }
 
   protected remove(id: number) {
+    this.byItself.delete(id);
     this.entries.update((list) => list.filter((e) => e.id !== id));
     this.next();
+    this.finishIfAllIn();
+  }
+
+  // Nothing is left to read or decide, and something went in: the opener has the answer.
+  private finishIfAllIn() {
+    const list = this.entries();
+    if (list.length > 0 && list.every((e) => e.status === 'done')) this.ref.close();
+  }
+
+  // A card is shown for every file that needs the user, and a line for one being imported without asking.
+  protected quietly(e: Entry): boolean {
+    return this.byItself.has(e.id) && (e.status === 'ready' || e.status === 'saving' || e.status === 'done');
   }
 }

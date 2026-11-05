@@ -23,7 +23,6 @@ const PAGES = [
   ['/accounts', 'Accounts'],
   ['/transfers', 'Transfers'],
   ['/recurring', 'Recurring'],
-  ['/imports', 'Import'],
   ['/imports/history', 'Import history'],
 ] as const;
 

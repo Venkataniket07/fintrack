@@ -28,6 +28,7 @@ import { NavLinks } from './shared/nav-links';
 import { openSettings } from './shared/open-settings';
 import { SnackbarHost } from './shared/snackbar';
 import { WaitingService } from './waiting.service';
+import { ImportsService } from './imports.service';
 
 // A tab hidden for less than this has not slept; a short look away is not worth a request.
 const WAKE_AFTER_MS = 30_000;
@@ -46,6 +47,7 @@ export class App implements OnInit {
   protected readonly health = inject(HealthService);
   protected readonly auth = inject(AuthService);
   protected readonly cats = inject(CategoriesService);
+  protected readonly imports = inject(ImportsService);
   private readonly router = inject(Router);
   private readonly relogin = inject(ReloginService);
   private readonly waiting = inject(WaitingService);

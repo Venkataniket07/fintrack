@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, Subject, concatMap } from 'rxjs';
 import { CommitBody, CommitResult, ImportFailure, Preview } from './models/import';
 
@@ -8,6 +8,8 @@ export class ImportsService {
   private readonly http = inject(HttpClient);
   // Previews wait here so only one parse runs at a time, in the order asked.
   private readonly turns = new Subject<Observable<void>>();
+  // Counts the times statements were imported, so the page on screen can read what they changed.
+  readonly version = signal(0);
 
   constructor() {
     this.turns.pipe(concatMap((run) => run)).subscribe();
@@ -27,6 +29,10 @@ export class ImportsService {
   refresh(token: string, bank?: string): Observable<Preview> {
     const params = bank ? new HttpParams().set('bank', bank) : undefined;
     return this.http.get<Preview>(`/api/imports/preview/${encodeURIComponent(token)}`, { params });
+  }
+
+  imported() {
+    this.version.update((n) => n + 1);
   }
 
   commit(body: CommitBody): Observable<CommitResult> {

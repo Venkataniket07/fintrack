@@ -64,5 +64,8 @@
       </span>
     </div>
   }
-  <router-outlet />
+  <!-- Statements imported change what every page shows, so the page on screen is built again. -->
+  @for (n of [imports.version()]; track n) {
+    <router-outlet />
+  }
 </main>

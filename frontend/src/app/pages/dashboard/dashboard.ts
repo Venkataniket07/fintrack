@@ -1,6 +1,6 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { ExcludedLine } from '../../models/report';
 import { ReportService } from '../../report.service';
@@ -20,6 +20,7 @@ import { previousLabel, previousPeriod, trendWindow } from './dash-math';
 import { DashTrend } from './dash-trend';
 import { excludedLineFilter } from './line-filter';
 import { LineRows, LineRowsData } from './line-rows';
+import { ImportLauncher } from '../../shared/open-import';
 
 // The range, as figures that choose what the cards below show: where the money went by category, by month, what the
 // totals leave out or are waiting for, and which statements are imported. One range and one chosen figure drive
@@ -35,7 +36,6 @@ import { LineRows, LineRowsData } from './line-rows';
     DateRange,
     EmptyState,
     InfoButton,
-    RouterLink,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './dashboard.scss',
@@ -43,6 +43,7 @@ import { LineRows, LineRowsData } from './line-rows';
 })
 export class Dashboard implements OnInit {
   protected readonly svc = inject(ReportService);
+  protected readonly importer = inject(ImportLauncher);
   protected readonly accounts = inject(AccountsService);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);

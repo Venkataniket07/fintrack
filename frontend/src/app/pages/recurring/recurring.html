@@ -36,8 +36,8 @@
         icon="recurring"
         heading="No recurring payments yet"
         message="They are suggested when a payment is made at the same amount at least three times. Import more statements to find them."
-        actionLabel="Go to Import"
-        actionLink="/imports"
+        actionLabel="Import a statement"
+        (action)="importer.open()"
       />
     } @else {
       <div class="stack">

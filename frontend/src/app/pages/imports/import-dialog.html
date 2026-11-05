@@ -1,0 +1,59 @@
+<app-dialog-frame title="Import a statement" [wide]="checking()">
+  @if (!checking()) {
+    <form class="form" (submit)="start($event)">
+      <div class="field">
+        <label for="import-account">Account</label>
+        <select id="import-account" (change)="setAccount($event)">
+          <option value="" [selected]="account() === null">Choose from the file</option>
+          @for (a of accounts.accounts(); track a.id) {
+            <option [value]="a.id" [selected]="a.id === account()">
+              {{ a.name }}{{ a.account_no_masked ? ' · ' + a.account_no_masked : '' }}
+            </option>
+          }
+        </select>
+        <span class="hint">Used when the statement could belong to more than one account.</span>
+      </div>
+      <div class="field">
+        <label for="import-files">Statement file</label>
+        <input
+          id="import-files"
+          type="file"
+          multiple
+          accept=".pdf,.xlsx,.xls,.csv"
+          required
+          (change)="pick($event)"
+        />
+        <span class="hint">PDF, Excel or CSV from your bank. Up to {{ maxFiles }} files at a time.</span>
+      </div>
+      @if (leftOut()) {
+        <p class="warn" role="status">{{ leftOut() }}</p>
+      }
+      <div class="actions">
+        <button type="submit" class="primary" [disabled]="chosen().length === 0">Import and check</button>
+        <button type="button" class="quiet" (click)="ref.close()">Cancel</button>
+        <a class="history" routerLink="/imports/history" (click)="ref.close()">Import history</a>
+      </div>
+    </form>
+  } @else {
+    <div class="cards" aria-live="polite">
+      @for (e of entries(); track e.id) {
+        @if (quietly(e)) {
+          <p class="line" role="status">
+            {{ e.status === 'done' ? 'Imported' : 'Importing' }} {{ e.file.name }}…
+          </p>
+        } @else {
+          <app-import-card
+            [entry]="e"
+            [accounts]="accounts.accounts()"
+            [preferred]="account()"
+            (unlock)="read(e.id, $event)"
+            (bankChosen)="chooseBank(e.id, $event)"
+            (confirm)="commit(e.id, $event)"
+            (retry)="retry(e.id)"
+            (dismiss)="remove(e.id)"
+          />
+        }
+      }
+    </div>
+  }
+</app-dialog-frame>

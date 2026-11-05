@@ -11,6 +11,7 @@ import { PasswordDialog } from './password-dialog';
 import { RecoveryDialog } from './recovery-dialog';
 import { RestoreDialog } from './restore-dialog';
 import { SettingsDialog } from './settings-dialog';
+import { ImportLauncher } from '../../shared/open-import';
 
 describe('Settings popup', () => {
   let http: HttpTestingController;
@@ -257,11 +258,11 @@ describe('Settings popup', () => {
       expect((open.mock.calls[0] as unknown[])[0]).toBe(RestoreDialog);
     });
 
-    it('leads to Import a statement, and closes the popup on the way', () => {
-      const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    it('opens the Import popup, and closes this one on the way', () => {
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
       close.mockClear();
       press('Import a statement');
-      expect(go.mock.calls[0][0].toString()).toBe('/imports');
+      expect(opens).toHaveBeenCalledTimes(1);
       expect(close).toHaveBeenCalled();
     });
 

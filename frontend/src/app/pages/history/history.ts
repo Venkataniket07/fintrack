@@ -10,7 +10,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
-import { RouterLink } from '@angular/router';
 import { HistoryService } from '../../history.service';
 import { importFailure } from '../../imports.service';
 import { AccountCoverage, CoverageGap, HistoryItem, UndoPreview, UndoResult } from '../../models/history';
@@ -19,6 +18,7 @@ import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
 import { HistoryAction, HistoryDetail, HistoryDetailData } from './history-detail';
+import { ImportLauncher } from '../../shared/open-import';
 
 interface Ask {
   kind: 'delete' | 'undo';
@@ -34,13 +34,14 @@ const CHECK = { pass: 'Passed', fail: 'Failed', not_run: 'Not run' } as const;
 // undoing an import are confirmed in a panel first; neither runs on the first click.
 @Component({
   selector: 'app-import-history',
-  imports: [Badge, EmptyState, IsoDatePipe, Money, RouterLink],
+  imports: [Badge, EmptyState, IsoDatePipe, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './history.scss',
   templateUrl: './history.html',
 })
 export class ImportHistory implements OnInit {
   protected readonly svc = inject(HistoryService);
+  protected readonly importer = inject(ImportLauncher);
   private readonly dialogs = inject(Dialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 

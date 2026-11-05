@@ -30,8 +30,8 @@
         icon="accounts"
         heading="No accounts yet"
         message="An account is added when you import its first statement."
-        actionLabel="Go to Import"
-        actionLink="/imports"
+        actionLabel="Import a statement"
+        (action)="importer.open()"
       />
     } @else {
       <div class="stack">
@@ -71,9 +71,13 @@
                   <span class="pill" [attr.data-tone]="p.tone">{{ p.text }}</span>
                 }
                 <span class="actions">
-                  <a class="btn" routerLink="/imports" [queryParams]="{ account: a.id }" [attr.aria-label]="'Import a statement for ' + a.name"
-                    >Import statement</a
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Import a statement for ' + a.name"
+                    (click)="importer.open($any($event.currentTarget), a.id)"
                   >
+                    Import statement
+                  </button>
                   <button type="button" class="quiet" [attr.data-edit]="a.id" [attr.aria-label]="'Edit ' + a.name" (click)="open(a)">
                     Edit
                   </button>

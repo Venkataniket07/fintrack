@@ -1,0 +1,44 @@
+import { Dialog } from '@angular/cdk/dialog';
+import { EnvironmentInjector, Injectable, inject } from '@angular/core';
+import { catchError, forkJoin, of } from 'rxjs';
+import { ImportsService } from '../imports.service';
+import type { ImportData } from '../pages/imports/import-dialog';
+import { importSummary } from '../pages/imports/import-summary';
+import { NO_FILTER, TransactionsService } from '../transactions.service';
+import { WaitingService } from '../waiting.service';
+import { FRAME_CONFIG } from './dialog-frame';
+import { ResultService } from './result-dialog';
+
+// The Import a statement popup, from wherever the button is. It loads when first wanted. When statements went in, the
+// page behind reads again and a popup says what was added and what needs a look.
+@Injectable({ providedIn: 'root' })
+export class ImportLauncher {
+  private readonly injector = inject(EnvironmentInjector);
+
+  // `account` is the account the button belongs to. Focus goes back to `opener` (by default the button that was
+  // pressed) when the popup closes.
+  async open(opener?: HTMLElement | null, account: number | null = null) {
+    const back = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
+    const { ImportDialog } = await import('../pages/imports/import-dialog');
+    const data: ImportData = { account, done: [] };
+    const ref = this.injector.get(Dialog).open(ImportDialog, { ...FRAME_CONFIG, data, restoreFocus: back ?? true });
+    ref.closed.subscribe(() => this.after(data));
+  }
+
+  private after(data: ImportData) {
+    if (!data.done.length) return;
+    this.injector.get(ImportsService).imported();
+    this.injector.get(WaitingService).load(); // new rows can bring new suggestions
+    const rows = this.injector.get(TransactionsService);
+    // Rows in the statements' days that still need a look: the question the popup answers with a count.
+    const asks = data.done.map((d) =>
+      rows
+        .count({ ...NO_FILTER, kind: 'review', account_id: d.result.account_id, date_from: d.from, date_to: d.to })
+        .pipe(catchError(() => of(0))),
+    );
+    forkJoin(asks).subscribe((counts) => {
+      const review = counts.reduce((a, b) => a + b, 0);
+      this.injector.get(ResultService).show(importSummary(data.done, review));
+    });
+  }
+}

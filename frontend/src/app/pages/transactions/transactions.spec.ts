@@ -9,6 +9,7 @@ import { Transaction } from '../../models/transaction';
 import { account } from '../../testing/account-fixture';
 import { category, page, txn } from '../../testing/transaction-fixture';
 import { Transactions } from './transactions';
+import { ImportLauncher } from '../../shared/open-import';
 
 // The page opens on this month: 1 to 27 October 2026 when these specs run.
 const RANGE = 'date_from=2026-10-01&date_to=2026-10-27';
@@ -95,7 +96,9 @@ describe('Transactions page', () => {
       expect(root().querySelector('[role="status"]')?.textContent).toContain('Loading');
       show([]);
       expect(text()).toContain('No transactions in these dates');
-      expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      expect(opens).toHaveBeenCalled();
     });
 
     it('shows a plain error with a working retry', () => {

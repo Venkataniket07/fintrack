@@ -10,6 +10,7 @@ import { buttonIn, flat, tick, type as typeInto } from '../../testing/dialog-hel
 import { group, summary } from '../../testing/report-fixture';
 import { category, page, txn } from '../../testing/transaction-fixture';
 import { Dashboard } from './dashboard';
+import { ImportLauncher } from '../../shared/open-import';
 
 const month = (m: string, from: string, to: string, spend: number): MonthTotals => ({
   month: m,
@@ -87,7 +88,9 @@ describe('Dashboard page', () => {
     it('says what to do when nothing is imported', () => {
       start(summary({ has_imports: false }));
       expect(text()).toContain('Import your first statement');
-      expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      expect(opens).toHaveBeenCalled();
       expect(root().querySelector('app-dash-kpis')).toBeNull();
     });
 
@@ -351,11 +354,11 @@ describe('Dashboard page', () => {
     });
   });
 
-  it('opens Import from the button at the top', () => {
+  it('opens the Import popup from the button at the top', () => {
     start();
     expect(button('Import statement')).toBeDefined();
-    const go = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
     button('Import statement')!.click();
-    expect(go).toHaveBeenCalled();
+    expect(opens).toHaveBeenCalledTimes(1);
   });
 });

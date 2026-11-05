@@ -5,7 +5,9 @@ import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './auth.service';
 import { routes } from './app.routes';
+import { ImportsService } from './imports.service';
 import { ReloginService } from './relogin';
+import { ImportLauncher } from './shared/open-import';
 import { SessionClock } from './session-clock';
 import { SESSION_CHANNEL } from './session-sync';
 import { tick } from './testing/dialog-helpers';
@@ -45,8 +47,11 @@ describe('App shell', () => {
     const navs = [...root.querySelectorAll('nav')];
     expect(navs.map((n) => n.getAttribute('aria-label'))).toEqual(['Main', 'Set up']);
     expect(names(navs[0])).toEqual(['Transactions', 'Recurring', 'Transfers', 'People']);
-    expect(names(navs[1])).toEqual(['Accounts', 'Import a statement']);
-    expect([...navs[1].querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Back up now']);
+    expect(names(navs[1])).toEqual(['Accounts']);
+    expect([...navs[1].querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+      'Import a statement',
+      'Back up now',
+    ]);
     http.expectOne('/api/health');
   });
 
@@ -54,8 +59,32 @@ describe('App shell', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
     const hrefs = [...root.querySelectorAll('nav[aria-label="Set up"] a')].map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/accounts', '/imports']);
+    expect(hrefs).toEqual(['/accounts']);
     http.expectOne('/api/health');
+  });
+
+  it('opens the Import popup from the sidebar, as a popup over the page and not a page of its own', () => {
+    const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+    const fixture = render();
+    http.expectOne('/api/health');
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('nav[aria-label="Set up"] button')]
+      .find((b) => b.textContent?.trim() === 'Import a statement')!
+      .click();
+    expect(opens).toHaveBeenCalledTimes(1);
+  });
+
+  it('builds the page on screen again once statements are imported, so it shows what they changed', async () => {
+    const fixture = render();
+    http.expectOne('/api/health');
+    await TestBed.inject(Router).navigateByUrl('/accounts');
+    fixture.detectChanges();
+    const asks = () => http.match((r) => r.url === '/api/accounts').length;
+    expect(asks()).toBeGreaterThan(0);
+    TestBed.inject(ImportsService).imported();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(asks()).toBeGreaterThan(0);
+    http.match(() => true);
   });
 
   it('keeps one status region for the note after a save, and none while logged out', () => {
@@ -96,7 +125,7 @@ describe('App shell', () => {
     http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
     await nav;
     auth.status.set({ password_set: true, logged_in: true });
-    await TestBed.inject(Router).navigateByUrl('/imports');
+    await TestBed.inject(Router).navigateByUrl('/accounts');
     fixture.detectChanges();
     expect(root.querySelector('header.top')).not.toBeNull();
     expect(root.classList.contains('bare')).toBe(false);
@@ -140,7 +169,7 @@ describe('App shell', () => {
       const fixture = render();
       http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 0, people: 0 });
       http.expectOne('/api/health');
-      await TestBed.inject(Router).navigateByUrl('/imports');
+      await TestBed.inject(Router).navigateByUrl('/accounts');
       fixture.detectChanges();
       http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 1, people: 0 });
       fixture.detectChanges();
@@ -235,7 +264,9 @@ describe('App shell', () => {
         const fixture = render();
         const root = fixture.nativeElement as HTMLElement;
         document.body.appendChild(root);
-        root.querySelector<HTMLButtonElement>('nav[aria-label="Set up"] button')!.click();
+        [...root.querySelectorAll<HTMLButtonElement>('nav[aria-label="Set up"] button')]
+          .find((b) => b.textContent?.trim() === 'Back up now')!
+          .click();
         await vi.waitFor(() => expect(popup()).not.toBeNull());
         tick();
         http.expectOne('/api/health');
@@ -300,9 +331,10 @@ describe('App shell', () => {
       expect(sheet()?.closest('[role="dialog"]')?.getAttribute('aria-label')).toBe('Menu');
       const sheetNames = [...sheet()!.querySelectorAll('a')].map((a) => a.textContent?.trim());
       expect(sheetNames).toEqual([
-        'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts', 'Import a statement',
+        'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts',
       ]);
       expect([...sheet()!.querySelectorAll('nav[aria-label="Set up"] button')].map((b) => b.textContent?.trim())).toEqual([
+        'Import a statement',
         'Back up now',
       ]);
       http.expectOne('/api/health');
@@ -440,7 +472,7 @@ describe('App shell', () => {
       TestBed.inject(AuthService).expire();
       const fixture = render();
       http.expectOne('/api/health');
-      const nav = TestBed.inject(Router).navigateByUrl('/login?next=%2Fimports');
+      const nav = TestBed.inject(Router).navigateByUrl('/login?next=%2Faccounts');
       await new Promise((resolve) => setTimeout(resolve));
       http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
       await nav;
@@ -448,7 +480,7 @@ describe('App shell', () => {
       http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: true });
       await fixture.whenStable();
       expect(TestBed.inject(AuthService).loggedIn()).toBe(true);
-      expect(url()).toBe('/imports');
+      expect(url()).toBe('/accounts');
     });
 
     it('does not take their word for a login: the API says whether this tab has a session', async () => {

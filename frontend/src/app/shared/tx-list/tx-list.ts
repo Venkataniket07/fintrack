@@ -24,6 +24,7 @@ import { Money } from '../money';
 import { FLAG_TEXT, hueOf, initials, markText } from '../row-text';
 import { FRAME_CONFIG } from '../dialog-frame';
 import { TxDetail, TxDetailData } from '../tx-detail/tx-detail';
+import { ImportLauncher } from '../open-import';
 
 // Rows with the essentials only: a circle, the description, category, account and one signed amount, under a
 // heading for each day. A row says in words when the totals leave its amount out. A row opens its full
@@ -45,6 +46,7 @@ export class TxList implements OnInit {
   readonly changed = output<void>();
 
   protected readonly svc = inject(TransactionsService);
+  protected readonly importer = inject(ImportLauncher);
   protected readonly cats = inject(CategoriesService);
   private readonly accounts = inject(AccountsService);
   private readonly dialog = inject(Dialog);

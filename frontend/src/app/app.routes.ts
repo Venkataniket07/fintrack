@@ -18,7 +18,6 @@ export const NAV: readonly NavItem[] = [
 
 export const NAV_SETUP: readonly NavItem[] = [
   { path: 'accounts', label: 'Accounts', icon: 'accounts' },
-  { path: 'imports', label: 'Import a statement', icon: 'upload' },
 ];
 
 export const routes: Routes = [
@@ -37,7 +36,6 @@ export const routes: Routes = [
       { path: 'transfers', title: 'Transfers', loadComponent: () => import('./pages/transfers/transfers').then((m) => m.Transfers) },
       { path: 'recurring', title: 'Recurring', loadComponent: () => import('./pages/recurring/recurring').then((m) => m.Recurring) },
       { path: 'imports/history', title: 'Import history', loadComponent: () => import('./pages/history/history').then((m) => m.ImportHistory) },
-      { path: 'imports', title: 'Import', loadComponent: () => import('./pages/imports/imports').then((m) => m.Imports) },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

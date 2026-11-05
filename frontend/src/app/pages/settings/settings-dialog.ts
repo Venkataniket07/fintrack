@@ -1,7 +1,6 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ComponentType } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { PasswordInfo, RecoveryState, SessionLimits } from '../../models/settings';
 import { SettingsService } from '../../settings.service';
 import { formatIsoDate } from '../../shared/date';
@@ -11,6 +10,7 @@ import { LimitsDialog } from './limits-dialog';
 import { PasswordDialog } from './password-dialog';
 import { RecoveryDialog } from './recovery-dialog';
 import { RestoreDialog } from './restore-dialog';
+import { ImportLauncher } from '../../shared/open-import';
 
 export type SettingsArea = 'security' | 'sessions' | 'data' | 'about';
 
@@ -68,7 +68,7 @@ function duration(seconds: number): string {
 // a button on the row opens a small popup of its own where the change is made.
 @Component({
   selector: 'app-settings-dialog',
-  imports: [DialogFrame, InfoButton, RouterLink],
+  imports: [DialogFrame, InfoButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './settings-dialog.scss',
   templateUrl: './settings-dialog.html',
@@ -86,6 +86,7 @@ export class SettingsDialog {
   private readonly dialog = inject(Dialog);
   private readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly svc = inject(SettingsService);
+  protected readonly importer = inject(ImportLauncher);
   private readonly start = inject<SettingsData | null>(DIALOG_DATA, { optional: true });
 
   protected readonly area = signal<SettingsArea>(this.start?.area ?? 'security');
@@ -151,6 +152,12 @@ export class SettingsDialog {
     const opener = e.currentTarget as HTMLElement;
     const ref = this.dialog.open(component, { ...FRAME_CONFIG, restoreFocus: opener });
     if (after) ref.closed.subscribe(after);
+  }
+
+  // The Import popup replaces this one.
+  protected importStatement() {
+    this.ref.close();
+    void this.importer.open();
   }
 
   // A link to another page leaves the popup, which would otherwise stay open over it.

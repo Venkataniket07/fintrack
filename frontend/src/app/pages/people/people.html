@@ -36,8 +36,8 @@
         icon="people"
         heading="No people or payees yet"
         message="Payees appear when you import statements. You can add a person at any time."
-        actionLabel="Go to Import"
-        actionLink="/imports"
+        actionLabel="Import a statement"
+        (action)="importer.open()"
       />
     } @else {
       <nav class="tabs" aria-label="Show">

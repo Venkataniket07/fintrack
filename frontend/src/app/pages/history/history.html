@@ -1,7 +1,7 @@
 <header class="head">
   <div class="title">
     <h1>Import history</h1>
-    <a routerLink="/imports" class="button">Import statements</a>
+    <button type="button" (click)="importer.open($any($event.currentTarget))">Import statements</button>
   </div>
   <p class="lede">
     Every statement imported, newest first. Undoing an import removes its rows; deleting a stored
@@ -105,7 +105,7 @@
 @if (svc.items().length === 0) {
 <app-empty-state icon="upload" heading="No imports yet"
   message="Statements you import are listed here, with what each one covers." actionLabel="Import a statement"
-  actionLink="/imports" />
+  (action)="importer.open()" />
 } @else {
 <div class="table-scroll" role="region" aria-label="Imports" tabindex="0">
   <table class="ft-table imports">

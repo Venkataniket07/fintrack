@@ -25,6 +25,7 @@ import { todayIso } from '../../shared/period';
 import { ResultService } from '../../shared/result-dialog';
 import { Snackbar } from '../../shared/snackbar';
 import { MonthItem, Tally, monthFigures, monthItems, monthName } from './month-timeline';
+import { ImportLauncher } from '../../shared/open-import';
 
 // What the chips keep: everything, money out, money in, or only the payments that wait for an answer.
 type View = 'all' | 'spend' | 'income' | 'review';
@@ -68,6 +69,7 @@ const STALE = ['unknown_series'];
 })
 export class Recurring implements OnInit {
   protected readonly svc = inject(RecurringService);
+  protected readonly importer = inject(ImportLauncher);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly bar = inject(Snackbar);

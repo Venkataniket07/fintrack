@@ -79,26 +79,8 @@ p {
   color: var(--ft-expense);
 }
 
-button,
-a.btn {
+button {
   min-height: var(--ft-control-height);
-}
-
-// The link looks like the buttons beside it: it goes to the Import page.
-a.btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 16px;
-  border: 1px solid var(--ft-control);
-  border-radius: 8px;
-  color: var(--ft-text);
-  font-weight: var(--ft-fw-medium);
-  text-decoration: none;
-  transition: background-color var(--ft-dur-fast);
-
-  &:hover {
-    background: var(--ft-raised);
-  }
 }
 
 button.quiet {

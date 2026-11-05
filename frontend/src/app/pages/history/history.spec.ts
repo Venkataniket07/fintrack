@@ -8,6 +8,7 @@ import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
 import { UndoPreview } from '../../models/history';
 import { coverage, item, undoPreview, undoResult } from '../../testing/history-fixture';
 import { ImportHistory } from './history';
+import { ImportLauncher } from '../../shared/open-import';
 
 describe('Import history page', () => {
   let http: HttpTestingController;
@@ -76,7 +77,9 @@ describe('Import history page', () => {
     it('says what to do when nothing was imported', () => {
       show([]);
       expect(text()).toContain('No imports yet');
-      expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      expect(opens).toHaveBeenCalled();
       expect(root().querySelector('table')).toBeNull();
     });
 

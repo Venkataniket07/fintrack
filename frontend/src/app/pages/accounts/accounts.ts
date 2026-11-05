@@ -1,6 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { Account, AccountValues } from '../../models/account';
 import { IsoDatePipe, formatIsoDate } from '../../shared/date';
@@ -13,16 +12,18 @@ import { Snackbar } from '../../shared/snackbar';
 import { AccountDialog, AccountDialogData } from './account-dialog';
 import { KIND_LABEL } from './account-form';
 import { OwnPayees } from './own-payees';
+import { ImportLauncher } from '../../shared/open-import';
 
 @Component({
   selector: 'app-accounts',
-  imports: [EmptyState, InfoButton, IsoDatePipe, Money, OwnPayees, RouterLink],
+  imports: [EmptyState, InfoButton, IsoDatePipe, Money, OwnPayees],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './accounts.scss',
   templateUrl: './accounts.html',
 })
 export class Accounts implements OnInit {
   protected readonly svc = inject(AccountsService);
+  protected readonly importer = inject(ImportLauncher);
   private readonly dialogs = inject(Dialog);
   private readonly bar = inject(Snackbar);
   private readonly names = computed(() => new Map(this.svc.accounts().map((a) => [a.id, a.name])));

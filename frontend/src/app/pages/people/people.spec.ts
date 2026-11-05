@@ -10,6 +10,7 @@ import { Snackbar } from '../../shared/snackbar';
 import { buttonIn, choose, flat, tick, type } from '../../testing/dialog-helpers';
 import { party } from '../../testing/party-fixture';
 import { People } from './people';
+import { ImportLauncher } from '../../shared/open-import';
 
 describe('People page', () => {
   let http: HttpTestingController;
@@ -77,7 +78,9 @@ describe('People page', () => {
     it('says what to do when there is nobody, and does not count you', () => {
       show([me()]);
       expect(text()).toContain('No people or payees yet');
-      expect(root().querySelector('a')?.getAttribute('href')).toBe('/imports');
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      expect(opens).toHaveBeenCalled();
       expect(root().querySelector('table')).toBeNull();
     });
 

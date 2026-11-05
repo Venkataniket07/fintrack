@@ -10,7 +10,7 @@
   </div>
   <div class="head-tools">
     <app-date-range [from]="from()" [to]="to()" [today]="today" (changed)="pick($event)" />
-    <button type="button" class="primary" routerLink="/imports">Import statement</button>
+    <button type="button" class="primary" (click)="importer.open($any($event.currentTarget))">Import statement</button>
   </div>
 </header>
 
@@ -39,7 +39,7 @@
           heading="Import your first statement"
           message="The totals are built from the statements you import. Nothing is sent anywhere."
           actionLabel="Import a statement"
-          actionLink="/imports"
+          (action)="importer.open()"
         />
       } @else {
         <div class="stack">

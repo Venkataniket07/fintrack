@@ -10,6 +10,7 @@ import { account } from '../../testing/account-fixture';
 import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
 import { ownPayee } from '../../testing/transfer-fixture';
 import { Accounts } from './accounts';
+import { ImportLauncher } from '../../shared/open-import';
 
 describe('Accounts page', () => {
   let http: HttpTestingController;
@@ -78,7 +79,9 @@ describe('Accounts page', () => {
     it('says what to do when there are no accounts', () => {
       show([]);
       expect(text()).toContain('No accounts yet');
-      expect(root().querySelector('a[href="/imports"]')).not.toBeNull();
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      expect(opens).toHaveBeenCalled();
       expect(root().querySelector('.acc')).toBeNull();
       expect(text()).not.toContain('Is this payee you?');
     });
@@ -127,11 +130,13 @@ describe('Accounts page', () => {
       expect(flat(card('Your accounts').querySelector('.meta'))).toBe('1 account');
     });
 
-    it('send Import statement to the Import page, naming the account', () => {
+    it('opens the Import popup for the account, naming it', () => {
       show([account({ name: 'Test Savings' })]);
-      const link = rows()[0].querySelector('a')!;
-      expect(link.getAttribute('href')).toBe('/imports?account=1');
-      expect(link.getAttribute('aria-label')).toBe('Import a statement for Test Savings');
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      const button = rows()[0].querySelector<HTMLButtonElement>('.actions button')!;
+      expect(button.getAttribute('aria-label')).toBe('Import a statement for Test Savings');
+      button.click();
+      expect(opens).toHaveBeenCalledWith(button, 1);
     });
 
     it('show the last balance with its date', () => {
