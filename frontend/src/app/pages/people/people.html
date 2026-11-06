@@ -1,13 +1,12 @@
 <header class="head">
-  <div>
-    <h1>People</h1>
-    <p class="lede">
-      The people you know. Payees are listed apart, on their own tab: give a payee's rows to a
-      person with Add person, or merge two payees that are one. The amounts are all the transactions
-      given to each, transfers and investments included; nothing is left out here.
-    </p>
+  <div class="ttl">
+    <h1>People &amp; payees</h1>
+    <app-info topic="people" />
   </div>
   <div class="head-tools">
+    <button type="button" [disabled]="finding()" (click)="find()">
+      {{ finding() ? 'Looking…' : 'Find matches' }}
+    </button>
     <button type="button" class="primary" (click)="addPerson($any($event.currentTarget))">
       Add person
     </button>

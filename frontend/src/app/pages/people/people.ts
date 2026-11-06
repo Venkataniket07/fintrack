@@ -16,7 +16,9 @@ import { PartiesService, partyReason } from '../../parties.service';
 import { Badge } from '../../shared/badge';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
+import { InfoButton } from '../../shared/info';
 import { Money } from '../../shared/money';
+import { ResultService } from '../../shared/result-dialog';
 import { Snackbar } from '../../shared/snackbar';
 import { AddPerson, AddPersonData } from './add-person';
 import { MergeParty, MergePartyData } from './merge-party';
@@ -50,7 +52,7 @@ type Tab = 'people' | 'payees';
 // with Add person or Link payees; a payee that is really another payee is merged. Your own party is not listed.
 @Component({
   selector: 'app-people',
-  imports: [Badge, EmptyState, Money],
+  imports: [Badge, EmptyState, InfoButton, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './people.scss',
   templateUrl: './people.html',
@@ -61,6 +63,7 @@ export class People implements OnInit {
   private readonly dialogs = inject(Dialog);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly bar = inject(Snackbar);
+  private readonly results = inject(ResultService);
 
   protected readonly tab = signal<Tab>('people');
   protected readonly peopleQuery = signal('');
@@ -72,6 +75,7 @@ export class People implements OnInit {
   protected readonly searchFailed = signal(false);
   // The offer being kept apart; its buttons wait for the answer.
   protected readonly keeping = signal<number | null>(null);
+  protected readonly finding = signal(false);
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lookup: Subscription | undefined;
 
@@ -159,6 +163,34 @@ export class People implements OnInit {
 
   protected more() {
     this.limit.update((n) => n + PAGE);
+  }
+
+  // The pairs are worked out on every read, so asking again is how new ones are found.
+  protected find() {
+    if (this.finding()) return;
+    this.finding.set(true);
+    this.svc.readOffers().subscribe((n) => {
+      this.finding.set(false);
+      this.results.show(
+        n === null
+          ? {
+              found: false,
+              title: 'Could not look for matches',
+              body: 'Check that the local API is running, then try again.',
+            }
+          : n === 0
+            ? {
+                found: false,
+                title: 'No pairs that may be one',
+                body: 'No two names or payees look alike enough to offer. Pairs you kept apart are not offered again.',
+              }
+            : {
+                found: true,
+                title: `Found ${n} ${n === 1 ? 'pair' : 'pairs'} that may be one`,
+                body: 'They are under “May be one”. Nothing is merged until you review both sides and confirm.',
+              },
+      );
+    });
   }
 
   protected addPerson(opener: HTMLElement) {

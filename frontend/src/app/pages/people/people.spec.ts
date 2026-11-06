@@ -96,18 +96,62 @@ describe('People page', () => {
   });
 
   describe('the page', () => {
-    it('is titled People and shows people first, with the payees on a tab of their own', () => {
+    it('is titled People & payees, shows people first, with the payees on a tab of their own', () => {
       show([me(), amy(), bob(), shop(), bank()]);
-      expect(flat(root().querySelector('h1'))).toBe('People');
+      expect(flat(root().querySelector('h1'))).toBe('People & payees');
       expect(tabButton(/^People/).getAttribute('aria-pressed')).toBe('true');
       expect(flat(tabButton(/^People/))).toBe('People (2)');
       expect(flat(tabButton(/^Payees/))).toBe('Payees (2)');
       expect(names()).toEqual(['Amy Test', 'Bob Test']);
     });
 
-    it('says the amounts include transfers and investments', () => {
+    it('has the info icon beside the title and no paragraph under it', () => {
       show([amy()]);
-      expect(flat(root().querySelector('.lede'))).toContain('transfers and investments');
+      expect(root().querySelector('.lede')).toBeNull();
+      const icon = root().querySelector<HTMLButtonElement>('.ttl app-info button')!;
+      expect(icon.getAttribute('aria-label')).toBe('About People & payees');
+      icon.click();
+      tick();
+      expect(flat(document.querySelector('app-info-dialog'))).toContain('Totals here include transfers and investments');
+    });
+
+    describe('Find matches', () => {
+      const pair = () => ({ level: 2, source: party({ id: 20, kind: 'person', name: 'R Kumar' }), target: party({ id: 21, kind: 'person', name: 'Ravi Kumar' }) });
+
+      function find(same: unknown[], names: unknown[]) {
+        show([amy()]);
+        http.expectOne('/api/parties/same-business').flush({ items: [] });
+        http.expectOne('/api/parties/similar-names').flush({ items: [] });
+        buttonIn(root(), 'Find matches')!.click();
+        fixture.detectChanges();
+        expect(buttonIn(root(), 'Looking…')!.disabled).toBe(true);
+        http.expectOne('/api/parties/same-business').flush({ items: same });
+        http.expectOne('/api/parties/similar-names').flush({ items: names });
+        tick();
+        fixture.detectChanges();
+        return flat(document.querySelector('app-result-dialog'));
+      }
+
+      it('reads the offers again and says how many pairs may be one', () => {
+        expect(find([], [pair()])).toContain('Found 1 pair that may be one');
+        expect(buttonIn(root(), 'Find matches')!.disabled).toBe(false);
+        expect(flat(root().querySelector('app-badge'))).toBe('1 to review');
+      });
+
+      it('says so when no pair is found', () => {
+        expect(find([], [])).toContain('No pairs that may be one');
+      });
+
+      it('says so when the offers cannot be read', () => {
+        show([amy()]);
+        http.expectOne('/api/parties/same-business').flush({ items: [] });
+        http.expectOne('/api/parties/similar-names').flush({ items: [] });
+        buttonIn(root(), 'Find matches')!.click();
+        http.expectOne('/api/parties/same-business').flush('down', { status: 500, statusText: 'Server Error' });
+        http.expectOne('/api/parties/similar-names').flush({ items: [] });
+        tick();
+        expect(flat(document.querySelector('app-result-dialog'))).toContain('Could not look for matches');
+      });
     });
 
     it('has an Add person button that opens the form, and gives focus back when it closes', () => {

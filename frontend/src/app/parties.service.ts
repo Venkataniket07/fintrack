@@ -139,21 +139,30 @@ export class PartiesService {
   }
 
   loadOffers() {
+    this.readOffers().subscribe();
+  }
+
+  // The number of offers now, or null when either list could not be read.
+  readOffers(): Observable<number | null> {
     this.offersState.set('loading');
     // Both are read together, and a failure of either is a failure: a card that shows one kind and not the other would
     // count wrong. Each catches its own, so neither request is cancelled by the other.
-    forkJoin({
+    return forkJoin({
       business: this.http.get<SameBusinessList>('/api/parties/same-business').pipe(catchError(() => of(null))),
       names: this.http.get<SimilarNameList>('/api/parties/similar-names').pipe(catchError(() => of(null))),
-    }).subscribe(({ business, names }) => {
-      if (business === null || names === null) {
-        this.offers.set([]);
-        this.offersState.set('error');
-        return;
-      }
-      this.offers.set([...business.items, ...names.items]);
-      this.offersState.set('ready');
-    });
+    }).pipe(
+      map(({ business, names }) => {
+        if (business === null || names === null) {
+          this.offers.set([]);
+          this.offersState.set('error');
+          return null;
+        }
+        const items = [...business.items, ...names.items];
+        this.offers.set(items);
+        this.offersState.set('ready');
+        return items.length;
+      }),
+    );
   }
 
   // What the merge would do to the recurring payments; nothing is changed.
