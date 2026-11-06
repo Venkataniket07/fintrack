@@ -6,7 +6,8 @@
       <section class="side" [attr.aria-labelledby]="'merge-side-' + s.party.id">
         <h3 id="merge-side-{{ s.party.id }}">{{ s.party.name }}</h3>
         <div class="meta">
-          {{ data.kindLabel(s.party.kind) }} · {{ s.party.count }} {{ s.party.count === 1 ? 'row' : 'rows' }} ·
+          {{ data.kindLabel(s.party.kind) }} · {{ s.party.count }}
+          {{ s.party.count === 1 ? 'row' : 'rows' }} ·
           {{ amounts(s.party) }}
         </div>
         @if (s.failed) {
@@ -15,7 +16,8 @@
           @for (t of s.rows; track t.id) {
             <div class="lrow">
               <span>
-                <span>{{ t.txn_date | isoDate }}</span><br />
+                <span>{{ t.txn_date | isoDate }}</span
+                ><br />
                 <span class="sub code">{{ t.narration }}</span>
               </span>
               <app-money
@@ -41,11 +43,17 @@
       @if (p.series_before === p.series_after) {
         <div class="head">Recurring payments: no change</div>
         <p class="sub">
-          {{ p.series_before === 0 ? 'Neither has one.' : p.series_before + ' before, ' + p.series_after + ' after.' }}
+          {{
+            p.series_before === 0
+              ? 'Neither has one.'
+              : p.series_before + ' before, ' + p.series_after + ' after.'
+          }}
           Your totals do not change.
         </p>
       } @else {
-        <div class="head">Recurring payments: {{ p.series_before }} become {{ p.series_after }}</div>
+        <div class="head">
+          Recurring payments: {{ p.series_before }} become {{ p.series_after }}
+        </div>
         @for (x of p.shared; track $index) {
           <div class="fig">
             <app-money [paise]="x.amount_paise" /> {{ cadence(x.cadence) }} · {{ x.account_name }}
@@ -66,7 +74,9 @@
 
   <p class="error" role="alert">{{ error() }}</p>
   <div class="actions">
-    <button type="button" class="primary" [disabled]="!canConfirm()" (click)="confirm()">Confirm merge</button>
+    <button type="button" class="primary" [disabled]="!canConfirm()" (click)="confirm()">
+      Confirm merge
+    </button>
     @if (data.canKeepApart) {
       <button type="button" [disabled]="busy()" (click)="keepApart()">Keep apart</button>
     }

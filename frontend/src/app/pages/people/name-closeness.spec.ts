@@ -11,8 +11,12 @@ describe('closeness of two names the API calls close', () => {
   });
 
   it('says an initial stands for a whole word', () => {
-    expect(closeness('R Kumar', 'Ravi Kumar')).toBe('one name has an initial where the other has the whole word.');
-    expect(closeness('Ravi Kumar', 'Kumar R.')).toBe('one name has an initial where the other has the whole word.');
+    expect(closeness('R Kumar', 'Ravi Kumar')).toBe(
+      'one name has an initial where the other has the whole word.',
+    );
+    expect(closeness('Ravi Kumar', 'Kumar R.')).toBe(
+      'one name has an initial where the other has the whole word.',
+    );
   });
 
   it('does not take two sets of initials for a fit', () => {

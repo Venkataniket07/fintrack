@@ -73,12 +73,18 @@ export interface PartyPopupData {
           </li>
           <li>
             <button type="button" (click)="ref.close('matches')">Rows with this name</button>
-            <span class="sub">Rows nobody has been given that carry the name. Nothing changes until you link them.</span>
+            <span class="sub"
+              >Rows nobody has been given that carry the name. Nothing changes until you link
+              them.</span
+            >
           </li>
         }
         <li>
           <button type="button" (click)="ref.close('merge')">Merge into another</button>
-          <span class="sub">Move everything to one {{ party.kind === 'person' ? 'person' : 'party' }}. You see both sides first.</span>
+          <span class="sub"
+            >Move everything to one {{ party.kind === 'person' ? 'person' : 'party' }}. You see both
+            sides first.</span
+          >
         </li>
       </ul>
     </app-dialog-frame>

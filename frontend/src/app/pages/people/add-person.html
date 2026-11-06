@@ -19,8 +19,8 @@
       </label>
     } @else {
       <p class="sub">
-        Everything paid to or received from a chosen payee is given to this person. Rows whose person you chose by hand are
-        left alone, and one Undo takes the link back.
+        Everything paid to or received from a chosen payee is given to this person. Rows whose
+        person you chose by hand are left alone, and one Undo takes the link back.
       </p>
       <input
         id="payee-search"
@@ -38,11 +38,20 @@
             @for (c of chosen(); track c.id) {
               <li>
                 {{ c.name }}
-                <button type="button" class="x quiet" [attr.aria-label]="'Remove ' + c.name" (click)="toggle(c)">×</button>
+                <button
+                  type="button"
+                  class="x quiet"
+                  [attr.aria-label]="'Remove ' + c.name"
+                  (click)="toggle(c)"
+                >
+                  ×
+                </button>
               </li>
             }
           </ul>
-          <p class="sub">{{ chosen().length }} {{ chosen().length === 1 ? 'payee' : 'payees' }} will be linked</p>
+          <p class="sub">
+            {{ chosen().length }} {{ chosen().length === 1 ? 'payee' : 'payees' }} will be linked
+          </p>
         </div>
       }
 
@@ -60,7 +69,9 @@
           }
         </ul>
         @if (hidden() > 0) {
-          <p class="sub">{{ hidden() }} more. Type more of the name, UPI ID or narration to narrow the list.</p>
+          <p class="sub">
+            {{ hidden() }} more. Type more of the name, UPI ID or narration to narrow the list.
+          </p>
         }
       }
     }
@@ -70,11 +81,13 @@
     @if (ask(); as n) {
       <div class="ask" role="group" aria-label="Rows left over">
         <p>
-          {{ n }} more {{ n === 1 ? 'row uses' : 'rows use' }} the same UPI IDs as the rows you are linking. Link them too
-          from now on?
+          {{ n }} more {{ n === 1 ? 'row uses' : 'rows use' }} the same UPI IDs as the rows you are
+          linking. Link them too from now on?
         </p>
         <div class="actions">
-          <button type="button" class="primary" (click)="answer(true)">Yes, link them too from now on</button>
+          <button type="button" class="primary" (click)="answer(true)">
+            Yes, link them too from now on
+          </button>
           <button type="button" (click)="answer(false)">No, only these rows</button>
         </div>
       </div>

@@ -17,7 +17,9 @@ describe('Add person', () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
     http = TestBed.inject(HttpTestingController);
     svc = TestBed.inject(PartiesService);
     svc.parties.set([
@@ -36,13 +38,16 @@ describe('Add person', () => {
   });
 
   const dlg = () => document.querySelector('app-add-person') as HTMLElement;
-  const titleOf = () => flat(dlg().closest('[role="dialog"]')!.querySelector('#dialog-frame-title'));
+  const titleOf = () =>
+    flat(dlg().closest('[role="dialog"]')!.querySelector('#dialog-frame-title'));
   const input = (id: string) => dlg().querySelector<HTMLInputElement>(`#${id}`)!;
   const add = () => buttonIn(dlg(), 'Add person')!;
   const link = () => buttonIn(dlg(), 'Link payees')!;
   const payeeRows = () => [...dlg().querySelectorAll('.payee-list li')];
   const payeeBox = (name: string) =>
-    payeeRows().find((r) => flat(r).includes(name))!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    payeeRows()
+      .find((r) => flat(r).includes(name))!
+      .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   const pause = () => vi.advanceTimersByTime(300);
 
   function open() {
@@ -51,7 +56,9 @@ describe('Add person', () => {
   }
 
   const created = (id = 7, name = 'Test New Person') =>
-    http.expectOne('/api/people').flush({ id, name, count: 0 }, { status: 201, statusText: 'Created' });
+    http
+      .expectOne('/api/people')
+      .flush({ id, name, count: 0 }, { status: 201, statusText: 'Created' });
 
   // The first step done: the person is added and the picker is showing.
   function addAndPick(name = 'Test New Person') {
@@ -88,7 +95,9 @@ describe('Add person', () => {
       expect(titleOf()).toBe('Add person');
       expect(dlg().querySelector('label[for="new-person-name"]')?.textContent?.trim()).toBe('Name');
       expect(input('new-person-name').placeholder).toBe('For example, Neha Sharma');
-      expect(dlg().closest('[role="dialog"]')!.querySelector('button[aria-label="Close"]')).not.toBeNull();
+      expect(
+        dlg().closest('[role="dialog"]')!.querySelector('button[aria-label="Close"]'),
+      ).not.toBeNull();
     });
 
     it('asks only for the name, and offers to pick the payees next, ticked', () => {
@@ -122,7 +131,10 @@ describe('Add person', () => {
       add().click();
       const req = http.expectOne('/api/people');
       expect(req.request.body).toEqual({ name: 'Test New Person' });
-      req.flush({ id: 7, name: 'Test New Person', count: 0 }, { status: 201, statusText: 'Created' });
+      req.flush(
+        { id: 7, name: 'Test New Person', count: 0 },
+        { status: 201, statusText: 'Created' },
+      );
       tick();
       expect(document.querySelector('app-add-person')).toBeNull();
       expect(svc.notice()).toBe('Added Test New Person.');
@@ -141,9 +153,14 @@ describe('Add person', () => {
       add().click();
       http
         .expectOne('/api/people')
-        .flush({ detail: { code: 'bad_name', message: 'A name can be up to 100 characters.' } }, { status: 400, statusText: 'Bad Request' });
+        .flush(
+          { detail: { code: 'bad_name', message: 'A name can be up to 100 characters.' } },
+          { status: 400, statusText: 'Bad Request' },
+        );
       tick();
-      expect(flat(dlg().querySelector('[role="alert"]'))).toBe('A name can be up to 100 characters.');
+      expect(flat(dlg().querySelector('[role="alert"]'))).toBe(
+        'A name can be up to 100 characters.',
+      );
       expect(add().disabled).toBe(false);
       expect(titleOf()).toBe('Add person');
     });
@@ -169,7 +186,10 @@ describe('Add person', () => {
 
     it('lists the payees, institutions too, and never a person or you', () => {
       addAndPick();
-      expect(payeeRows().map((r) => flat(r.querySelector('label')))).toEqual(['Test Bank · 1 row', 'Test Shop · 4 rows']);
+      expect(payeeRows().map((r) => flat(r.querySelector('label')))).toEqual([
+        'Test Bank · 1 row',
+        'Test Shop · 4 rows',
+      ]);
       const search = input('payee-search');
       expect(search.placeholder).toBe('Search payees by name, UPI ID or narration');
       expect(search.getAttribute('aria-label')).toBe('Search payees by name, UPI ID or narration');
@@ -182,9 +202,16 @@ describe('Add person', () => {
       pause();
       http
         .expectOne((r) => r.url === '/api/parties' && r.params.get('q') === 'paint')
-        .flush({ items: [party({ id: 5, name: 'Test Hardware', count: 3 }), party({ id: 2, kind: 'person', name: 'Test Person One' })] });
+        .flush({
+          items: [
+            party({ id: 5, name: 'Test Hardware', count: 3 }),
+            party({ id: 2, kind: 'person', name: 'Test Person One' }),
+          ],
+        });
       tick();
-      expect(payeeRows().map((r) => flat(r.querySelector('label')))).toEqual(['Test Hardware · 3 rows']);
+      expect(payeeRows().map((r) => flat(r.querySelector('label')))).toEqual([
+        'Test Hardware · 3 rows',
+      ]);
     });
 
     it('says when nothing matches, and goes back to the full list when the search is cleared', () => {
@@ -250,7 +277,9 @@ describe('Add person', () => {
       payeeBox('Test Shop').click();
       tick();
       link().click();
-      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1), linkRow(11, 1, true)] });
+      http
+        .expectOne('/api/people/link-rows?payee=1')
+        .flush({ items: [linkRow(10, 1), linkRow(11, 1, true)] });
       const save = http.expectOne('/api/people/links');
       expect(save.request.body).toEqual({ person_id: 7, txn_ids: [10] });
       save.flush({ ...saved(1), skipped_hand_set: 0 });
@@ -276,14 +305,19 @@ describe('Add person', () => {
       open();
       type(input('new-person-name'), 'test new person');
       add().click();
-      http.expectOne('/api/people').flush({ id: 2, name: 'Test Person One', count: 2 }, { status: 200, statusText: 'OK' });
+      http
+        .expectOne('/api/people')
+        .flush({ id: 2, name: 'Test Person One', count: 2 }, { status: 200, statusText: 'OK' });
       tick();
       expect(titleOf()).toBe('Link payees to Test Person One');
       payeeBox('Test Shop').click();
       tick();
       link().click();
       http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1)] });
-      expect(http.expectOne('/api/people/links').request.body).toEqual({ person_id: 2, txn_ids: [10] });
+      expect(http.expectOne('/api/people/links').request.body).toEqual({
+        person_id: 2,
+        txn_ids: [10],
+      });
     });
 
     it('asks before owning the UPI IDs of rows left over, and sends the answer given', () => {
@@ -294,7 +328,10 @@ describe('Add person', () => {
       http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1)] });
       http
         .expectOne('/api/people/links')
-        .flush({ detail: { code: 'unticked_rows', message: 'More rows.', count: 3 } }, { status: 409, statusText: 'Conflict' });
+        .flush(
+          { detail: { code: 'unticked_rows', message: 'More rows.', count: 3 } },
+          { status: 409, statusText: 'Conflict' },
+        );
       tick();
       expect(flat(dlg().querySelector('.ask'))).toContain('3 more rows use the same UPI IDs');
       buttonIn(dlg(), 'Yes, link them too from now on')!.click();
@@ -313,10 +350,17 @@ describe('Add person', () => {
       http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1)] });
       http
         .expectOne('/api/people/links')
-        .flush({ detail: { code: 'unticked_rows', message: 'More rows.', count: 1 } }, { status: 409, statusText: 'Conflict' });
+        .flush(
+          { detail: { code: 'unticked_rows', message: 'More rows.', count: 1 } },
+          { status: 409, statusText: 'Conflict' },
+        );
       tick();
       buttonIn(dlg(), 'No, only these rows')!.click();
-      expect(http.expectOne('/api/people/links').request.body).toEqual({ person_id: 7, txn_ids: [10], link_future: false });
+      expect(http.expectOne('/api/people/links').request.body).toEqual({
+        person_id: 7,
+        txn_ids: [10],
+        link_future: false,
+      });
     });
 
     it('keeps the person it made when linking fails, and does not add them again on a retry', () => {
@@ -324,9 +368,13 @@ describe('Add person', () => {
       payeeBox('Test Shop').click();
       tick();
       link().click();
-      http.expectOne('/api/people/link-rows?payee=1').flush('down', { status: 500, statusText: 'Server Error' });
+      http
+        .expectOne('/api/people/link-rows?payee=1')
+        .flush('down', { status: 500, statusText: 'Server Error' });
       tick();
-      expect(flat(dlg().querySelector('[role="alert"]'))).toContain('Test New Person was added, but their payees could not be linked');
+      expect(flat(dlg().querySelector('[role="alert"]'))).toContain(
+        'Test New Person was added, but their payees could not be linked',
+      );
       link().click();
       http.expectNone('/api/people');
       http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1)] });
@@ -367,14 +415,18 @@ describe('Add person', () => {
       tick();
       link().click();
       http.expectNone('/api/people');
-      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1), linkRow(11, 1)] });
+      http
+        .expectOne('/api/people/link-rows?payee=1')
+        .flush({ items: [linkRow(10, 1), linkRow(11, 1)] });
       const save = http.expectOne('/api/people/links');
       expect(save.request.body).toEqual({ person_id: 2, txn_ids: [10, 11] });
       save.flush(saved(2));
       http.expectOne('/api/parties').flush({ items: [] });
       tick();
       expect(document.querySelector('app-add-person')).toBeNull();
-      expect(TestBed.inject(Snackbar).current()?.text).toBe('Linked 2 rows from 1 payee to Test Person One.');
+      expect(TestBed.inject(Snackbar).current()?.text).toBe(
+        'Linked 2 rows from 1 payee to Test Person One.',
+      );
     });
   });
 });

@@ -1,6 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MergePreview, Party } from '../../models/party';
@@ -36,7 +40,8 @@ describe('Merge review', () => {
   const rowsOf = (id: number, kind: Party['kind'] = 'merchant') =>
     http.expectOne(
       (r) =>
-        r.url === '/api/transactions' && r.params.get(kind === 'person' ? 'involving_id' : 'party_id') === String(id),
+        r.url === '/api/transactions' &&
+        r.params.get(kind === 'person' ? 'involving_id' : 'party_id') === String(id),
     );
   const page = (id: number, total: number, dates: string[]) => ({
     items: dates.map((d, i) =>
@@ -88,8 +93,12 @@ describe('Merge review', () => {
     const p = http.expectOne('/api/parties/5/merge-preview?into=9');
     if (preview === 'fail') p.flush('down', { status: 500, statusText: 'Server Error' });
     else p.flush(preview);
-    rowsOf(5, d.source.kind).flush(page(5, d.source.count, ['2025-12-23', '2025-11-23', '2025-10-23']));
-    rowsOf(9, d.target.kind).flush(page(9, d.target.count, ['2026-09-23', '2026-08-23', '2026-07-23']));
+    rowsOf(5, d.source.kind).flush(
+      page(5, d.source.count, ['2025-12-23', '2025-11-23', '2025-10-23']),
+    );
+    rowsOf(9, d.target.kind).flush(
+      page(9, d.target.count, ['2026-09-23', '2026-08-23', '2026-07-23']),
+    );
     tick();
   }
 
@@ -177,7 +186,10 @@ describe('Merge review', () => {
       });
       tick();
       const read = rowsOf(5, 'person');
-      expect([read.request.params.get('limit'), read.request.params.get('offset')]).toEqual(['3', '0']);
+      expect([read.request.params.get('limit'), read.request.params.get('offset')]).toEqual([
+        '3',
+        '0',
+      ]);
       expect(read.request.params.has('party_id')).toBe(false);
       rowsOf(9);
       http.expectOne('/api/parties/5/merge-preview?into=9');
@@ -228,7 +240,9 @@ describe('Merge review', () => {
 
     it('cannot be confirmed while the check failed, and offers to try it again', () => {
       open('fail');
-      expect(flat(dlg().querySelector('[role="alert"]'))).toContain('Could not check the recurring payments');
+      expect(flat(dlg().querySelector('[role="alert"]'))).toContain(
+        'Could not check the recurring payments',
+      );
       expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(true);
       buttonIn(dlg(), 'Try again')!.click();
       http.expectOne('/api/parties/5/merge-preview?into=9').flush(NONE);
@@ -257,12 +271,16 @@ describe('Merge review', () => {
       tick();
       expect(document.querySelector('app-merge-review')).toBeNull();
       const bar = TestBed.inject(Snackbar);
-      expect(bar.current()?.text).toBe('Kept apart. “Test Shop Old” and “Test Shop” will not be offered again.');
+      expect(bar.current()?.text).toBe(
+        'Kept apart. “Test Shop Old” and “Test Shop” will not be offered again.',
+      );
       bar.undo();
       const undo = http.expectOne('/api/parties/5/keep-apart/9');
       expect(undo.request.method).toBe('DELETE');
       undo.flush({ id: 5, other: 9 });
-      expect(bar.current()?.text).toBe('Taken back. “Test Shop Old” and “Test Shop” may be offered again.');
+      expect(bar.current()?.text).toBe(
+        'Taken back. “Test Shop Old” and “Test Shop” may be offered again.',
+      );
     });
 
     it('merges nothing', () => {
@@ -285,7 +303,9 @@ describe('Merge review', () => {
         { status: 409, statusText: 'Conflict' },
       );
       tick();
-      expect(flat(dlg().querySelector('[role="alert"]'))).toContain('A payee marked as yours is not merged.');
+      expect(flat(dlg().querySelector('[role="alert"]'))).toContain(
+        'A payee marked as yours is not merged.',
+      );
       expect(buttonIn(dlg(), 'Keep apart')!.disabled).toBe(false);
     });
   });
@@ -329,7 +349,9 @@ describe('Merge review', () => {
           { status: 409, statusText: 'Conflict' },
         );
       tick();
-      expect(flat(dlg().querySelector('[role="alert"]'))).toContain('Both have the same recurring payment.');
+      expect(flat(dlg().querySelector('[role="alert"]'))).toContain(
+        'Both have the same recurring payment.',
+      );
       expect(buttonIn(dlg(), 'Confirm merge')!.disabled).toBe(false);
     });
 

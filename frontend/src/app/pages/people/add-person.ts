@@ -48,7 +48,8 @@ export class AddPerson {
   private readonly svc = inject(PartiesService);
   private readonly bar = inject(Snackbar);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
-  protected readonly existing = inject<AddPersonData | null>(DIALOG_DATA, { optional: true })?.person ?? null;
+  protected readonly existing =
+    inject<AddPersonData | null>(DIALOG_DATA, { optional: true })?.person ?? null;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -124,7 +125,9 @@ export class AddPerson {
   }
 
   protected toggle(p: Party) {
-    this.chosen.update((list) => (list.some((c) => c.id === p.id) ? list.filter((c) => c.id !== p.id) : [...list, p]));
+    this.chosen.update((list) =>
+      list.some((c) => c.id === p.id) ? list.filter((c) => c.id !== p.id) : [...list, p],
+    );
     this.reset();
   }
 
@@ -157,9 +160,12 @@ export class AddPerson {
         }
         this.made.set({ id: party.id, name: party.name, created });
         // The name box is gone, so focus would be lost to the page.
-        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#payee-search')?.focus(), {
-          injector: this.injector,
-        });
+        afterNextRender(
+          () => this.host.nativeElement.querySelector<HTMLElement>('#payee-search')?.focus(),
+          {
+            injector: this.injector,
+          },
+        );
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
@@ -179,7 +185,9 @@ export class AddPerson {
       this.save();
       return;
     }
-    const ids = this.chosen().map((p) => p.id).sort((a, b) => a - b);
+    const ids = this.chosen()
+      .map((p) => p.id)
+      .sort((a, b) => a - b);
     this.svc.linkRows(ids).subscribe({
       next: (rows) => {
         const ticked = rows.filter((r) => !r.hand_set);

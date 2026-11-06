@@ -28,10 +28,13 @@ export interface MergePartyData {
           <div class="field">
             <label for="merge-into">Merge into</label>
             <select id="merge-into" [value]="target()" (change)="pick($event)">
-              <option value="" [selected]="!target()">Choose a {{ party.kind === 'person' ? 'person' : 'party' }}…</option>
+              <option value="" [selected]="!target()">
+                Choose a {{ party.kind === 'person' ? 'person' : 'party' }}…
+              </option>
               @for (c of candidates; track c.id) {
                 <option [value]="c.id" [selected]="'' + c.id === target()">
-                  {{ c.name }} ({{ data.kindLabel(c.kind) }}, {{ c.count }} {{ c.count === 1 ? 'row' : 'rows' }})
+                  {{ c.name }} ({{ data.kindLabel(c.kind) }}, {{ c.count }}
+                  {{ c.count === 1 ? 'row' : 'rows' }})
                 </option>
               }
             </select>
@@ -44,7 +47,10 @@ export interface MergePartyData {
                   {{ party.aliases === 1 ? 'alias' : 'aliases' }} move to {{ into.name }}.
                 </li>
                 <li>{{ party.name }} is removed. {{ into.name }} keeps its name and type.</li>
-                <li>Future imports of {{ party.name }}’s VPAs, account numbers and names land on {{ into.name }}.</li>
+                <li>
+                  Future imports of {{ party.name }}’s VPAs, account numbers and names land on
+                  {{ into.name }}.
+                </li>
                 <li>You see both sides first, and can undo it right after.</li>
               </ul>
             </div>
@@ -66,7 +72,9 @@ export class MergeParty {
   protected readonly candidates = this.data.candidates;
 
   protected readonly target = signal('');
-  protected readonly chosen = computed(() => this.candidates.find((c) => '' + c.id === this.target()) ?? null);
+  protected readonly chosen = computed(
+    () => this.candidates.find((c) => '' + c.id === this.target()) ?? null,
+  );
 
   protected pick(e: Event) {
     this.target.set((e.target as HTMLSelectElement).value);

@@ -1,6 +1,14 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MergePreview, Party } from '../../models/party';
 import { Transaction } from '../../models/transaction';
@@ -82,7 +90,9 @@ export class MergeReview implements OnInit {
   private loadRows(i: number) {
     const party = this.sides()[i].party;
     const rows =
-      party.kind === 'person' ? this.txns.partyRows(party.id, SHOWN, 0) : this.txns.payeeRows(party.id, SHOWN, 0);
+      party.kind === 'person'
+        ? this.txns.partyRows(party.id, SHOWN, 0)
+        : this.txns.payeeRows(party.id, SHOWN, 0);
     rows.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (page) => this.setSide(i, { rows: page.items, loaded: true, failed: false }),
       error: () => this.setSide(i, { failed: true }),
@@ -121,14 +131,19 @@ export class MergeReview implements OnInit {
     this.svc.keepApart(source.id, target.id).subscribe({
       next: () => {
         this.ref.close(true);
-        this.bar.show(`Kept apart. “${source.name}” and “${target.name}” will not be offered again.`, {
-          run: () =>
-            this.svc.undoKeepApart(source.id, target.id).subscribe({
-              next: () =>
-                this.bar.show(`Taken back. “${source.name}” and “${target.name}” may be offered again.`),
-              error: (e: HttpErrorResponse) => this.bar.show(partyReason(e)),
-            }),
-        });
+        this.bar.show(
+          `Kept apart. “${source.name}” and “${target.name}” will not be offered again.`,
+          {
+            run: () =>
+              this.svc.undoKeepApart(source.id, target.id).subscribe({
+                next: () =>
+                  this.bar.show(
+                    `Taken back. “${source.name}” and “${target.name}” may be offered again.`,
+                  ),
+                error: (e: HttpErrorResponse) => this.bar.show(partyReason(e)),
+              }),
+          },
+        );
       },
       error: (e: HttpErrorResponse) => {
         this.busy.set(false);

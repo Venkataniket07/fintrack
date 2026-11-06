@@ -136,11 +136,19 @@ export class People implements OnInit {
     return list.filter(KEEPS[this.payeeFilter()]);
   });
   protected readonly shownOffers = computed(() => this.svc.offers().slice(0, this.offerLimit()));
-  protected readonly moreOffers = computed(() => this.svc.offers().length - this.shownOffers().length);
-  protected readonly shownPeople = computed(() => this.visiblePeople().slice(0, this.peopleLimit()));
+  protected readonly moreOffers = computed(
+    () => this.svc.offers().length - this.shownOffers().length,
+  );
+  protected readonly shownPeople = computed(() =>
+    this.visiblePeople().slice(0, this.peopleLimit()),
+  );
   protected readonly shownPayees = computed(() => this.visiblePayees().slice(0, this.payeeLimit()));
-  protected readonly morePeople = computed(() => this.visiblePeople().length - this.shownPeople().length);
-  protected readonly morePayees = computed(() => this.visiblePayees().length - this.shownPayees().length);
+  protected readonly morePeople = computed(
+    () => this.visiblePeople().length - this.shownPeople().length,
+  );
+  protected readonly morePayees = computed(
+    () => this.visiblePayees().length - this.shownPayees().length,
+  );
   // "6 payees", or "2 of 6 payees" while a search or a chip leaves some out.
   protected readonly payeeMeta = computed(() => {
     const n = this.visiblePayees().length;
@@ -247,7 +255,11 @@ export class People implements OnInit {
   }
 
   protected addPerson(opener: HTMLElement) {
-    this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, autoFocus: FIRST_FIELD, restoreFocus: opener });
+    this.dialogs.open<boolean>(AddPerson, {
+      ...FRAME_CONFIG,
+      autoFocus: FIRST_FIELD,
+      restoreFocus: opener,
+    });
   }
 
   // One popup for a row; what it offers opens the form for it.
@@ -270,13 +282,23 @@ export class People implements OnInit {
   private linkPayees(p: Party) {
     const data: AddPersonData = { person: p };
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
-    this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, autoFocus: FIRST_FIELD, data, restoreFocus: opener ?? true });
+    this.dialogs.open<boolean>(AddPerson, {
+      ...FRAME_CONFIG,
+      autoFocus: FIRST_FIELD,
+      data,
+      restoreFocus: opener ?? true,
+    });
   }
 
   private nameMatches(p: Party) {
     const data: NameMatchesData = { person: p };
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
-    this.dialogs.open<boolean>(NameMatches, { ...FRAME_CONFIG, autoFocus: 'dialog', data, restoreFocus: opener ?? true });
+    this.dialogs.open<boolean>(NameMatches, {
+      ...FRAME_CONFIG,
+      autoFocus: 'dialog',
+      data,
+      restoreFocus: opener ?? true,
+    });
   }
 
   private rename(p: Party) {
@@ -286,13 +308,16 @@ export class People implements OnInit {
 
   private merge(p: Party) {
     // A person is only merged into another person; anyone else may be merged into any party but you.
-    const candidates = this.others().filter((c) => c.id !== p.id && (p.kind !== 'person' || c.kind === 'person'));
+    const candidates = this.others().filter(
+      (c) => c.id !== p.id && (p.kind !== 'person' || c.kind === 'person'),
+    );
     const data: MergePartyData = {
       party: p,
       candidates,
       noTarget: 'There is no other person to merge into. Add the person first.',
       kindLabel: (k) => KIND_LABEL[k],
-      opener: this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`) ?? undefined,
+      opener:
+        this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`) ?? undefined,
     };
     this.dialogs.open<boolean>(MergeParty, this.options(data, p.id));
   }
@@ -306,7 +331,12 @@ export class People implements OnInit {
       kindLabel: (k) => KIND_LABEL[k],
       canKeepApart: true,
     };
-    this.dialogs.open(MergeReview, { ...FRAME_CONFIG, autoFocus: 'dialog', data, restoreFocus: opener });
+    this.dialogs.open(MergeReview, {
+      ...FRAME_CONFIG,
+      autoFocus: 'dialog',
+      data,
+      restoreFocus: opener,
+    });
   }
 
   // "These two are not one business", straight from the card; Undo offers the pair again.
@@ -334,13 +364,19 @@ export class People implements OnInit {
     this.svc.keepApart(o.source.id, o.target.id).subscribe({
       next: () => {
         this.keeping.set(null);
-        this.bar.show(`Kept apart. “${o.source.name}” and “${o.target.name}” will not be offered again.`, {
-          run: () =>
-            this.svc.undoKeepApart(o.source.id, o.target.id).subscribe({
-              next: () => this.bar.show(`Taken back. “${o.source.name}” and “${o.target.name}” may be offered again.`),
-              error: (e: HttpErrorResponse) => this.bar.show(partyReason(e)),
-            }),
-        });
+        this.bar.show(
+          `Kept apart. “${o.source.name}” and “${o.target.name}” will not be offered again.`,
+          {
+            run: () =>
+              this.svc.undoKeepApart(o.source.id, o.target.id).subscribe({
+                next: () =>
+                  this.bar.show(
+                    `Taken back. “${o.source.name}” and “${o.target.name}” may be offered again.`,
+                  ),
+                error: (e: HttpErrorResponse) => this.bar.show(partyReason(e)),
+              }),
+          },
+        );
       },
       error: (e: HttpErrorResponse) => {
         this.keeping.set(null);

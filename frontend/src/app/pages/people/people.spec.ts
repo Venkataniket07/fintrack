@@ -42,7 +42,8 @@ describe('People page', () => {
   const peopleCard = () => root().querySelector<HTMLElement>('section.people');
   const payeesCard = () => root().querySelector<HTMLElement>('section.payees');
   const rowsIn = (card: HTMLElement | null) => [...(card?.querySelectorAll('tbody tr') ?? [])];
-  const names = (card: HTMLElement | null) => rowsIn(card).map((r) => r.querySelector('th')?.textContent?.trim());
+  const names = (card: HTMLElement | null) =>
+    rowsIn(card).map((r) => r.querySelector('th')?.textContent?.trim());
   const people = () => names(peopleCard());
   const payees = () => names(payeesCard());
 
@@ -52,14 +53,26 @@ describe('People page', () => {
   }
 
   const me = () => party({ id: 9, kind: 'self', name: 'Self' });
-  const shop = () => party({ id: 1, name: 'Test Shop', count: 4, debit_paise: 123450, credit_paise: 0, aliases: 3 });
-  const bank = () => party({ id: 4, kind: 'institution', name: 'Test Bank', count: 1, debit_paise: 500 });
+  const shop = () =>
+    party({ id: 1, name: 'Test Shop', count: 4, debit_paise: 123450, credit_paise: 0, aliases: 3 });
+  const bank = () =>
+    party({ id: 4, kind: 'institution', name: 'Test Bank', count: 1, debit_paise: 500 });
   const amy = () =>
-    party({ id: 2, kind: 'person', name: 'Amy Test', count: 2, debit_paise: 1000, credit_paise: 250000, aliases: 1 });
+    party({
+      id: 2,
+      kind: 'person',
+      name: 'Amy Test',
+      count: 2,
+      debit_paise: 1000,
+      credit_paise: 250000,
+      aliases: 1,
+    });
   const bob = () => party({ id: 3, kind: 'person', name: 'Bob Test' });
 
   const rowOf = (name: string) =>
-    [...root().querySelectorAll('tbody tr')].find((r) => r.querySelector('th')?.textContent?.trim() === name)!;
+    [...root().querySelectorAll('tbody tr')].find(
+      (r) => r.querySelector('th')?.textContent?.trim() === name,
+    )!;
   const cells = (name: string) => [...rowOf(name).children].map((c) => flat(c));
   const dialog = (tag: string) => document.querySelector(tag) as HTMLElement | null;
 
@@ -87,7 +100,9 @@ describe('People page', () => {
       show([me()]);
       expect(text()).toContain('No people or payees yet');
       const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
-      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      [...root().querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Import a statement')!
+        .click();
       expect(opens).toHaveBeenCalled();
       expect(root().querySelector('table')).toBeNull();
     });
@@ -95,7 +110,9 @@ describe('People page', () => {
     it('shows a plain error with a working retry', () => {
       http.expectOne('/api/parties').flush('down', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
-      expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not load people');
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain(
+        'Could not load people',
+      );
       buttonIn(root(), 'Retry')!.click();
       show([amy()]);
       expect(root().querySelector('[role="alert"]')).toBeNull();
@@ -126,7 +143,15 @@ describe('People page', () => {
       http.expectOne('/api/parties/same-business').flush({ items: [] });
       http
         .expectOne('/api/parties/similar-names')
-        .flush({ items: [{ level: 2, source: party({ id: 20, kind: 'person', name: 'R Kumar' }), target: party({ id: 21, kind: 'person', name: 'Ravi Kumar' }) }] });
+        .flush({
+          items: [
+            {
+              level: 2,
+              source: party({ id: 20, kind: 'person', name: 'R Kumar' }),
+              target: party({ id: 21, kind: 'person', name: 'Ravi Kumar' }),
+            },
+          ],
+        });
       fixture.detectChanges();
       expect(root().querySelector('section.offers .offer-list .offer')).not.toBeNull();
       expect(root().querySelector('section.offers')!.nextElementSibling).toBe(peopleCard());
@@ -139,7 +164,9 @@ describe('People page', () => {
       expect(icon.getAttribute('aria-label')).toBe('About People & payees');
       icon.click();
       tick();
-      expect(flat(document.querySelector('app-info-dialog'))).toContain('Totals here include transfers and investments');
+      expect(flat(document.querySelector('app-info-dialog'))).toContain(
+        'Totals here include transfers and investments',
+      );
     });
 
     describe('Find matches', () => {
@@ -178,10 +205,14 @@ describe('People page', () => {
         http.expectOne('/api/parties/same-business').flush({ items: [] });
         http.expectOne('/api/parties/similar-names').flush({ items: [] });
         buttonIn(root(), 'Find matches')!.click();
-        http.expectOne('/api/parties/same-business').flush('down', { status: 500, statusText: 'Server Error' });
+        http
+          .expectOne('/api/parties/same-business')
+          .flush('down', { status: 500, statusText: 'Server Error' });
         http.expectOne('/api/parties/similar-names').flush({ items: [] });
         tick();
-        expect(flat(document.querySelector('app-result-dialog'))).toContain('Could not look for matches');
+        expect(flat(document.querySelector('app-result-dialog'))).toContain(
+          'Could not look for matches',
+        );
       });
     });
 
@@ -225,12 +256,19 @@ describe('People page', () => {
         'Received',
         'Rows',
       ]);
-      expect(cells('Amy Test')).toEqual(['Amy Test', formatInr(1000), formatInr(250000, { signed: true }), '2']);
+      expect(cells('Amy Test')).toEqual([
+        'Amy Test',
+        formatInr(1000),
+        formatInr(250000, { signed: true }),
+        '2',
+      ]);
     });
 
     it('says the totals include transfers and investments', () => {
       show([amy()]);
-      expect(flat(peopleCard()!.querySelector('.meta'))).toBe('Totals include transfers and investments');
+      expect(flat(peopleCard()!.querySelector('.meta'))).toBe(
+        'Totals include transfers and investments',
+      );
     });
 
     it('shows nothing paid or received as ₹0.00', () => {
@@ -246,7 +284,9 @@ describe('People page', () => {
     it('has one button on a row, the name, which opens that row’s popup', () => {
       show([amy()]);
       expect(rowOf('Amy Test').querySelectorAll('button').length).toBe(1);
-      expect(buttonIn(rowOf('Amy Test'), 'Amy Test')!.getAttribute('aria-label')).toBe('Open Amy Test');
+      expect(buttonIn(rowOf('Amy Test'), 'Amy Test')!.getAttribute('aria-label')).toBe(
+        'Open Amy Test',
+      );
     });
 
     it('searches by name in any case, with a placeholder and no label above', () => {
@@ -286,15 +326,26 @@ describe('People page', () => {
 
   describe('the popup of a row', () => {
     const actions = () =>
-      [...dialog('app-party-popup')!.querySelectorAll<HTMLButtonElement>('.acts button')].map((b) => flat(b));
+      [...dialog('app-party-popup')!.querySelectorAll<HTMLButtonElement>('.acts button')].map((b) =>
+        flat(b),
+      );
 
     it('is titled with the name, and offers a person four things', () => {
       show([amy(), shop()]);
       openRow('Amy Test');
-      expect(flat(dialog('app-party-popup')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
-        'Amy Test',
-      );
-      expect(actions()).toEqual(['Rename', 'Link payees', 'Rows with this name', 'Merge into another']);
+      expect(
+        flat(
+          dialog('app-party-popup')!
+            .closest('[role="dialog"]')!
+            .querySelector('#dialog-frame-title'),
+        ),
+      ).toBe('Amy Test');
+      expect(actions()).toEqual([
+        'Rename',
+        'Link payees',
+        'Rows with this name',
+        'Merge into another',
+      ]);
     });
 
     it('offers a payee to be renamed or merged, and nothing to link', () => {
@@ -309,9 +360,13 @@ describe('People page', () => {
       buttonIn(dialog('app-party-popup')!, 'Link payees')!.click();
       tick();
       expect(dialog('app-party-popup')).toBeNull();
-      expect(flat(dialog('app-add-person')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
-        'Link payees to Amy Test',
-      );
+      expect(
+        flat(
+          dialog('app-add-person')!
+            .closest('[role="dialog"]')!
+            .querySelector('#dialog-frame-title'),
+        ),
+      ).toBe('Link payees to Amy Test');
     });
 
     it('opens the rows that carry the person’s name, asking the API for them', () => {
@@ -319,11 +374,17 @@ describe('People page', () => {
       openRow('Amy Test');
       buttonIn(dialog('app-party-popup')!, 'Rows with this name')!.click();
       tick();
-      http.expectOne((r) => r.url === '/api/people/2/name-suggestions').flush({ items: [], total: 0 });
+      http
+        .expectOne((r) => r.url === '/api/people/2/name-suggestions')
+        .flush({ items: [], total: 0 });
       tick();
-      expect(flat(dialog('app-name-matches')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
-        'Rows that carry Amy Test’s name',
-      );
+      expect(
+        flat(
+          dialog('app-name-matches')!
+            .closest('[role="dialog"]')!
+            .querySelector('#dialog-frame-title'),
+        ),
+      ).toBe('Rows that carry Amy Test’s name');
     });
 
     it('puts focus on the first action and not on the close button, and gives it back to the row when it closes', () => {
@@ -354,13 +415,22 @@ describe('People page', () => {
         'Received',
         'Linked to',
       ]);
-      expect(cells('Test Shop').slice(0, 5)).toEqual(['Test Shop', 'Payee', formatInr(123450), '—', '—']);
+      expect(cells('Test Shop').slice(0, 5)).toEqual([
+        'Test Shop',
+        'Payee',
+        formatInr(123450),
+        '—',
+        '—',
+      ]);
       expect(cells('Test Bank')[1]).toBe('Institution');
     });
 
     it('shows received with its plus sign, and a dash where there is none', () => {
       show([party({ id: 1, name: 'Test Employer', credit_paise: 920000 })]);
-      expect(cells('Test Employer').slice(2, 4)).toEqual(['—', formatInr(920000, { signed: true })]);
+      expect(cells('Test Employer').slice(2, 4)).toEqual([
+        '—',
+        formatInr(920000, { signed: true }),
+      ]);
     });
 
     it('counts the payees in the card header', () => {
@@ -381,14 +451,20 @@ describe('People page', () => {
             ],
           }),
         ]);
-        expect([...rowOf('Test Shop').querySelectorAll('td.linked span')].map((x) => flat(x))).toEqual([
-          'Amy Test · 3 of 5 rows',
-          'Bob Test · 1 of 5 rows',
-        ]);
+        expect(
+          [...rowOf('Test Shop').querySelectorAll('td.linked span')].map((x) => flat(x)),
+        ).toEqual(['Amy Test · 3 of 5 rows', 'Bob Test · 1 of 5 rows']);
       });
 
       it('says 1 of 1 row in the singular', () => {
-        show([party({ id: 1, name: 'Test Shop', count: 1, linked: [{ person_id: 2, name: 'Amy Test', rows: 1 }] })]);
+        show([
+          party({
+            id: 1,
+            name: 'Test Shop',
+            count: 1,
+            linked: [{ person_id: 2, name: 'Amy Test', rows: 1 }],
+          }),
+        ]);
         expect(flat(rowOf('Test Shop').querySelector('td.linked'))).toBe('Amy Test · 1 of 1 row');
       });
 
@@ -400,7 +476,9 @@ describe('People page', () => {
 
     describe('filters', () => {
       const chip = (label: string) =>
-        [...payeesCard()!.querySelectorAll<HTMLButtonElement>('.chips button')].find((b) => flat(b) === label)!;
+        [...payeesCard()!.querySelectorAll<HTMLButtonElement>('.chips button')].find(
+          (b) => flat(b) === label,
+        )!;
       const pick = (label: string) => {
         chip(label).click();
         fixture.detectChanges();
@@ -473,7 +551,11 @@ describe('People page', () => {
     });
 
     it('shows 25 at a time and says how many more there are', () => {
-      show(Array.from({ length: 30 }, (_, i) => party({ id: i + 1, name: `Test Payee ${String(i).padStart(2, '0')}` })));
+      show(
+        Array.from({ length: 30 }, (_, i) =>
+          party({ id: i + 1, name: `Test Payee ${String(i).padStart(2, '0')}` }),
+        ),
+      );
       expect(rowsIn(payeesCard()).length).toBe(25);
       buttonIn(payeesCard()!, 'Show 5 more')!.click();
       fixture.detectChanges();
@@ -482,7 +564,8 @@ describe('People page', () => {
 
     describe('search by name, UPI ID or narration', () => {
       const box = () => payeesCard()!.querySelector<HTMLInputElement>('input[type="search"]')!;
-      const asked = (q: string) => http.expectOne((r) => r.url === '/api/parties' && r.params.get('q') === q);
+      const asked = (q: string) =>
+        http.expectOne((r) => r.url === '/api/parties' && r.params.get('q') === q);
 
       it('has a box with a placeholder, in the row of the chips', () => {
         show([shop()]);
@@ -507,7 +590,9 @@ describe('People page', () => {
         show([shop(), bank()]);
         type(box(), 'x');
         vi.advanceTimersByTime(300);
-        asked('x').flush({ items: [party({ id: 1, name: 'Test Shop', count: 1, debit_paise: 1 })] });
+        asked('x').flush({
+          items: [party({ id: 1, name: 'Test Shop', count: 1, debit_paise: 1 })],
+        });
         fixture.detectChanges();
         expect(cells('Test Shop')[2]).toBe(formatInr(123450));
       });
@@ -579,11 +664,18 @@ describe('People page', () => {
       http
         .expectOne('/api/parties/3')
         .flush(
-          { detail: { code: 'name_taken', message: 'Another person has that name. Merge them instead.' } },
+          {
+            detail: {
+              code: 'name_taken',
+              message: 'Another person has that name. Merge them instead.',
+            },
+          },
           { status: 409, statusText: 'Conflict' },
         );
       tick();
-      expect(flat(d.querySelector('[role="alert"]'))).toBe('Another person has that name. Merge them instead.');
+      expect(flat(d.querySelector('[role="alert"]'))).toBe(
+        'Another person has that name. Merge them instead.',
+      );
       expect(people()).toEqual(['Amy Test', 'Bob Test']);
     });
   });
@@ -638,7 +730,9 @@ describe('People page', () => {
       expect(flat(review.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
         'Merge “Test Shop” into “Amy Test”',
       );
-      http.expectOne('/api/parties/1/merge-preview?into=2').flush({ series_before: 0, series_after: 0, shared: [] });
+      http
+        .expectOne('/api/parties/1/merge-preview?into=2')
+        .flush({ series_before: 0, series_after: 0, shared: [] });
       http
         .expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '1')
         .flush({ items: [], total: 4, limit: 3, offset: 0 });
@@ -653,7 +747,12 @@ describe('People page', () => {
       tick();
       fixture.detectChanges();
       expect(dialog('app-merge-review')).toBeNull();
-      expect(cells('Amy Test')).toEqual(['Amy Test', formatInr(124450), formatInr(250000, { signed: true }), '6']);
+      expect(cells('Amy Test')).toEqual([
+        'Amy Test',
+        formatInr(124450),
+        formatInr(250000, { signed: true }),
+        '6',
+      ]);
       expect(text()).toContain('Merged Test Shop into Amy Test.');
     });
   });
@@ -682,7 +781,9 @@ describe('People page', () => {
 
     it('is not shown, and the list still works, when the offers cannot be loaded', () => {
       http.expectOne('/api/parties').flush({ items: [shop(), amy()] });
-      http.expectOne('/api/parties/same-business').flush('down', { status: 500, statusText: 'Server Error' });
+      http
+        .expectOne('/api/parties/same-business')
+        .flush('down', { status: 500, statusText: 'Server Error' });
       http.expectOne('/api/parties/similar-names').flush({ items: [] });
       fixture.detectChanges();
       expect(card()).toBeNull();
@@ -712,18 +813,30 @@ describe('People page', () => {
     });
 
     it('shows no button for more when there are three or fewer', () => {
-      showWith([offer(5, 'Test Shop Old One'), offer(6, 'Test Shop Old Two'), offer(7, 'Test Shop Old Three')]);
-      expect([...card()!.querySelectorAll('button')].some((b) => /^Show \d+ more$/.test(flat(b)))).toBe(false);
+      showWith([
+        offer(5, 'Test Shop Old One'),
+        offer(6, 'Test Shop Old Two'),
+        offer(7, 'Test Shop Old Three'),
+      ]);
+      expect(
+        [...card()!.querySelectorAll('button')].some((b) => /^Show \d+ more$/.test(flat(b))),
+      ).toBe(false);
     });
 
     it('opens the review of both sides for the offer chosen, and merges nothing', () => {
       showWith([offer(5, 'Test Shop Old One')]);
       buttonIn(card()!, 'Review both sides')!.click();
       tick();
-      expect(flat(dialog('app-merge-review')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
-        '“Test Shop Old One” and “Test Shop” may be one business',
-      );
-      http.expectOne('/api/parties/5/merge-preview?into=1').flush({ series_before: 0, series_after: 0, shared: [] });
+      expect(
+        flat(
+          dialog('app-merge-review')!
+            .closest('[role="dialog"]')!
+            .querySelector('#dialog-frame-title'),
+        ),
+      ).toBe('“Test Shop Old One” and “Test Shop” may be one business');
+      http
+        .expectOne('/api/parties/5/merge-preview?into=1')
+        .flush({ series_before: 0, series_after: 0, shared: [] });
       http
         .expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '5')
         .flush({ items: [], total: 3, limit: 3, offset: 0 });
@@ -750,13 +863,17 @@ describe('People page', () => {
       const req = http.expectOne('/api/parties/5/keep-apart');
       expect(req.request.body).toEqual({ other: 1 });
       req.flush({ id: 5, other: 1 });
-      http.expectOne('/api/parties/same-business').flush({ items: [offer(6, 'Test Shop Old Two')] });
+      http
+        .expectOne('/api/parties/same-business')
+        .flush({ items: [offer(6, 'Test Shop Old Two')] });
       http.expectOne('/api/parties/similar-names').flush({ items: [] });
       fixture.detectChanges();
       expect(flat(card()!.querySelector('app-badge'))).toBe('1 to review');
       expect(flat(card()!)).not.toContain('Test Shop Old One');
       const bar = TestBed.inject(Snackbar);
-      expect(bar.current()?.text).toBe('Kept apart. “Test Shop Old One” and “Test Shop” will not be offered again.');
+      expect(bar.current()?.text).toBe(
+        'Kept apart. “Test Shop Old One” and “Test Shop” will not be offered again.',
+      );
       bar.undo();
       http.expectOne('/api/parties/5/keep-apart/1').flush({ id: 5, other: 1 });
       http
@@ -797,7 +914,9 @@ describe('People page', () => {
 
       it('lists a pair of people and a pair of payees together, and counts both', () => {
         showNames([fit(2, rKumar(), ravi()), fit(1, cafeOld(), cafe())]);
-        expect([...card()!.querySelectorAll('.offer')].map((o) => flat(o.querySelector('.ot')))).toEqual([
+        expect(
+          [...card()!.querySelectorAll('.offer')].map((o) => flat(o.querySelector('.ot'))),
+        ).toEqual([
           '“R Kumar” and “Ravi Kumar” may be one person',
           '“TEST CAFE” and “Test Cafe” may be one payee',
         ]);
@@ -806,7 +925,9 @@ describe('People page', () => {
 
       it('says why: the same name, or a close one', () => {
         showNames([fit(1, cafeOld(), cafe())]);
-        expect(flat(card()!.querySelector('.sub'))).toBe('The names are the same once case, spaces and titles are ignored.');
+        expect(flat(card()!.querySelector('.sub'))).toBe(
+          'The names are the same once case, spaces and titles are ignored.',
+        );
       });
 
       it('says a close name is close, and how', () => {
@@ -817,7 +938,9 @@ describe('People page', () => {
       });
 
       it('keeps the general sentence when the names do not show which rule made them close', () => {
-        showNames([fit(2, party({ id: 40, name: 'Test Alpha' }), party({ id: 41, name: 'Test Beta' }))]);
+        showNames([
+          fit(2, party({ id: 40, name: 'Test Alpha' }), party({ id: 41, name: 'Test Beta' })),
+        ]);
         expect(flat(card()!.querySelector('.sub'))).toBe(
           'The names are close: the same words in another order, initials, or one letter off.',
         );
@@ -845,8 +968,12 @@ describe('People page', () => {
           '“R Kumar” and “Ravi Kumar” may be one person',
         );
         expect(flat(review.querySelector('.why'))).toContain('The names are close');
-        http.expectOne('/api/parties/20/merge-preview?into=21').flush({ series_before: 0, series_after: 0, shared: [] });
-        http.match((r) => r.url === '/api/transactions').forEach((r) => r.flush({ items: [], total: 0, limit: 3, offset: 0 }));
+        http
+          .expectOne('/api/parties/20/merge-preview?into=21')
+          .flush({ series_before: 0, series_after: 0, shared: [] });
+        http
+          .match((r) => r.url === '/api/transactions')
+          .forEach((r) => r.flush({ items: [], total: 0, limit: 3, offset: 0 }));
         http.expectNone('/api/parties/20/merge');
         expect(buttonIn(review, 'Keep apart')).not.toBeUndefined();
       });
