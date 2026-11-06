@@ -105,7 +105,7 @@ def test_a_series_of_rows_in_an_investment_category_says_so(client: TestClient, 
 
 def test_a_series_is_an_investment_only_when_most_of_its_rows_are(client: TestClient, db: sqlite3.Connection) -> None:
     sid = suggested(db, add_account(db), add_party(db, "Test Fund One"), amount=500_000)
-    first, second, third = occurrences(db, sid)
+    first, second, *_ = occurrences(db, sid)
     db.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', ("investments", "rule", first))
     assert one(client, sid)["invest"] is False
     db.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', ("investments", "rule", second))
