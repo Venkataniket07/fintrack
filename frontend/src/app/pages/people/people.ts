@@ -24,6 +24,7 @@ import { AddPerson, AddPersonData } from './add-person';
 import { MergeParty, MergePartyData } from './merge-party';
 import { NameMatches, NameMatchesData } from './name-matches';
 import { MergeReview, MergeReviewData } from './merge-review';
+import { closeness } from './name-closeness';
 import { PartyAction, PartyPopup, PartyPopupData } from './party-popup';
 import { RenameParty, RenamePartyData } from './rename-party';
 import { ImportLauncher } from '../../shared/open-import';
@@ -54,6 +55,9 @@ const NOUN: Record<PartyKind, string> = {
 // Each list shows this many at a time; hundreds of payees are reached through the search.
 const PAGE = 25;
 const PAUSE_MS = 250;
+// The offers are a short list to decide on, so the tables below stay in reach: three, then five more at a time.
+const OFFERS_SHOWN = 3;
+const OFFER_STEP = 5;
 
 type PayeeFilter = 'all' | 'spend' | 'income' | 'linked' | 'unlinked';
 
@@ -94,6 +98,7 @@ export class People implements OnInit {
   protected readonly peopleQuery = signal('');
   protected readonly payeeQuery = signal('');
   protected readonly payeeFilter = signal<PayeeFilter>('all');
+  protected readonly offerLimit = signal(OFFERS_SHOWN);
   protected readonly peopleLimit = signal(PAGE);
   protected readonly payeeLimit = signal(PAGE);
   // What the API found for the words typed in the payee search; null while the box is empty.
@@ -127,6 +132,8 @@ export class People implements OnInit {
         : found.map((f) => byId.get(f.id)).filter((p): p is Party => !!p && p.kind !== 'person');
     return list.filter(KEEPS[this.payeeFilter()]);
   });
+  protected readonly shownOffers = computed(() => this.svc.offers().slice(0, this.offerLimit()));
+  protected readonly moreOffers = computed(() => this.svc.offers().length - this.shownOffers().length);
   protected readonly shownPeople = computed(() => this.visiblePeople().slice(0, this.peopleLimit()));
   protected readonly shownPayees = computed(() => this.visiblePayees().slice(0, this.payeeLimit()));
   protected readonly morePeople = computed(() => this.visiblePeople().length - this.shownPeople().length);
@@ -194,6 +201,10 @@ export class People implements OnInit {
         this.searchFailed.set(true);
       },
     });
+  }
+
+  protected showMoreOffers() {
+    this.offerLimit.update((n) => n + OFFER_STEP);
   }
 
   protected showMorePeople() {
@@ -303,8 +314,10 @@ export class People implements OnInit {
 
   protected offerWhy(o: Offer): string {
     if ('business_name' in o) return `Both are old payees of ${o.business_name}.`;
-    return o.level === 1
-      ? 'The names are the same once case, spaces and titles are ignored.'
+    if (o.level === 1) return 'The names are the same once case, spaces and titles are ignored.';
+    const how = closeness(o.source.name, o.target.name);
+    return how
+      ? `The names are close: ${how}`
       : 'The names are close: the same words in another order, initials, or one letter off.';
   }
 

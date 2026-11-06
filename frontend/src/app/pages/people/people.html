@@ -47,7 +47,7 @@
                 <h2 id="offers-title">May be one</h2>
                 <app-badge tone="warn">{{ svc.offers().length }} to review</app-badge>
               </div>
-              @for (o of svc.offers(); track offerKey(o)) {
+              @for (o of shownOffers(); track offerKey(o)) {
                 <div class="offer">
                   <div class="ot">{{ offerTitle(o) }}</div>
                   <p class="sub">{{ offerWhy(o) }}</p>
@@ -70,6 +70,11 @@
                     </button>
                   </div>
                 </div>
+              }
+              @if (moreOffers() > 0) {
+                <button type="button" class="more" (click)="showMoreOffers()">
+                  Show {{ moreOffers() > 5 ? 5 : moreOffers() }} more
+                </button>
               }
             </section>
           }

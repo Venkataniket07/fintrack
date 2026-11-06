@@ -670,6 +670,24 @@ describe('People page', () => {
       expect(items[0]).toContain('Both are old payees of Test Shop.');
     });
 
+    it('shows the first three and offers the rest on request, so the tables stay near the top', () => {
+      showWith(Array.from({ length: 9 }, (_, i) => offer(10 + i, `Test Shop Old ${i}`)));
+      expect(flat(card()!.querySelector('app-badge'))).toBe('9 to review');
+      expect(card()!.querySelectorAll('.offer').length).toBe(3);
+      buttonIn(card()!, 'Show 5 more')!.click();
+      fixture.detectChanges();
+      expect(card()!.querySelectorAll('.offer').length).toBe(8);
+      buttonIn(card()!, 'Show 1 more')!.click();
+      fixture.detectChanges();
+      expect(card()!.querySelectorAll('.offer').length).toBe(9);
+      expect(buttonIn(card()!, 'Show 1 more')).toBeUndefined();
+    });
+
+    it('shows no button for more when there are three or fewer', () => {
+      showWith([offer(5, 'Test Shop Old One'), offer(6, 'Test Shop Old Two'), offer(7, 'Test Shop Old Three')]);
+      expect([...card()!.querySelectorAll('button')].some((b) => /^Show \d+ more$/.test(flat(b)))).toBe(false);
+    });
+
     it('opens the review of both sides for the offer chosen, and merges nothing', () => {
       showWith([offer(5, 'Test Shop Old One')]);
       buttonIn(card()!, 'Review both sides')!.click();
@@ -766,8 +784,20 @@ describe('People page', () => {
       it('says a close name is close, and how', () => {
         showNames([fit(2, rKumar(), ravi())]);
         expect(flat(card()!.querySelector('.sub'))).toBe(
+          'The names are close: one name has an initial where the other has the whole word.',
+        );
+      });
+
+      it('keeps the general sentence when the names do not show which rule made them close', () => {
+        showNames([fit(2, party({ id: 40, name: 'Test Alpha' }), party({ id: 41, name: 'Test Beta' }))]);
+        expect(flat(card()!.querySelector('.sub'))).toBe(
           'The names are close: the same words in another order, initials, or one letter off.',
         );
+      });
+
+      it('has no score or meter, because the API does not send one', () => {
+        showNames([fit(2, rKumar(), ravi())]);
+        expect(card()!.querySelector('.score, .meter, .reasons')).toBeNull();
       });
 
       it('offers one payee against two others as two cards', () => {

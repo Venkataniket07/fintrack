@@ -148,8 +148,17 @@ td {
   margin-top: 16px;
 }
 
+// Each offer is a tinted block; the space between them, not a line, tells them apart.
 .offer {
   margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
+
+  .ot {
+    font-weight: var(--ft-fw-medium);
+    overflow-wrap: anywhere;
+  }
 
   p {
     margin: 4px 0 12px;
