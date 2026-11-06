@@ -101,6 +101,19 @@ describe('Merge review', () => {
     expect(flat(dlg())).toContain('Both are old payees of Test Shop.');
   });
 
+  it('is a wide popup, so the two sides sit side by side', () => {
+    open();
+    expect(dlg().querySelector('app-dialog-frame.wide')).not.toBeNull();
+    expect(dlg().querySelectorAll('.sides > .side').length).toBe(2);
+  });
+
+  it('keeps Confirm merge primary, Keep apart outlined and Cancel quiet', () => {
+    open(NONE, { canKeepApart: true });
+    expect(buttonIn(dlg(), 'Confirm merge')!.classList.contains('primary')).toBe(true);
+    expect(buttonIn(dlg(), 'Keep apart')!.classList.contains('quiet')).toBe(false);
+    expect(buttonIn(dlg(), 'Cancel')!.classList.contains('quiet')).toBe(true);
+  });
+
   it('shows both sides with their type, row count, total and the newest rows', () => {
     open();
     const sides = [...dlg().querySelectorAll('.side')];

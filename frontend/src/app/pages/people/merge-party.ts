@@ -51,7 +51,7 @@ export interface MergePartyData {
           }
           <div class="actions">
             <button type="submit" class="primary" [disabled]="!chosen()">Review merge</button>
-            <button type="button" (click)="ref.close()">Cancel</button>
+            <button type="button" class="quiet" (click)="ref.close()">Cancel</button>
           </div>
         </form>
       }

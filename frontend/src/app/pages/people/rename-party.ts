@@ -34,7 +34,7 @@ export interface RenamePartyData {
         <p id="party-name-error" class="error" role="alert">{{ error() }}</p>
         <div class="actions">
           <button type="submit" class="primary" [disabled]="busy() || !name().trim()">Save</button>
-          <button type="button" (click)="ref.close()">Cancel</button>
+          <button type="button" class="quiet" (click)="ref.close()">Cancel</button>
         </div>
       </form>
     </div>
