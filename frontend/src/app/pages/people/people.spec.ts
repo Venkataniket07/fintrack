@@ -39,8 +39,12 @@ describe('People page', () => {
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => flat(root());
-  const rows = () => [...root().querySelectorAll('tbody tr')];
-  const names = () => rows().map((r) => r.querySelector('th')?.textContent?.trim());
+  const peopleCard = () => root().querySelector<HTMLElement>('section.people');
+  const payeesCard = () => root().querySelector<HTMLElement>('section.payees');
+  const rowsIn = (card: HTMLElement | null) => [...(card?.querySelectorAll('tbody tr') ?? [])];
+  const names = (card: HTMLElement | null) => rowsIn(card).map((r) => r.querySelector('th')?.textContent?.trim());
+  const people = () => names(peopleCard());
+  const payees = () => names(payeesCard());
 
   function show(items: Party[]) {
     http.expectOne('/api/parties').flush({ items });
@@ -50,21 +54,25 @@ describe('People page', () => {
   const me = () => party({ id: 9, kind: 'self', name: 'Self' });
   const shop = () => party({ id: 1, name: 'Test Shop', count: 4, debit_paise: 123450, credit_paise: 0, aliases: 3 });
   const bank = () => party({ id: 4, kind: 'institution', name: 'Test Bank', count: 1, debit_paise: 500 });
-  const amy = () => party({ id: 2, kind: 'person', name: 'Amy Test', count: 2, debit_paise: 1000, credit_paise: 250000, aliases: 1 });
+  const amy = () =>
+    party({ id: 2, kind: 'person', name: 'Amy Test', count: 2, debit_paise: 1000, credit_paise: 250000, aliases: 1 });
   const bob = () => party({ id: 3, kind: 'person', name: 'Bob Test' });
 
-  const cells = (name: string) => [...rowOf(name).children].slice(0, 5).map((c) => flat(c));
-  const rowOf = (name: string) => rows().find((r) => r.querySelector('th')?.textContent?.trim() === name)!;
+  const rowOf = (name: string) =>
+    [...root().querySelectorAll('tbody tr')].find((r) => r.querySelector('th')?.textContent?.trim() === name)!;
+  const cells = (name: string) => [...rowOf(name).children].map((c) => flat(c));
   const dialog = (tag: string) => document.querySelector(tag) as HTMLElement | null;
-  const tabButton = (label: RegExp) =>
-    [...root().querySelectorAll<HTMLButtonElement>('nav.tabs button')].find((b) => label.test(flat(b)))!;
-  const goTo = (label: 'People' | 'Payees') => {
-    tabButton(new RegExp(`^${label}`)).click();
-    fixture.detectChanges();
-  };
 
-  function open(name: string, label: 'Rename' | 'Merge…') {
-    buttonIn(rowOf(name), label)!.click();
+  // A row opens one popup with what can be done to it; its buttons open the rest.
+  function openRow(name: string) {
+    buttonIn(rowOf(name), name)!.click();
+    tick();
+    fixture.detectChanges();
+  }
+
+  function open(name: string, label: 'Rename' | 'Merge into another') {
+    openRow(name);
+    buttonIn(dialog('app-party-popup')!, label)!.click();
     tick();
     fixture.detectChanges();
   }
@@ -91,18 +99,18 @@ describe('People page', () => {
       buttonIn(root(), 'Retry')!.click();
       show([amy()]);
       expect(root().querySelector('[role="alert"]')).toBeNull();
-      expect(names()).toEqual(['Amy Test']);
+      expect(people()).toEqual(['Amy Test']);
     });
   });
 
   describe('the page', () => {
-    it('is titled People & payees, shows people first, with the payees on a tab of their own', () => {
+    it('is titled People & payees, with a card for the people and a card for the payees on one page', () => {
       show([me(), amy(), bob(), shop(), bank()]);
       expect(flat(root().querySelector('h1'))).toBe('People & payees');
-      expect(tabButton(/^People/).getAttribute('aria-pressed')).toBe('true');
-      expect(flat(tabButton(/^People/))).toBe('People (2)');
-      expect(flat(tabButton(/^Payees/))).toBe('Payees (2)');
-      expect(names()).toEqual(['Amy Test', 'Bob Test']);
+      expect(root().querySelector('nav.tabs')).toBeNull();
+      expect([...root().querySelectorAll('h2')].map((h) => flat(h))).toEqual(['People', 'Payees']);
+      expect(people()).toEqual(['Amy Test', 'Bob Test']);
+      expect(payees()).toEqual(['Test Shop', 'Test Bank']);
     });
 
     it('has the info icon beside the title and no paragraph under it', () => {
@@ -116,7 +124,11 @@ describe('People page', () => {
     });
 
     describe('Find matches', () => {
-      const pair = () => ({ level: 2, source: party({ id: 20, kind: 'person', name: 'R Kumar' }), target: party({ id: 21, kind: 'person', name: 'Ravi Kumar' }) });
+      const pair = () => ({
+        level: 2,
+        source: party({ id: 20, kind: 'person', name: 'R Kumar' }),
+        target: party({ id: 21, kind: 'person', name: 'Ravi Kumar' }),
+      });
 
       function find(same: unknown[], names: unknown[]) {
         show([amy()]);
@@ -175,49 +187,109 @@ describe('People page', () => {
     });
   });
 
-  describe('the count column', () => {
-    it('is headed Transactions, on both tabs, and not Rows', () => {
-      show([amy(), shop()]);
-      const heads = () => [...root().querySelectorAll('thead th')].map((h) => flat(h));
-      expect(heads()).toContain('Transactions');
-      expect(heads()).not.toContain('Rows');
-      goTo('Payees');
-      expect(heads()).toContain('Transactions');
-      expect(heads()).not.toContain('Rows');
+  describe('People card', () => {
+    it('shows each person with what was paid to and received from them and the rows, and no payee', () => {
+      show([me(), amy(), shop()]);
+      expect(people()).toEqual(['Amy Test']);
+      expect([...peopleCard()!.querySelectorAll('thead th')].map((h) => flat(h))).toEqual([
+        'Name',
+        'Paid to',
+        'Received',
+        'Rows',
+      ]);
+      expect(cells('Amy Test')).toEqual(['Amy Test', formatInr(1000), formatInr(250000, { signed: true }), '2']);
+    });
+
+    it('says the totals include transfers and investments', () => {
+      show([amy()]);
+      expect(flat(peopleCard()!.querySelector('.meta'))).toBe('Totals include transfers and investments');
+    });
+
+    it('shows nothing paid or received as ₹0.00', () => {
+      show([bob()]);
+      expect(cells('Bob Test')).toEqual(['Bob Test', formatInr(0), formatInr(0), '0']);
+    });
+
+    it('colours what was received green, with its plus sign', () => {
+      show([amy()]);
+      expect(rowOf('Amy Test').querySelector('app-money[data-tone="income"]')).not.toBeNull();
+    });
+
+    it('has one button on a row, the name, which opens that row’s popup', () => {
+      show([amy()]);
+      expect(rowOf('Amy Test').querySelectorAll('button').length).toBe(1);
+      expect(buttonIn(rowOf('Amy Test'), 'Amy Test')!.getAttribute('aria-label')).toBe('Open Amy Test');
+    });
+
+    it('searches by name in any case, with a placeholder and no label above', () => {
+      show([amy(), bob()]);
+      const box = peopleCard()!.querySelector<HTMLInputElement>('input[type="search"]')!;
+      expect(box.placeholder).toBe('Search people');
+      expect(box.getAttribute('aria-label')).toBe('Search people');
+      expect(peopleCard()!.querySelector('label')).toBeNull();
+      type(box, 'aMy');
+      fixture.detectChanges();
+      expect(people()).toEqual(['Amy Test']);
+      type(box, 'nobody');
+      fixture.detectChanges();
+      expect(peopleCard()!.querySelector('table')).toBeNull();
+      expect(text()).toContain('Nobody matches');
+    });
+
+    it('says how to make the first person when there is none, while payees exist', () => {
+      show([shop()]);
+      expect(peopleCard()!.querySelector('table')).toBeNull();
+      expect(text()).toContain('No people yet. Use Add person');
+    });
+
+    it('shows 25 at a time and says how many more there are', () => {
+      show(
+        Array.from({ length: 30 }, (_, i) =>
+          party({ id: i + 1, kind: 'person', name: `Test Person ${String(i).padStart(2, '0')}` }),
+        ),
+      );
+      expect(rowsIn(peopleCard()).length).toBe(25);
+      buttonIn(peopleCard()!, 'Show 5 more')!.click();
+      fixture.detectChanges();
+      expect(rowsIn(peopleCard()).length).toBe(30);
+      expect(buttonIn(peopleCard()!, 'Show 5 more')).toBeUndefined();
     });
   });
 
-  describe('People tab', () => {
-    it('shows each person with rows and the raw debit and credit totals, and no payee', () => {
-      show([me(), amy(), shop()]);
-      expect(names()).toEqual(['Amy Test']);
-      expect(cells('Amy Test')).toEqual(['Amy Test', 'Person', '2', formatInr(1000), formatInr(250000)]);
-      expect(text()).toContain('Showing 1 of 1');
-    });
+  describe('the popup of a row', () => {
+    const actions = () =>
+      [...dialog('app-party-popup')!.querySelectorAll<HTMLButtonElement>('.acts button')].map((b) => flat(b));
 
-    it('names the person on each button, for a screen reader', () => {
-      show([amy()]);
-      expect(root().querySelector('button[aria-label="Rename Amy Test"]')).not.toBeNull();
-      expect(root().querySelector('button[aria-label="Merge Amy Test into another"]')).not.toBeNull();
-    });
-
-    it('has a Link payees button on each person, and none on a payee', () => {
+    it('is titled with the name, and offers a person four things', () => {
       show([amy(), shop()]);
-      expect(root().querySelector('button[aria-label="Link payees to Amy Test"]')).not.toBeNull();
-      goTo('Payees');
-      expect(root().querySelector('button[aria-label^="Link payees"]')).toBeNull();
+      openRow('Amy Test');
+      expect(flat(dialog('app-party-popup')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
+        'Amy Test',
+      );
+      expect(actions()).toEqual(['Rename', 'Link payees', 'Rows with this name', 'Merge into another']);
     });
 
-    it('has a Name matches button on each person, and none on a payee', () => {
+    it('offers a payee to be renamed or merged, and nothing to link', () => {
       show([amy(), shop()]);
-      expect(buttonIn(rowOf('Amy Test'), 'Name matches…')!.getAttribute('aria-label')).toBe('Rows that carry Amy Test’s name');
-      goTo('Payees');
-      expect(buttonIn(rowOf('Test Shop'), 'Name matches…')).toBeUndefined();
+      openRow('Test Shop');
+      expect(actions()).toEqual(['Rename', 'Merge into another']);
+    });
+
+    it('opens the form to link payees to that person', () => {
+      show([amy(), shop()]);
+      openRow('Amy Test');
+      buttonIn(dialog('app-party-popup')!, 'Link payees')!.click();
+      tick();
+      expect(dialog('app-party-popup')).toBeNull();
+      expect(flat(dialog('app-add-person')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
+        'Link payees to Amy Test',
+      );
     });
 
     it('opens the rows that carry the person’s name, asking the API for them', () => {
       show([amy()]);
-      buttonIn(rowOf('Amy Test'), 'Name matches…')!.click();
+      openRow('Amy Test');
+      buttonIn(dialog('app-party-popup')!, 'Rows with this name')!.click();
       tick();
       http.expectOne((r) => r.url === '/api/people/2/name-suggestions').flush({ items: [], total: 0 });
       tick();
@@ -226,156 +298,215 @@ describe('People page', () => {
       );
     });
 
-    it('opens the popup for that person, with their name in the title', () => {
-      show([amy(), shop()]);
-      buttonIn(rowOf('Amy Test'), 'Link payees…')!.click();
+    it('puts focus on the first action and not on the close button, and gives it back to the row when it closes', () => {
+      show([amy()]);
+      document.body.appendChild(root());
+      const opener = buttonIn(rowOf('Amy Test'), 'Amy Test')!;
+      opener.focus();
+      opener.click();
       tick();
-      expect(flat(dialog('app-add-person')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
-        'Link payees to Amy Test',
-      );
-    });
-
-    it('searches by name in any case', () => {
-      show([amy(), bob()]);
-      type(root().querySelector<HTMLInputElement>('#people-search')!, 'aMy');
-      fixture.detectChanges();
-      expect(names()).toEqual(['Amy Test']);
-      type(root().querySelector<HTMLInputElement>('#people-search')!, 'nobody');
-      fixture.detectChanges();
-      expect(root().querySelector('table')).toBeNull();
-      expect(text()).toContain('Nobody matches');
-    });
-
-    it('says how to make the first person when there is none, while payees exist', () => {
-      show([shop()]);
-      expect(root().querySelector('table')).toBeNull();
-      expect(text()).toContain('No people yet. Use Add person');
-    });
-
-    it('shows 25 at a time and more on request', () => {
-      show(Array.from({ length: 30 }, (_, i) => party({ id: i + 1, kind: 'person', name: `Test Person ${String(i).padStart(2, '0')}` })));
-      expect(rows().length).toBe(25);
-      expect(text()).toContain('Showing 25 of 30');
-      buttonIn(root(), 'Show more')!.click();
-      fixture.detectChanges();
-      expect(rows().length).toBe(30);
-      expect(buttonIn(root(), 'Show more')).toBeUndefined();
+      expect(document.activeElement?.closest('.acts')).not.toBeNull();
+      dialog('app-party-popup')!
+        .closest('[role="dialog"]')!
+        .querySelector<HTMLButtonElement>('button[aria-label="Close"]')!
+        .click();
+      tick();
+      expect(document.activeElement).toBe(opener);
+      root().remove();
     });
   });
 
-  describe('Payees tab', () => {
-    it('lists payees and institutions apart from people, with type, rows and totals', () => {
+  describe('Payees card', () => {
+    it('lists payees and institutions apart from people, with the kind, spent and received', () => {
       show([me(), amy(), shop(), bank()]);
-      goTo('Payees');
-      expect(names()).toEqual(['Test Shop', 'Test Bank']);
-      expect(cells('Test Shop')).toEqual(['Test Shop', 'Payee', '4', formatInr(123450), formatInr(0)]);
+      expect([...payeesCard()!.querySelectorAll('thead th')].map((h) => flat(h))).toEqual([
+        'Payee',
+        'Kind',
+        'Spent',
+        'Received',
+        'Linked to',
+      ]);
+      expect(cells('Test Shop').slice(0, 5)).toEqual(['Test Shop', 'Business', formatInr(123450), '—', '—']);
       expect(cells('Test Bank')[1]).toBe('Institution');
-      expect(text()).toContain('Showing 2 of 2');
+    });
+
+    it('shows received with its plus sign, and a dash where there is none', () => {
+      show([party({ id: 1, name: 'Test Employer', credit_paise: 920000 })]);
+      expect(cells('Test Employer').slice(2, 4)).toEqual(['—', formatInr(920000, { signed: true })]);
+    });
+
+    it('counts the payees in the card header', () => {
+      show([amy(), shop(), bank()]);
+      expect(flat(payeesCard()!.querySelector('.meta'))).toBe('2 payees');
     });
 
     describe('who the rows were given to', () => {
-      const givenTo = (name: string) => [...rowOf(name).querySelectorAll('td.linked span')].map((x) => flat(x));
-
-      it('has a column for it on the Payees tab and not on the People tab', () => {
-        show([amy(), shop()]);
-        expect(root().querySelector('thead')?.textContent).not.toContain('Given to');
-        goTo('Payees');
-        expect(flat(root().querySelector('thead'))).toContain('Given to');
-      });
-
-      it('names each person and how many transactions were given to them', () => {
+      it('names each person with how many of the payee’s rows are theirs', () => {
         show([
-          party({ id: 1, name: 'Test Shop', count: 5, linked: [{ person_id: 2, name: 'Amy Test', rows: 3 }, { person_id: 3, name: 'Bob Test', rows: 1 }] }),
+          party({
+            id: 1,
+            name: 'Test Shop',
+            count: 5,
+            linked: [
+              { person_id: 2, name: 'Amy Test', rows: 3 },
+              { person_id: 3, name: 'Bob Test', rows: 1 },
+            ],
+          }),
         ]);
-        goTo('Payees');
-        expect(givenTo('Test Shop')).toEqual(['Amy Test, 3 transactions', 'Bob Test, 1 transaction']);
+        expect([...rowOf('Test Shop').querySelectorAll('td.linked span')].map((x) => flat(x))).toEqual([
+          'Amy Test · 3 of 5 rows',
+          'Bob Test · 1 of 5 rows',
+        ]);
       });
 
-      it('says nobody yet when no row was given to a person', () => {
+      it('says 1 of 1 row in the singular', () => {
+        show([party({ id: 1, name: 'Test Shop', count: 1, linked: [{ person_id: 2, name: 'Amy Test', rows: 1 }] })]);
+        expect(flat(rowOf('Test Shop').querySelector('td.linked'))).toBe('Amy Test · 1 of 1 row');
+      });
+
+      it('shows a dash when no row was given to a person', () => {
         show([shop()]);
-        goTo('Payees');
-        expect(givenTo('Test Shop')).toEqual(['Nobody yet']);
-      });
-
-      it('keeps the other columns where they were', () => {
-        show([party({ id: 1, name: 'Test Shop', count: 4, debit_paise: 123450, linked: [{ person_id: 2, name: 'Amy Test', rows: 4 }] })]);
-        goTo('Payees');
-        expect(cells('Test Shop')).toEqual(['Test Shop', 'Payee', '4', formatInr(123450), formatInr(0)]);
+        expect(flat(rowOf('Test Shop').querySelector('td.linked'))).toBe('—');
       });
     });
 
-    it('is a separate list: switching back shows the people again', () => {
-      show([amy(), shop()]);
-      goTo('Payees');
-      goTo('People');
-      expect(names()).toEqual(['Amy Test']);
+    describe('filters', () => {
+      const chip = (label: string) =>
+        [...payeesCard()!.querySelectorAll<HTMLButtonElement>('.chips button')].find((b) => flat(b) === label)!;
+      const pick = (label: string) => {
+        chip(label).click();
+        fixture.detectChanges();
+      };
+      const spender = () =>
+        party({
+          id: 1,
+          name: 'Test Shop',
+          count: 4,
+          debit_paise: 5000,
+          linked: [{ person_id: 2, name: 'Amy Test', rows: 1 }],
+        });
+      const payer = () => party({ id: 4, name: 'Test Employer', count: 1, credit_paise: 90000 });
+
+      it('has All, Has spends, Has income, Linked and Not linked, with All on', () => {
+        show([spender(), payer()]);
+        expect([...payeesCard()!.querySelectorAll('.chips button')].map((b) => flat(b))).toEqual([
+          'All',
+          'Has spends',
+          'Has income',
+          'Linked',
+          'Not linked',
+        ]);
+        expect(chip('All').getAttribute('aria-pressed')).toBe('true');
+        expect(payees()).toEqual(['Test Shop', 'Test Employer']);
+      });
+
+      it('keeps the payees with spends', () => {
+        show([spender(), payer()]);
+        pick('Has spends');
+        expect(payees()).toEqual(['Test Shop']);
+        expect(chip('Has spends').getAttribute('aria-pressed')).toBe('true');
+        expect(flat(payeesCard()!.querySelector('.meta'))).toBe('1 of 2 payees');
+      });
+
+      it('keeps the payees with income', () => {
+        show([spender(), payer()]);
+        pick('Has income');
+        expect(payees()).toEqual(['Test Employer']);
+      });
+
+      it('shows a payee that has both spends and income once', () => {
+        show([party({ id: 1, name: 'Test Both', debit_paise: 10, credit_paise: 20 })]);
+        pick('Has spends');
+        expect(payees()).toEqual(['Test Both']);
+        pick('Has income');
+        expect(payees()).toEqual(['Test Both']);
+      });
+
+      it('keeps the linked ones, or those not linked', () => {
+        show([spender(), payer()]);
+        pick('Linked');
+        expect(payees()).toEqual(['Test Shop']);
+        pick('Not linked');
+        expect(payees()).toEqual(['Test Employer']);
+      });
+
+      it('says so when a filter leaves nothing', () => {
+        show([payer()]);
+        pick('Linked');
+        expect(payeesCard()!.querySelector('table')).toBeNull();
+        expect(text()).toContain('No payee matches. Clear the search or pick another filter.');
+      });
     });
 
     it('says so when there is no payee yet', () => {
       show([amy()]);
-      goTo('Payees');
-      expect(root().querySelector('table')).toBeNull();
+      expect(payeesCard()!.querySelector('table')).toBeNull();
       expect(text()).toContain('No payees yet');
     });
 
+    it('shows 25 at a time and says how many more there are', () => {
+      show(Array.from({ length: 30 }, (_, i) => party({ id: i + 1, name: `Test Payee ${String(i).padStart(2, '0')}` })));
+      expect(rowsIn(payeesCard()).length).toBe(25);
+      buttonIn(payeesCard()!, 'Show 5 more')!.click();
+      fixture.detectChanges();
+      expect(rowsIn(payeesCard()).length).toBe(30);
+    });
+
     describe('search by name, UPI ID or narration', () => {
-      const box = () => root().querySelector<HTMLInputElement>('#payee-search')!;
+      const box = () => payeesCard()!.querySelector<HTMLInputElement>('input[type="search"]')!;
       const asked = (q: string) => http.expectOne((r) => r.url === '/api/parties' && r.params.get('q') === q);
 
-      it('has a labelled box', () => {
+      it('has a box with a placeholder, in the row of the chips', () => {
         show([shop()]);
-        goTo('Payees');
-        expect(root().querySelector('label[for="payee-search"]')?.textContent).toContain('Search payees by name, UPI ID or narration');
+        expect(box().placeholder).toBe('Search payees');
+        expect(box().getAttribute('aria-label')).toBe('Search payees');
+        expect(payeesCard()!.querySelector('label')).toBeNull();
+        expect(box().closest('.filters')!.querySelector('.chips')).not.toBeNull();
       });
 
       it('asks the API once typing stops, and shows only the payees it found', () => {
         show([shop(), bank()]);
-        goTo('Payees');
         type(box(), 'paint tin');
         http.expectNone((r) => r.params.has('q'));
         vi.advanceTimersByTime(300);
         asked('paint tin').flush({ items: [party({ id: 1, name: 'Test Shop' }), amy()] });
         fixture.detectChanges();
-        expect(names()).toEqual(['Test Shop']);
-        expect(text()).toContain('Showing 1 of 1');
+        expect(payees()).toEqual(['Test Shop']);
+        expect(flat(payeesCard()!.querySelector('.meta'))).toBe('1 of 2 payees');
       });
 
       it('keeps the totals the list has now, not the ones the answer carried', () => {
         show([shop(), bank()]);
-        goTo('Payees');
         type(box(), 'x');
         vi.advanceTimersByTime(300);
-        asked('x').flush({ items: [party({ id: 1, name: 'Test Shop', count: 1 })] });
+        asked('x').flush({ items: [party({ id: 1, name: 'Test Shop', count: 1, debit_paise: 1 })] });
         fixture.detectChanges();
-        expect(cells('Test Shop')[2]).toBe('4');
+        expect(cells('Test Shop')[2]).toBe(formatInr(123450));
       });
 
       it('says when nothing matches and what to try', () => {
         show([shop()]);
-        goTo('Payees');
         type(box(), 'zzz');
         vi.advanceTimersByTime(300);
         asked('zzz').flush({ items: [] });
         fixture.detectChanges();
-        expect(root().querySelector('table')).toBeNull();
+        expect(payeesCard()!.querySelector('table')).toBeNull();
         expect(text()).toContain('No payee matches');
       });
 
       it('goes back to every payee when the box is cleared, without asking', () => {
         show([shop(), bank()]);
-        goTo('Payees');
         type(box(), 'x');
         vi.advanceTimersByTime(300);
         asked('x').flush({ items: [] });
         type(box(), '');
         vi.advanceTimersByTime(300);
         fixture.detectChanges();
-        expect(names()).toEqual(['Test Shop', 'Test Bank']);
+        expect(payees()).toEqual(['Test Shop', 'Test Bank']);
       });
 
       it('shows the list as it is if the search fails to answer', () => {
         show([shop()]);
-        goTo('Payees');
         type(box(), 'x');
         vi.advanceTimersByTime(300);
         asked('x').flush('down', { status: 500, statusText: 'Server Error' });
@@ -388,7 +519,6 @@ describe('People page', () => {
   describe('rename', () => {
     it('renames in a dialog and the row and a notice show it', () => {
       show([amy(), shop()]);
-      goTo('Payees');
       open('Test Shop', 'Rename');
       const d = dialog('app-rename-party')!;
       const input = d.querySelector<HTMLInputElement>('#party-name')!;
@@ -402,11 +532,11 @@ describe('People page', () => {
       tick();
       fixture.detectChanges();
       expect(dialog('app-rename-party')).toBeNull();
-      expect(names()).toEqual(['Alpha Shop']);
+      expect(payees()).toEqual(['Alpha Shop']);
       expect(text()).toContain('Renamed to Alpha Shop.');
     });
 
-    it('renames a person from the People tab', () => {
+    it('renames a person', () => {
       show([amy(), bob()]);
       open('Bob Test', 'Rename');
       expect(dialog('app-rename-party')).not.toBeNull();
@@ -420,10 +550,13 @@ describe('People page', () => {
       buttonIn(d, 'Save')!.click();
       http
         .expectOne('/api/parties/3')
-        .flush({ detail: { code: 'name_taken', message: 'Another person has that name. Merge them instead.' } }, { status: 409, statusText: 'Conflict' });
+        .flush(
+          { detail: { code: 'name_taken', message: 'Another person has that name. Merge them instead.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
       tick();
       expect(flat(d.querySelector('[role="alert"]'))).toBe('Another person has that name. Merge them instead.');
-      expect(names()).toEqual(['Amy Test', 'Bob Test']);
+      expect(people()).toEqual(['Amy Test', 'Bob Test']);
     });
   });
 
@@ -433,27 +566,25 @@ describe('People page', () => {
 
     it('offers a person only other persons, and says so when there are none', () => {
       show([me(), amy(), shop()]);
-      open('Amy Test', 'Merge…');
+      open('Amy Test', 'Merge into another');
       expect(flat(dialog('app-merge-party'))).toContain('There is no other person to merge into');
     });
 
     it('lists every other party but you as a target for a payee, with its type and rows', () => {
       show([me(), amy(), shop()]);
-      goTo('Payees');
-      open('Test Shop', 'Merge…');
+      open('Test Shop', 'Merge into another');
       expect(optionsOf(dialog('app-merge-party')!)).toEqual(['Amy Test (Person, 2 rows)']);
     });
 
     it('offers only persons as targets for a person', () => {
       show([amy(), bob(), shop()]);
-      open('Amy Test', 'Merge…');
+      open('Amy Test', 'Merge into another');
       expect(optionsOf(dialog('app-merge-party')!)).toEqual(['Bob Test (Person, 0 rows)']);
     });
 
     it('says what will move, before anything is sent, and that it can be undone', () => {
       show([amy(), shop()]);
-      goTo('Payees');
-      open('Test Shop', 'Merge…');
+      open('Test Shop', 'Merge into another');
       const d = dialog('app-merge-party')!;
       expect(buttonIn(d, 'Review merge')!.disabled).toBe(true);
       expect(d.querySelector('.warn')).toBeNull();
@@ -468,8 +599,7 @@ describe('People page', () => {
 
     it('opens the review of both sides instead of merging, and merges only on Confirm there', () => {
       show([amy(), shop()]);
-      goTo('Payees');
-      open('Test Shop', 'Merge…');
+      open('Test Shop', 'Merge into another');
       const d = dialog('app-merge-party')!;
       choose(d.querySelector<HTMLSelectElement>('#merge-into')!, '2');
       buttonIn(d, 'Review merge')!.click();
@@ -495,8 +625,7 @@ describe('People page', () => {
       tick();
       fixture.detectChanges();
       expect(dialog('app-merge-review')).toBeNull();
-      goTo('People');
-      expect(cells('Amy Test')).toEqual(['Amy Test', 'Person', '6', formatInr(124450), formatInr(250000)]);
+      expect(cells('Amy Test')).toEqual(['Amy Test', formatInr(124450), formatInr(250000, { signed: true }), '6']);
       expect(text()).toContain('Merged Test Shop into Amy Test.');
     });
   });
@@ -515,15 +644,7 @@ describe('People page', () => {
       http.expectOne('/api/parties/same-business').flush({ items: offers });
       http.expectOne('/api/parties/similar-names').flush({ items: names });
       fixture.detectChanges();
-      goTo('Payees');
     }
-
-    it('is a payee matter: it shows on the Payees tab and not on the People tab', () => {
-      showWith([offer(5, 'Test Shop Old One')]);
-      expect(card()).not.toBeNull();
-      goTo('People');
-      expect(card()).toBeNull();
-    });
 
     it('is not shown when no payees may be one', () => {
       showWith([]);
@@ -536,9 +657,8 @@ describe('People page', () => {
       http.expectOne('/api/parties/same-business').flush('down', { status: 500, statusText: 'Server Error' });
       http.expectOne('/api/parties/similar-names').flush({ items: [] });
       fixture.detectChanges();
-      goTo('Payees');
       expect(card()).toBeNull();
-      expect(names()).toEqual(['Test Shop']);
+      expect(payees()).toEqual(['Test Shop']);
     });
 
     it('lists each offer with how many are waiting and why it was made', () => {
@@ -558,8 +678,12 @@ describe('People page', () => {
         '“Test Shop Old One” and “Test Shop” may be one business',
       );
       http.expectOne('/api/parties/5/merge-preview?into=1').flush({ series_before: 0, series_after: 0, shared: [] });
-      http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '5').flush({ items: [], total: 3, limit: 3, offset: 0 });
-      http.expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '1').flush({ items: [], total: 4, limit: 3, offset: 0 });
+      http
+        .expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '5')
+        .flush({ items: [], total: 3, limit: 3, offset: 0 });
+      http
+        .expectOne((r) => r.url === '/api/transactions' && r.params.get('party_id') === '1')
+        .flush({ items: [], total: 4, limit: 3, offset: 0 });
       http.expectNone('/api/parties/5/merge');
       expect(buttonIn(dialog('app-merge-review')!, 'Keep apart')).not.toBeUndefined();
     });
@@ -602,7 +726,10 @@ describe('People page', () => {
       buttonIn(card()!, 'Keep apart')!.click();
       http
         .expectOne('/api/parties/5/keep-apart')
-        .flush({ detail: { code: 'unknown_party', message: 'That party no longer exists.' } }, { status: 404, statusText: 'Not Found' });
+        .flush(
+          { detail: { code: 'unknown_party', message: 'That party no longer exists.' } },
+          { status: 404, statusText: 'Not Found' },
+        );
       fixture.detectChanges();
       expect(TestBed.inject(Snackbar).current()?.text).toBe('That party no longer exists.');
       expect(card()!.querySelectorAll('.offer').length).toBe(1);
@@ -615,51 +742,44 @@ describe('People page', () => {
       const cafe = () => party({ id: 31, name: 'Test Cafe', count: 6 });
       const cafeOld = () => party({ id: 30, name: 'TEST CAFE', count: 2 });
 
-      function showNames(names: ReturnType<typeof fit>[], tab: 'People' | 'Payees') {
+      function showNames(names: ReturnType<typeof fit>[]) {
         http.expectOne('/api/parties').flush({ items: [shop(), amy()] });
         http.expectOne('/api/parties/same-business').flush({ items: [] });
         http.expectOne('/api/parties/similar-names').flush({ items: names });
         fixture.detectChanges();
-        goTo(tab);
       }
 
-      it('puts a pair of people on the People tab and a pair of payees on the Payees tab', () => {
-        showNames([fit(2, rKumar(), ravi()), fit(1, cafeOld(), cafe())], 'People');
+      it('lists a pair of people and a pair of payees together, and counts both', () => {
+        showNames([fit(2, rKumar(), ravi()), fit(1, cafeOld(), cafe())]);
         expect([...card()!.querySelectorAll('.offer')].map((o) => flat(o.querySelector('.ot')))).toEqual([
           '“R Kumar” and “Ravi Kumar” may be one person',
-        ]);
-        goTo('Payees');
-        expect([...card()!.querySelectorAll('.offer')].map((o) => flat(o.querySelector('.ot')))).toEqual([
           '“TEST CAFE” and “Test Cafe” may be one payee',
         ]);
-      });
-
-      it('counts only the offers on the tab that is open', () => {
-        showNames([fit(2, rKumar(), ravi()), fit(1, cafeOld(), cafe())], 'People');
-        expect(flat(card()!.querySelector('app-badge'))).toBe('1 to review');
+        expect(flat(card()!.querySelector('app-badge'))).toBe('2 to review');
       });
 
       it('says why: the same name, or a close one', () => {
-        showNames([fit(1, cafeOld(), cafe())], 'Payees');
+        showNames([fit(1, cafeOld(), cafe())]);
         expect(flat(card()!.querySelector('.sub'))).toBe('The names are the same once case, spaces and titles are ignored.');
-        goTo('People');
-        expect(card()).toBeNull();
       });
 
       it('says a close name is close, and how', () => {
-        showNames([fit(2, rKumar(), ravi())], 'People');
+        showNames([fit(2, rKumar(), ravi())]);
         expect(flat(card()!.querySelector('.sub'))).toBe(
           'The names are close: the same words in another order, initials, or one letter off.',
         );
       });
 
       it('offers one payee against two others as two cards', () => {
-        showNames([fit(1, rKumar(), ravi()), fit(1, rKumar(), party({ id: 22, kind: 'person', name: 'Ravi  Kumar', count: 3 }))], 'People');
+        showNames([
+          fit(1, rKumar(), ravi()),
+          fit(1, rKumar(), party({ id: 22, kind: 'person', name: 'Ravi  Kumar', count: 3 })),
+        ]);
         expect(card()!.querySelectorAll('.offer').length).toBe(2);
       });
 
       it('opens the review with the names as the reason, and merges nothing', () => {
-        showNames([fit(2, rKumar(), ravi())], 'People');
+        showNames([fit(2, rKumar(), ravi())]);
         buttonIn(card()!, 'Review both sides')!.click();
         tick();
         const review = dialog('app-merge-review')!;
@@ -674,7 +794,7 @@ describe('People page', () => {
       });
 
       it('keeps such a pair apart from the card with the same answer as any offer', () => {
-        showNames([fit(2, rKumar(), ravi())], 'People');
+        showNames([fit(2, rKumar(), ravi())]);
         buttonIn(card()!, 'Keep apart')!.click();
         const req = http.expectOne('/api/parties/20/keep-apart');
         expect(req.request.body).toEqual({ other: 21 });

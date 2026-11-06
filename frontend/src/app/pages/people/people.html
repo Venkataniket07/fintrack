@@ -39,190 +39,223 @@
         (action)="importer.open()"
       />
     } @else {
-      <nav class="tabs" aria-label="Show">
-        <button type="button" [attr.aria-pressed]="tab() === 'people'" (click)="setTab('people')">
-          People ({{ peopleCount() }})
-        </button>
-        <button type="button" [attr.aria-pressed]="tab() === 'payees'" (click)="setTab('payees')">
-          Payees ({{ payeeCount() }})
-        </button>
-      </nav>
-
-      @if (offersHere().length > 0) {
-        <section class="offers card" aria-labelledby="offers-title">
-          <div class="card-h">
-            <h2 id="offers-title">May be one</h2>
-            <app-badge tone="neutral">{{ offersHere().length }} to review</app-badge>
-          </div>
-          @for (o of offersHere(); track offerKey(o)) {
-            <div class="offer">
-              <div class="ot">{{ offerTitle(o) }}</div>
-              <p class="sub">{{ offerWhy(o) }}</p>
-              <div class="actions">
-                <button
-                  type="button"
-                  class="primary"
-                  [attr.aria-label]="'Review “' + o.source.name + '” and “' + o.target.name + '”'"
-                  (click)="review(o, $any($event.currentTarget))"
-                >
-                  Review both sides
-                </button>
-                <button
-                  type="button"
-                  [attr.aria-label]="
-                    'Keep “' + o.source.name + '” and “' + o.target.name + '” apart'
-                  "
-                  [disabled]="keeping() !== null"
-                  (click)="keepApart(o)"
-                >
-                  Keep apart
-                </button>
+      <div class="stack">
+        <div class="two">
+          @if (svc.offers().length > 0) {
+            <section class="offers card" aria-labelledby="offers-title">
+              <div class="card-h">
+                <h2 id="offers-title">May be one</h2>
+                <app-badge tone="warn">{{ svc.offers().length }} to review</app-badge>
               </div>
-            </div>
+              @for (o of svc.offers(); track offerKey(o)) {
+                <div class="offer">
+                  <div class="ot">{{ offerTitle(o) }}</div>
+                  <p class="sub">{{ offerWhy(o) }}</p>
+                  <div class="actions">
+                    <button
+                      type="button"
+                      class="primary"
+                      [attr.aria-label]="'Review “' + o.source.name + '” and “' + o.target.name + '”'"
+                      (click)="review(o, $any($event.currentTarget))"
+                    >
+                      Review both sides
+                    </button>
+                    <button
+                      type="button"
+                      [attr.aria-label]="'Keep “' + o.source.name + '” and “' + o.target.name + '” apart'"
+                      [disabled]="keeping() !== null"
+                      (click)="keepApart(o)"
+                    >
+                      Keep apart
+                    </button>
+                  </div>
+                </div>
+              }
+            </section>
           }
-        </section>
-      }
 
-      <div class="filters">
-        @if (tab() === 'people') {
-          <div class="field">
-            <label for="people-search">Search people by name</label>
-            <input
-              id="people-search"
-              type="search"
-              autocomplete="off"
-              [value]="peopleQuery()"
-              (input)="searchPeople($event)"
-            />
+          <section class="people card" aria-labelledby="people-title">
+            <div class="card-h">
+              <h2 id="people-title">People</h2>
+              <span class="meta">Totals include transfers and investments</span>
+            </div>
+            <div class="filters">
+              <input
+                type="search"
+                class="search"
+                autocomplete="off"
+                placeholder="Search people"
+                aria-label="Search people"
+                [value]="peopleQuery()"
+                (input)="searchPeople($event)"
+              />
+            </div>
+            @if (visiblePeople().length === 0) {
+              <p class="none">
+                {{
+                  peopleCount() === 0
+                    ? 'No people yet. Use Add person to create one and choose the payees that are theirs.'
+                    : 'Nobody matches. Clear the search.'
+                }}
+              </p>
+            } @else {
+              <div class="wrap">
+                <table class="ft-table">
+                  <caption class="sr-only">
+                    People with what was paid to them, what was received from them and the number of rows
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Name</th>
+                      <th scope="col" class="num">Paid to</th>
+                      <th scope="col" class="num">Received</th>
+                      <th scope="col" class="num">Rows</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of shownPeople(); track p.id) {
+                      <tr>
+                        <th scope="row" class="name">
+                          <button
+                            type="button"
+                            class="row-name"
+                            [attr.data-open]="p.id"
+                            [attr.aria-label]="'Open ' + p.name"
+                            (click)="openRow(p, $any($event.currentTarget))"
+                          >
+                            {{ p.name }}
+                          </button>
+                        </th>
+                        <td class="num"><app-money [paise]="p.debit_paise" /></td>
+                        <td class="num">
+                          @if (p.credit_paise > 0) {
+                            <app-money [paise]="p.credit_paise" [signed]="true" tone="income" />
+                          } @else {
+                            <app-money [paise]="0" />
+                          }
+                        </td>
+                        <td class="num">{{ p.count }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (morePeople() > 0) {
+                <button type="button" class="more" (click)="showMorePeople()">
+                  Show {{ morePeople() > 25 ? 25 : morePeople() }} more
+                </button>
+              }
+            }
+          </section>
+        </div>
+
+        <section class="payees card" aria-labelledby="payees-title">
+          <div class="card-h">
+            <h2 id="payees-title">Payees</h2>
+            <span class="meta" aria-live="polite">{{ payeeMeta() }}</span>
           </div>
-        } @else {
-          <div class="field wide">
-            <label for="payee-search">Search payees by name, UPI ID or narration</label>
+          <div class="filters">
+            <div class="chips" role="group" aria-label="Filter payees">
+              @for (f of filters; track f.key) {
+                <button
+                  type="button"
+                  class="chip"
+                  [attr.aria-pressed]="payeeFilter() === f.key"
+                  (click)="filterPayees(f.key)"
+                >
+                  {{ f.label }}
+                </button>
+              }
+            </div>
             <input
-              id="payee-search"
               type="search"
+              class="search"
               autocomplete="off"
+              placeholder="Search payees"
+              aria-label="Search payees"
               [value]="payeeQuery()"
               (input)="searchPayees($event)"
             />
           </div>
-        }
-      </div>
 
-      @if (searching()) {
-        <p class="sub" role="status">Searching…</p>
-      } @else if (searchFailed()) {
-        <p class="sub" role="alert">Could not search the payees. The whole list is shown.</p>
-      } @else {
-        <p class="sub" aria-live="polite">Showing {{ shown().length }} of {{ visible().length }}</p>
-      }
+          @if (searching()) {
+            <p class="sub" role="status">Searching…</p>
+          } @else if (searchFailed()) {
+            <p class="sub" role="alert">Could not search the payees. The whole list is shown.</p>
+          }
 
-      @if (visible().length === 0) {
-        @if (tab() === 'people') {
-          <p class="none">
-            {{
-              peopleCount() === 0
-                ? 'No people yet. Use Add person to create one and choose the payees that are theirs.'
-                : 'Nobody matches. Clear the search.'
-            }}
-          </p>
-        } @else {
-          <p class="none">
-            {{
-              payeeCount() === 0
-                ? 'No payees yet. They appear when you import statements.'
-                : 'No payee matches. Try other words from the name, the UPI ID or the narration.'
-            }}
-          </p>
-        }
-      } @else {
-        <div class="wrap">
-          <table class="ft-table">
-            <caption class="sr-only">
+          @if (visiblePayees().length === 0) {
+            <p class="none">
               {{
-                tab() === 'people' ? 'People' : 'Payees'
+                payeeCount() === 0
+                  ? 'No payees yet. They appear when you import statements.'
+                  : 'No payee matches. Clear the search or pick another filter.'
               }}
-              with the number of transactions and raw totals given to each
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Type</th>
-                <th scope="col" class="num">Transactions</th>
-                <th scope="col" class="num">Debits</th>
-                <th scope="col" class="num">Credits</th>
-                @if (tab() === 'payees') {
-                  <th scope="col">Given to</th>
-                }
-                <th scope="col"><span class="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (p of shown(); track p.id) {
-                <tr>
-                  <th scope="row" class="name">{{ p.name }}</th>
-                  <td>{{ label(p.kind) }}</td>
-                  <td class="num">{{ p.count }}</td>
-                  <td class="num"><app-money [paise]="p.debit_paise" /></td>
-                  <td class="num"><app-money [paise]="p.credit_paise" /></td>
-                  @if (tab() === 'payees') {
-                    <td class="linked">
-                      @for (l of p.linked; track l.person_id) {
-                        <span
-                          >{{ l.name }}, {{ l.rows }}
-                          {{ l.rows === 1 ? 'transaction' : 'transactions' }}</span
+            </p>
+          } @else {
+            <div class="wrap">
+              <table class="ft-table">
+                <caption class="sr-only">
+                  Payees with the kind, what was spent, what was received and who their rows were given to
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Payee</th>
+                    <th scope="col">Kind</th>
+                    <th scope="col" class="num">Spent</th>
+                    <th scope="col" class="num">Received</th>
+                    <th scope="col">Linked to</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of shownPayees(); track p.id) {
+                    <tr>
+                      <th scope="row" class="name">
+                        <button
+                          type="button"
+                          class="row-name"
+                          [attr.data-open]="p.id"
+                          [attr.aria-label]="'Open ' + p.name"
+                          (click)="openRow(p, $any($event.currentTarget))"
                         >
-                      } @empty {
-                        <span class="sub">Nobody yet</span>
-                      }
-                    </td>
+                          {{ p.name }}
+                        </button>
+                      </th>
+                      <td class="dim">{{ payeeKind(p.kind) }}</td>
+                      <td class="num">
+                        @if (p.debit_paise > 0) {
+                          <app-money [paise]="p.debit_paise" />
+                        } @else {
+                          <span class="dim">—</span>
+                        }
+                      </td>
+                      <td class="num">
+                        @if (p.credit_paise > 0) {
+                          <app-money [paise]="p.credit_paise" [signed]="true" tone="income" />
+                        } @else {
+                          <span class="dim">—</span>
+                        }
+                      </td>
+                      <td class="linked">
+                        @for (l of p.linked; track l.person_id) {
+                          <span>{{ l.name }} · {{ l.rows }} of {{ p.count }} {{ p.count === 1 ? 'row' : 'rows' }}</span>
+                        } @empty {
+                          <span class="dim">—</span>
+                        }
+                      </td>
+                    </tr>
                   }
-                  <td class="row-actions">
-                    <div class="row-buttons">
-                      <button
-                        type="button"
-                        [attr.data-open]="p.id"
-                        [attr.aria-label]="'Rename ' + p.name"
-                        (click)="rename(p)"
-                      >
-                        Rename
-                      </button>
-                      @if (p.kind === 'person') {
-                        <button
-                          type="button"
-                          [attr.aria-label]="'Link payees to ' + p.name"
-                          (click)="linkPayees(p)"
-                        >
-                          Link payees…
-                        </button>
-                      }
-                      @if (p.kind === 'person') {
-                        <button
-                          type="button"
-                          [attr.aria-label]="'Rows that carry ' + p.name + '’s name'"
-                          (click)="nameMatches(p)"
-                        >
-                          Name matches…
-                        </button>
-                      }
-                      <button
-                        type="button"
-                        [attr.aria-label]="'Merge ' + p.name + ' into another'"
-                        (click)="merge(p)"
-                      >
-                        Merge…
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-        @if (visible().length > shown().length) {
-          <button type="button" class="more" (click)="more()">Show more</button>
-        }
-      }
+                </tbody>
+              </table>
+            </div>
+            @if (morePayees() > 0) {
+              <button type="button" class="more" (click)="showMorePayees()">
+                Show {{ morePayees() > 25 ? 25 : morePayees() }} more
+              </button>
+            }
+          }
+        </section>
+      </div>
     }
   }
 }

@@ -70,7 +70,7 @@ export const INFO: Readonly<Record<InfoTopic, Info>> = {
     lead: 'A payee is the name on a row. A person is who you know it to be.',
     steps: [
       'Add person makes a person. In the same form, tick the payees that are theirs, for example everything paid to “A Rao” for Asha Rao. Search them by name, UPI ID or narration.',
-      'Payees are on their own tab, with the same search.',
+      'Payees are listed below the people. Narrow them with the chips, or search by name, UPI ID or narration. Press any name to rename it, link payees to it or merge it.',
       'When two payees look like one business, May be one offers to merge them. You decide, and you can undo it.',
     ],
     note: 'A person never changes category totals. Totals here include transfers and investments.',

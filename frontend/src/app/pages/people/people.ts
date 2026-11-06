@@ -24,6 +24,7 @@ import { AddPerson, AddPersonData } from './add-person';
 import { MergeParty, MergePartyData } from './merge-party';
 import { NameMatches, NameMatchesData } from './name-matches';
 import { MergeReview, MergeReviewData } from './merge-review';
+import { PartyAction, PartyPopup, PartyPopupData } from './party-popup';
 import { RenameParty, RenamePartyData } from './rename-party';
 import { ImportLauncher } from '../../shared/open-import';
 
@@ -31,6 +32,14 @@ const KIND_LABEL: Record<PartyKind, string> = {
   self: 'You',
   person: 'Person',
   merchant: 'Payee',
+  institution: 'Institution',
+};
+
+// The Kind column of the payee list: a payee found on a statement is a business unless it is a bank.
+const PAYEE_KIND: Record<PartyKind, string> = {
+  self: 'You',
+  person: 'Person',
+  merchant: 'Business',
   institution: 'Institution',
 };
 
@@ -42,14 +51,30 @@ const NOUN: Record<PartyKind, string> = {
   institution: 'institution',
 };
 
-// The list shows this many at a time; hundreds of payees are reached through the search.
+// Each list shows this many at a time; hundreds of payees are reached through the search.
 const PAGE = 25;
 const PAUSE_MS = 250;
 
-type Tab = 'people' | 'payees';
+type PayeeFilter = 'all' | 'spend' | 'income' | 'linked' | 'unlinked';
 
-// The people you know, and, apart from them, the payees the importer found. A payee's rows are given to a person
-// with Add person or Link payees; a payee that is really another payee is merged. Your own party is not listed.
+const FILTERS: { key: PayeeFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'spend', label: 'Has spends' },
+  { key: 'income', label: 'Has income' },
+  { key: 'linked', label: 'Linked' },
+  { key: 'unlinked', label: 'Not linked' },
+];
+
+const KEEPS: Record<PayeeFilter, (p: Party) => boolean> = {
+  all: () => true,
+  spend: (p) => p.debit_paise > 0,
+  income: (p) => p.credit_paise > 0,
+  linked: (p) => p.linked.length > 0,
+  unlinked: (p) => p.linked.length === 0,
+};
+
+// The people you know and the payees the importer found, on one page. A payee's rows are given to a person with Add
+// person or Link payees; a payee that is really another payee is merged. Your own party is not listed.
 @Component({
   selector: 'app-people',
   imports: [Badge, EmptyState, InfoButton, Money],
@@ -65,10 +90,12 @@ export class People implements OnInit {
   private readonly bar = inject(Snackbar);
   private readonly results = inject(ResultService);
 
-  protected readonly tab = signal<Tab>('people');
+  protected readonly filters = FILTERS;
   protected readonly peopleQuery = signal('');
   protected readonly payeeQuery = signal('');
-  protected readonly limit = signal(PAGE);
+  protected readonly payeeFilter = signal<PayeeFilter>('all');
+  protected readonly peopleLimit = signal(PAGE);
+  protected readonly payeeLimit = signal(PAGE);
   // What the API found for the words typed in the payee search; null while the box is empty.
   private readonly payeeFound = signal<Party[] | null>(null);
   protected readonly searching = signal(false);
@@ -90,19 +117,27 @@ export class People implements OnInit {
     const q = this.peopleQuery().trim().toLowerCase();
     return this.persons().filter((p) => p.name.toLowerCase().includes(q));
   });
-  // The API's answer, kept up to date with renames and merges made since it came.
+  // The API's answer, kept up to date with renames and merges made since it came, then narrowed by the chip.
   protected readonly visiblePayees = computed(() => {
     const found = this.payeeFound();
-    if (found === null) return this.payees();
     const byId = new Map(this.others().map((p) => [p.id, p]));
-    return found.map((f) => byId.get(f.id)).filter((p): p is Party => !!p && p.kind !== 'person');
+    const list =
+      found === null
+        ? this.payees()
+        : found.map((f) => byId.get(f.id)).filter((p): p is Party => !!p && p.kind !== 'person');
+    return list.filter(KEEPS[this.payeeFilter()]);
   });
-  // A pair of people shows with the people, a pair of payees with the payees.
-  protected readonly offersHere = computed(() =>
-    this.svc.offers().filter((o) => (o.source.kind === 'person') === (this.tab() === 'people')),
-  );
-  protected readonly visible = computed(() => (this.tab() === 'people' ? this.visiblePeople() : this.visiblePayees()));
-  protected readonly shown = computed(() => this.visible().slice(0, this.limit()));
+  protected readonly shownPeople = computed(() => this.visiblePeople().slice(0, this.peopleLimit()));
+  protected readonly shownPayees = computed(() => this.visiblePayees().slice(0, this.payeeLimit()));
+  protected readonly morePeople = computed(() => this.visiblePeople().length - this.shownPeople().length);
+  protected readonly morePayees = computed(() => this.visiblePayees().length - this.shownPayees().length);
+  // "6 payees", or "2 of 6 payees" while a search or a chip leaves some out.
+  protected readonly payeeMeta = computed(() => {
+    const n = this.visiblePayees().length;
+    const all = this.payeeCount();
+    const noun = all === 1 ? 'payee' : 'payees';
+    return n === all ? `${all} ${noun}` : `${n} of ${all} ${noun}`;
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => {
@@ -116,25 +151,25 @@ export class People implements OnInit {
     this.svc.loadOffers();
   }
 
-  protected label(kind: PartyKind): string {
-    return KIND_LABEL[kind];
-  }
-
-  protected setTab(tab: Tab) {
-    this.tab.set(tab);
-    this.limit.set(PAGE);
+  protected payeeKind(kind: PartyKind): string {
+    return PAYEE_KIND[kind];
   }
 
   protected searchPeople(e: Event) {
     this.peopleQuery.set((e.target as HTMLInputElement).value);
-    this.limit.set(PAGE);
+    this.peopleLimit.set(PAGE);
+  }
+
+  protected filterPayees(key: PayeeFilter) {
+    this.payeeFilter.set(key);
+    this.payeeLimit.set(PAGE);
   }
 
   // Name, UPI IDs and narrations are searched by the API, once typing stops. An older answer never replaces a newer one.
   protected searchPayees(e: Event) {
     const text = (e.target as HTMLInputElement).value;
     this.payeeQuery.set(text);
-    this.limit.set(PAGE);
+    this.payeeLimit.set(PAGE);
     clearTimeout(this.timer);
     this.timer = setTimeout(() => this.lookFor(text), PAUSE_MS);
   }
@@ -161,8 +196,12 @@ export class People implements OnInit {
     });
   }
 
-  protected more() {
-    this.limit.update((n) => n + PAGE);
+  protected showMorePeople() {
+    this.peopleLimit.update((n) => n + PAGE);
+  }
+
+  protected showMorePayees() {
+    this.payeeLimit.update((n) => n + PAGE);
   }
 
   // The pairs are worked out on every read, so asking again is how new ones are found.
@@ -197,24 +236,41 @@ export class People implements OnInit {
     this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, restoreFocus: opener });
   }
 
-  protected linkPayees(p: Party) {
+  // One popup for a row; what it offers opens the form for it.
+  protected openRow(p: Party, opener: HTMLElement) {
+    const data: PartyPopupData = { party: p, kind: KIND_LABEL[p.kind] };
+    const ref = this.dialogs.open<PartyAction>(PartyPopup, {
+      ...FRAME_CONFIG,
+      data,
+      autoFocus: '.acts button',
+      restoreFocus: opener,
+    });
+    ref.closed.subscribe((action) => {
+      if (action === 'rename') this.rename(p);
+      else if (action === 'link') this.linkPayees(p);
+      else if (action === 'matches') this.nameMatches(p);
+      else if (action === 'merge') this.merge(p);
+    });
+  }
+
+  private linkPayees(p: Party) {
     const data: AddPersonData = { person: p };
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
     this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, data, restoreFocus: opener ?? true });
   }
 
-  protected nameMatches(p: Party) {
+  private nameMatches(p: Party) {
     const data: NameMatchesData = { person: p };
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
     this.dialogs.open<boolean>(NameMatches, { ...FRAME_CONFIG, data, restoreFocus: opener ?? true });
   }
 
-  protected rename(p: Party) {
+  private rename(p: Party) {
     const data: RenamePartyData = { party: p };
     this.dialogs.open<boolean>(RenameParty, this.options(data, p.id));
   }
 
-  protected merge(p: Party) {
+  private merge(p: Party) {
     // A person is only merged into another person; anyone else may be merged into any party but you.
     const candidates = this.others().filter((c) => c.id !== p.id && (p.kind !== 'person' || c.kind === 'person'));
     const data: MergePartyData = {

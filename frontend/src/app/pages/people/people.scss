@@ -29,44 +29,76 @@
   gap: 12px;
 }
 
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 16px;
+.stack {
+  display: grid;
+  gap: 16px;
+}
 
-  button[aria-pressed='true'] {
-    border-color: var(--ft-accent);
-    background: var(--ft-selected);
+// Two cards to a row; the People card takes the whole row when it is alone, and one card per row on a narrow screen.
+.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+
+  .people:only-child {
+    grid-column: 1 / -1;
   }
 }
 
+.card {
+  min-width: 0;
+  padding: 16px 20px 20px;
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-card);
+}
+
+.card-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+
+  h2 {
+    margin: 0;
+    font-size: var(--ft-fs-section);
+  }
+}
+
+.meta,
+.dim {
+  color: var(--ft-muted);
+}
+
+.meta {
+  font-size: var(--ft-fs-label);
+}
+
+// The chips and the search share a row; the search takes what the chips leave.
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 24px;
-  margin-bottom: 8px;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
 
-  .field {
-    min-width: 200px;
-  }
-
-  .wide {
-    flex: 1 1 360px;
-    max-width: 560px;
-  }
+.search {
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .none {
+  margin: 0;
   color: var(--ft-text-2);
 }
 
 .wrap {
   width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
 }
 
 table {
@@ -92,65 +124,41 @@ td {
   white-space: nowrap;
 }
 
-.row-actions {
-  text-align: right;
+// The name is the button that opens the row; it reads as text, with an underline under the pointer or the keyboard.
+.row-name {
+  min-height: var(--ft-control-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: var(--ft-fw-medium);
+  text-align: left;
 
-  // The buttons wrap onto a second line when the table is narrow, so the name and the figures keep their room.
-  .row-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
-  }
-
-  button {
-    min-height: var(--ft-control-height);
-    padding-inline: 12px;
-    white-space: nowrap;
-  }
-}
-
-.more {
-  margin-top: 16px;
-}
-
-.offers {
-  margin-bottom: 16px;
-  padding: 16px;
-  border: 1px solid var(--ft-border);
-  border-radius: 12px;
-  background: var(--ft-card);
-
-  .card-h {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-
-    h2 {
-      margin: 0;
-      font-size: var(--ft-fs-section);
-    }
-  }
-
-  .offer {
-    padding: 12px 0 0;
-    margin-top: 12px;
-    border-top: 1px solid var(--ft-border);
-
-    p {
-      margin: 4px 0 12px;
-      color: var(--ft-text-2);
-    }
-  }
-
-  .actions {
-    display: flex;
-    gap: 8px;
+  &:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
   }
 }
 
 .linked span {
   display: block;
   overflow-wrap: anywhere;
+}
+
+.more {
+  margin-top: 16px;
+}
+
+.offer {
+  margin-top: 12px;
+
+  p {
+    margin: 4px 0 12px;
+    color: var(--ft-text-2);
+  }
+}
+
+@media (max-width: 900px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
