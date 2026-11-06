@@ -37,6 +37,13 @@
   min-width: 0;
 }
 
+// The category control and Clear filters wrap as one: Clear filters never ends up alone on a row of its own.
+.tail {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 // The category chosen, with a way to take it off; it stands where the category list is, which comes back when it goes.
 .active-filter {
   display: inline-flex;

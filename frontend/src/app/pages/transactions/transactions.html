@@ -43,30 +43,32 @@
       <option [value]="a.id" [selected]="filter().account_id === a.id">{{ a.name }}</option>
     }
   </select>
-  @if (filter().category) {
-    <span class="active-filter">
-      Category: {{ categoryName() }}
-      <button
-        #pillRemove
-        type="button"
-        aria-label="Remove the category filter"
-        (click)="removeCategory()"
-      >
-        <app-icon name="close" />
-      </button>
-    </span>
-  } @else {
-    <select #categoryList aria-label="Category" (change)="pickCategory($event)">
-      <option value="" selected>All categories</option>
-      <option [value]="uncategorised">Untagged</option>
-      @for (c of cats.categories(); track c.key) {
-        <option [value]="c.key">{{ c.label }}</option>
-      }
-    </select>
-  }
-  @if (active()) {
-    <button type="button" (click)="clear()">Clear filters</button>
-  }
+  <div class="tail">
+    @if (filter().category) {
+      <span class="active-filter">
+        Category: {{ categoryName() }}
+        <button
+          #pillRemove
+          type="button"
+          aria-label="Remove the category filter"
+          (click)="removeCategory()"
+        >
+          <app-icon name="close" />
+        </button>
+      </span>
+    } @else {
+      <select #categoryList aria-label="Category" (change)="pickCategory($event)">
+        <option value="" selected>All categories</option>
+        <option [value]="uncategorised">Untagged</option>
+        @for (c of cats.categories(); track c.key) {
+          <option [value]="c.key">{{ c.label }}</option>
+        }
+      </select>
+    }
+    @if (active()) {
+      <button type="button" (click)="clear()">Clear filters</button>
+    }
+  </div>
 </section>
 
 <app-tx-list [filter]="filter()" (changed)="countReview()" />

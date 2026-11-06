@@ -273,6 +273,15 @@ describe('Transactions page', () => {
       expect(root().querySelector('[data-label]')?.textContent?.trim()).toBe('1–27 Oct 2026');
     });
 
+    it('keeps Clear filters beside the category control so a narrow row wraps them together', () => {
+      choose('Category', 'refund');
+      http.expectOne(`/api/transactions?limit=50&offset=0&${RANGE}&category=refund`).flush(page([txn()]));
+      fixture.detectChanges();
+      const tail = root().querySelector('.filters > .tail')!;
+      expect(tail.querySelector('.active-filter')).not.toBeNull();
+      expect(tail.lastElementChild?.textContent?.trim()).toBe('Clear filters');
+    });
+
     it('counts a chip as a filter: an empty result says no rows match', () => {
       chip('Transfers').click();
       fixture.detectChanges();
