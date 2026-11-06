@@ -369,15 +369,14 @@ input[type='file'] {
     border-bottom: 1px solid var(--ft-border);
   }
 
+  // Small, grey, sentence case and regular weight, with no band behind it, as in the mockup.
   thead th {
     position: sticky;
     top: 0;
-    background: var(--ft-raised);
-    color: var(--ft-text-2);
+    background: var(--ft-card);
+    color: var(--ft-muted);
     font-size: var(--ft-fs-small);
-    font-weight: var(--ft-fw-strong);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-weight: var(--ft-fw-regular);
   }
 
   tbody th {

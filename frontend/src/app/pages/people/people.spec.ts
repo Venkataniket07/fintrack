@@ -113,6 +113,25 @@ describe('People page', () => {
       expect(payees()).toEqual(['Test Shop', 'Test Bank']);
     });
 
+    it('names the Find matches button the same whether or not its label shows, and gives it an icon for a phone', () => {
+      show([amy()]);
+      const find = buttonIn(root(), 'Find matches')!;
+      expect(find.getAttribute('aria-label')).toBe('Find matches');
+      expect(find.querySelector('app-icon')).not.toBeNull();
+      expect(find.querySelector('.lbl')).not.toBeNull();
+    });
+
+    it('lists the offers in a grid of their own, above the people', () => {
+      http.expectOne('/api/parties').flush({ items: [amy()] });
+      http.expectOne('/api/parties/same-business').flush({ items: [] });
+      http
+        .expectOne('/api/parties/similar-names')
+        .flush({ items: [{ level: 2, source: party({ id: 20, kind: 'person', name: 'R Kumar' }), target: party({ id: 21, kind: 'person', name: 'Ravi Kumar' }) }] });
+      fixture.detectChanges();
+      expect(root().querySelector('section.offers .offer-list .offer')).not.toBeNull();
+      expect(root().querySelector('section.offers')!.nextElementSibling).toBe(peopleCard());
+    });
+
     it('has the info icon beside the title and no paragraph under it', () => {
       show([amy()]);
       expect(root().querySelector('.lede')).toBeNull();

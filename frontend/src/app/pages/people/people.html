@@ -4,8 +4,15 @@
     <app-info topic="people" />
   </div>
   <div class="head-tools">
-    <button type="button" [disabled]="finding()" (click)="find()">
-      {{ finding() ? 'Looking…' : 'Find matches' }}
+    <button
+      type="button"
+      class="find"
+      [attr.aria-label]="finding() ? 'Looking for matches' : 'Find matches'"
+      [disabled]="finding()"
+      (click)="find()"
+    >
+      <app-icon name="search" />
+      <span class="lbl">{{ finding() ? 'Looking…' : 'Find matches' }}</span>
     </button>
     <button type="button" class="primary" (click)="addPerson($any($event.currentTarget))">
       Add person
@@ -40,13 +47,13 @@
       />
     } @else {
       <div class="stack">
-        <div class="two">
-          @if (svc.offers().length > 0) {
-            <section class="offers card" aria-labelledby="offers-title">
+        @if (svc.offers().length > 0) {
+          <section class="offers card" aria-labelledby="offers-title">
               <div class="card-h">
                 <h2 id="offers-title">May be one</h2>
                 <app-badge tone="warn">{{ svc.offers().length }} to review</app-badge>
               </div>
+              <div class="offer-list">
               @for (o of shownOffers(); track offerKey(o)) {
                 <div class="offer">
                   <div class="ot">{{ offerTitle(o) }}</div>
@@ -71,15 +78,16 @@
                   </div>
                 </div>
               }
+              </div>
               @if (moreOffers() > 0) {
                 <button type="button" class="more" (click)="showMoreOffers()">
                   Show {{ moreOffers() > 5 ? 5 : moreOffers() }} more
                 </button>
               }
             </section>
-          }
+        }
 
-          <section class="people card" aria-labelledby="people-title">
+        <section class="people card" aria-labelledby="people-title">
             <div class="card-h">
               <h2 id="people-title">People</h2>
               <span class="meta">Totals include transfers and investments</span>
@@ -152,7 +160,6 @@
               }
             }
           </section>
-        </div>
 
         <section class="payees card" aria-labelledby="payees-title">
           <div class="card-h">

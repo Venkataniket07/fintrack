@@ -34,18 +34,6 @@
   gap: 16px;
 }
 
-// Two cards to a row; the People card takes the whole row when it is alone, and one card per row on a narrow screen.
-.two {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 16px;
-
-  .people:only-child {
-    grid-column: 1 / -1;
-  }
-}
-
 .card {
   min-width: 0;
   padding: 16px 20px 20px;
@@ -148,12 +136,25 @@ td {
   margin-top: 16px;
 }
 
+// The offers are peers, side by side as far as they fit; on a phone they are a row to swipe, so the tables are not pushed
+// off the first screen. Blocks in one row share a height, with their buttons on one line along the bottom.
+.offer-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+
 // Each offer is a tinted block; the space between them, not a line, tells them apart.
 .offer {
-  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
   padding: 12px 14px;
   border-radius: var(--ft-radius-nested);
   background: var(--ft-raised);
+
+  .actions {
+    margin-top: auto;
+  }
 
   .ot {
     font-weight: var(--ft-fw-medium);
@@ -166,14 +167,51 @@ td {
   }
 }
 
-@media (max-width: 900px) {
-  .two {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 // On a phone the Kind column is the first to go: it only tells a payee from a bank, and the money columns need the room.
+// Find matches shrinks to its icon so both actions stay beside the title; its name comes from its aria-label.
 @media (max-width: 640px) {
+  .find {
+    padding-inline: 10px;
+
+    .lbl {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  // The title with its icon and both actions fit one row at 390 px, with a few pixels to spare.
+  .head {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .head-tools {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 8px;
+
+    button {
+      padding-inline: 12px;
+    }
+  }
+
+  .offer-list {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-inline: -4px;
+    padding: 0 4px 4px;
+
+    .offer {
+      flex: 0 0 85%;
+      scroll-snap-align: start;
+    }
+  }
+
   .kind {
     display: none;
   }
