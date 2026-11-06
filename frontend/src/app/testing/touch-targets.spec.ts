@@ -10,7 +10,7 @@ const PLACES: [file: string, path: string[]][] = [
   ['app/pages/dashboard/dash-categories.scss', ['.linkbtn']],
   ['app/pages/dashboard/dash-categories.scss', ['button.quiet', '&.small']],
   ['app/pages/dashboard/dash-left-out.scss', ['.linkbtn']],
-  ['app/pages/people/people.scss', ['.row-actions', 'button']],
+  ['app/pages/people/people.scss', ['.row-name']],
 ];
 
 // The text inside the braces of the rule at the end of the path, found by counting braces.
