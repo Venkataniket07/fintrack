@@ -58,6 +58,8 @@ const PAUSE_MS = 250;
 // The offers are a short list to decide on, so the tables below stay in reach: three, then five more at a time.
 const OFFERS_SHOWN = 3;
 const OFFER_STEP = 5;
+// A popup opens on its first field, not on the Close button that comes before it.
+const FIRST_FIELD = '#new-person-name, #payee-search';
 
 type PayeeFilter = 'all' | 'spend' | 'income' | 'linked' | 'unlinked';
 
@@ -244,7 +246,7 @@ export class People implements OnInit {
   }
 
   protected addPerson(opener: HTMLElement) {
-    this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, restoreFocus: opener });
+    this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, autoFocus: FIRST_FIELD, restoreFocus: opener });
   }
 
   // One popup for a row; what it offers opens the form for it.
@@ -267,13 +269,13 @@ export class People implements OnInit {
   private linkPayees(p: Party) {
     const data: AddPersonData = { person: p };
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
-    this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, data, restoreFocus: opener ?? true });
+    this.dialogs.open<boolean>(AddPerson, { ...FRAME_CONFIG, autoFocus: FIRST_FIELD, data, restoreFocus: opener ?? true });
   }
 
   private nameMatches(p: Party) {
     const data: NameMatchesData = { person: p };
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);
-    this.dialogs.open<boolean>(NameMatches, { ...FRAME_CONFIG, data, restoreFocus: opener ?? true });
+    this.dialogs.open<boolean>(NameMatches, { ...FRAME_CONFIG, autoFocus: 'dialog', data, restoreFocus: opener ?? true });
   }
 
   private rename(p: Party) {
@@ -303,7 +305,7 @@ export class People implements OnInit {
       kindLabel: (k) => KIND_LABEL[k],
       canKeepApart: true,
     };
-    this.dialogs.open(MergeReview, { ...FRAME_CONFIG, data, restoreFocus: opener });
+    this.dialogs.open(MergeReview, { ...FRAME_CONFIG, autoFocus: 'dialog', data, restoreFocus: opener });
   }
 
   // "These two are not one business", straight from the card; Undo offers the pair again.

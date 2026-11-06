@@ -81,6 +81,16 @@ button {
     }
   }
 
+  // A way out that changes nothing, such as Cancel: no border until it is pointed at.
+  &.quiet {
+    border-color: transparent;
+    color: var(--ft-text-2);
+
+    &:hover:not(:disabled) {
+      color: var(--ft-text);
+    }
+  }
+
   &.small {
     min-height: var(--ft-control-height);
     padding: 0 10px;

@@ -181,6 +181,15 @@ describe('People page', () => {
       root().remove();
     });
 
+    it('opens Add person on its name box, not on the Close button', () => {
+      show([amy()]);
+      document.body.appendChild(root());
+      buttonIn(root(), 'Add person')!.click();
+      tick();
+      expect(document.activeElement?.id).toBe('new-person-name');
+      root().remove();
+    });
+
     it('offers Add person even when there is nobody yet', () => {
       show([me()]);
       expect(buttonIn(root(), 'Add person')).toBeDefined();

@@ -1,6 +1,6 @@
-<app-dialog-frame [title]="title">
+<app-dialog-frame [title]="title()">
   <form (submit)="submit($event)" novalidate>
-    @if (!existing) {
+    @if (step() === 'name') {
       <div class="field">
         <label for="new-person-name">Name</label>
         <input
@@ -8,23 +8,29 @@
           type="text"
           autocomplete="off"
           maxlength="100"
+          placeholder="For example, Neha Sharma"
           [value]="name()"
-          [disabled]="started()"
           (input)="typeName($event)"
         />
       </div>
-    }
-
-    <fieldset class="payees">
-      <legend>Payees to link @if (!existing) {<span class="sub">· optional</span>}</legend>
+      <label class="check">
+        <input type="checkbox" [checked]="pick()" (change)="togglePick($event)" />
+        Pick the payees that are this person next
+      </label>
+    } @else {
       <p class="sub">
         Everything paid to or received from a chosen payee is given to this person. Rows whose person you chose by hand are
         left alone, and one Undo takes the link back.
       </p>
-      <div class="field">
-        <label for="payee-search">Search payees by name, UPI ID or narration</label>
-        <input id="payee-search" type="search" autocomplete="off" [value]="search()" (input)="typeSearch($event)" />
-      </div>
+      <input
+        id="payee-search"
+        type="search"
+        autocomplete="off"
+        placeholder="Search payees by name, UPI ID or narration"
+        aria-label="Search payees by name, UPI ID or narration"
+        [value]="search()"
+        (input)="typeSearch($event)"
+      />
 
       @if (chosen().length > 0) {
         <div class="chosen" aria-live="polite">
@@ -32,7 +38,7 @@
             @for (c of chosen(); track c.id) {
               <li>
                 {{ c.name }}
-                <button type="button" class="x" [attr.aria-label]="'Remove ' + c.name" (click)="toggle(c)">×</button>
+                <button type="button" class="x quiet" [attr.aria-label]="'Remove ' + c.name" (click)="toggle(c)">×</button>
               </li>
             }
           </ul>
@@ -57,7 +63,7 @@
           <p class="sub">{{ hidden() }} more. Type more of the name, UPI ID or narration to narrow the list.</p>
         }
       }
-    </fieldset>
+    }
 
     <p class="error" role="alert">{{ error() }}</p>
 
@@ -74,8 +80,12 @@
       </div>
     } @else {
       <div class="actions">
-        <button type="submit" class="primary" [disabled]="!canCreate()">{{ action }}</button>
-        <button type="button" (click)="ref.close(false)">Cancel</button>
+        <button type="submit" class="primary" [disabled]="!canSubmit()">
+          {{ step() === 'name' ? 'Add person' : 'Link payees' }}
+        </button>
+        <button type="button" class="quiet" (click)="ref.close(step() === 'payees' && !existing)">
+          {{ step() === 'payees' && !existing ? 'Not now' : 'Cancel' }}
+        </button>
       </div>
     }
   </form>

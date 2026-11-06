@@ -1,6 +1,16 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Party } from '../../models/party';
 import { PartiesService, partyReason } from '../../parties.service';
@@ -23,9 +33,10 @@ export interface AddPersonData {
   person: Party; // link payees to this existing person instead of adding one
 }
 
-// Add a person and, in the same popup, choose the payees that are theirs. On Create the person is added, then every
-// row of the chosen payees is given to them, except rows whose person the user chose by hand. One Undo takes the link
-// back; the person stays. Opened for a person who is already there, it only links.
+// Two steps in one popup. The first adds the person by name; if the box under it is ticked the second follows, where the
+// payees that are theirs are chosen and every row of them is given to the person, except rows whose person the user
+// chose by hand. One Undo takes the link back; the person stays. Opened for a person who is already there, it starts at
+// the second step.
 @Component({
   selector: 'app-add-person',
   imports: [DialogFrame],
@@ -38,10 +49,11 @@ export class AddPerson {
   private readonly bar = inject(Snackbar);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly existing = inject<AddPersonData | null>(DIALOG_DATA, { optional: true })?.person ?? null;
-  protected readonly title = this.existing ? `Link payees to ${this.existing.name}` : 'Add person';
-  protected readonly action = this.existing ? 'Link payees' : 'Create person';
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly name = signal('');
+  protected readonly pick = signal(true);
   protected readonly search = signal('');
   // What the API found for the words typed; null while the box is empty and the whole payee list shows.
   private readonly found = signal<Party[] | null>(null);
@@ -51,8 +63,15 @@ export class AddPerson {
   // How many rows the save left because they use a UPI ID of the rows linked; the user answers before it goes on.
   protected readonly ask = signal<number | null>(null);
 
-  private made: Made | null = this.existing && { id: this.existing.id, name: this.existing.name, created: false };
-  protected readonly started = signal(this.existing !== null); // the person exists; a retry links, it does not add again
+  // The person, once there is one; a retry links, it does not add again.
+  private readonly made = signal<Made | null>(
+    this.existing && { id: this.existing.id, name: this.existing.name, created: false },
+  );
+  protected readonly step = computed<'name' | 'payees'>(() => (this.made() ? 'payees' : 'name'));
+  protected readonly title = computed(() => {
+    const made = this.made();
+    return made ? `Link payees to ${made.name}` : 'Add person';
+  });
   private rowIds: number[] | null = null;
   private handSet = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -74,6 +93,10 @@ export class AddPerson {
 
   protected typeName(e: Event) {
     this.name.set((e.target as HTMLInputElement).value);
+  }
+
+  protected togglePick(e: Event) {
+    this.pick.set((e.target as HTMLInputElement).checked);
   }
 
   // The API is asked once typing stops, and an older answer never replaces a newer one.
@@ -111,27 +134,32 @@ export class AddPerson {
     this.ask.set(null);
   }
 
-  protected canCreate(): boolean {
+  protected canSubmit(): boolean {
     if (this.busy()) return false;
-    if (this.existing) return this.chosen().length > 0;
-    return this.started() || this.name().trim().length > 0;
+    return this.step() === 'name' ? this.name().trim().length > 0 : this.chosen().length > 0;
   }
 
   protected submit(e: Event) {
     e.preventDefault();
-    if (!this.canCreate()) return;
+    if (!this.canSubmit()) return;
     this.busy.set(true);
     this.error.set('');
-    if (this.made) {
+    if (this.step() === 'payees') {
       this.link();
       return;
     }
     this.svc.addPerson(this.name().trim()).subscribe({
       next: ({ party, created }) => {
-        this.made = { id: party.id, name: party.name, created };
-        this.started.set(true);
-        if (this.chosen().length === 0) this.ref.close(true);
-        else this.link();
+        this.busy.set(false);
+        if (!this.pick()) {
+          this.ref.close(true);
+          return;
+        }
+        this.made.set({ id: party.id, name: party.name, created });
+        // The name box is gone, so focus would be lost to the page.
+        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('#payee-search')?.focus(), {
+          injector: this.injector,
+        });
       },
       error: (err: HttpErrorResponse) => {
         this.busy.set(false);
@@ -165,7 +193,7 @@ export class AddPerson {
   }
 
   private save(linkFuture?: boolean) {
-    const made = this.made;
+    const made = this.made();
     if (!made || !this.rowIds) return;
     this.svc.saveLink(made.id, this.rowIds, linkFuture).subscribe({
       next: (done) => this.finish(done.save_id),
@@ -183,15 +211,16 @@ export class AddPerson {
 
   private failed(err: HttpErrorResponse) {
     this.busy.set(false);
-    const lead = this.made?.created
-      ? `${this.made.name} was added, but their payees could not be linked.`
+    const made = this.made();
+    const lead = made?.created
+      ? `${made.name} was added, but their payees could not be linked.`
       : 'The payees could not be linked.';
     this.error.set(`${lead} ${partyReason(err)}`);
   }
 
   // `saveId` is null when no row was left to link.
   private finish(saveId: number | null) {
-    const made = this.made as Made;
+    const made = this.made() as Made;
     const payees = plural(this.chosen().length, 'payee', 'payees');
     const left = this.handSet
       ? ` ${this.handSet} ${this.handSet === 1 ? 'row you set by hand was' : 'rows you set by hand were'} left alone.`

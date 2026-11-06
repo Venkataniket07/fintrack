@@ -84,6 +84,11 @@ export class MergeParty {
       kindLabel: this.data.kindLabel,
     };
     this.ref.close(false);
-    this.dialog.open(MergeReview, { ...FRAME_CONFIG, data: review, restoreFocus: this.data.opener ?? true });
+    this.dialog.open(MergeReview, {
+      ...FRAME_CONFIG,
+      autoFocus: 'dialog',
+      data: review,
+      restoreFocus: this.data.opener ?? true,
+    });
   }
 }
