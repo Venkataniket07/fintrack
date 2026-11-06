@@ -3,6 +3,7 @@
 // Fonts are bundled from @fontsource (see angular.json): the app makes no network calls.
 @use '@angular/cdk' as cdk;
 @use 'styles/controls';
+@use 'styles/dropdown';
 
 // The overlay layer the CDK dialog renders into (local; no network).
 @include cdk.overlay();

@@ -12,6 +12,7 @@ import {
 import { PersonFit } from '../../models/person';
 import { PeopleService } from '../../people.service';
 import { SimilarPanel } from '../similar-panel/similar-panel';
+import { Dropdown } from '../dropdown';
 import { TxDetailOffers } from './tx-detail-offers';
 import { TxDetailSession } from './tx-detail-session';
 
@@ -20,7 +21,7 @@ import { TxDetailSession } from './tx-detail-session';
 // The suggestion from the row's name is its own block under the fields (`TxPersonSuggestion`), which uses this one.
 @Component({
   selector: 'app-tx-person',
-  imports: [SimilarPanel],
+  imports: [Dropdown, SimilarPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-person.scss',
   templateUrl: './tx-person.html',

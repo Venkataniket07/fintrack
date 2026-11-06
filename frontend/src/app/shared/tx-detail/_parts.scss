@@ -70,7 +70,8 @@
 
 // A list that fills the row beside its notes, as in the mockup.
 @mixin select {
-  select {
+  select,
+  :host ::ng-deep .sel-btn {
     flex: 1 1 200px;
     min-width: 0;
     max-width: 100%;

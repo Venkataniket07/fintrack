@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { CategoriesService } from '../../categories.service';
 import { Icon } from '../icon';
+import { Dropdown } from '../dropdown';
 import { SimilarPanel } from '../similar-panel/similar-panel';
 import { TxDetailOffers } from './tx-detail-offers';
 import { TxDetailSession } from './tx-detail-session';
@@ -10,7 +11,7 @@ import { TxDetailSession } from './tx-detail-session';
 // once and the rows that look like this one are offered the same.
 @Component({
   selector: 'app-tx-category',
-  imports: [Icon, SimilarPanel],
+  imports: [Dropdown, Icon, SimilarPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-category.scss',
   templateUrl: './tx-category.html',

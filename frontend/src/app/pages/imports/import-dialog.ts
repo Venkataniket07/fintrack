@@ -6,6 +6,7 @@ import { AccountsService } from '../../accounts.service';
 import { ImportsService, importFailure } from '../../imports.service';
 import { ImportFailure } from '../../models/import';
 import { DialogFrame } from '../../shared/dialog-frame';
+import { Dropdown } from '../../shared/dropdown';
 import { CommitChoice, Entry, autoChoice } from './entry';
 import { ImportCard } from './import-card';
 import { Imported } from './import-summary';
@@ -30,7 +31,7 @@ function readFailure(failure: ImportFailure): string {
 // the opener answers with what was added.
 @Component({
   selector: 'app-import-dialog',
-  imports: [DialogFrame, ImportCard, RouterLink],
+  imports: [DialogFrame, Dropdown, ImportCard, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './import-dialog.scss',
   templateUrl: './import-dialog.html',

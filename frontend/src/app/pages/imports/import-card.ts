@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import { Account, AccountKind, AccountValues } from '../../models/account';
 import { FooterCheck } from '../../models/import';
 import { IsoDatePipe } from '../../shared/date';
+import { Dropdown } from '../../shared/dropdown';
 import { Money } from '../../shared/money';
 import { AccountForm } from '../accounts/account-form';
 import { CommitChoice, Entry } from './entry';
@@ -36,7 +37,7 @@ interface NewAccount {
 // emits the decision and the page does the request.
 @Component({
   selector: 'app-import-card',
-  imports: [AccountForm, IsoDatePipe, Money, RouterLink],
+  imports: [AccountForm, Dropdown, IsoDatePipe, Money, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './import-card.scss',
   templateUrl: './import-card.html',

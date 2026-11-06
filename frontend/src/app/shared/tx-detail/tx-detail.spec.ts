@@ -539,7 +539,7 @@ describe('TxDetail', () => {
       open(txn(), PEOPLE, [fit(2, 'Test Person Two')]);
       buttonIn(suggestion()!, 'Someone else…')!.click();
       tick();
-      expect(document.activeElement).toBe(personList());
+      expect(document.activeElement).toBe(personList()!.nextElementSibling);
       http.expectNone('/api/transactions/1');
       expect(suggestion()).not.toBeNull();
     });

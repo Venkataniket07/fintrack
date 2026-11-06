@@ -1,0 +1,140 @@
+// A <select> drawn as a button and a list (see shared/dropdown.ts). The native select stays, hidden, and keeps the value.
+.sel-native {
+  display: none;
+}
+
+.sel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 180px;
+  min-height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--ft-control);
+  border-radius: 8px;
+  background: var(--ft-ground);
+  color: var(--ft-text);
+  font: inherit;
+  font-weight: var(--ft-fw-medium);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--ft-dur-fast);
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .placeholder {
+    color: var(--ft-text-2);
+    font-weight: 400;
+  }
+
+  .chev {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: var(--ft-muted);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform var(--ft-dur-base) var(--ft-ease);
+  }
+
+  &:hover:not(:disabled) {
+    border-color: #8a8a8a;
+  }
+
+  &[aria-expanded='true'] {
+    border-color: var(--ft-text);
+
+    .chev {
+      transform: rotate(180deg);
+    }
+  }
+
+  &:disabled {
+    border-color: var(--ft-raised);
+    color: var(--ft-muted);
+    cursor: not-allowed;
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--ft-expense);
+  }
+}
+
+.sel-list {
+  margin: 0;
+  border: 0;
+  padding: 6px;
+  max-height: min(440px, calc(100vh - 32px));
+  overflow-y: auto;
+  border-radius: 16px;
+  background: var(--ft-raised);
+  color: var(--ft-text);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ft-selected) transparent;
+
+  // The list is focused only so the arrow keys work; the highlighted option shows where the keyboard is.
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  padding: 0 10px 0 12px;
+  border-radius: 10px;
+  color: var(--ft-text-2);
+  cursor: pointer;
+
+  > span {
+    overflow-wrap: anywhere;
+  }
+
+  &:hover,
+  &.active {
+    background: var(--ft-selected);
+    color: var(--ft-text);
+  }
+
+  &[aria-selected='true'] {
+    color: var(--ft-text);
+    font-weight: var(--ft-fw-medium);
+  }
+
+  &[aria-disabled='true'] {
+    color: var(--ft-muted);
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .tick {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    visibility: hidden;
+  }
+
+  &[aria-selected='true'] .tick {
+    visibility: visible;
+  }
+}
+
+.field > .sel-btn {
+  width: 100%;
+}

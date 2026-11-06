@@ -44,9 +44,20 @@ describe('Own payees on the Accounts page', () => {
     [...rows(card)[row].querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!;
   const bar = () => TestBed.inject(Snackbar);
   const pickerSelect = () => root().querySelector<HTMLSelectElement>('select')!;
-  const pickerButton = () => root().querySelector<HTMLButtonElement>('.pick button')!;
+  const pickerButton = () =>
+    root().querySelector<HTMLButtonElement>('.pick > button:not(.sel-btn)')!;
+  // Tick the payees with these ids in the list, as clicking them in the drawn list does.
+  function tickPayees(...ids: number[]) {
+    for (const o of pickerSelect().options) o.selected = ids.includes(Number(o.value));
+    pickerSelect().dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
 
-  function show(offers: OwnPayee[] = [ownPayee()], yours: MarkedPayee[] = [], parties: Party[] = []) {
+  function show(
+    offers: OwnPayee[] = [ownPayee()],
+    yours: MarkedPayee[] = [],
+    parties: Party[] = [],
+  ) {
     http.expectOne(OFFERS).flush({ items: offers });
     http.expectOne(MINE).flush({ items: yours });
     http.expectOne('/api/parties').flush({ items: parties });
@@ -67,8 +78,12 @@ describe('Own payees on the Accounts page', () => {
       ]);
       expect(rows(0).length).toBe(2);
       expect(rows(0)[0].textContent).toContain('Test User');
-      expect(rows(0)[0].textContent).toContain('On 2 transfers you confirmed, the last on 12 Mar 2026');
-      expect(rows(0)[1].textContent).toContain('On 1 transfer you confirmed, the last on 05 Jan 2026');
+      expect(rows(0)[0].textContent).toContain(
+        'On 2 transfers you confirmed, the last on 12 Mar 2026',
+      );
+      expect(rows(0)[1].textContent).toContain(
+        'On 1 transfer you confirmed, the last on 05 Jan 2026',
+      );
     });
 
     it('shows no UPI ID: a payee is asked about by its name', () => {
@@ -82,7 +97,9 @@ describe('Own payees on the Accounts page', () => {
       expect(cards()[0].querySelector('.meta')?.textContent).toBe('None to answer');
       expect(cards()[0].textContent).toContain('No suggestions');
       expect(cards()[0].textContent).not.toContain('A payee shows up here');
-      expect(cards()[0].querySelector('button[aria-label="About Is this payee you?"]')).not.toBeNull();
+      expect(
+        cards()[0].querySelector('button[aria-label="About Is this payee you?"]'),
+      ).not.toBeNull();
     });
 
     it('shows a plain error with a working retry', () => {
@@ -90,8 +107,12 @@ describe('Own payees on the Accounts page', () => {
       http.expectOne(MINE).flush({ items: [] });
       http.expectOne('/api/parties').flush({ items: [] });
       fixture.detectChanges();
-      expect(cards()[0].querySelector('[role="alert"]')?.textContent).toContain('Could not load the payees');
-      [...cards()[0].querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
+      expect(cards()[0].querySelector('[role="alert"]')?.textContent).toContain(
+        'Could not load the payees',
+      );
+      [...cards()[0].querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Retry')!
+        .click();
       http.expectOne(OFFERS).flush({ items: [ownPayee()] });
       http.expectOne(MINE).flush({ items: [] });
       fixture.detectChanges();
@@ -117,12 +138,16 @@ describe('Own payees on the Accounts page', () => {
       http.expectOne('/api/parties').flush({ items: [party({ id: 4, name: 'Test Bank One' })] });
       fixture.detectChanges();
       expect(rows(0).length).toBe(1);
-      expect([...pickerSelect().querySelectorAll('option')].map((o) => o.textContent?.trim())).toEqual(['Not listed? Choose a payee', 'Test Bank One']);
+      expect(
+        [...pickerSelect().querySelectorAll('option')].map((o) => o.textContent?.trim()),
+      ).toEqual(['Test Bank One']);
       expect(rows(0)[0].textContent).toContain('Test Wallet');
       expect(rows(1).length).toBe(1);
       expect(rows(1)[0].textContent).toContain('Test User');
       expect(cards()[1].querySelector('.meta')?.textContent).toBe('1 payee');
-      expect(bar().current()?.text).toBe('Test User is you. The transfer finder counts it as your own money.');
+      expect(bar().current()?.text).toBe(
+        'Test User is you. The transfer finder counts it as your own money.',
+      );
       expect(bar().current()?.undo).toBeDefined();
     });
 
@@ -136,7 +161,9 @@ describe('Own payees on the Accounts page', () => {
       expect(rows(0).length).toBe(0);
 
       bar().undo();
-      http.expectOne({ method: 'POST', url: '/api/people/links/9/undo' }).flush({ restored: 0, kept: 0, owners_removed: 0 });
+      http
+        .expectOne({ method: 'POST', url: '/api/people/links/9/undo' })
+        .flush({ restored: 0, kept: 0, owners_removed: 0 });
       http.expectOne('/api/parties').flush({ items: [] });
       http.expectOne(MINE).flush({ items: [] });
       http.expectOne(OFFERS).flush({ items: [ownPayee()] });
@@ -155,7 +182,10 @@ describe('Own payees on the Accounts page', () => {
       bar().undo();
       http
         .expectOne('/api/people/links/9/undo')
-        .flush({ detail: { code: 'x', message: 'That save was already undone.' } }, { status: 409, statusText: 'Conflict' });
+        .flush(
+          { detail: { code: 'x', message: 'That save was already undone.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
       expect(bar().current()?.text).toBe('That save was already undone.');
     });
   });
@@ -199,7 +229,9 @@ describe('Own payees on the Accounts page', () => {
         );
       fixture.detectChanges();
       expect(rows(0).length).toBe(1);
-      expect(rows(0)[0].querySelector('[role="alert"]')?.textContent).toContain('That payee is not on the list. Reload it.');
+      expect(rows(0)[0].querySelector('[role="alert"]')?.textContent).toContain(
+        'That payee is not on the list. Reload it.',
+      );
       expect(button('No').disabled).toBe(false);
       expect(bar().current()).toBeNull();
     });
@@ -209,7 +241,9 @@ describe('Own payees on the Accounts page', () => {
       button('Yes, it’s me').click();
       http.expectOne(ANSWER).flush('down', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
-      expect(rows(0)[0].querySelector('[role="alert"]')?.textContent).toContain('Could not save that. Try again.');
+      expect(rows(0)[0].querySelector('[role="alert"]')?.textContent).toContain(
+        'Could not save that. Try again.',
+      );
     });
   });
 
@@ -223,59 +257,122 @@ describe('Own payees on the Accounts page', () => {
 
     it('can be chosen from the list of payees, which holds no person and not the user', () => {
       show([], [], payees());
-      const names = [...pickerSelect().querySelectorAll('option')].map((o) => o.textContent?.trim());
-      expect(names).toEqual(['Not listed? Choose a payee', 'Test Shop One', 'Test Bank One']);
+      const names = [...pickerSelect().querySelectorAll('option')].map((o) =>
+        o.textContent?.trim(),
+      );
+      expect(names).toEqual(['Test Shop One', 'Test Bank One']);
     });
 
     it('waits for a choice before the button works', () => {
       show([], [], payees());
       expect(pickerButton().disabled).toBe(true);
-      pickerSelect().value = '3';
-      pickerSelect().dispatchEvent(new Event('change'));
-      fixture.detectChanges();
+      tickPayees(3);
       expect(pickerButton().disabled).toBe(false);
     });
 
     it('marks the chosen payee as yours, lists it and says so with an Undo', () => {
       show([], [], payees());
-      pickerSelect().value = '3';
-      pickerSelect().dispatchEvent(new Event('change'));
-      fixture.detectChanges();
+      tickPayees(3);
       pickerButton().click();
       const req = http.expectOne({ method: 'POST', url: MINE });
       expect(req.request.body).toEqual({ payee_id: 3 });
       req.flush({ save_id: 12 });
-      http.expectOne(MINE).flush({ items: [marked({ payee_id: 3, payee_name: 'Test Shop One', save_id: 12 })] });
+      http
+        .expectOne(MINE)
+        .flush({ items: [marked({ payee_id: 3, payee_name: 'Test Shop One', save_id: 12 })] });
       http.expectOne('/api/parties').flush({ items: [payees()[1]] });
       http.expectOne(OFFERS).flush({ items: [] });
       fixture.detectChanges();
       expect(rows(1)[0].textContent).toContain('Test Shop One');
-      expect(bar().current()?.text).toBe('Test Shop One is you. The transfer finder counts it as your own money.');
+      expect(bar().current()?.text).toBe(
+        'Test Shop One is you. The transfer finder counts it as your own money.',
+      );
       expect(bar().current()?.undo).toBeDefined();
-      expect(pickerSelect().value).toBe('');
+      expect(pickerSelect().selectedOptions.length).toBe(0);
     });
 
     it('shows why when the mark is refused, and keeps the choice', () => {
       show([], [], payees());
-      pickerSelect().value = '3';
-      pickerSelect().dispatchEvent(new Event('change'));
-      fixture.detectChanges();
+      tickPayees(3);
       pickerButton().click();
       http
         .expectOne({ method: 'POST', url: MINE })
         .flush(
-          { detail: { code: 'owned_by_other', message: 'A UPI ID of this payee already belongs to a person.' } },
+          {
+            detail: {
+              code: 'owned_by_other',
+              message: 'A UPI ID of this payee already belongs to a person.',
+            },
+          },
           { status: 409, statusText: 'Conflict' },
         );
       fixture.detectChanges();
-      expect(cards()[0].querySelector('[role="alert"]')?.textContent).toContain('already belongs to a person');
+      expect(cards()[0].querySelector('[role="alert"]')?.textContent).toContain(
+        'already belongs to a person',
+      );
       expect(pickerButton().disabled).toBe(false);
+    });
+
+    it('marks several ticked payees at once, one request each, and says so once with one Undo', () => {
+      show([], [], payees());
+      tickPayees(3, 4);
+      pickerButton().click();
+      http.expectOne({ method: 'POST', url: MINE }).flush({ save_id: 12 });
+      http.expectOne({ method: 'POST', url: MINE }).flush({ save_id: 13 });
+      for (const r of http.match(MINE)) r.flush({ items: [] });
+      for (const r of http.match('/api/parties')) r.flush({ items: [] });
+      http.expectOne(OFFERS).flush({ items: [] });
+      fixture.detectChanges();
+      expect(bar().current()?.text).toBe(
+        '2 payees are you. The transfer finder counts them as your own money.',
+      );
+      bar().current()?.undo?.run();
+      http.expectOne({ method: 'POST', url: '/api/people/links/12/undo' }).flush({});
+      http.expectOne({ method: 'POST', url: '/api/people/links/13/undo' }).flush({});
+      for (const r of http.match(() => true)) r.flush({ items: [] });
+    });
+
+    it('keeps ticked only the payees that were refused', () => {
+      show([], [], payees());
+      tickPayees(3, 4);
+      pickerButton().click();
+      http.expectOne({ method: 'POST', url: MINE }).flush({ save_id: 12 });
+      http
+        .expectOne({ method: 'POST', url: MINE })
+        .flush(
+          {
+            detail: {
+              code: 'owned_by_other',
+              message: 'A UPI ID of this payee already belongs to a person.',
+            },
+          },
+          { status: 409, statusText: 'Conflict' },
+        );
+      for (const r of http.match(MINE)) r.flush({ items: [] });
+      for (const r of http.match('/api/parties')) r.flush({ items: [payees()[1]] });
+      http.expectOne(OFFERS).flush({ items: [] });
+      fixture.detectChanges();
+      expect([...pickerSelect().selectedOptions].map((o) => o.value)).toEqual(['4']);
+      expect(cards()[0].querySelector('[role="alert"]')?.textContent).toContain(
+        'already belongs to a person',
+      );
     });
   });
 
   describe('Your payees', () => {
     it('lists the payees you said are you, with the day, and counts them', () => {
-      show([], [marked(), marked({ payee_id: 8, payee_name: 'Test Wallet', save_id: 10, saved_at: '2026-10-09T10:00:00+00:00' })]);
+      show(
+        [],
+        [
+          marked(),
+          marked({
+            payee_id: 8,
+            payee_name: 'Test Wallet',
+            save_id: 10,
+            saved_at: '2026-10-09T10:00:00+00:00',
+          }),
+        ],
+      );
       expect(cards()[1].querySelector('h2')?.textContent).toBe('Your payees');
       expect(cards()[1].querySelector('.meta')?.textContent).toBe('2 payees');
       expect(rows(1)[0].textContent).toContain('Test User');
@@ -295,7 +392,9 @@ describe('Own payees on the Accounts page', () => {
       show([], [marked()]);
       expect(button('Undo', 0, 1).getAttribute('aria-label')).toBe('Undo: Test User is you');
       button('Undo', 0, 1).click();
-      http.expectOne({ method: 'POST', url: '/api/people/links/9/undo' }).flush({ restored: 0, kept: 0, owners_removed: 0 });
+      http
+        .expectOne({ method: 'POST', url: '/api/people/links/9/undo' })
+        .flush({ restored: 0, kept: 0, owners_removed: 0 });
       http.expectOne('/api/parties').flush({ items: [] });
       http.expectOne(MINE).flush({ items: [] });
       http.expectOne(OFFERS).flush({ items: [ownPayee()] });
@@ -310,10 +409,15 @@ describe('Own payees on the Accounts page', () => {
       button('Undo', 0, 1).click();
       http
         .expectOne('/api/people/links/9/undo')
-        .flush({ detail: { code: 'x', message: 'That save was already undone.' } }, { status: 409, statusText: 'Conflict' });
+        .flush(
+          { detail: { code: 'x', message: 'That save was already undone.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
       fixture.detectChanges();
       expect(rows(1).length).toBe(1);
-      expect(rows(1)[0].querySelector('[role="alert"]')?.textContent).toContain('That save was already undone.');
+      expect(rows(1)[0].querySelector('[role="alert"]')?.textContent).toContain(
+        'That save was already undone.',
+      );
     });
 
     it('shows a plain error with a working retry when the list cannot load', () => {
@@ -321,8 +425,12 @@ describe('Own payees on the Accounts page', () => {
       http.expectOne(MINE).flush('down', { status: 500, statusText: 'Server Error' });
       http.expectOne('/api/parties').flush({ items: [] });
       fixture.detectChanges();
-      expect(cards()[1].querySelector('[role="alert"]')?.textContent).toContain('Could not load your payees');
-      [...cards()[1].querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
+      expect(cards()[1].querySelector('[role="alert"]')?.textContent).toContain(
+        'Could not load your payees',
+      );
+      [...cards()[1].querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Retry')!
+        .click();
       http.expectOne(OFFERS).flush({ items: [] });
       http.expectOne(MINE).flush({ items: [marked()] });
       fixture.detectChanges();

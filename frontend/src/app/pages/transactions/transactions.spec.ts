@@ -352,7 +352,8 @@ describe('Transactions page', () => {
         http.expectOne(FIRST).flush(page([txn()]));
         fixture.detectChanges();
         await fixture.whenStable();
-        expect(document.activeElement).toBe(field('Category'));
+        // The list is drawn as a button after the select, and takes the focus for it.
+        expect(document.activeElement).toBe(field('Category').nextElementSibling);
         root().remove();
       });
     });

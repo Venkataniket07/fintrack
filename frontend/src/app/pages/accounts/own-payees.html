@@ -7,7 +7,9 @@
     <span class="meta" aria-live="polite">{{ toAnswer() }}</span>
   </header>
   @if (transfers.ownPayeeState() === 'error') {
-    <p class="error" role="alert">Could not load the payees. Check that the local API is running, then try again.</p>
+    <p class="error" role="alert">
+      Could not load the payees. Check that the local API is running, then try again.
+    </p>
     <div class="actions">
       <button type="button" (click)="reload()">Retry</button>
     </div>
@@ -46,13 +48,23 @@
       <p class="empty">No suggestions</p>
     }
     <div class="pick">
-      <select aria-label="Choose one of your payees" [value]="picked()" (change)="choose($event)">
-        <option value="">Not listed? Choose a payee</option>
+      <select
+        multiple
+        aria-label="Choose one of your payees"
+        data-placeholder="Not listed? Choose payees"
+        (change)="choose($event)"
+      >
         @for (p of pickable(); track p.id) {
-          <option [value]="p.id">{{ p.name }}</option>
+          <option [value]="p.id" [selected]="picked().includes(p.id)">{{ p.name }}</option>
         }
       </select>
-      <button type="button" [disabled]="!picked() || busyId() !== null" (click)="pick()">It’s me</button>
+      <button
+        type="button"
+        [disabled]="picked().length === 0 || busyId() !== null"
+        (click)="pick()"
+      >
+        It’s me
+      </button>
     </div>
     @if (problem()?.id === -1) {
       <p class="error" role="alert">{{ problem()?.message }}</p>
@@ -69,7 +81,9 @@
     <span class="meta" aria-live="polite">{{ yours() }}</span>
   </header>
   @if (parties.mineState() === 'error') {
-    <p class="error" role="alert">Could not load your payees. Check that the local API is running, then try again.</p>
+    <p class="error" role="alert">
+      Could not load your payees. Check that the local API is running, then try again.
+    </p>
     <div class="actions">
       <button type="button" (click)="reload()">Retry</button>
     </div>

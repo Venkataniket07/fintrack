@@ -19,6 +19,7 @@ import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
 import { KindFilter, TransactionFilter } from '../../models/transaction';
 import { DateRange } from '../../shared/date-range/date-range';
+import { Dropdown } from '../../shared/dropdown';
 import { Icon } from '../../shared/icon';
 import { InfoButton } from '../../shared/info';
 import { Period, problemOf, thisMonth, todayIso } from '../../shared/period';
@@ -53,7 +54,7 @@ function linkedOf(p: ParamMap): Linked {
 // row's full details (narration, balance, category, person, note, transfer) in a dialog.
 @Component({
   selector: 'app-transactions',
-  imports: [DateRange, Icon, InfoButton, TxList],
+  imports: [DateRange, Dropdown, Icon, InfoButton, TxList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './transactions.scss',
   templateUrl: './transactions.html',

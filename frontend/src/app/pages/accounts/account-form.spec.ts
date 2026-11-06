@@ -25,7 +25,7 @@ describe('AccountForm', () => {
     const id = [...root().querySelectorAll('label')].find((l) => l.textContent?.trim() === label)?.htmlFor;
     return id ? root().querySelector<HTMLInputElement | HTMLSelectElement>(`#${id}`) : null;
   };
-  const buttons = () => [...root().querySelectorAll('button')].map((b) => b.textContent?.trim());
+  const buttons = () => [...root().querySelectorAll('button:not(.sel-btn)')].map((b) => b.textContent?.trim());
 
   function type(label: string, value: string) {
     const el = field(label)!;

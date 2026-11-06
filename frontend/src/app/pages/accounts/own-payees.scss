@@ -101,7 +101,8 @@ p {
   padding-top: 12px;
   border-top: 1px solid var(--ft-border);
 
-  select {
+  // The drawn dropdown is made at run time, so it carries no component attribute.
+  ::ng-deep .sel-btn {
     flex: 1;
     min-width: 0;
   }

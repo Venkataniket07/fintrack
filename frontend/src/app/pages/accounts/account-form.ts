@@ -11,6 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { Account, AccountKind, AccountValues } from '../../models/account';
+import { Dropdown } from '../../shared/dropdown';
 
 export const KIND_LABEL: Record<AccountKind, string> = {
   savings: 'Savings',
@@ -31,6 +32,7 @@ let nextId = 0;
 // Kind and bank are fixed once an account exists, so for `account` they are text, not inputs.
 @Component({
   selector: 'app-account-form',
+  imports: [Dropdown],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './account-form.scss',
   templateUrl: './account-form.html',
