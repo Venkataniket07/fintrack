@@ -206,7 +206,7 @@
                 <thead>
                   <tr>
                     <th scope="col">Payee</th>
-                    <th scope="col">Kind</th>
+                    <th scope="col" class="kind">Kind</th>
                     <th scope="col" class="num">Spent</th>
                     <th scope="col" class="num">Received</th>
                     <th scope="col">Linked to</th>
@@ -226,7 +226,7 @@
                           {{ p.name }}
                         </button>
                       </th>
-                      <td class="dim">{{ payeeKind(p.kind) }}</td>
+                      <td class="dim kind">{{ payeeKind(p.kind) }}</td>
                       <td class="num">
                         @if (p.debit_paise > 0) {
                           <app-money [paise]="p.debit_paise" />

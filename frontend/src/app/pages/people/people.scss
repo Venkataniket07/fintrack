@@ -171,3 +171,15 @@ td {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// On a phone the Kind column is the first to go: it only tells a payee from a bank, and the money columns need the room.
+@media (max-width: 640px) {
+  .kind {
+    display: none;
+  }
+
+  th,
+  td {
+    padding-inline: 8px;
+  }
+}

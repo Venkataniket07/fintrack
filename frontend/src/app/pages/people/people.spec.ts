@@ -335,7 +335,7 @@ describe('People page', () => {
         'Received',
         'Linked to',
       ]);
-      expect(cells('Test Shop').slice(0, 5)).toEqual(['Test Shop', 'Business', formatInr(123450), '—', '—']);
+      expect(cells('Test Shop').slice(0, 5)).toEqual(['Test Shop', 'Payee', formatInr(123450), '—', '—']);
       expect(cells('Test Bank')[1]).toBe('Institution');
     });
 

@@ -36,11 +36,11 @@ const KIND_LABEL: Record<PartyKind, string> = {
   institution: 'Institution',
 };
 
-// The Kind column of the payee list: a payee found on a statement is a business unless it is a bank.
+// The Kind column of the payee list. The data only tells a payee from a bank, so nothing more is claimed.
 const PAYEE_KIND: Record<PartyKind, string> = {
   self: 'You',
   person: 'Person',
-  merchant: 'Business',
+  merchant: 'Payee',
   institution: 'Institution',
 };
 
