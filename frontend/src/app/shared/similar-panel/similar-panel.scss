@@ -12,7 +12,7 @@
 }
 
 .similar {
-  max-height: 240px;
+  max-height: min(360px, 50vh);
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -26,13 +26,29 @@
 
   label {
     display: grid;
-    grid-template-columns: 24px 110px minmax(0, 1fr) auto;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'check when amt'
+      '. what what';
     align-items: start;
-    gap: 12px;
+    column-gap: 12px;
+    row-gap: 2px;
     min-height: 36px;
-    padding: 6px 12px;
+    padding: 8px 12px;
     cursor: pointer;
   }
+
+  input {
+    grid-area: check;
+  }
+}
+
+.when {
+  grid-area: when;
+}
+
+.what {
+  grid-area: what;
 }
 
 .name {
@@ -45,18 +61,7 @@
 }
 
 .amt {
+  grid-area: amt;
   text-align: right;
   white-space: nowrap;
-}
-
-@media (max-width: 600px) {
-  .similar label {
-    grid-template-columns: 24px minmax(0, 1fr);
-  }
-
-  .what,
-  .amt {
-    grid-column: 2;
-    text-align: left;
-  }
 }

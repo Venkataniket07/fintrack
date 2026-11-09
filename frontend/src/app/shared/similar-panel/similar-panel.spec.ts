@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -61,6 +62,21 @@ describe('SimilarPanel', () => {
     expect(items()[1]).toContain('Test Current');
     expect(items()[1]).toContain('+₹500.00 Cr');
     expect(checks().every((c) => c.checked)).toBe(true);
+  });
+
+  it('puts the narration on a line of its own, under the date, account and amount', () => {
+    create('category');
+    const text = items()[0];
+    expect(text.indexOf('01 Feb 2026')).toBeLessThan(text.indexOf('−₹123.45'));
+    expect(text.indexOf('−₹123.45')).toBeLessThan(text.indexOf('UPI-TEST ONE'));
+    const css = readFileSync(`${process.cwd()}/src/app/shared/similar-panel/similar-panel.scss`, 'utf8');
+    expect(css).toMatch(/'check when amt'\s*'\. what what'/);
+    expect(css).toContain('max-height: min(360px, 50vh)');
+  });
+
+  it('keeps its template in UTF-8', () => {
+    const html = readFileSync(`${process.cwd()}/src/app/shared/similar-panel/similar-panel.html`, 'utf8');
+    expect(html).not.toContain('�');
   });
 
   it('shows the category each row has now, and who set it', () => {

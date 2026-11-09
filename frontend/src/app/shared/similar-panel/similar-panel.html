@@ -19,6 +19,11 @@
           <span class="name">{{ i.txn_date | isoDate }}</span>
           <span class="sub">{{ accountName(i.account_id) }}</span>
         </span>
+        <span class="amt">
+          <app-money [paise]="i.direction === 'debit' ? -i.amount_paise : i.amount_paise" [signed]="true"
+            [tone]="i.direction === 'debit' ? 'expense' : 'income'" />
+          {{ i.direction === 'debit' ? 'Dr' : 'Cr' }}
+        </span>
         <span class="what">
           <span class="narr-plain">{{ i.narration }}</span>
           <span class="sub">
@@ -32,11 +37,6 @@
             }
           </span>
         </span>
-        <span class="amt">
-          <app-money [paise]="i.direction === 'debit' ? -i.amount_paise : i.amount_paise" [signed]="true"
-            [tone]="i.direction === 'debit' ? 'expense' : 'income'" />
-          {{ i.direction === 'debit' ? 'Dr' : 'Cr' }}
-        </span>
       </label>
     </li>
     }
@@ -45,7 +45,7 @@
   <p class="error" role="alert">
     {{ problem() }}
     @if (retryable()) {
-    · <button type="button" class="link" [disabled]="busy()" (click)="send()">Retry</button>
+    Â· <button type="button" class="link" [disabled]="busy()" (click)="send()">Retry</button>
     }
   </p>
   }
