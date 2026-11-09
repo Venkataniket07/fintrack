@@ -29,6 +29,10 @@
   gap: 12px;
 }
 
+.chips {
+  margin: 16px 0;
+}
+
 .stack {
   display: grid;
   gap: 16px;
@@ -193,15 +197,25 @@ td {
     font-size: var(--ft-fs-label);
   }
 
-  // The shared score line, tightened to sit between the names and the reasons in a row.
+  // The score as the Suggested tab on Transfers draws it: grey text, a 72 px bar filled in the accent.
   .score {
     margin-top: 2px;
+    color: var(--ft-text-2);
     font-size: var(--ft-fs-label);
+    font-weight: var(--ft-fw-regular, 400);
+    white-space: nowrap;
   }
 
   .meter {
-    flex-basis: 80px;
+    flex: 0 0 72px;
     height: 4px;
+    border-radius: 2px;
+    background: var(--ft-selected);
+
+    i {
+      border-radius: 2px;
+      background: var(--ft-accent);
+    }
   }
 
   .reason {

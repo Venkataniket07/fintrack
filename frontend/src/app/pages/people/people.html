@@ -49,13 +49,40 @@
         (action)="importer.open()"
       />
     } @else {
+      <div class="chips" role="group" aria-label="Show">
+        @for (t of tabs; track t.key) {
+          <button
+            type="button"
+            class="chip"
+            [attr.aria-pressed]="tab() === t.key"
+            (click)="show(t.key)"
+          >
+            {{ t.label }}{{ tabNote(t.key) }}
+            @if (tabCount(t.key); as n) {
+              <span class="cnt">{{ n }}</span>
+            }
+          </button>
+        }
+      </div>
+
       <div class="stack">
-        @if (svc.offers().length > 0) {
+        @if (tab() === 'offers') {
           <section class="offers card" aria-labelledby="offers-title">
             <div class="card-h">
               <h2 id="offers-title">May be one</h2>
-              <app-badge tone="warn">{{ svc.offers().length }} to review</app-badge>
+              @if (svc.offers().length > 0) {
+                <app-badge tone="warn">{{ svc.offers().length }} to review</app-badge>
+              }
             </div>
+            @if (svc.offers().length === 0) {
+              <p class="none">
+                {{
+                  svc.offersState() === 'error'
+                    ? 'Could not read the pairs. Find matches tries again.'
+                    : 'No pairs may be one. Find matches looks again; pairs you kept apart are not offered.'
+                }}
+              </p>
+            }
             <p class="offers-note">
               Each pair may be one business, payee or person: the payees of one known business, the
               same name once case, spaces and titles are ignored, or names that are close. Nothing
@@ -118,11 +145,14 @@
           </section>
         }
 
-        @if (svc.recent().length > 0) {
+        @if (tab() === 'recent') {
           <section class="recent card" aria-labelledby="recent-title">
             <div class="card-h">
               <h2 id="recent-title">Recent links · can be undone</h2>
             </div>
+            @if (svc.recent().length === 0) {
+              <p class="none">Nothing to undo. A link or a merge you confirm is listed here.</p>
+            }
             <ul class="offer-list">
               @for (c of shownRecent(); track recentKey(c)) {
                 <li class="offer entry">
@@ -154,6 +184,7 @@
           </section>
         }
 
+        @if (tab() === 'people') {
         <section class="people card" aria-labelledby="people-title">
           <div class="card-h">
             <h2 id="people-title">People</h2>
@@ -228,7 +259,9 @@
             }
           }
         </section>
+        }
 
+        @if (tab() === 'payees') {
         <section class="payees card" aria-labelledby="payees-title">
           <div class="card-h">
             <h2 id="payees-title">Payees</h2>
@@ -350,6 +383,7 @@
             }
           }
         </section>
+        }
       </div>
     }
   }

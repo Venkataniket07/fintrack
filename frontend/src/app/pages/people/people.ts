@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Offer, Party, PartyKind, RecentChange } from '../../models/party';
 import { PartiesService, partyReason } from '../../parties.service';
@@ -64,6 +65,15 @@ const RECENT_SHOWN = 5;
 // A popup opens on its first field, not on the Close button that comes before it.
 const FIRST_FIELD = '#new-person-name, #payee-search';
 
+type Tab = 'people' | 'payees' | 'offers' | 'recent';
+
+const TABS: readonly { key: Tab; label: string }[] = [
+  { key: 'people', label: 'People' },
+  { key: 'payees', label: 'Payees' },
+  { key: 'offers', label: 'May be one' },
+  { key: 'recent', label: 'Recent links' },
+];
+
 type PayeeFilter = 'all' | 'spend' | 'income' | 'linked' | 'unlinked';
 
 const FILTERS: { key: PayeeFilter; label: string }[] = [
@@ -95,11 +105,14 @@ export class People implements OnInit {
   protected readonly svc = inject(PartiesService);
   protected readonly importer = inject(ImportLauncher);
   private readonly dialogs = inject(Dialog);
+  private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly bar = inject(Snackbar);
   private readonly results = inject(ResultService);
 
   protected readonly filters = FILTERS;
+  protected readonly tabs = TABS;
+  protected readonly tab = signal<Tab>('people');
   protected readonly peopleQuery = signal('');
   protected readonly payeeQuery = signal('');
   protected readonly payeeFilter = signal<PayeeFilter>('all');
@@ -180,10 +193,29 @@ export class People implements OnInit {
   }
 
   ngOnInit() {
+    // A link from elsewhere can name the tab (?tab=offers); anything else opens on People.
+    const asked = this.route.snapshot.queryParamMap.get('tab');
+    const found = TABS.find((t) => t.key === asked);
+    if (found) this.tab.set(found.key);
     this.svc.load();
     this.svc.loadOffers();
     this.svc.loadChecked();
     this.svc.loadRecent();
+  }
+
+  protected show(key: Tab) {
+    this.tab.set(key);
+  }
+
+  // The amber count on May be one, as on Suggested in Transfers.
+  protected tabCount(key: Tab): number {
+    return key === 'offers' ? this.svc.offers().length : 0;
+  }
+
+  // " · 3" after Recent links; nothing before it is known or when there are none.
+  protected tabNote(key: Tab): string {
+    const n = this.svc.recent().length;
+    return key === 'recent' && n > 0 ? ` · ${n}` : '';
   }
 
   protected payeeKind(kind: PartyKind): string {

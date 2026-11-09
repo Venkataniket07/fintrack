@@ -110,3 +110,23 @@ p {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// The score as the Suggested tab on Transfers draws it: grey text, a 72 px bar filled in the accent.
+.scored {
+  .score {
+    color: var(--ft-text-2);
+    font-weight: var(--ft-fw-regular, 400);
+  }
+
+  .meter {
+    flex: 0 0 72px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ft-selected);
+
+    i {
+      border-radius: 2px;
+      background: var(--ft-accent);
+    }
+  }
+}

@@ -2,7 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Party } from '../../models/party';
 import { formatInr } from '../../shared/inr';
@@ -52,8 +52,24 @@ describe('People page', () => {
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => flat(root());
-  const peopleCard = () => root().querySelector<HTMLElement>('section.people');
-  const payeesCard = () => root().querySelector<HTMLElement>('section.payees');
+  // The page shows one card at a time, like Transfers; the cards are looked up on their own chip.
+  function inTab(label: string) {
+    const chip = [...root().querySelectorAll<HTMLButtonElement>('.chips .chip')].find((c) =>
+      flat(c).startsWith(label),
+    );
+    if (chip && chip.getAttribute('aria-pressed') !== 'true') {
+      chip.click();
+      fixture.detectChanges();
+    }
+  }
+  const peopleCard = () => {
+    inTab('People');
+    return root().querySelector<HTMLElement>('section.people');
+  };
+  const payeesCard = () => {
+    inTab('Payees');
+    return root().querySelector<HTMLElement>('section.payees');
+  };
   const rowsIn = (card: HTMLElement | null) => [...(card?.querySelectorAll('tbody tr') ?? [])];
   const names = (card: HTMLElement | null) =>
     rowsIn(card).map((r) => r.querySelector('th')?.textContent?.trim());
@@ -82,10 +98,16 @@ describe('People page', () => {
     });
   const bob = () => party({ id: 3, kind: 'person', name: 'Bob Test' });
 
-  const rowOf = (name: string) =>
-    [...root().querySelectorAll('tbody tr')].find(
-      (r) => r.querySelector('th')?.textContent?.trim() === name,
-    )!;
+  const rowOf = (name: string) => {
+    for (const label of ['People', 'Payees']) {
+      inTab(label);
+      const found = [...root().querySelectorAll('tbody tr')].find(
+        (r) => r.querySelector('th')?.textContent?.trim() === name,
+      );
+      if (found) return found;
+    }
+    return undefined as never;
+  };
   const cells = (name: string) => [...rowOf(name).children].map((c) => flat(c));
   const dialog = (tag: string) => document.querySelector(tag) as HTMLElement | null;
 
@@ -134,13 +156,46 @@ describe('People page', () => {
   });
 
   describe('the page', () => {
-    it('is titled People & payees, with a card for the people and a card for the payees on one page', () => {
+    it('is titled People & payees, with chips like Transfers: People, Payees, May be one and Recent links', () => {
       show([me(), amy(), bob(), shop(), bank()]);
       expect(flat(root().querySelector('h1'))).toBe('People & payees');
-      expect(root().querySelector('nav.tabs')).toBeNull();
-      expect([...root().querySelectorAll('h2')].map((h) => flat(h))).toEqual(['People', 'Payees']);
+      const chips = [...root().querySelectorAll('.chips .chip')];
+      expect(chips.map((c) => flat(c))).toEqual(['People', 'Payees', 'May be one', 'Recent links']);
+      expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'false',
+        'false',
+        'false',
+      ]);
+    });
+
+    it('opens on the people and shows one card at a time', () => {
+      show([me(), amy(), bob(), shop(), bank()]);
+      expect([...root().querySelectorAll('h2')].map((h) => flat(h))).toEqual(['People']);
       expect(people()).toEqual(['Amy Test', 'Bob Test']);
+      inTab('Payees');
+      expect([...root().querySelectorAll('h2')].map((h) => flat(h))).toEqual(['Payees']);
       expect(payees()).toEqual(['Test Shop', 'Test Bank']);
+      expect(root().querySelector('section.people')).toBeNull();
+    });
+
+    it('opens on the tab a link names', async () => {
+      await TestBed.inject(Router).navigateByUrl('/?tab=payees');
+      const second = TestBed.createComponent(People);
+      second.detectChanges();
+      http.match(() => true).forEach((r) => {
+        const url = r.request.url;
+        r.flush(
+          url === '/api/parties'
+            ? { items: [amy()] }
+            : url.endsWith('/checked')
+              ? { last_checked: null }
+              : { items: [] },
+        );
+      });
+      second.detectChanges();
+      const on = second.nativeElement.querySelector('.chips .chip[aria-pressed="true"]');
+      expect(flat(on)).toBe('Payees');
     });
 
     it('names the Find matches button the same whether or not its label shows, and gives it an icon for a phone', () => {
@@ -151,7 +206,7 @@ describe('People page', () => {
       expect(find.querySelector('.lbl')).not.toBeNull();
     });
 
-    it('lists the offers in one card of their own, above the people', () => {
+    it('lists the offers in a card of their own, under the May be one chip with its count', () => {
       http.expectOne('/api/parties').flush({ items: [amy()] });
       http.expectOne('/api/parties/same-business').flush({ items: [] });
       http
@@ -167,8 +222,10 @@ describe('People page', () => {
           ],
         });
       fixture.detectChanges();
+      expect(root().querySelector('section.offers')).toBeNull();
+      inTab('May be one');
       expect(root().querySelector('section.offers ul.offer-list > li.offer')).not.toBeNull();
-      expect(root().querySelector('section.offers')!.nextElementSibling).toBe(peopleCard());
+      expect(root().querySelector('.chips .chip .cnt')?.textContent?.trim()).toBe('1');
     });
 
     it('has the info icon beside the title and no paragraph under it', () => {
@@ -262,7 +319,7 @@ describe('People page', () => {
       it('reads the offers again and says how many pairs may be one', () => {
         expect(find([], [pair()])).toContain('Found 1 pair that may be one');
         expect(buttonIn(root(), 'Find matches')!.disabled).toBe(false);
-        expect(flat(root().querySelector('app-badge'))).toBe('1 to review');
+        expect(root().querySelector('.chips .chip .cnt')?.textContent?.trim()).toBe('1');
       });
 
       it('says so when no pair is found', () => {
@@ -371,7 +428,10 @@ describe('People page', () => {
       names: 3,
       ...over,
     });
-    const card = () => root().querySelector<HTMLElement>('section.recent');
+    const card = () => {
+      inTab('Recent links');
+      return root().querySelector<HTMLElement>('section.recent');
+    };
     const lines = () =>
       [...(card()?.querySelectorAll('li.entry') ?? [])].map((e) => ({
         title: flat(e.querySelector('.rt')),
@@ -386,12 +446,21 @@ describe('People page', () => {
       fixture.detectChanges();
     }
 
-    it('is not shown when nothing was linked or merged', () => {
+    it('says there is nothing to undo when nothing was linked or merged', () => {
       showRecent([]);
-      expect(card()).toBeNull();
+      expect(lines()).toEqual([]);
+      expect(flat(card())).toContain('Nothing to undo');
     });
 
-    it('lists a link with its payee, person, date and rows, above the People card', () => {
+    it('counts the entries after its chip', () => {
+      showRecent([link(), merged()]);
+      const chip = [...root().querySelectorAll('.chips .chip')].find((c) =>
+        flat(c).startsWith('Recent links'),
+      );
+      expect(flat(chip)).toBe('Recent links · 2');
+    });
+
+    it('lists a link with its payee, person, date and rows', () => {
       showRecent([link()]);
       expect(flat(card()!.querySelector('h2'))).toBe('Recent links · can be undone');
       expect(lines()).toEqual([
@@ -400,7 +469,6 @@ describe('People page', () => {
           sub: expect.stringMatching(/^You confirmed on 22 Oct( 2026)? · 12 rows got the person$/),
         },
       ]);
-      expect(card()!.nextElementSibling).toBe(peopleCard());
     });
 
     it('names a few payees together, and says UPI IDs when the link gave no rows', () => {
@@ -444,7 +512,7 @@ describe('People page', () => {
       http.expectOne('/api/people/recent').flush({ items: [] });
       fixture.detectChanges();
       expect(TestBed.inject(Snackbar).current()?.text).toBe('Link undone. 12 rows went back.');
-      expect(card()).toBeNull();
+      expect(lines()).toEqual([]);
     });
 
     it('says how many rows stayed when some changed since the link', () => {
@@ -472,7 +540,7 @@ describe('People page', () => {
       http.expectOne('/api/people/recent').flush({ items: [] });
       fixture.detectChanges();
       expect(TestBed.inject(Snackbar).current()?.text).toBe('Merge undone. “Meena K” is back.');
-      expect(card()).toBeNull();
+      expect(lines()).toEqual([]);
     });
 
     it('keeps the entry and says why when the server refuses', () => {
@@ -1011,7 +1079,10 @@ describe('People page', () => {
       score: 80,
       reasons: [{ points: 80, text: 'Both are old payees of Test Shop' }],
     });
-    const card = () => root().querySelector('section.offers') as HTMLElement | null;
+    const card = () => {
+      inTab('May be one');
+      return root().querySelector('section.offers') as HTMLElement | null;
+    };
 
     function showWith(offers: ReturnType<typeof offer>[], names: unknown[] = []) {
       http.expectOne('/api/parties').flush({ items: [shop(), amy()] });
@@ -1020,20 +1091,21 @@ describe('People page', () => {
       fixture.detectChanges();
     }
 
-    it('is not shown when no payees may be one', () => {
+    it('says no pair may be one when there are none', () => {
       showWith([]);
-      expect(card()).toBeNull();
-      expect(text()).not.toContain('May be one');
+      expect(card()!.querySelector('.offer')).toBeNull();
+      expect(flat(card())).toContain('No pairs may be one');
+      expect(root().querySelector('.chips .chip .cnt')).toBeNull();
     });
 
-    it('is not shown, and the list still works, when the offers cannot be loaded', () => {
+    it('says so, and the list still works, when the offers cannot be loaded', () => {
       http.expectOne('/api/parties').flush({ items: [shop(), amy()] });
       http
         .expectOne('/api/parties/same-business')
         .flush('down', { status: 500, statusText: 'Server Error' });
       http.expectOne('/api/parties/similar-names').flush({ items: [] });
       fixture.detectChanges();
-      expect(card()).toBeNull();
+      expect(flat(card())).toContain('Could not read the pairs');
       expect(payees()).toEqual(['Test Shop']);
     });
 
@@ -1268,7 +1340,7 @@ describe('People page', () => {
         http.expectOne('/api/parties/same-business').flush({ items: [] });
         http.expectOne('/api/parties/similar-names').flush({ items: [] });
         fixture.detectChanges();
-        expect(card()).toBeNull();
+        expect(card()!.querySelector('.offer')).toBeNull();
       });
     });
   });
