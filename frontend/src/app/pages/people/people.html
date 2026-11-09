@@ -4,6 +4,9 @@
     <app-info topic="people" />
   </div>
   <div class="head-tools">
+    @if (checkedText(); as when) {
+      <span class="faint checked">Last checked {{ when }}</span>
+    }
     <button
       type="button"
       class="find"

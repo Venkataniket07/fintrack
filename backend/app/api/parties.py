@@ -104,6 +104,10 @@ class SimilarNameListOut(BaseModel):
     items: list[SimilarNameOut]
 
 
+class CheckedOut(BaseModel):
+    last_checked: str | None  # when Find matches was last pressed, ISO 8601 UTC; null before the first time
+
+
 class RenameIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str
@@ -154,6 +158,17 @@ def similar_names(conn: Conn) -> SimilarNameListOut:
     return SimilarNameListOut(items=[
         SimilarNameOut(level=s.level, source=_out(s.source), target=_out(s.target), score=s.score,
                        reasons=_reasons(s.reasons)) for s in service.similar_name_suggestions(conn)])
+
+
+@router.get("/offers/checked", response_model=CheckedOut)
+def offers_checked(conn: Conn) -> CheckedOut:
+    return CheckedOut(last_checked=service.offers_last_checked(conn))
+
+
+@router.post("/offers/checked", response_model=CheckedOut)
+def mark_offers_checked(conn: Conn) -> CheckedOut:
+    """Note that the user asked for matches just now; it changes no offer."""
+    return CheckedOut(last_checked=service.mark_offers_checked(conn))
 
 
 @router.patch("/{party_id}", response_model=PartyOut)

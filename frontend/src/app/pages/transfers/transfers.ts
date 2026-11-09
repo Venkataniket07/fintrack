@@ -19,7 +19,7 @@ import { Account } from '../../models/account';
 import { Transaction } from '../../models/transaction';
 import { TransferLink, TransferSide, TransferStatus } from '../../models/transfer';
 import { Badge } from '../../shared/badge';
-import { IsoDatePipe, dayLabel, formatIsoDate } from '../../shared/date';
+import { IsoDatePipe, checkedDay, dayLabel, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { formatInr } from '../../shared/inr';
 import { InfoButton } from '../../shared/info';
@@ -92,10 +92,7 @@ export class Transfers implements OnInit {
   // "26 Oct", with the year when it is not this one; empty before the first search.
   protected readonly checkedText = computed(() => {
     const at = this.svc.lastChecked();
-    if (!at) return '';
-    const d = new Date(at);
-    const thisYear = d.getFullYear() === new Date().getFullYear();
-    return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', ...(thisYear ? {} : { year: 'numeric' }) }).format(d);
+    return at ? checkedDay(at) : '';
   });
   // Cash is suggested only against exactly one cash account, so more than one needs saying.
   protected readonly cashAccounts = computed(() => this.accounts.accounts().filter((a) => a.kind === 'cash').length);

@@ -22,6 +22,17 @@ export function dayLabel(iso: string): string {
   return `${WEEKDAYS[weekday]} ${formatIsoDate(iso)}`;
 }
 
+// "26 Oct", with the year when it is not this one; the day in the viewer's own time zone, from a UTC timestamp.
+export function checkedDay(at: string): string {
+  const d = new Date(at);
+  const thisYear = d.getFullYear() === new Date().getFullYear();
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    ...(thisYear ? {} : { year: 'numeric' }),
+  }).format(d);
+}
+
 @Pipe({ name: 'isoDate' })
 export class IsoDatePipe implements PipeTransform {
   transform(iso: string | null | undefined): string {

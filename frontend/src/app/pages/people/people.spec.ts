@@ -42,6 +42,9 @@ describe('People page', () => {
     for (const url of ['/api/parties/same-business', '/api/parties/similar-names']) {
       http.match(url).forEach((r) => r.flush({ items: [] }));
     }
+    http
+      .match({ method: 'GET', url: '/api/parties/offers/checked' })
+      .forEach((r) => r.flush({ last_checked: null }));
     http.verify();
     vi.useRealTimers();
   });
@@ -179,6 +182,57 @@ describe('People page', () => {
       );
     });
 
+    describe('Last checked', () => {
+      const stamp = () => flat(root().querySelector('.head-tools .faint'));
+
+      it('says nothing before Find matches has been pressed', () => {
+        show([amy()]);
+        http.expectOne('/api/parties/offers/checked').flush({ last_checked: null });
+        fixture.detectChanges();
+        expect(root().querySelector('.head-tools .faint')).toBeNull();
+      });
+
+      it('says when it was last pressed, beside the buttons', () => {
+        show([amy()]);
+        http
+          .expectOne('/api/parties/offers/checked')
+          .flush({ last_checked: '2026-10-26T09:00:00+00:00' });
+        fixture.detectChanges();
+        expect(stamp()).toMatch(/^Last checked 26 Oct( 2026)?$/);
+      });
+
+      it('moves forward when Find matches finds something, and when it finds nothing', () => {
+        show([amy()]);
+        http.expectOne('/api/parties/offers/checked').flush({ last_checked: null });
+        http.expectOne('/api/parties/same-business').flush({ items: [] });
+        http.expectOne('/api/parties/similar-names').flush({ items: [] });
+        buttonIn(root(), 'Find matches')!.click();
+        http.expectOne('/api/parties/same-business').flush({ items: [] });
+        http.expectOne('/api/parties/similar-names').flush({ items: [] });
+        http
+          .expectOne({ method: 'POST', url: '/api/parties/offers/checked' })
+          .flush({ last_checked: '2026-10-27T09:00:00+00:00' });
+        tick();
+        fixture.detectChanges();
+        expect(stamp()).toMatch(/^Last checked 27 Oct( 2026)?$/);
+      });
+
+      it('does not move when the offers could not be read', () => {
+        show([amy()]);
+        http.expectOne('/api/parties/offers/checked').flush({ last_checked: null });
+        http.expectOne('/api/parties/same-business').flush({ items: [] });
+        http.expectOne('/api/parties/similar-names').flush({ items: [] });
+        buttonIn(root(), 'Find matches')!.click();
+        http
+          .expectOne('/api/parties/same-business')
+          .flush('down', { status: 500, statusText: 'Server Error' });
+        http.expectOne('/api/parties/similar-names').flush({ items: [] });
+        tick();
+        fixture.detectChanges();
+        expect(root().querySelector('.head-tools .faint')).toBeNull();
+      });
+    });
+
     describe('Find matches', () => {
       const pair = () => ({
         level: 2,
@@ -196,6 +250,9 @@ describe('People page', () => {
         expect(buttonIn(root(), 'Looking…')!.disabled).toBe(true);
         http.expectOne('/api/parties/same-business').flush({ items: same });
         http.expectOne('/api/parties/similar-names').flush({ items: names });
+        http
+          .expectOne({ method: 'POST', url: '/api/parties/offers/checked' })
+          .flush({ last_checked: '2026-10-27T09:00:00+00:00' });
         tick();
         fixture.detectChanges();
         return flat(document.querySelector('app-result-dialog'));

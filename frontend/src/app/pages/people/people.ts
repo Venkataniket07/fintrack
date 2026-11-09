@@ -14,6 +14,7 @@ import { Subscription } from 'rxjs';
 import { Offer, Party, PartyKind } from '../../models/party';
 import { PartiesService, partyReason } from '../../parties.service';
 import { Badge } from '../../shared/badge';
+import { checkedDay } from '../../shared/date';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
@@ -111,6 +112,10 @@ export class People implements OnInit {
   // The offer being kept apart; its buttons wait for the answer.
   protected readonly keeping = signal<number | null>(null);
   protected readonly finding = signal(false);
+  protected readonly checkedText = computed(() => {
+    const at = this.svc.lastChecked();
+    return at ? checkedDay(at) : '';
+  });
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lookup: Subscription | undefined;
 
@@ -168,6 +173,7 @@ export class People implements OnInit {
   ngOnInit() {
     this.svc.load();
     this.svc.loadOffers();
+    this.svc.loadChecked();
   }
 
   protected payeeKind(kind: PartyKind): string {
@@ -233,6 +239,7 @@ export class People implements OnInit {
     this.finding.set(true);
     this.svc.readOffers().subscribe((n) => {
       this.finding.set(false);
+      if (n !== null) this.svc.markChecked();
       this.results.show(
         n === null
           ? {

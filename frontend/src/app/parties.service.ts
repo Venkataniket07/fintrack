@@ -34,6 +34,8 @@ export class PartiesService {
   // until the page asks.
   readonly offers = signal<Offer[]>([]);
   readonly offersState = signal<LoadState | 'idle'>('idle');
+  // When the user last pressed Find matches; null before the first time.
+  readonly lastChecked = signal<string | null>(null);
   // The payees the user said are them, newest first.
   readonly mine = signal<MarkedPayee[]>([]);
   readonly mineState = signal<LoadState>('loading');
@@ -140,6 +142,21 @@ export class PartiesService {
 
   loadOffers() {
     this.readOffers().subscribe();
+  }
+
+  loadChecked() {
+    this.http.get<{ last_checked: string | null }>('/api/parties/offers/checked').subscribe({
+      next: (r) => this.lastChecked.set(r.last_checked),
+      error: () => undefined,
+    });
+  }
+
+  // Note that matches were just asked for. The stamp is only a note, so a failure leaves the old one.
+  markChecked() {
+    this.http.post<{ last_checked: string | null }>('/api/parties/offers/checked', {}).subscribe({
+      next: (r) => this.lastChecked.set(r.last_checked),
+      error: () => undefined,
+    });
   }
 
   // The number of offers now, or null when either list could not be read.

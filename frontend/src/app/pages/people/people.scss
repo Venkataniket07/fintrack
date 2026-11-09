@@ -215,6 +215,11 @@ td {
   }
 }
 
+.checked {
+  color: var(--ft-muted);
+  white-space: nowrap;
+}
+
 // On a phone the Kind column is the first to go: it only tells a payee from a bank, and the money columns need the room.
 // Find matches shrinks to its icon so both actions stay beside the title; its name comes from its aria-label.
 @media (max-width: 640px) {
@@ -231,7 +236,11 @@ td {
     }
   }
 
-  // The title with its icon and both actions fit one row at 390 px, with a few pixels to spare.
+  // The title with its icon and both actions fit one row at 390 px, with a few pixels to spare; the date has no room.
+  .checked {
+    display: none;
+  }
+
   .head {
     flex-wrap: nowrap;
     gap: 8px;

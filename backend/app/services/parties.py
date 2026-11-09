@@ -295,6 +295,16 @@ def offers_waiting(conn: Connection) -> int:
     return len(business) + len(similar_name_suggestions(conn, one_business))
 
 
+def mark_offers_checked(conn: Connection) -> str:
+    """Note that the user pressed Find matches. The offers themselves are worked out on every read."""
+    with transaction(conn):
+        return parties.set_offers_checked(conn)
+
+
+def offers_last_checked(conn: Connection) -> str | None:
+    return parties.offers_last_checked(conn)
+
+
 def keep_apart(conn: Connection, party_id: int, other_id: int) -> None:
     """The user's answer "these are not one business" on an offer. Only the offer is hidden: the two can still be merged
     by hand. Refuses what a merge refuses (the same payee twice, an unknown or merged one, your own party, a payee

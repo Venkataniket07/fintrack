@@ -2,6 +2,7 @@
 
 import sqlite3
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from dataclasses import dataclass, replace
 
 from app.narration import Narration
@@ -434,3 +435,20 @@ def parties_by_id(conn: sqlite3.Connection, party_ids: Sequence[int]) -> dict[in
         for r in conn.execute(f"SELECT id, kind, name FROM party WHERE id IN ({marks}) AND merged_into_id IS NULL", part):
             out[r[0]] = Party(*r)
     return out
+
+
+CHECKED_KEY = "people_offers_checked_at"  # app_setting holds whole numbers, so the time is kept as epoch seconds
+
+
+def set_offers_checked(conn: sqlite3.Connection) -> str:
+    """Note that the user just asked for matches, whether or not any were found. Returns the time, ISO 8601 UTC."""
+    now = utc_now()
+    conn.execute("INSERT INTO app_setting (key, value) VALUES (?, ?)"
+                 " ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                 (CHECKED_KEY, int(datetime.fromisoformat(now).timestamp())))
+    return datetime.fromisoformat(now).astimezone(UTC).replace(microsecond=0).isoformat()
+
+
+def offers_last_checked(conn: sqlite3.Connection) -> str | None:
+    row = conn.execute("SELECT value FROM app_setting WHERE key = ?", (CHECKED_KEY,)).fetchone()
+    return None if row is None else datetime.fromtimestamp(row[0], UTC).isoformat()
