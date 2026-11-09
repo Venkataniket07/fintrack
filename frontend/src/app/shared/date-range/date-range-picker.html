@@ -12,6 +12,18 @@
         <span class="faint">{{ span(q) }}</span>
       </button>
     }
+    @if (clearable) {
+      <button
+        type="button"
+        role="radio"
+        data-all
+        [attr.aria-checked]="checked() === 'all'"
+        [tabindex]="checked() === 'all' ? 0 : -1"
+        (click)="chooseAll()"
+      >
+        <span>All dates</span>
+      </button>
+    }
   </div>
 
   <div class="custom">

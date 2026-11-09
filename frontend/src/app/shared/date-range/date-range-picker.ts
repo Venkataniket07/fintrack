@@ -25,6 +25,7 @@ import {
 export interface PickerData extends Period {
   today: string;
   first: string | null;
+  clearable: boolean;
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -73,14 +74,18 @@ export class DateRangePicker {
   protected readonly quick = quickRanges(this.data.today);
   protected readonly weekdays = WEEKDAYS;
   protected readonly from = signal(this.data.from);
-  protected readonly to = signal<string | null>(this.data.to);
+  protected readonly to = signal<string | null>(this.data.to || null);
   protected readonly editing = signal<'from' | 'to'>('from');
   protected readonly hover = signal<string | null>(null);
-  protected readonly focused = signal(this.data.to);
-  protected readonly view = signal({ year: parts(this.data.to)[0], month: parts(this.data.to)[1] });
+  protected readonly clearable = this.data.clearable;
+  private readonly shown = this.data.to || this.today;
+  protected readonly focused = signal(this.shown);
+  protected readonly view = signal({ year: parts(this.shown)[0], month: parts(this.shown)[1] });
 
-  protected readonly checked = computed(
-    () => this.quick.find((q) => q.from === this.data.from && q.to === this.data.to)?.id ?? null,
+  protected readonly checked = computed(() =>
+    this.data.from === ''
+      ? 'all'
+      : (this.quick.find((q) => q.from === this.data.from && q.to === this.data.to)?.id ?? null),
   );
   protected readonly title = computed(() => `${MONTHS[this.view().month - 1]} ${this.view().year}`);
 
@@ -129,6 +134,7 @@ export class DateRangePicker {
   protected readonly status = computed(() => {
     const from = this.from();
     const to = this.to();
+    if (from === '') return { text: 'Pick the first day.', error: false, ok: false };
     if (to === null) return { text: 'Now pick the last day.', error: false, ok: false };
     const problem = rangeProblem(from, to, this.today);
     const n = daysIn(from, to);
@@ -170,6 +176,10 @@ export class DateRangePicker {
     return (checked === null ? index === 0 : q.id === checked) ? 0 : -1;
   }
 
+  protected chooseAll() {
+    this.ref.close({ from: '', to: '' });
+  }
+
   protected choose(q: QuickRange) {
     this.ref.close({ from: q.from, to: q.to });
   }
@@ -202,8 +212,7 @@ export class DateRangePicker {
 
   protected edit(end: 'from' | 'to') {
     this.editing.set(end);
-    const day = (end === 'to' ? this.to() : null) ?? this.from();
-    this.showDay(day, true);
+    this.showDay((end === 'to' ? this.to() : null) ?? (this.from() || this.today), true);
   }
 
   protected hovered(iso: string | null) {
@@ -271,6 +280,6 @@ export class DateRangePicker {
   }
 
   protected formatted(iso: string | null): string {
-    return iso === null ? 'Pick a day' : formatIsoDate(iso);
+    return iso === null || iso === '' ? 'Pick a day' : formatIsoDate(iso);
   }
 }

@@ -9,7 +9,8 @@ import { DateRangePicker, PickerData } from './date-range-picker';
 // One range of days, as every list and report uses it: arrows to the range before and after, and a button that
 // opens the quick ranges and a calendar. A range is at most a year and never passes today; the button keeps one
 // width so the arrows stay where they are whatever the range says. `first` is the day of the oldest statement:
-// there is nothing before it to step to.
+// there is nothing before it to step to. An empty `from` and `to` is "All dates": no arrows, and the picker offers
+// to go back to it when `clearable` is set.
 @Component({
   selector: 'app-date-range',
   imports: [Icon],
@@ -22,22 +23,26 @@ export class DateRange {
   readonly to = input.required<string>();
   readonly today = input.required<string>();
   readonly first = input<string | null>(null);
+  readonly clearable = input(false);
   readonly changed = output<Period>();
 
   private readonly dialogs = inject(Dialog);
   private readonly overlay = inject(Overlay);
 
-  protected readonly label = computed(() => rangeLabel(this.from(), this.to(), this.today()));
+  private readonly all = computed(() => this.from() === '' || this.to() === '');
+  protected readonly label = computed(() =>
+    this.all() ? 'All dates' : rangeLabel(this.from(), this.to(), this.today()),
+  );
   protected readonly preset = computed(
     () =>
       quickRanges(this.today()).find((q) => q.from === this.from() && q.to === this.to())?.label ??
       '',
   );
   protected readonly earlier = computed(() =>
-    stepRange(this.from(), this.to(), this.today(), this.first(), -1),
+    this.all() ? null : stepRange(this.from(), this.to(), this.today(), this.first(), -1),
   );
   protected readonly later = computed(() =>
-    stepRange(this.from(), this.to(), this.today(), this.first(), 1),
+    this.all() ? null : stepRange(this.from(), this.to(), this.today(), this.first(), 1),
   );
 
   protected step(range: Period | null) {
@@ -51,6 +56,7 @@ export class DateRange {
       to: this.to(),
       today: this.today(),
       first: this.first(),
+      clearable: this.clearable(),
     };
     // Under 640 px the popup is a bottom sheet; above it, it hangs from the button.
     const phone = window.innerWidth <= 640;

@@ -22,7 +22,7 @@ import { DateRange } from '../../shared/date-range/date-range';
 import { Dropdown } from '../../shared/dropdown';
 import { Icon } from '../../shared/icon';
 import { InfoButton } from '../../shared/info';
-import { Period, problemOf, thisMonth, todayIso } from '../../shared/period';
+import { Period, problemOf, todayIso } from '../../shared/period';
 import { TxList } from '../../shared/tx-list/tx-list';
 import { NO_FILTER, TransactionsService, UNCATEGORISED } from '../../transactions.service';
 
@@ -71,42 +71,54 @@ export class Transactions {
   private pause: ReturnType<typeof setTimeout> | undefined;
   private readonly route = inject(ActivatedRoute);
   // The words the top bar's search put in the address; the address is where they live.
-  private readonly searched = toSignal(this.route.queryParamMap.pipe(map((p) => (p.get('q') ?? '').trim())), {
-    initialValue: '',
-  });
+  private readonly searched = toSignal(
+    this.route.queryParamMap.pipe(map((p) => (p.get('q') ?? '').trim())),
+    {
+      initialValue: '',
+    },
+  );
   // The filters a link from another page chose (the Dashboard sends the range, kind and category of a line). Only a
   // change in these four reads the address again, so typing a search never puts back a chip the user has moved.
   private readonly linked = toSignal(
     this.route.queryParamMap.pipe(
       map(linkedOf),
       distinctUntilChanged(
-        (a, b) => a.from === b.from && a.to === b.to && a.kind === b.kind && a.category === b.category,
+        (a, b) =>
+          a.from === b.from && a.to === b.to && a.kind === b.kind && a.category === b.category,
       ),
     ),
     { initialValue: linkedOf(this.route.snapshot.queryParamMap) },
   );
 
   protected readonly today = todayIso();
-  private readonly month = this.rangeOf(thisMonth(this.today));
-  // The page opens already on what the address chose, so the first rows asked for are the right ones.
+  // The page opens already on what the address chose, so the first rows asked for are the right ones. With nothing
+  // chosen there is no range: every row is shown.
   protected readonly filter = signal<TransactionFilter>({
     ...NO_FILTER,
-    ...this.month,
     ...this.chosen(linkedOf(this.route.snapshot.queryParamMap)),
   });
   protected readonly uncategorised = UNCATEGORISED;
   // The category chosen, in words, for its pill.
   protected readonly categoryName = computed(() => {
     const key = this.filter().category;
-    return key === UNCATEGORISED ? 'Untagged' : (this.cats.categories().find((c) => c.key === key)?.label ?? key);
+    return key === UNCATEGORISED
+      ? 'Untagged'
+      : (this.cats.categories().find((c) => c.key === key)?.label ?? key);
   });
   protected readonly chips = CHIPS;
-  // How many rows in the range still need a look; null until the first answer.
+  // How many rows in the range (or in all of them, with no range) still need a look; null until the first answer.
   protected readonly reviewCount = signal<number | null>(null);
-  // Anything chosen apart from the range: what Clear filters takes away.
+  // Anything chosen, the range included: what Clear filters takes away.
   protected readonly active = computed(() => {
     const f = this.filter();
-    return f.account_id !== null || f.category !== '' || f.kind !== '' || !!f.q;
+    return (
+      f.account_id !== null ||
+      f.category !== '' ||
+      f.kind !== '' ||
+      !!f.q ||
+      f.date_from !== '' ||
+      f.date_to !== ''
+    );
   });
   // The review count follows the range and the account, not the chip or the category.
   private readonly reviewFilter = computed<TransactionFilter>(
@@ -157,7 +169,8 @@ export class Transactions {
       patch.date_from = l.from;
       patch.date_to = l.to;
     }
-    if (l.kind !== null && CHIPS.some((c) => c.value === l.kind && c.value !== '')) patch.kind = l.kind as KindFilter;
+    if (l.kind !== null && CHIPS.some((c) => c.value === l.kind && c.value !== ''))
+      patch.kind = l.kind as KindFilter;
     if (l.category) patch.category = l.category;
     return patch;
   }
@@ -166,7 +179,8 @@ export class Transactions {
   private take(l: Linked) {
     const patch = this.chosen(l);
     const now = this.filter();
-    if (Object.entries(patch).some(([k, v]) => now[k as keyof TransactionFilter] !== v)) this.set(patch);
+    if (Object.entries(patch).some(([k, v]) => now[k as keyof TransactionFilter] !== v))
+      this.set(patch);
   }
 
   // A filter the page changes itself is written to the address, so a reload shows what is on screen; a value that is
@@ -174,7 +188,11 @@ export class Transactions {
   private write(params: Record<string, string | null>) {
     const here = this.route.snapshot.queryParamMap;
     if (Object.entries(params).every(([k, v]) => here.get(k) === v)) return;
-    void this.router.navigate([], { queryParams: params, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], {
+      queryParams: params,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   private rangeOf(p: Period) {
@@ -194,7 +212,7 @@ export class Transactions {
 
   protected pickRange(p: Period) {
     this.set(this.rangeOf(p));
-    this.write({ from: p.from, to: p.to });
+    this.write({ from: p.from || null, to: p.to || null });
   }
 
   protected pickKind(kind: KindFilter) {
@@ -203,8 +221,8 @@ export class Transactions {
   }
 
   protected clear() {
-    this.filter.update((f) => ({ ...NO_FILTER, date_from: f.date_from, date_to: f.date_to }));
-    this.write({ q: null, kind: null, category: null });
+    this.filter.set({ ...NO_FILTER });
+    this.write({ q: null, kind: null, category: null, from: null, to: null });
   }
 
   // The words live in the address, as when the top bar sends them, so there is one place they are read from.
@@ -235,7 +253,8 @@ export class Transactions {
     this.set({ category });
     this.write({ category: category || null });
     // The list gives way to the pill, so focus goes to the pill's button rather than to nothing.
-    if (category) afterNextRender(() => this.pill()?.nativeElement.focus(), { injector: this.injector });
+    if (category)
+      afterNextRender(() => this.pill()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected removeCategory() {

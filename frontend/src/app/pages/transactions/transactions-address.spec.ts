@@ -48,7 +48,8 @@ describe('Transactions page filters from the address', () => {
     [...root().querySelectorAll<HTMLElement>('.chip[aria-pressed="true"]')].map((c) =>
       (c.firstChild?.textContent ?? '').trim(),
     );
-  const select = (name: string) => root().querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)!;
+  const select = (name: string) =>
+    root().querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)!;
   const url = () => TestBed.inject(Router).url;
 
   async function openWith(address: string) {
@@ -60,7 +61,12 @@ describe('Transactions page filters from the address', () => {
 
   it('asks for the kind, the category and the range in the address, and shows them chosen', async () => {
     await openWith('/transactions?from=2026-09-01&to=2026-09-30&kind=spend&category=groceries');
-    rows({ date_from: '2026-09-01', date_to: '2026-09-30', kind: 'spend', category: 'groceries' }).flush(page([txn()]));
+    rows({
+      date_from: '2026-09-01',
+      date_to: '2026-09-30',
+      kind: 'spend',
+      category: 'groceries',
+    }).flush(page([txn()]));
     harness.detectChanges();
     expect(pressed()).toEqual(['Spends']);
     expect(flat(root().querySelector('.active-filter'))).toBe('Category: Groceries');
@@ -75,21 +81,27 @@ describe('Transactions page filters from the address', () => {
     expect(flat(root().querySelector('.active-filter'))).toBe('Category: Untagged');
   });
 
-  it('keeps this month and every kind when the address says nothing', async () => {
+  it('opens on no dates and every kind when the address says nothing', async () => {
     await openWith('/transactions');
-    rows({ date_from: '2026-10-01', date_to: '2026-10-27', kind: null, category: null }).flush(page([]));
+    rows({ date_from: null, date_to: null, kind: null, category: null }).flush(page([]));
     harness.detectChanges();
     expect(pressed()).toEqual(['All']);
+    expect(root().querySelector('[data-label]')?.textContent?.trim()).toBe('All dates');
+  });
+
+  it('leaves the dates empty for a link that carries none', async () => {
+    await openWith('/transactions?kind=spend&category=groceries');
+    rows({ date_from: null, date_to: null, kind: 'spend', category: 'groceries' }).flush(page([]));
   });
 
   it('ignores a range that is backwards, over a year or after today, and a kind it does not know', async () => {
     await openWith('/transactions?from=2026-09-30&to=2026-09-01&kind=everything');
-    rows({ date_from: '2026-10-01', date_to: '2026-10-27', kind: null }).flush(page([]));
+    rows({ date_from: null, date_to: null, kind: null }).flush(page([]));
   });
 
   it('ignores a range that ends after today', async () => {
     await openWith('/transactions?from=2026-10-01&to=2026-12-31');
-    rows({ date_from: '2026-10-01', date_to: '2026-10-27' }).flush(page([]));
+    rows({ date_from: null, date_to: null }).flush(page([]));
   });
 
   it('asks again when the address changes while the page is open', async () => {
@@ -129,7 +141,9 @@ describe('Transactions page filters from the address', () => {
       root().querySelectorAll<HTMLButtonElement>('.chip')[2].click(); // Income
       await settled();
       rows({ kind: 'income', category: 'groceries' }).flush(page([]));
-      expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&kind=income&category=groceries');
+      expect(url()).toBe(
+        '/transactions?from=2026-09-01&to=2026-09-30&kind=income&category=groceries',
+      );
       root().querySelectorAll<HTMLButtonElement>('.chip')[0].click(); // All
       await settled();
       rows({ kind: null, category: 'groceries' }).flush(page([]));
@@ -154,11 +168,27 @@ describe('Transactions page filters from the address', () => {
     await openWith('/transactions?kind=spend&category=groceries&q=chai');
     rows({ kind: 'spend', category: 'groceries', q: 'chai' }).flush(page([txn()]));
     harness.detectChanges();
-    [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Clear filters')!.click();
+    [...root().querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Clear filters')!
+      .click();
     harness.detectChanges();
     await harness.fixture.whenStable();
     rows({ kind: null, category: null, q: null }).flush(page([]));
     expect(url()).toBe('/transactions');
     expect(pressed()).toEqual(['All']);
+  });
+
+  it('Clear filters takes the dates out of the address too', async () => {
+    await openWith('/transactions?from=2026-09-01&to=2026-09-30&kind=spend');
+    rows({ date_from: '2026-09-01', kind: 'spend' }).flush(page([txn()]));
+    harness.detectChanges();
+    [...root().querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Clear filters')!
+      .click();
+    harness.detectChanges();
+    await harness.fixture.whenStable();
+    http.expectOne((r) => r.params.get('kind') === 'review').flush(page([], { total: 0 }));
+    rows({ date_from: null, date_to: null, kind: null }).flush(page([]));
+    expect(url()).toBe('/transactions');
   });
 });

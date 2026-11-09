@@ -13,6 +13,7 @@ import { DateRange } from './date-range';
     [to]="to()"
     [today]="today"
     [first]="first()"
+    [clearable]="clearable()"
     (changed)="got.push($event)"
   />`,
 })
@@ -20,6 +21,7 @@ class Host {
   readonly from = signal('2026-10-01');
   readonly to = signal('2026-10-27');
   readonly first = signal<string | null>('2025-11-01');
+  readonly clearable = signal(false);
   readonly today = '2026-10-27';
   readonly got: Period[] = [];
 }
@@ -259,6 +261,81 @@ describe('DateRange', () => {
       expect(host.got).toEqual([]);
       expect(popup()).toBeNull();
       expect(document.activeElement).toBe(control('open'));
+    });
+  });
+
+  describe('with no dates chosen', () => {
+    beforeEach(() => {
+      host.from.set('');
+      host.to.set('');
+      host.clearable.set(true);
+      redraw();
+    });
+
+    it('says All dates, names no quick range and has no arrows', () => {
+      expect(flat(control('label'))).toBe('All dates');
+      expect(flat(control('preset'))).toBe('');
+      expect(control('open').getAttribute('aria-label')).toBe('Dates: All dates. Change');
+      expect(control('prev').disabled).toBe(true);
+      expect(control('next').disabled).toBe(true);
+    });
+
+    it('opens the picker on the month of today with nothing picked and nothing to apply', () => {
+      open();
+      expect(flat(popup()!.querySelector('.cal-title'))).toBe('October 2026');
+      expect(popup()!.querySelector('[data-end="from"]')!.textContent).toContain('Pick a day');
+      expect(popup()!.querySelector('[data-end="to"]')!.textContent).toContain('Pick a day');
+      expect(popup()!.querySelectorAll('button[aria-selected="true"]')).toHaveLength(0);
+      expect(message()).toBe('Pick the first day.');
+      expect(apply().disabled).toBe(true);
+    });
+
+    it('marks All dates as the one in use, and the quick ranges as none', () => {
+      open();
+      const options = [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')];
+      expect(options).toHaveLength(8);
+      expect(
+        options.filter((o) => o.getAttribute('aria-checked') === 'true').map((o) => flat(o)),
+      ).toEqual(['All dates']);
+    });
+
+    it('picks two days and applies them', () => {
+      open();
+      day('2026-10-05').click();
+      tick();
+      expect(message()).toBe('Now pick the last day.');
+      day('2026-10-14').click();
+      tick();
+      apply().click();
+      tick();
+      expect(host.got).toEqual([{ from: '2026-10-05', to: '2026-10-14' }]);
+    });
+
+    it('a quick range applies at once', () => {
+      open();
+      [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')][1].click();
+      tick();
+      expect(host.got).toEqual([{ from: '2026-09-01', to: '2026-09-30' }]);
+    });
+  });
+
+  describe('taking the range off', () => {
+    it('offers All dates only when the page asks for it, so the Dashboard does not get it', () => {
+      open();
+      expect(popup()!.querySelectorAll('[role="radio"]')).toHaveLength(7);
+      expect(flat(popup()!)).not.toContain('All dates');
+    });
+
+    it('hands back an empty range when All dates is chosen', () => {
+      host.clearable.set(true);
+      redraw();
+      open();
+      const options = [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')];
+      expect(flat(options[7])).toBe('All dates');
+      expect(options[7].getAttribute('aria-checked')).toBe('false');
+      options[7].click();
+      tick();
+      expect(host.got).toEqual([{ from: '', to: '' }]);
     });
   });
 });
