@@ -24,6 +24,7 @@ const PATHS = {
   help: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7 M12 17.5v.5',
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
+  down: 'M6 9l6 6 6-6',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4',
   calendar: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
 } as const;

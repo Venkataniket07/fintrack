@@ -92,9 +92,71 @@
   align-items: center;
   justify-content: space-between;
   height: var(--ft-control-height);
+}
 
-  b {
-    font-weight: var(--ft-fw-medium);
+// The title is a button: it opens the months of a year, so a range across years is two clicks away.
+.cal-title {
+  gap: var(--ft-space-1);
+  min-height: 36px;
+  padding: 0 var(--ft-space-3);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font-weight: var(--ft-fw-medium);
+
+  &:hover {
+    background: var(--ft-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ft-text);
+    outline-offset: -2px;
+  }
+
+  app-icon {
+    color: var(--ft-muted);
+    transition: transform var(--ft-dur-fast);
+  }
+
+  &[aria-expanded='true'] app-icon {
+    transform: rotate(180deg);
+  }
+}
+
+// As tall as the days it replaces, so the popup does not jump.
+.months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: var(--ft-space-2);
+  height: calc(28px + 6 * var(--ft-control-height) + 12px);
+}
+
+.month {
+  justify-content: center;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  font-weight: var(--ft-fw-regular);
+
+  &:hover:not(:disabled) {
+    background: var(--ft-raised);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--ft-accent);
+    color: var(--ft-on-accent);
+    font-weight: var(--ft-fw-strong);
+  }
+
+  &:disabled {
+    opacity: 1;
+    color: var(--ft-control);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ft-text);
+    outline-offset: -2px;
   }
 }
 

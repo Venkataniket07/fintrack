@@ -29,6 +29,20 @@ export interface PickerData extends Period {
 }
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SHORT_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 const MONTHS = [
   'January',
   'February',
@@ -87,21 +101,40 @@ export class DateRangePicker {
       ? 'all'
       : (this.quick.find((q) => q.from === this.data.from && q.to === this.data.to)?.id ?? null),
   );
-  protected readonly title = computed(() => `${MONTHS[this.view().month - 1]} ${this.view().year}`);
+  // The title is also the way to jump across years: it swaps the days for the twelve months of one year.
+  protected readonly choosingMonth = signal(false);
+  protected readonly year = signal(parts(this.shown)[0]);
+  protected readonly title = computed(() =>
+    this.choosingMonth()
+      ? `${this.year()}`
+      : `${MONTHS[this.view().month - 1]} ${this.view().year}`,
+  );
 
   // Browsing goes back to a year before the first statement, and forward to the month of today.
+  private readonly earliest =
+    this.data.first === null ? -Infinity : this.monthIndex(this.data.first, -12);
+  private readonly latest = this.monthIndex(this.today, 0);
   protected readonly canGoBack = computed(() => {
-    const first = this.data.first;
-    if (first === null) return true;
-    const [fy, fm] = parts(first);
+    if (this.choosingMonth()) return this.year() * 12 - 1 >= this.earliest;
     const { year, month } = this.view();
-    return year * 12 + month > (fy - 1) * 12 + fm;
+    return year * 12 + month - 1 > this.earliest;
   });
   protected readonly canGoForward = computed(() => {
-    const [ty, tm] = parts(this.today);
+    if (this.choosingMonth()) return (this.year() + 1) * 12 <= this.latest;
     const { year, month } = this.view();
-    return year * 12 + month < ty * 12 + tm;
+    return year * 12 + month - 1 < this.latest;
   });
+  protected readonly months = computed(() =>
+    SHORT_MONTHS.map((label, i) => {
+      const at = this.year() * 12 + i;
+      return {
+        n: i + 1,
+        label,
+        disabled: at < this.earliest || at > this.latest,
+        viewed: this.year() === this.view().year && i + 1 === this.view().month,
+      };
+    }),
+  );
 
   private readonly shownEnd = computed(() => {
     const h = this.hover();
@@ -156,6 +189,12 @@ export class DateRangePicker {
   });
 
   private readonly injector = inject(Injector);
+
+  // Months since year 0 of the month of this day, moved by `by` months.
+  private monthIndex(iso: string, by: number): number {
+    const [y, m] = parts(iso);
+    return y * 12 + m - 1 + by;
+  }
 
   constructor() {
     afterNextRender(() => {
@@ -217,6 +256,26 @@ export class DateRangePicker {
 
   protected hovered(iso: string | null) {
     if (this.editing() === 'to' && this.hover() !== iso) this.hover.set(iso);
+  }
+
+  protected toggleMonths() {
+    this.year.set(this.view().year);
+    this.choosingMonth.update((on) => !on);
+  }
+
+  protected chooseMonth(month: number) {
+    this.showDay(toIso(this.year(), month, 1), true);
+    this.choosingMonth.set(false);
+  }
+
+  protected goBack() {
+    if (this.choosingMonth()) this.year.update((y) => y - 1);
+    else this.goMonth(-1);
+  }
+
+  protected goForward() {
+    if (this.choosingMonth()) this.year.update((y) => y + 1);
+    else this.goMonth(1);
   }
 
   protected goMonth(k: -1 | 1) {

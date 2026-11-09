@@ -250,6 +250,125 @@ describe('DateRange', () => {
       expect(document.activeElement).toBe(radios[0]);
     });
 
+    describe('choosing a month and year', () => {
+      const title = () => popup()!.querySelector<HTMLButtonElement>('[data-title]')!;
+      const month = (n: number) =>
+        popup()!.querySelector<HTMLButtonElement>(`[data-month="${n}"]`)!;
+      const prev = () => popup()!.querySelector<HTMLButtonElement>('[data-prev-month]')!;
+      const next = () => popup()!.querySelector<HTMLButtonElement>('[data-next-month]')!;
+      const openMonths = () => {
+        open();
+        title().click();
+        tick();
+      };
+
+      it('shows the month and year as a button that swaps the days for the twelve months', () => {
+        open();
+        expect(flat(title())).toBe('October 2026');
+        expect(title().getAttribute('aria-expanded')).toBe('false');
+        expect(popup()!.querySelector('[role="grid"]')).not.toBeNull();
+        title().click();
+        tick();
+        expect(title().getAttribute('aria-expanded')).toBe('true');
+        expect(flat(title())).toBe('2026');
+        expect(popup()!.querySelector('[role="grid"]')).toBeNull();
+        expect([...popup()!.querySelectorAll('[data-month]')].map((m) => flat(m))).toEqual([
+          'Jan',
+          'Feb',
+          'Mar',
+          'Apr',
+          'May',
+          'Jun',
+          'Jul',
+          'Aug',
+          'Sep',
+          'Oct',
+          'Nov',
+          'Dec',
+        ]);
+      });
+
+      it('marks the month being viewed and leaves out the months after today', () => {
+        openMonths();
+        expect(month(10).getAttribute('aria-pressed')).toBe('true');
+        expect(month(9).getAttribute('aria-pressed')).toBe('false');
+        expect(month(10).disabled).toBe(false);
+        expect(month(11).disabled).toBe(true);
+        expect(month(12).disabled).toBe(true);
+      });
+
+      it('goes a year back and forward with the arrows, and not past today', () => {
+        openMonths();
+        expect(next().disabled).toBe(true);
+        expect(prev().getAttribute('aria-label')).toBe('Previous year');
+        prev().click();
+        tick();
+        expect(flat(title())).toBe('2025');
+        expect(month(12).disabled).toBe(false);
+        expect(next().disabled).toBe(false);
+        next().click();
+        tick();
+        expect(flat(title())).toBe('2026');
+      });
+
+      it('goes back to a year before the first statement and no further', () => {
+        openMonths();
+        prev().click();
+        tick();
+        prev().click();
+        tick();
+        expect(flat(title())).toBe('2024');
+        expect(month(10).disabled).toBe(true);
+        expect(month(11).disabled).toBe(false);
+        expect(prev().disabled).toBe(true);
+      });
+
+      it('shows that month of that year at once, with its first day ready for the keyboard', () => {
+        openMonths();
+        prev().click();
+        tick();
+        month(3).click();
+        tick();
+        expect(flat(popup()!.querySelector('.cal-title'))).toBe('March 2025');
+        expect(popup()!.querySelector('[role="grid"]')).not.toBeNull();
+        expect(title().getAttribute('aria-expanded')).toBe('false');
+        expect(day('2025-03-01').tabIndex).toBe(0);
+        expect(prev().getAttribute('aria-label')).toBe('Previous month');
+      });
+
+      it('goes back to the days when the title is pressed again, in the month it was', () => {
+        openMonths();
+        title().click();
+        tick();
+        expect(flat(title())).toBe('October 2026');
+        expect(popup()!.querySelector('[role="grid"]')).not.toBeNull();
+      });
+
+      it('lets a range be picked across years', () => {
+        host.first.set(null);
+        redraw();
+        openMonths();
+        prev().click();
+        tick();
+        month(12).click();
+        tick();
+        day('2025-12-20').click();
+        tick();
+        title().click();
+        tick();
+        next().click();
+        tick();
+        month(1).click();
+        tick();
+        day('2026-01-10').click();
+        tick();
+        expect(message()).toBe('22 days.');
+        apply().click();
+        tick();
+        expect(host.got).toEqual([{ from: '2025-12-20', to: '2026-01-10' }]);
+      });
+    });
+
     it('Cancel closes without a change, and the focus goes back to the button', async () => {
       control('open').focus();
       open();

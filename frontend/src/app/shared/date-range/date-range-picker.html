@@ -56,63 +56,95 @@
         type="button"
         class="step"
         data-prev-month
-        aria-label="Previous month"
+        [attr.aria-label]="choosingMonth() ? 'Previous year' : 'Previous month'"
         [disabled]="!canGoBack()"
-        (click)="goMonth(-1)"
+        (click)="goBack()"
       >
         <app-icon name="left" />
       </button>
-      <b class="cal-title" id="cal-title" aria-live="polite">{{ title() }}</b>
+      <button
+        type="button"
+        class="cal-title"
+        data-title
+        aria-live="polite"
+        [attr.aria-expanded]="choosingMonth()"
+        [attr.aria-label]="
+          choosingMonth()
+            ? title() + '. Back to the days'
+            : title() + '. Choose another month or year'
+        "
+        (click)="toggleMonths()"
+      >
+        {{ title() }}
+        <app-icon name="down" />
+      </button>
       <button
         type="button"
         class="step"
         data-next-month
-        aria-label="Next month"
+        [attr.aria-label]="choosingMonth() ? 'Next year' : 'Next month'"
         [disabled]="!canGoForward()"
-        (click)="goMonth(1)"
+        (click)="goForward()"
       >
         <app-icon name="right" />
       </button>
     </div>
 
-    <div
-      class="cal"
-      role="grid"
-      aria-labelledby="cal-title"
-      (keydown)="dayKey($event)"
-      (mouseleave)="hovered(null)"
-    >
-      <div role="row" class="week">
-        @for (w of weekdays; track w) {
-          <span role="columnheader" class="wd" [attr.aria-label]="w">{{ w.slice(0, 2) }}</span>
+    @if (choosingMonth()) {
+      <div class="months" role="group" [attr.aria-label]="'Months of ' + year()">
+        @for (m of months(); track m.n) {
+          <button
+            type="button"
+            class="month"
+            [attr.data-month]="m.n"
+            [attr.aria-pressed]="m.viewed"
+            [disabled]="m.disabled"
+            (click)="chooseMonth(m.n)"
+          >
+            {{ m.label }}
+          </button>
         }
       </div>
-      @for (week of weeks(); track $index) {
+    } @else {
+      <div
+        class="cal"
+        role="grid"
+        [attr.aria-label]="title()"
+        (keydown)="dayKey($event)"
+        (mouseleave)="hovered(null)"
+      >
         <div role="row" class="week">
-          @for (d of week; track d.iso) {
-            <button
-              type="button"
-              role="gridcell"
-              class="day"
-              [class.out]="d.out"
-              [class.today]="d.today"
-              [class.start]="d.start"
-              [class.end]="d.end"
-              [class.mid]="d.mid"
-              [attr.data-d]="d.iso"
-              [attr.aria-label]="d.label"
-              [attr.aria-selected]="d.selected"
-              [tabindex]="d.iso === focused() ? 0 : -1"
-              [disabled]="d.disabled"
-              (click)="pick(d.iso)"
-              (mouseover)="hovered(d.iso)"
-            >
-              <span>{{ d.day }}</span>
-            </button>
+          @for (w of weekdays; track w) {
+            <span role="columnheader" class="wd" [attr.aria-label]="w">{{ w.slice(0, 2) }}</span>
           }
         </div>
-      }
-    </div>
+        @for (week of weeks(); track $index) {
+          <div role="row" class="week">
+            @for (d of week; track d.iso) {
+              <button
+                type="button"
+                role="gridcell"
+                class="day"
+                [class.out]="d.out"
+                [class.today]="d.today"
+                [class.start]="d.start"
+                [class.end]="d.end"
+                [class.mid]="d.mid"
+                [attr.data-d]="d.iso"
+                [attr.aria-label]="d.label"
+                [attr.aria-selected]="d.selected"
+                [tabindex]="d.iso === focused() ? 0 : -1"
+                [disabled]="d.disabled"
+                (click)="pick(d.iso)"
+                (mouseover)="hovered(d.iso)"
+              >
+                <span>{{ d.day }}</span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    }
 
     <p class="msg" [class.error]="status().error" aria-live="polite">{{ status().text }}</p>
 
