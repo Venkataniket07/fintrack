@@ -72,6 +72,23 @@ export interface SimilarNameList {
 // What the "May be one" card offers: a known business, or names that fit.
 export type Offer = SameBusiness | SimilarName;
 
+// A link or a merge the user can still undo. Mirrors GET /api/people/recent, newest first.
+export interface RecentChange {
+  kind: 'link' | 'merge';
+  id: number; // the save to undo (link) or the merge (merge)
+  at: string; // an ISO timestamp
+  name: string; // the person the rows went to, or the payee the other was merged into
+  source: string | null; // merge: the payee that was merged away
+  payees: string[]; // link: the payees whose rows were given, most rows first, three at most
+  rows: number;
+  upi_ids: number; // link: UPI IDs now the person's
+  names: number; // merge: names moved
+}
+
+export interface RecentChangeList {
+  items: RecentChange[];
+}
+
 // The answer to "keep these two apart", or to taking it back.
 export interface KeptApart {
   id: number;

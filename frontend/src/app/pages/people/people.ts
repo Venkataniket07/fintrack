@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
-import { Offer, Party, PartyKind } from '../../models/party';
+import { Offer, Party, PartyKind, RecentChange } from '../../models/party';
 import { PartiesService, partyReason } from '../../parties.service';
 import { Badge } from '../../shared/badge';
 import { checkedDay } from '../../shared/date';
@@ -60,6 +60,7 @@ const PAUSE_MS = 250;
 // The offers are a short list to decide on, so the tables below stay in reach: five, then ten more at a time.
 const OFFERS_SHOWN = 5;
 const OFFER_STEP = 10;
+const RECENT_SHOWN = 5;
 // A popup opens on its first field, not on the Close button that comes before it.
 const FIRST_FIELD = '#new-person-name, #payee-search';
 
@@ -103,6 +104,9 @@ export class People implements OnInit {
   protected readonly payeeQuery = signal('');
   protected readonly payeeFilter = signal<PayeeFilter>('all');
   protected readonly offerLimit = signal(OFFERS_SHOWN);
+  protected readonly recentLimit = signal(RECENT_SHOWN);
+  // The link or merge being undone; its button waits for the answer.
+  protected readonly undoing = signal<string | null>(null);
   protected readonly peopleLimit = signal(PAGE);
   protected readonly payeeLimit = signal(PAGE);
   // What the API found for the words typed in the payee search; null while the box is empty.
@@ -145,6 +149,11 @@ export class People implements OnInit {
     () => this.svc.offers().length - this.shownOffers().length,
   );
   protected readonly nextOffers = computed(() => Math.min(OFFER_STEP, this.moreOffers()));
+  protected readonly shownRecent = computed(() => this.svc.recent().slice(0, this.recentLimit()));
+  protected readonly moreRecent = computed(
+    () => this.svc.recent().length - this.shownRecent().length,
+  );
+  protected readonly nextRecent = computed(() => Math.min(OFFER_STEP, this.moreRecent()));
   protected readonly shownPeople = computed(() =>
     this.visiblePeople().slice(0, this.peopleLimit()),
   );
@@ -174,6 +183,7 @@ export class People implements OnInit {
     this.svc.load();
     this.svc.loadOffers();
     this.svc.loadChecked();
+    this.svc.loadRecent();
   }
 
   protected payeeKind(kind: PartyKind): string {
@@ -223,6 +233,70 @@ export class People implements OnInit {
 
   protected showMoreOffers() {
     this.offerLimit.update((n) => n + OFFER_STEP);
+  }
+
+  protected showMoreRecent() {
+    this.recentLimit.update((n) => n + OFFER_STEP);
+  }
+
+  protected recentKey(c: RecentChange): string {
+    return `${c.kind}-${c.id}`;
+  }
+
+  protected recentTitle(c: RecentChange): string {
+    if (c.kind === 'merge') return `“${c.source}” merged into ${c.name}`;
+    const quoted = c.payees.map((p) => `“${p}”`);
+    if (quoted.length === 0) {
+      return c.upi_ids > 0
+        ? `${c.upi_ids} UPI ${c.upi_ids === 1 ? 'ID' : 'IDs'} linked to ${c.name}`
+        : `Rows linked to ${c.name}`;
+    }
+    const list =
+      quoted.length === 1
+        ? quoted[0]
+        : `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
+    return `${quoted.length === 1 ? 'Payee' : 'Payees'} ${list} linked to ${c.name}`;
+  }
+
+  protected recentSub(c: RecentChange): string {
+    const when = `You confirmed on ${checkedDay(c.at)}`;
+    const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+    if (c.kind === 'merge') {
+      return `${when} · ${plural(c.names, 'name')}, ${plural(c.rows, 'row')} moved`;
+    }
+    return c.rows > 0 ? `${when} · ${plural(c.rows, 'row')} got the person` : when;
+  }
+
+  protected undoRecent(c: RecentChange) {
+    if (this.undoing() !== null) return;
+    this.undoing.set(this.recentKey(c));
+    const failed = (e: HttpErrorResponse) => {
+      this.undoing.set(null);
+      this.bar.show(partyReason(e));
+    };
+    if (c.kind === 'link') {
+      this.svc.undoLink(c.id).subscribe({
+        next: (u) => {
+          this.undoing.set(null);
+          const back = `${u.restored} ${u.restored === 1 ? 'row' : 'rows'} went back`;
+          const left = u.kept > 0 ? `; ${u.kept} changed since and ${u.kept === 1 ? 'was' : 'were'} left` : '';
+          this.bar.show(`Link undone. ${back}${left}.`);
+        },
+        error: failed,
+      });
+      return;
+    }
+    this.svc.undoMerge(c.id).subscribe({
+      next: (u) => {
+        this.undoing.set(null);
+        const left =
+          u.kept.length > 0
+            ? ` ${u.kept.length} ${u.kept.length === 1 ? 'thing' : 'things'} changed since and stayed where they are.`
+            : '';
+        this.bar.show(`Merge undone. “${c.source}” is back.${left}`);
+      },
+      error: failed,
+    });
   }
 
   protected showMorePeople() {

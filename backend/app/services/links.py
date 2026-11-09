@@ -196,6 +196,33 @@ def marked_mine(conn: Connection) -> list[MarkedPayee]:
     return out
 
 
+@dataclass(frozen=True)
+class Recent:
+    kind: str  # link | merge
+    id: int  # undo it with the save (link) or the merge (merge)
+    at: str
+    name: str  # the person the rows went to, or the payee the other was merged into
+    source: str | None  # merge: the payee that was merged away
+    payees: tuple[str, ...]  # link: the payees whose rows were given
+    rows: int
+    upi_ids: int  # link: UPI IDs now the person's
+    names: int  # merge: names moved
+
+
+def recent(conn: Connection, limit: int = 20) -> list[Recent]:
+    """The links and merges the user can still undo, newest first. Each is named by who it is now: a person or payee
+    merged since shows under the one it became."""
+    def now_named(party_id: int) -> str:
+        p = parties.get_party(conn, parties.resolve(conn, party_id))
+        return p.name if p is not None else "(removed)"
+
+    found = [Recent("link", r.id, r.at, now_named(r.person_id), None, r.payees, r.rows, r.upi_ids, 0)
+             for r in links.recent_links(conn, limit)]
+    found += [Recent("merge", m.id, m.at, now_named(m.target_id), m.source_name, (), m.rows, 0, m.names)
+              for m in parties.recent_merges(conn, limit)]
+    return sorted(found, key=lambda r: r.at, reverse=True)[:limit]
+
+
 def own_vpa(conn: Connection, alias_id: int) -> int:
     """Make a UPI ID the user's own, because they said it is. A payee that holds the ID keeps it and its rows. An ID
     anyone owns already, a person or the user, refuses and nothing is written. Returns the save to undo; it is a

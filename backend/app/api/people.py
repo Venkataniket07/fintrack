@@ -110,6 +110,22 @@ class MineListOut(BaseModel):
     items: list[MineItemOut]
 
 
+class RecentOut(BaseModel):
+    kind: str  # link | merge
+    id: int  # undo a link with POST /api/people/links/{id}/undo, a merge with POST /api/parties/merges/{id}/undo
+    at: str
+    name: str  # the person the rows went to, or the payee the other was merged into
+    source: str | None  # merge: the payee that was merged away
+    payees: list[str]  # link: the payees whose rows were given, most rows first, three at most
+    rows: int
+    upi_ids: int  # link: UPI IDs now the person's
+    names: int  # merge: names moved
+
+
+class RecentListOut(BaseModel):
+    items: list[RecentOut]  # newest first
+
+
 class MarkedOut(BaseModel):
     save_id: int  # undo it like any save
     linked: int
@@ -197,6 +213,14 @@ def list_mine(conn: Conn) -> MineListOut:
     """The payees marked as yours and not taken back, newest first, each with the save that undoes it."""
     return MineListOut(items=[MineItemOut(payee_id=m.payee_id, payee_name=m.payee_name, save_id=m.save_id,
                                           saved_at=m.saved_at) for m in link_service.marked_mine(conn)])
+
+
+@router.get("/recent", response_model=RecentListOut)
+def recent(conn: Conn) -> RecentListOut:
+    """The links and merges that can still be undone, newest first. A payee marked as yours is in `/mine`."""
+    return RecentListOut(items=[
+        RecentOut(kind=r.kind, id=r.id, at=r.at, name=r.name, source=r.source, payees=list(r.payees), rows=r.rows,
+                  upi_ids=r.upi_ids, names=r.names) for r in link_service.recent(conn)])
 
 
 @router.post("/mine", response_model=MarkedOut)

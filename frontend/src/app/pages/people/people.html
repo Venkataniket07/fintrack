@@ -112,6 +112,42 @@
           </section>
         }
 
+        @if (svc.recent().length > 0) {
+          <section class="recent card" aria-labelledby="recent-title">
+            <div class="card-h">
+              <h2 id="recent-title">Recent links · can be undone</h2>
+            </div>
+            <ul class="offer-list">
+              @for (c of shownRecent(); track recentKey(c)) {
+                <li class="offer entry">
+                  <span class="av" aria-hidden="true">
+                    <app-icon [name]="c.kind === 'merge' ? 'transfers' : 'people'" />
+                  </span>
+                  <span class="rmain">
+                    <span class="rt">{{ recentTitle(c) }}</span>
+                    <span class="rs">{{ recentSub(c) }}</span>
+                  </span>
+                  <span class="actions">
+                    <button
+                      type="button"
+                      [attr.aria-label]="'Undo: ' + recentTitle(c)"
+                      [disabled]="undoing() !== null"
+                      (click)="undoRecent(c)"
+                    >
+                      {{ c.kind === 'merge' ? 'Undo merge' : 'Undo link' }}
+                    </button>
+                  </span>
+                </li>
+              }
+            </ul>
+            @if (moreRecent() > 0) {
+              <button type="button" class="more" (click)="showMoreRecent()">
+                Show {{ nextRecent() }} more
+              </button>
+            }
+          </section>
+        }
+
         <section class="people card" aria-labelledby="people-title">
           <div class="card-h">
             <h2 id="people-title">People</h2>

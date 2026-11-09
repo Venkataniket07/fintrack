@@ -12,6 +12,8 @@ import {
   Party,
   PartyList,
   PayeeMarked,
+  RecentChange,
+  RecentChangeList,
   SameBusinessList,
   SimilarNameList,
   Unmerged,
@@ -34,6 +36,9 @@ export class PartiesService {
   // until the page asks.
   readonly offers = signal<Offer[]>([]);
   readonly offersState = signal<LoadState | 'idle'>('idle');
+  // The links and merges that can still be undone, newest first. 'idle' until the page asks.
+  readonly recent = signal<RecentChange[]>([]);
+  readonly recentState = signal<LoadState | 'idle'>('idle');
   // When the user last pressed Find matches; null before the first time.
   readonly lastChecked = signal<string | null>(null);
   // The payees the user said are them, newest first.
@@ -138,10 +143,28 @@ export class PartiesService {
   private afterLinkChange() {
     this.load();
     this.refreshPeople();
+    this.refreshRecent();
   }
 
   loadOffers() {
     this.readOffers().subscribe();
+  }
+
+  loadRecent() {
+    this.http.get<RecentChangeList>('/api/people/recent').subscribe({
+      next: (list) => {
+        this.recent.set(list.items);
+        this.recentState.set('ready');
+      },
+      error: () => {
+        this.recent.set([]);
+        this.recentState.set('error');
+      },
+    });
+  }
+
+  private refreshRecent() {
+    if (this.recentState() !== 'idle') this.loadRecent();
   }
 
   loadChecked() {
@@ -198,6 +221,7 @@ export class PartiesService {
         this.offers.update((list) => list.filter((o) => o.source.id !== id && o.target.id !== id));
         this.notice.set(`Merged ${source?.name ?? 'the party'} into ${target.name}.`);
         this.refreshPeople();
+        this.refreshRecent();
         this.refreshOffers();
         this.waiting.load();
       }),
@@ -236,6 +260,7 @@ export class PartiesService {
         this.load();
         this.refreshOffers();
         this.refreshPeople();
+        this.refreshRecent();
         this.waiting.load();
       }),
     );

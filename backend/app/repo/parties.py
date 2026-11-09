@@ -452,3 +452,23 @@ def set_offers_checked(conn: sqlite3.Connection) -> str:
 def offers_last_checked(conn: sqlite3.Connection) -> str | None:
     row = conn.execute("SELECT value FROM app_setting WHERE key = ?", (CHECKED_KEY,)).fetchone()
     return None if row is None else datetime.fromtimestamp(row[0], UTC).isoformat()
+
+
+@dataclass(frozen=True)
+class RecentMerge:
+    id: int  # the merge, for its Undo
+    at: str
+    source_name: str
+    target_id: int
+    names: int  # aliases moved
+    rows: int  # rows moved by payee
+
+
+def recent_merges(conn: sqlite3.Connection, limit: int) -> list[RecentMerge]:
+    """The merges not undone, newest first."""
+    return [RecentMerge(*r) for r in conn.execute(
+        "SELECT m.id, m.created_at, s.name, m.target_id,"
+        " (SELECT count(*) FROM party_merge_item i WHERE i.merge_id = m.id AND i.kind = 'alias'),"
+        " (SELECT count(*) FROM party_merge_item i WHERE i.merge_id = m.id AND i.kind = 'payee_row')"
+        " FROM party_merge m JOIN party s ON s.id = m.source_id WHERE m.undone_at IS NULL"
+        " ORDER BY m.id DESC LIMIT ?", (limit,))]

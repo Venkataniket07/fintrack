@@ -146,3 +146,30 @@ def remove_owners(conn: sqlite3.Connection, save_id: int) -> int:
             conn.execute("UPDATE clue_owner SET owner_party_id = ?, save_id = ?, created_at = ? WHERE alias_id = ?",
                          (resolve(conn, prev[1]), prev[2], prev[3], alias_id))  # the old owner may have been merged
     return len(held)
+
+
+@dataclass(frozen=True)
+class RecentLink:
+    id: int  # the save, for its Undo
+    at: str
+    person_id: int
+    rows: int  # rows the save gave the person
+    upi_ids: int  # UPI IDs the save made the person's
+    payees: tuple[str, ...]  # the payees of those rows, most rows first, three at most
+
+
+def recent_links(conn: sqlite3.Connection, limit: int) -> list[RecentLink]:
+    """The link saves not undone, newest first. A 'mine' save is the user's own mark and has its own list."""
+    out: list[RecentLink] = []
+    for save_id, at, person, rows, upi_ids in conn.execute(
+            "SELECT s.id, s.created_at, s.owner_party_id,"
+            " (SELECT count(*) FROM link_save_row r WHERE r.save_id = s.id),"
+            " (SELECT count(*) FROM clue_owner o WHERE o.save_id = s.id)"
+            " FROM link_save s WHERE s.kind = 'link' AND s.undone_at IS NULL ORDER BY s.id DESC LIMIT ?",
+            (limit,)).fetchall():
+        payees = tuple(r[0] for r in conn.execute(
+            'SELECT p.name FROM link_save_row r JOIN "transaction" t ON t.id = r.txn_id'
+            " JOIN party p ON p.id = t.party_id WHERE r.save_id = ? GROUP BY p.id"
+            " ORDER BY count(*) DESC, p.name LIMIT 3", (save_id,)))
+        out.append(RecentLink(save_id, at, person, rows, upi_ids, payees))
+    return out

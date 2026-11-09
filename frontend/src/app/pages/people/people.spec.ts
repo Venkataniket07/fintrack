@@ -45,6 +45,7 @@ describe('People page', () => {
     http
       .match({ method: 'GET', url: '/api/parties/offers/checked' })
       .forEach((r) => r.flush({ last_checked: null }));
+    http.match({ method: 'GET', url: '/api/people/recent' }).forEach((r) => r.flush({ items: [] }));
     http.verify();
     vi.useRealTimers();
   });
@@ -311,6 +312,150 @@ describe('People page', () => {
     it('offers Add person even when there is nobody yet', () => {
       show([me()]);
       expect(buttonIn(root(), 'Add person')).toBeDefined();
+    });
+  });
+
+  describe('Recent links', () => {
+    const link = (over: object = {}) => ({
+      kind: 'link',
+      id: 7,
+      at: '2026-10-22T09:00:00+00:00',
+      name: 'Sunita Iyer',
+      source: null,
+      payees: ['S Iyer'],
+      rows: 12,
+      upi_ids: 1,
+      names: 0,
+      ...over,
+    });
+    const merged = (over: object = {}) => ({
+      kind: 'merge',
+      id: 4,
+      at: '2026-10-18T09:00:00+00:00',
+      name: 'Meena Krishnan',
+      source: 'Meena K',
+      payees: [],
+      rows: 21,
+      upi_ids: 0,
+      names: 3,
+      ...over,
+    });
+    const card = () => root().querySelector<HTMLElement>('section.recent');
+    const lines = () =>
+      [...(card()?.querySelectorAll('li.entry') ?? [])].map((e) => ({
+        title: flat(e.querySelector('.rt')),
+        sub: flat(e.querySelector('.rs')),
+      }));
+
+    function showRecent(items: unknown[]) {
+      show([amy()]);
+      http.expectOne('/api/parties/same-business').flush({ items: [] });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
+      http.expectOne('/api/people/recent').flush({ items });
+      fixture.detectChanges();
+    }
+
+    it('is not shown when nothing was linked or merged', () => {
+      showRecent([]);
+      expect(card()).toBeNull();
+    });
+
+    it('lists a link with its payee, person, date and rows, above the People card', () => {
+      showRecent([link()]);
+      expect(flat(card()!.querySelector('h2'))).toBe('Recent links · can be undone');
+      expect(lines()).toEqual([
+        {
+          title: 'Payee “S Iyer” linked to Sunita Iyer',
+          sub: expect.stringMatching(/^You confirmed on 22 Oct( 2026)? · 12 rows got the person$/),
+        },
+      ]);
+      expect(card()!.nextElementSibling).toBe(peopleCard());
+    });
+
+    it('names a few payees together, and says UPI IDs when the link gave no rows', () => {
+      showRecent([
+        link({ payees: ['A Rao', 'B Rao'] }),
+        link({ id: 8, payees: ['A', 'B', 'C'] }),
+        link({ id: 9, payees: [], rows: 0, upi_ids: 2 }),
+      ]);
+      expect(lines().map((l) => l.title)).toEqual([
+        'Payees “A Rao” and “B Rao” linked to Sunita Iyer',
+        'Payees “A”, “B” and “C” linked to Sunita Iyer',
+        '2 UPI IDs linked to Sunita Iyer',
+      ]);
+      expect(lines()[2].sub).toMatch(/^You confirmed on 22 Oct( 2026)?$/);
+    });
+
+    it('lists a merge with the names and rows that moved', () => {
+      showRecent([merged()]);
+      expect(lines()).toEqual([
+        {
+          title: '“Meena K” merged into Meena Krishnan',
+          sub: expect.stringMatching(/^You confirmed on 18 Oct( 2026)? · 3 names, 21 rows moved$/),
+        },
+      ]);
+    });
+
+    it('shows five and offers the rest', () => {
+      showRecent(Array.from({ length: 8 }, (_, i) => link({ id: i + 1 })));
+      expect(lines().length).toBe(5);
+      buttonIn(card()!, 'Show 3 more')!.click();
+      fixture.detectChanges();
+      expect(lines().length).toBe(8);
+    });
+
+    it('undoes a link, says how many rows went back, and reads the list again', () => {
+      showRecent([link()]);
+      buttonIn(card()!, 'Undo link')!.click();
+      const req = http.expectOne({ method: 'POST', url: '/api/people/links/7/undo' });
+      req.flush({ restored: 12, kept: 0, owners_removed: 1 });
+      http.expectOne('/api/parties').flush({ items: [amy()] });
+      http.expectOne('/api/people/recent').flush({ items: [] });
+      fixture.detectChanges();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Link undone. 12 rows went back.');
+      expect(card()).toBeNull();
+    });
+
+    it('says how many rows stayed when some changed since the link', () => {
+      showRecent([link()]);
+      buttonIn(card()!, 'Undo link')!.click();
+      http
+        .expectOne({ method: 'POST', url: '/api/people/links/7/undo' })
+        .flush({ restored: 10, kept: 2, owners_removed: 1 });
+      http.expectOne('/api/parties').flush({ items: [amy()] });
+      http.expectOne('/api/people/recent').flush({ items: [] });
+      expect(TestBed.inject(Snackbar).current()?.text).toBe(
+        'Link undone. 10 rows went back; 2 changed since and were left.',
+      );
+    });
+
+    it('undoes a merge and reads the lists again', () => {
+      showRecent([merged()]);
+      buttonIn(card()!, 'Undo merge')!.click();
+      http
+        .expectOne({ method: 'POST', url: '/api/parties/merges/4/undo' })
+        .flush({ source_id: 5, restored: 24, kept: [] });
+      http.expectOne('/api/parties').flush({ items: [amy()] });
+      http.expectOne('/api/parties/same-business').flush({ items: [] });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
+      http.expectOne('/api/people/recent').flush({ items: [] });
+      fixture.detectChanges();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Merge undone. “Meena K” is back.');
+      expect(card()).toBeNull();
+    });
+
+    it('keeps the entry and says why when the server refuses', () => {
+      showRecent([merged()]);
+      buttonIn(card()!, 'Undo merge')!.click();
+      http
+        .expectOne({ method: 'POST', url: '/api/parties/merges/4/undo' })
+        .flush(
+          { detail: { code: 'later_merge', message: 'Undo the later merge first.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+      fixture.detectChanges();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Undo the later merge first.');
+      expect(lines().length).toBe(1);
     });
   });
 
