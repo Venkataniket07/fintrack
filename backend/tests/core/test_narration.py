@@ -35,6 +35,21 @@ def test_vpa_and_masked_account_are_alias_keys() -> None:
     assert parse(SENDER[10]).account_no is None  # 3 visible digits identify no one
 
 
+def test_a_upi_id_with_a_numbered_suffix_is_kept_whole() -> None:
+    """`<number>-2@bank` is one UPI ID. Cut at the '-' it became `2@bank`, which every such person shares."""
+    one = parse("UPI-TEST PERSON ONE-9000000001-2@AXL-UBIN0000001-428157026001-PAYMENT FROM PHONE")
+    two = parse("UPI-TEST PERSON TWO-9000000002-2@AXL-UBIN0000001-428157026002-PAYMENT FROM PHONE")
+    assert one.vpa == "9000000001-2@axl"
+    assert two.vpa == "9000000002-2@axl"
+    assert (one.name, two.name) == ("Test Person One", "Test Person Two")
+    assert one.text == "UPI TEST PERSON ONE PAYMENT FROM PHONE"
+
+
+def test_a_phone_field_before_a_whole_upi_id_is_not_joined_to_it() -> None:
+    assert parse("UPI-TEST PERSON ONE-9000000001-9000000001@YBL-UBIN0000001-428157026003-GIFT").vpa == "9000000001@ybl"
+    assert parse("UPI-TEST PERSON ONE-9000000001-PERSON1@YBL-UBIN0000001-428157026004-GIFT").vpa == "person1@ybl"
+
+
 @pytest.mark.parametrize("text, channel", [
     ("UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026989-ORDER", "UPI"),
     ("HDFC0000001/ZOMATO/XXXXX22222/zomato@hdfcbank/UPI/426100000002/UPI", "UPI"),

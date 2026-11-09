@@ -32,6 +32,8 @@ _IFSC = re.compile(r"(?<![A-Z0-9])[A-Z]{4}0[A-Z0-9]{6}")  # also when glued to t
 _VPA = re.compile(r"[A-Z0-9._-]+@[A-Z][A-Z0-9.]*")
 # A UPI ID the bank cut short before the "@" (`SHOPSERVICES.BI MANDATE`): a handle, a dot, then more text.
 _CUT_VPA = re.compile(r"^[A-Z0-9]{4,}\.[A-Z0-9]")
+_SUFFIXED_VPA = re.compile(r"^\d{1,3}@")  # the cut-off tail of `<number>-2@bank`
+_MIN_HANDLE_DIGITS = 4  # the number before the suffix: a phone, not a stray digit
 _MASK = re.compile(r"(?<![A-Z0-9])X{2,}(\d*)(?![A-Z0-9])")
 _DASH_LAYOUT = re.compile(r"^[A-Z][A-Z ]{1,11}-")  # HDFC: UPI-, IMPS-, NEFT CR-, ACHD-, ATW-
 _POS = re.compile(r"^POS[ -]\S*\d\S*[ -](.+)$")
@@ -51,9 +53,21 @@ class Narration:
     text: str  # the whole narration cleaned: no INR, IFSC, VPA, masked or reference numbers, amounts
 
 
+def _rejoin_suffixed_vpa(fields: list[str]) -> list[str]:
+    """`<number>-2@bank` is one UPI ID (a second handle on a number), and splitting on '-' cut it to `2@bank`,
+    which would be shared by everyone with such a handle. A user part of 1-3 digits is no UPI ID alone, so it
+    takes the number before it. A phone field before a whole ID (`9000000001-person1@ybl`) is left alone."""
+    out: list[str] = []
+    for f in fields:
+        if _SUFFIXED_VPA.match(f) and len(out) > 1 and len(out[-1]) >= _MIN_HANDLE_DIGITS and out[-1].isdigit():
+            f = f"{out.pop()}-{f}"
+        out.append(f)
+    return out
+
+
 def _fields(u: str) -> list[str]:
     if _DASH_LAYOUT.match(u):
-        return [f.strip() for f in u.split("-")]
+        return _rejoin_suffixed_vpa([f.strip() for f in u.split("-")])
     out: list[str] = []
     for f in re.split(r"[/*]", u):
         out.extend([f] if "@" in f else f.split("-"))  # SBI IMPS `<name>-XX001-<bank>`; a VPA may hold '-'
