@@ -12,6 +12,15 @@ import { party } from '../../testing/party-fixture';
 import { People } from './people';
 import { ImportLauncher } from '../../shared/open-import';
 
+const INITIALS = {
+  score: 50,
+  reasons: [{ points: 50, text: 'One name has an initial where the other has the whole word' }],
+};
+const SAME = {
+  score: 70,
+  reasons: [{ points: 70, text: 'The names are the same once case, spaces and titles are ignored' }],
+};
+
 describe('People page', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<People>;
@@ -149,6 +158,7 @@ describe('People page', () => {
               level: 2,
               source: party({ id: 20, kind: 'person', name: 'R Kumar' }),
               target: party({ id: 21, kind: 'person', name: 'Ravi Kumar' }),
+              ...INITIALS,
             },
           ],
         });
@@ -174,6 +184,7 @@ describe('People page', () => {
         level: 2,
         source: party({ id: 20, kind: 'person', name: 'R Kumar' }),
         target: party({ id: 21, kind: 'person', name: 'Ravi Kumar' }),
+        ...INITIALS,
       });
 
       function find(same: unknown[], names: unknown[]) {
@@ -763,6 +774,8 @@ describe('People page', () => {
       business_name: 'Test Shop',
       source: party({ id: sourceId, name: sourceName, count: 3, debit_paise: 29700 }),
       target: party({ id: 1, name: 'Test Shop', count: 4 }),
+      score: 80,
+      reasons: [{ points: 80, text: 'Both are old payees of Test Shop' }],
     });
     const card = () => root().querySelector('section.offers') as HTMLElement | null;
 
@@ -812,7 +825,7 @@ describe('People page', () => {
 
     it('names the business only where the offer is about one', () => {
       showWith([offer(5, 'Test Shop Old One')]);
-      expect(flat(card()!.querySelector('.offer .why'))).toBe('Same business: Test Shop');
+      expect(flat(card()!.querySelector('.offer .why'))).toBe('+80 Both are old payees of Test Shop');
     });
 
     it('shows the first five and offers the rest ten at a time, so the tables stay near the top', () => {
@@ -919,7 +932,12 @@ describe('People page', () => {
     });
 
     describe('payees whose names fit', () => {
-      const fit = (level: 1 | 2, source: Party, target: Party) => ({ level, source, target });
+      const fit = (level: 1 | 2, source: Party, target: Party) => ({
+        level,
+        source,
+        target,
+        ...(level === 1 ? SAME : INITIALS),
+      });
       const ravi = () => party({ id: 21, kind: 'person', name: 'Ravi Kumar', count: 5 });
       const rKumar = () => party({ id: 20, kind: 'person', name: 'R Kumar', count: 1 });
       const cafe = () => party({ id: 31, name: 'Test Cafe', count: 6 });
@@ -940,31 +958,21 @@ describe('People page', () => {
         expect(flat(card()!.querySelector('app-badge'))).toBe('2 to review');
       });
 
-      it('says the same name once, under the heading, and nothing more in the row', () => {
-        showNames([fit(1, cafeOld(), cafe())]);
-        expect(flat(card()!.querySelector('.offers-note'))).toContain(
-          'the same name once case, spaces and titles are ignored',
-        );
-        expect(card()!.querySelector('.offer .why')).toBeNull();
-      });
-
-      it('says in the row how a close name is close', () => {
+      it('shows the score with a bar, and each reason with its points, in the row', () => {
         showNames([fit(2, rKumar(), ravi())]);
-        expect(flat(card()!.querySelector('.offer .why'))).toBe(
-          'One name has an initial where the other has the whole word.',
+        const row = card()!.querySelector('.offer')!;
+        expect(flat(row.querySelector('.score'))).toBe('Score 50 of 100');
+        expect(row.querySelector<HTMLElement>('.meter i')!.style.width).toBe('50%');
+        expect(flat(row.querySelector('.why'))).toBe(
+          '+50 One name has an initial where the other has the whole word',
         );
       });
 
-      it('says nothing more when the names do not show which rule made them close', () => {
-        showNames([
-          fit(2, party({ id: 40, name: 'Test Alpha' }), party({ id: 41, name: 'Test Beta' })),
-        ]);
-        expect(card()!.querySelector('.offer .why')).toBeNull();
-      });
-
-      it('has no score or meter, because the API does not send one', () => {
-        showNames([fit(2, rKumar(), ravi())]);
-        expect(card()!.querySelector('.score, .meter, .reasons')).toBeNull();
+      it('scores the same name higher than a close one', () => {
+        showNames([fit(1, cafeOld(), cafe()), fit(2, rKumar(), ravi())]);
+        expect(
+          [...card()!.querySelectorAll('.offer .score')].map((s) => flat(s)),
+        ).toEqual(['Score 70 of 100', 'Score 50 of 100']);
       });
 
       it('offers one payee against two others as two cards', () => {
@@ -983,7 +991,11 @@ describe('People page', () => {
         expect(flat(review.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
           'May be one person',
         );
-        expect(flat(review.querySelector('.why'))).toContain('The names are close');
+        expect(flat(review.querySelector('.why'))).toContain(
+          'One name has an initial where the other has the whole word',
+        );
+        expect(flat(review.querySelector('.score'))).toBe('Score 50 of 100');
+        expect(flat(review.querySelector('.reasons'))).toContain('+50');
         http
           .expectOne('/api/parties/20/merge-preview?into=21')
           .flush({ series_before: 0, series_after: 0, shared: [] });

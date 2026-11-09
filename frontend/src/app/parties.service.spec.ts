@@ -95,6 +95,8 @@ describe('PartiesService', () => {
       business_name: 'Test Shop',
       source: party({ id: sourceId, name: `Test Shop Old ${sourceId}`, count: 3 }),
       target: party({ id: targetId, name: 'Test Shop', count: 9 }),
+      score: 80,
+      reasons: [{ points: 80, text: 'Both are old payees of Test Shop' }],
     });
 
     it('loads the payees that may be one business, from the same-business route', () => {

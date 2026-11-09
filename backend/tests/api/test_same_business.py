@@ -187,3 +187,12 @@ def test_the_offers_are_listed_over_the_api(client: TestClient, db: sqlite3.Conn
 
 def test_the_list_needs_a_session(anon: TestClient) -> None:
     assert anon.get("/api/parties/same-business").status_code == 401
+
+
+def test_a_business_offer_carries_a_score_and_its_reason(client: TestClient, db: sqlite3.Connection) -> None:
+    old_payee(db, "Shop One Orders", "shopone.order@testbank", rows=1)
+    old_payee(db, "Shop One Pay", "shop.one.pay@othertest", rows=3)
+    (s,) = service.same_business_suggestions(db)
+    assert s.score == 80 and [(r.points, r.text) for r in s.reasons] == [(80, "Both are old payees of Shop One")]
+    (item,) = ok(client.get("/api/parties/same-business"))["items"]
+    assert item["score"] == 80 and item["reasons"][0]["text"] == "Both are old payees of Shop One"

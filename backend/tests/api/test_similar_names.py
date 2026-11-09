@@ -181,3 +181,26 @@ def test_the_people_count_adds_both_kinds_of_offer(client: TestClient, db: sqlit
     payee(db, "Ravi Kumar")
     payee(db, "Ravi Kumar")
     assert ok(client.get("/api/waiting"))["people"] == 2
+
+
+@pytest.mark.parametrize("first, second, score, text", [
+    ("Ravi Kumar", "ravi  kumar", 70, "The names are the same once case, spaces and titles are ignored"),
+    ("Ravi Kumar", "Kumar Ravi", 55, "The same words in another order"),
+    ("Ravi Kumar", "R Kumar", 50, "One name has an initial where the other has the whole word"),
+    ("Ravina Shah", "Ravina Shha", 40, "The names differ by one letter"),
+])
+def test_an_offer_carries_a_score_and_the_reason_with_its_points(db: sqlite3.Connection, first: str, second: str,
+                                                                 score: int, text: str) -> None:
+    payee(db, first, rows=1)
+    payee(db, second, rows=2)
+    (s,) = service.similar_name_suggestions(db)
+    assert s.score == score
+    assert [(r.points, r.text) for r in s.reasons] == [(score, text)]
+
+
+def test_the_list_sends_the_score_and_reasons(client: TestClient, db: sqlite3.Connection) -> None:
+    payee(db, "Ravi Kumar", rows=1)
+    payee(db, "Kumar Ravi", rows=2)
+    (item,) = ok(client.get("/api/parties/similar-names"))["items"]
+    assert item["score"] == 55
+    assert item["reasons"] == [{"points": 55, "text": "The same words in another order"}]

@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { MergePreview, Party } from '../../models/party';
+import { MergePreview, OfferReason, Party } from '../../models/party';
 import { Transaction } from '../../models/transaction';
 import { PartiesService, partyReason } from '../../parties.service';
 import { TransactionsService } from '../../transactions.service';
@@ -25,6 +25,8 @@ export interface MergeReviewData {
   target: Party;
   title: string;
   why: string; // what made the app offer it, or what the user chose
+  score?: number; // the app's offer only: 0 to 100, with the points of each reason
+  reasons?: OfferReason[];
   kindLabel: (kind: Party['kind']) => string;
   canKeepApart?: boolean; // the app made this offer, so "Keep apart" answers it; a pair the user chose has none
 }

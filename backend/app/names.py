@@ -56,20 +56,33 @@ def _one_typo(a: str, b: str) -> bool:
     return longer[1:] == shorter
 
 
-def fit(a: str, b: str) -> int | None:
-    """1 the same name; 2 the same words in another order, initials that fit, or one typo; 3 only the first
-    name shared; None when they do not fit. A blank name fits nothing."""
+def how(a: str, b: str) -> str | None:
+    """The rule that makes two names fit: same, reordered, initials, typo, or first (only the first name shared);
+    None when they do not fit. A blank name fits nothing."""
     na, nb = normalise(a), normalise(b)
     if not na or not nb:
         return None
     if na == nb:
-        return 1
+        return "same"
     wa, wb = na.split(), nb.split()
-    if sorted(wa) == sorted(wb) or _initials_fit(wa, wb) or _one_typo(na, nb):
-        return 2
+    if sorted(wa) == sorted(wb):
+        return "reordered"
+    if _initials_fit(wa, wb):
+        return "initials"
+    if _one_typo(na, nb):
+        return "typo"
     if len(wa[0]) > 1 and wa[0] == wb[0]:
-        return 3
+        return "first"
     return None
+
+
+def fit(a: str, b: str) -> int | None:
+    """1 the same name; 2 the same words in another order, initials that fit, or one typo; 3 only the first
+    name shared; None when they do not fit. A blank name fits nothing."""
+    rule = how(a, b)
+    if rule is None:
+        return None
+    return {"same": 1, "first": 3}.get(rule, 2)
 
 
 # Level 3 (only the first name shared) is too weak to ask the user about; the user's own party never pairs.

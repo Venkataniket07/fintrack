@@ -5,12 +5,12 @@ hidden, with a record of what moved."""
 from dataclasses import dataclass
 
 from app.entities import Entities, active_entities, match_entity
-from app.names import Candidate, suggest_pairs
+from app.names import Candidate, how, suggest_pairs
 from app.narration import Narration
 from app.repo import links, parties
 from app.repo.db import Connection, transaction
 from app.repo.parties import Party, PartyStat, SharedSeries
-from app.services.people import NAME_MAX
+from app.services.people import NAME_MAX, Reason
 
 
 class PartyError(Exception):
@@ -175,12 +175,32 @@ def merge(conn: Connection, source_id: int, target_id: int, accept_shared_series
     return Merged(_stat(conn, target_id), merge_id)
 
 
+# How sure each reason makes the app, 0 to 100. Mine, not measured: the offers are never applied by themselves, so the
+# number only orders the user's attention.
+BUSINESS_POINTS = 80
+NAME_POINTS = {"same": 70, "reordered": 55, "initials": 50, "typo": 40}
+NAME_REASON = {
+    "same": "The names are the same once case, spaces and titles are ignored",
+    "reordered": "The same words in another order",
+    "initials": "One name has an initial where the other has the whole word",
+    "typo": "The names differ by one letter",
+}
+
+
 @dataclass(frozen=True)
 class SameBusiness:
     business_key: str
     business_name: str
     source: PartyStat  # would be merged into the target
     target: PartyStat
+
+    @property
+    def reasons(self) -> list[Reason]:
+        return [Reason(BUSINESS_POINTS, f"Both are old payees of {self.business_name}")]
+
+    @property
+    def score(self) -> int:
+        return sum(r.points for r in self.reasons)
 
 
 def _business_keys(conn: Connection, party_id: int, known: Entities) -> set[str]:
@@ -238,6 +258,15 @@ class SimilarName:
     level: int  # 1 the same name after cleaning; 2 reordered, initials or a typo
     source: PartyStat  # would be merged into the target
     target: PartyStat
+
+    @property
+    def reasons(self) -> list[Reason]:
+        rule = how(self.source.name, self.target.name) or "same"
+        return [Reason(NAME_POINTS[rule], NAME_REASON[rule])]
+
+    @property
+    def score(self) -> int:
+        return sum(r.points for r in self.reasons)
 
 
 def similar_name_suggestions(conn: Connection, one_business: dict[int, str] | None = None) -> list[SimilarName]:

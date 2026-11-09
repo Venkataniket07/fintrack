@@ -187,6 +187,28 @@ td {
     font-size: var(--ft-fs-label);
   }
 
+  // The shared score line, tightened to sit between the names and the reasons in a row.
+  .score {
+    margin-top: 2px;
+    font-size: var(--ft-fs-label);
+  }
+
+  .meter {
+    flex-basis: 80px;
+    height: 4px;
+  }
+
+  .reason {
+    display: block;
+
+    b {
+      display: inline-block;
+      min-width: 2.5em;
+      color: var(--ft-text);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
   .actions {
     display: flex;
     gap: 8px;

@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.names import fit, normalise
+from app.names import fit, how, normalise
 
 
 @pytest.mark.parametrize("raw, want", [
@@ -118,3 +118,16 @@ def test_the_same_name_is_level_1_even_when_it_is_only_initials() -> None:
 
 def test_a_lone_initial_does_not_fit_a_name() -> None:
     assert fit("R", "Ravi Kumar") is None
+
+
+@pytest.mark.parametrize("a, b, want", [
+    ("Ravi Kumar", "ravi  kumar", "same"),
+    ("Ravi Kumar", "Kumar Ravi", "reordered"),
+    ("Ravi Kumar", "R Kumar", "initials"),
+    ("Ravina Shah", "Ravina Shha", "typo"),
+    ("Ravi Kumar", "Ravi Sharma", "first"),
+    ("Ravi Kumar", "Meena Iyer", None),
+    ("", "Ravi Kumar", None),
+])
+def test_how_two_names_fit_says_which_rule_made_them_close(a: str, b: str, want: str | None) -> None:
+    assert how(a, b) == want

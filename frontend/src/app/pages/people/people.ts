@@ -26,7 +26,6 @@ import { AddPerson, AddPersonData } from './add-person';
 import { MergeParty, MergePartyData } from './merge-party';
 import { NameMatches, NameMatchesData } from './name-matches';
 import { MergeReview, MergeReviewData } from './merge-review';
-import { closeness } from './name-closeness';
 import { PartyAction, PartyPopup, PartyPopupData } from './party-popup';
 import { RenameParty, RenamePartyData } from './rename-party';
 import { ImportLauncher } from '../../shared/open-import';
@@ -330,6 +329,8 @@ export class People implements OnInit {
       target: o.target,
       title: `May be one ${this.offerNoun(o)}`,
       why: this.offerWhy(o),
+      score: o.score,
+      reasons: o.reasons,
       kindLabel: (k) => KIND_LABEL[k],
       canKeepApart: true,
     };
@@ -346,14 +347,6 @@ export class People implements OnInit {
     return 'business_name' in o ? 'business' : NOUN[o.source.kind];
   }
 
-  // What is specific to this pair; what every offer has in common is said once under the heading.
-  protected offerReason(o: Offer): string {
-    if ('business_name' in o) return `Same business: ${o.business_name}`;
-    if (o.level === 1) return '';
-    const how = closeness(o.source.name, o.target.name);
-    return how ? how.charAt(0).toUpperCase() + how.slice(1) : '';
-  }
-
   // "3 rows · ₹297.00 out": what one side of an offer holds, money out and in apart.
   protected figures(p: Party): string {
     const parts = [`${p.count} ${p.count === 1 ? 'row' : 'rows'}`];
@@ -362,13 +355,9 @@ export class People implements OnInit {
     return parts.join(' · ');
   }
 
+  // The reasons as one sentence for the review popup; the row lists them with their points.
   protected offerWhy(o: Offer): string {
-    if ('business_name' in o) return `Both are old payees of ${o.business_name}.`;
-    if (o.level === 1) return 'The names are the same once case, spaces and titles are ignored.';
-    const how = closeness(o.source.name, o.target.name);
-    return how
-      ? `The names are close: ${how}`
-      : 'The names are close: the same words in another order, initials, or one letter off.';
+    return o.reasons.map((r) => `${r.text}.`).join(' ');
   }
 
   protected offerKey(o: Offer): string {

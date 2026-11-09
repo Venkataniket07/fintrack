@@ -7,6 +7,7 @@ from app.api.deps import Conn
 from app.repo.parties import PartyStat
 from app.services import parties as service
 from app.services.parties import PartyError
+from app.services.people import Reason
 
 router = APIRouter(prefix="/api/parties", tags=["parties"])
 
@@ -73,11 +74,18 @@ class PartiesOut(BaseModel):
     items: list[PartyOut]
 
 
+class ReasonOut(BaseModel):
+    points: int
+    text: str
+
+
 class SameBusinessOut(BaseModel):
     business_key: str
     business_name: str
     source: PartyOut  # merged into the target if the user says yes
     target: PartyOut
+    score: int  # 0 to 100: the points of the reasons added up
+    reasons: list[ReasonOut]
 
 
 class SameBusinessListOut(BaseModel):
@@ -88,6 +96,8 @@ class SimilarNameOut(BaseModel):
     level: int  # 1 the same name after cleaning; 2 reordered, initials or a typo
     source: PartyOut  # merged into the target if the user says yes
     target: PartyOut
+    score: int  # 0 to 100: the points of the reasons added up
+    reasons: list[ReasonOut]
 
 
 class SimilarNameListOut(BaseModel):
@@ -111,6 +121,10 @@ def _out(p: PartyStat) -> PartyOut:
                     linked=[LinkedPersonOut(**vars(x)) for x in p.linked])
 
 
+def _reasons(reasons: list[Reason]) -> list[ReasonOut]:
+    return [ReasonOut(points=r.points, text=r.text) for r in reasons]
+
+
 def _refuse(e: PartyError) -> HTTPException:
     return HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)})
 
@@ -129,7 +143,8 @@ def same_business(conn: Conn) -> SameBusinessListOut:
     merged: say yes with the merge route."""
     return SameBusinessListOut(items=[
         SameBusinessOut(business_key=s.business_key, business_name=s.business_name, source=_out(s.source),
-                        target=_out(s.target)) for s in service.same_business_suggestions(conn)])
+                        target=_out(s.target), score=s.score, reasons=_reasons(s.reasons))
+        for s in service.same_business_suggestions(conn)])
 
 
 @router.get("/similar-names", response_model=SimilarNameListOut)
@@ -137,8 +152,8 @@ def similar_names(conn: Conn) -> SimilarNameListOut:
     """Payees of one kind whose names fit, each pair with the payee it would merge into. A pair already offered as one
     business is left out. Nothing is merged: say yes with the merge route."""
     return SimilarNameListOut(items=[
-        SimilarNameOut(level=s.level, source=_out(s.source), target=_out(s.target))
-        for s in service.similar_name_suggestions(conn)])
+        SimilarNameOut(level=s.level, source=_out(s.source), target=_out(s.target), score=s.score,
+                       reasons=_reasons(s.reasons)) for s in service.similar_name_suggestions(conn)])
 
 
 @router.patch("/{party_id}", response_model=PartyOut)

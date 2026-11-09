@@ -39,12 +39,20 @@ export interface PartyList {
   items: Party[];
 }
 
+// One reason an offer was made, with the points it adds to the score.
+export interface OfferReason {
+  points: number;
+  text: string;
+}
+
 // One payee offered for a merge into another because both belong to one known business.
 export interface SameBusiness {
   business_key: string;
   business_name: string;
   source: Party; // merged into the target if the user says yes
   target: Party;
+  score: number; // 0 to 100: the points of the reasons added up
+  reasons: OfferReason[];
 }
 
 // One payee offered for a merge into another of the same kind because their names fit. Level 1 is the same name once
@@ -53,6 +61,8 @@ export interface SimilarName {
   level: 1 | 2;
   source: Party; // merged into the target if the user says yes
   target: Party;
+  score: number;
+  reasons: OfferReason[];
 }
 
 export interface SimilarNameList {

@@ -1,5 +1,20 @@
 <app-dialog-frame [title]="data.title" [wide]="true">
   <p class="why">{{ data.why }} Check the rows on both sides first.</p>
+  @if (data.score !== undefined) {
+    <div class="scored">
+      <div class="score">
+        Score {{ data.score }} of 100
+        <span class="meter" aria-hidden="true"><i [style.width.%]="data.score"></i></span>
+      </div>
+      <ul class="reasons" aria-label="Why this was offered">
+        @for (r of data.reasons; track $index) {
+          <li>
+            <b>+{{ r.points }}</b> {{ r.text }}
+          </li>
+        }
+      </ul>
+    </div>
+  }
   <p class="outcome">
     Confirm merge moves everything on “{{ data.source.name }}” to “{{ data.target.name }}”, and “{{
       data.target.name
