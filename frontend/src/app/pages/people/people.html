@@ -280,6 +280,7 @@
                     <th scope="col" class="num">Spent</th>
                     <th scope="col" class="num">Received</th>
                     <th scope="col">Linked to</th>
+                    <th scope="col"><span class="sr-only">Action</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -320,6 +321,16 @@
                         } @empty {
                           <span class="dim">—</span>
                         }
+                      </td>
+                      <td class="act">
+                        <button
+                          type="button"
+                          class="link-rows"
+                          [attr.aria-label]="'Link rows of ' + p.name"
+                          (click)="linkRows(p, $any($event.currentTarget))"
+                        >
+                          Link rows
+                        </button>
                       </td>
                     </tr>
                   }

@@ -315,6 +315,37 @@ describe('People page', () => {
     });
   });
 
+  describe('Link rows on a payee', () => {
+    it('has a Link rows button on each payee row, named for the payee', () => {
+      show([me(), amy(), shop(), bank()]);
+      const buttons = [...payeesCard()!.querySelectorAll('tbody button.link-rows')];
+      expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Link rows of Test Shop',
+        'Link rows of Test Bank',
+      ]);
+      expect(buttons.map((b) => flat(b))).toEqual(['Link rows', 'Link rows']);
+    });
+
+    it('opens the link popup for that payee, asking for its rows, and gives focus back on closing', () => {
+      show([me(), amy(), shop()]);
+      document.body.appendChild(root());
+      const open = payeesCard()!.querySelector<HTMLButtonElement>('button.link-rows')!;
+      open.focus();
+      open.click();
+      tick();
+      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [] });
+      tick();
+      expect(dialog('app-add-person')).not.toBeNull();
+      expect(
+        flat(dialog('app-add-person')!.closest('[role="dialog"]')!.querySelector('#dialog-frame-title')),
+      ).toBe('Link “Test Shop” to a person');
+      buttonIn(dialog('app-add-person')!, 'Cancel')!.click();
+      tick();
+      expect(document.activeElement).toBe(open);
+      root().remove();
+    });
+  });
+
   describe('Recent links', () => {
     const link = (over: object = {}) => ({
       kind: 'link',
@@ -627,6 +658,7 @@ describe('People page', () => {
         'Spent',
         'Received',
         'Linked to',
+        'Action',
       ]);
       expect(cells('Test Shop').slice(0, 5)).toEqual([
         'Test Shop',

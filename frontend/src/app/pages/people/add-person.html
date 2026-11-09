@@ -17,10 +17,10 @@
         <input type="checkbox" [checked]="pick()" (change)="togglePick($event)" />
         Pick the payees that are this person next
       </label>
-    } @else {
+    } @else if (step() === 'payees') {
       <p class="sub">
-        Everything paid to or received from a chosen payee is given to this person. Rows whose
-        person you chose by hand are left alone, and one Undo takes the link back.
+        Choose the payees that are this person's. The next step lists their rows to tick. Rows whose
+        person you chose by hand cannot be ticked, and one Undo takes the link back.
       </p>
       <input
         id="payee-search"
@@ -74,6 +74,81 @@
           </p>
         }
       }
+    } @else {
+      @if (payee) {
+        <div class="field">
+          <label for="link-person">Person</label>
+          <select id="link-person" [value]="choice()" (change)="pickPerson($event)">
+            @for (p of people(); track p.id) {
+              <option [value]="p.id" [selected]="choice() === '' + p.id">{{ p.name }}</option>
+            }
+            <option value="new" [selected]="choice() === 'new'">New person…</option>
+          </select>
+        </div>
+        @if (choice() === 'new') {
+          <div class="field">
+            <label for="new-person-name">Name</label>
+            <input
+              id="new-person-name"
+              type="text"
+              autocomplete="off"
+              maxlength="100"
+              placeholder="For example, Neha Sharma"
+              [value]="newName()"
+              (input)="typeNewName($event)"
+            />
+          </div>
+        }
+      }
+      @if (loadingRows()) {
+        <p class="sub" role="status">Loading the rows…</p>
+      } @else if (rows(); as all) {
+        <div class="row-head">
+          <h3>{{ payee ? 'Rows of this payee' : 'Rows of the chosen payees' }}</h3>
+          <span class="sub" aria-live="polite">
+            {{ ticked().size }} of {{ selectable().length }}
+            {{ selectable().length === 1 ? 'row' : 'rows' }} ticked
+          </span>
+          @if (selectable().length > 1) {
+            <span class="all">
+              <button type="button" class="quiet" (click)="tickAll(true)">All</button>
+              <button type="button" class="quiet" (click)="tickAll(false)">None</button>
+            </span>
+          }
+        </div>
+        <div class="row-ticks">
+          @for (r of shownRows(); track r.id) {
+            <label class="lrow" [class.skipped]="r.hand_set">
+              <input
+                type="checkbox"
+                [checked]="isTicked(r)"
+                [disabled]="r.hand_set"
+                (change)="tickRow(r)"
+              />
+              <span class="what">
+                <span>{{ r.txn_date | isoDate }}@if (!payee) { · {{ r.payee_name }}}</span>
+                <span class="sub code">{{ r.narration }}</span>
+                @if (rowNote(r); as note) {
+                  <span class="sub">{{ note }}</span>
+                }
+              </span>
+              <app-money
+                [paise]="r.direction === 'debit' ? -r.amount_paise : r.amount_paise"
+                [signed]="true"
+                [tone]="r.direction === 'debit' ? 'expense' : 'income'"
+              />
+            </label>
+          }
+        </div>
+        @if (moreRows() > 0) {
+          <button type="button" class="quiet more" (click)="showMoreRows()">
+            Show {{ moreRows() > 100 ? 100 : moreRows() }} more of {{ moreRows() }}
+          </button>
+        }
+        @if (selectable().length === 0) {
+          <p class="sub">Every row of {{ all.length === 1 ? 'this payee' : 'these payees' }} was set by hand, so none can be linked.</p>
+        }
+      }
     }
 
     <p class="error" role="alert">{{ error() }}</p>
@@ -94,11 +169,25 @@
     } @else {
       <div class="actions">
         <button type="submit" class="primary" [disabled]="!canSubmit()">
-          {{ step() === 'name' ? 'Add person' : 'Link payees' }}
+          @switch (step()) {
+            @case ('name') {
+              Add person
+            }
+            @case ('payees') {
+              Choose rows
+            }
+            @default {
+              Link ticked rows
+            }
+          }
         </button>
-        <button type="button" class="quiet" (click)="ref.close(step() === 'payees' && !existing)">
-          {{ step() === 'payees' && !existing ? 'Not now' : 'Cancel' }}
-        </button>
+        @if (step() === 'rows' && !payee) {
+          <button type="button" class="quiet" (click)="back()">Back</button>
+        } @else {
+          <button type="button" class="quiet" (click)="ref.close(step() === 'payees' && !existing)">
+            {{ step() === 'payees' && !existing ? 'Not now' : 'Cancel' }}
+          </button>
+        }
       </div>
     }
   </form>

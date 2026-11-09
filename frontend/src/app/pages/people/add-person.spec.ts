@@ -42,13 +42,22 @@ describe('Add person', () => {
     flat(dlg().closest('[role="dialog"]')!.querySelector('#dialog-frame-title'));
   const input = (id: string) => dlg().querySelector<HTMLInputElement>(`#${id}`)!;
   const add = () => buttonIn(dlg(), 'Add person')!;
-  const link = () => buttonIn(dlg(), 'Link payees')!;
+  const next = () => buttonIn(dlg(), 'Choose rows')!;
+  const link = () => buttonIn(dlg(), 'Link ticked rows')!;
+  const rowBoxes = () => [...dlg().querySelectorAll<HTMLInputElement>('.row-ticks input')];
   const payeeRows = () => [...dlg().querySelectorAll('.payee-list li')];
   const payeeBox = (name: string) =>
     payeeRows()
       .find((r) => flat(r).includes(name))!
       .querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   const pause = () => vi.advanceTimersByTime(300);
+
+  // Choose rows: the rows of the ticked payees come back and the third step shows them.
+  function toRows(url: string, items: unknown[]) {
+    next().click();
+    http.expectOne(url).flush({ items });
+    tick();
+  }
 
   function open() {
     TestBed.inject(Dialog).open(AddPerson, { ...FRAME_CONFIG });
@@ -243,10 +252,10 @@ describe('Add person', () => {
 
     it('needs a payee ticked before it can link', () => {
       addAndPick();
-      expect(link().disabled).toBe(true);
+      expect(next().disabled).toBe(true);
       payeeBox('Test Shop').click();
       tick();
-      expect(link().disabled).toBe(false);
+      expect(next().disabled).toBe(false);
     });
 
     it('gives the person every row of the ticked payees, and offers Undo', () => {
@@ -254,10 +263,8 @@ describe('Add person', () => {
       payeeBox('Test Shop').click();
       payeeBox('Test Bank').click();
       tick();
+      toRows('/api/people/link-rows?payee=1&payee=4', [linkRow(10, 1), linkRow(11, 1), linkRow(12, 4)]);
       link().click();
-      http
-        .expectOne('/api/people/link-rows?payee=1&payee=4')
-        .flush({ items: [linkRow(10, 1), linkRow(11, 1), linkRow(12, 4)] });
       const save = http.expectOne('/api/people/links');
       expect(save.request.body).toEqual({ person_id: 7, txn_ids: [10, 11, 12] });
       save.flush(saved(3));
@@ -276,10 +283,8 @@ describe('Add person', () => {
       addAndPick();
       payeeBox('Test Shop').click();
       tick();
+      toRows('/api/people/link-rows?payee=1', [linkRow(10, 1), linkRow(11, 1, true)]);
       link().click();
-      http
-        .expectOne('/api/people/link-rows?payee=1')
-        .flush({ items: [linkRow(10, 1), linkRow(11, 1, true)] });
       const save = http.expectOne('/api/people/links');
       expect(save.request.body).toEqual({ person_id: 7, txn_ids: [10] });
       save.flush({ ...saved(1), skipped_hand_set: 0 });
@@ -289,16 +294,14 @@ describe('Add person', () => {
       );
     });
 
-    it('does not save when every row was set by hand', () => {
+    it('cannot link when every row was set by hand, and says so', () => {
       addAndPick();
       payeeBox('Test Shop').click();
       tick();
-      link().click();
-      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(11, 1, true)] });
+      toRows('/api/people/link-rows?payee=1', [linkRow(11, 1, true)]);
+      expect(link().disabled).toBe(true);
+      expect(flat(dlg())).toContain('Every row of this payee was set by hand, so none can be linked');
       http.expectNone('/api/people/links');
-      expect(TestBed.inject(Snackbar).current()?.text).toBe(
-        'Added Test New Person. Every row of those payees was set by hand, so none was linked.',
-      );
     });
 
     it('links the payees to the person who was already there, when the name matches', () => {
@@ -312,8 +315,8 @@ describe('Add person', () => {
       expect(titleOf()).toBe('Link payees to Test Person One');
       payeeBox('Test Shop').click();
       tick();
+      toRows('/api/people/link-rows?payee=1', [linkRow(10, 1)]);
       link().click();
-      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1)] });
       expect(http.expectOne('/api/people/links').request.body).toEqual({
         person_id: 2,
         txn_ids: [10],
@@ -324,8 +327,8 @@ describe('Add person', () => {
       addAndPick();
       payeeBox('Test Shop').click();
       tick();
+      toRows('/api/people/link-rows?payee=1', [linkRow(10, 1)]);
       link().click();
-      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1)] });
       http
         .expectOne('/api/people/links')
         .flush(
@@ -346,8 +349,8 @@ describe('Add person', () => {
       addAndPick();
       payeeBox('Test Shop').click();
       tick();
+      toRows('/api/people/link-rows?payee=1', [linkRow(10, 1)]);
       link().click();
-      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1)] });
       http
         .expectOne('/api/people/links')
         .flush(
@@ -367,7 +370,7 @@ describe('Add person', () => {
       addAndPick();
       payeeBox('Test Shop').click();
       tick();
-      link().click();
+      next().click();
       http
         .expectOne('/api/people/link-rows?payee=1')
         .flush('down', { status: 500, statusText: 'Server Error' });
@@ -375,9 +378,9 @@ describe('Add person', () => {
       expect(flat(dlg().querySelector('[role="alert"]'))).toContain(
         'Test New Person was added, but their payees could not be linked',
       );
-      link().click();
+      toRows('/api/people/link-rows?payee=1', [linkRow(10, 1)]);
       http.expectNone('/api/people');
-      http.expectOne('/api/people/link-rows?payee=1').flush({ items: [linkRow(10, 1)] });
+      link().click();
       http.expectOne('/api/people/links').flush(saved(1));
       http.expectOne('/api/parties').flush({ items: [] });
     });
@@ -400,11 +403,11 @@ describe('Add person', () => {
       tick();
     }
 
-    it('starts at the payees: titled for the person, no name field, and the button says Link payees', () => {
+    it('starts at the payees: titled for the person, no name field, and the button says Choose rows', () => {
       openFor();
       expect(titleOf()).toBe('Link payees to Test Person One');
       expect(dlg().querySelector('#new-person-name')).toBeNull();
-      expect(link()).toBeDefined();
+      expect(next()).toBeDefined();
       expect(buttonIn(dlg(), 'Add person')).toBeUndefined();
       expect(buttonIn(dlg(), 'Cancel')!.classList.contains('quiet')).toBe(true);
     });
@@ -413,11 +416,9 @@ describe('Add person', () => {
       openFor();
       payeeBox('Test Shop').click();
       tick();
-      link().click();
+      toRows('/api/people/link-rows?payee=1', [linkRow(10, 1), linkRow(11, 1)]);
       http.expectNone('/api/people');
-      http
-        .expectOne('/api/people/link-rows?payee=1')
-        .flush({ items: [linkRow(10, 1), linkRow(11, 1)] });
+      link().click();
       const save = http.expectOne('/api/people/links');
       expect(save.request.body).toEqual({ person_id: 2, txn_ids: [10, 11] });
       save.flush(saved(2));
@@ -427,6 +428,158 @@ describe('Add person', () => {
       expect(TestBed.inject(Snackbar).current()?.text).toBe(
         'Linked 2 rows from 1 payee to Test Person One.',
       );
+    });
+  });
+
+  describe('the third step: rows to tick', () => {
+    function atRows(items: unknown[]) {
+      addAndPick();
+      payeeBox('Test Shop').click();
+      tick();
+      toRows('/api/people/link-rows?payee=1', items);
+    }
+
+    it('lists each row with its date, narration and amount, ticked, and counts the ticks', () => {
+      atRows([linkRow(10, 1), linkRow(11, 1)]);
+      expect(titleOf()).toBe('Link payees to Test New Person');
+      expect(rowBoxes().length).toBe(2);
+      expect(rowBoxes().every((b) => b.checked && !b.disabled)).toBe(true);
+      expect(flat(dlg().querySelector('.lrow'))).toContain('UPI-TEST 1');
+      expect(flat(dlg().querySelector('.lrow'))).toContain('₹99.00');
+      expect(flat(dlg().querySelector('.row-head'))).toContain('2 of 2 rows ticked');
+    });
+
+    it('cannot tick a row the user set by hand, and says who it was set to', () => {
+      atRows([linkRow(10, 1), { ...linkRow(11, 1, true), person_id: 2, person_name: 'Test Person One' }]);
+      expect(rowBoxes().map((b) => [b.checked, b.disabled])).toEqual([
+        [true, false],
+        [false, true],
+      ]);
+      expect(flat(dlg())).toContain('Set to Test Person One by you · skipped');
+      expect(flat(dlg().querySelector('.row-head'))).toContain('1 of 1 row ticked');
+    });
+
+    it('sends only the rows that are still ticked', () => {
+      atRows([linkRow(10, 1), linkRow(11, 1), linkRow(12, 1)]);
+      rowBoxes()[1].click();
+      tick();
+      expect(flat(dlg().querySelector('.row-head'))).toContain('2 of 3 rows ticked');
+      link().click();
+      expect(http.expectOne('/api/people/links').request.body).toEqual({
+        person_id: 7,
+        txn_ids: [10, 12],
+      });
+    });
+
+    it('has All and None, and cannot link with nothing ticked', () => {
+      atRows([linkRow(10, 1), linkRow(11, 1)]);
+      buttonIn(dlg(), 'None')!.click();
+      tick();
+      expect(rowBoxes().some((b) => b.checked)).toBe(false);
+      expect(link().disabled).toBe(true);
+      buttonIn(dlg(), 'All')!.click();
+      tick();
+      expect(rowBoxes().every((b) => b.checked)).toBe(true);
+      expect(link().disabled).toBe(false);
+    });
+
+    it('goes back to the payees with the choice kept', () => {
+      atRows([linkRow(10, 1)]);
+      buttonIn(dlg(), 'Back')!.click();
+      tick();
+      expect(dlg().querySelector('.row-ticks')).toBeNull();
+      expect(payeeBox('Test Shop').checked).toBe(true);
+      expect(next().disabled).toBe(false);
+    });
+
+    it('shows a hundred rows at a time', () => {
+      atRows(Array.from({ length: 130 }, (_, i) => linkRow(100 + i, 1)));
+      expect(rowBoxes().length).toBe(100);
+      buttonIn(dlg(), 'Show 30 more of 30')!.click();
+      tick();
+      expect(rowBoxes().length).toBe(130);
+    });
+
+    it('sends ticked rows beyond the first hundred even if they were never shown', () => {
+      atRows(Array.from({ length: 130 }, (_, i) => linkRow(100 + i, 1)));
+      link().click();
+      const ids = (http.expectOne('/api/people/links').request.body as { txn_ids: number[] }).txn_ids;
+      expect(ids.length).toBe(130);
+    });
+  });
+
+  describe('opened for one payee', () => {
+    const shop = () => party({ id: 1, name: 'Test Shop', count: 4 });
+
+    function openFor(payee = shop()) {
+      TestBed.inject(Dialog).open(AddPerson, { ...FRAME_CONFIG, data: { payee } });
+      tick();
+    }
+    const showRows = (items: unknown[]) => {
+      http.expectOne('/api/people/link-rows?payee=1').flush({ items });
+      tick();
+    };
+
+    it('asks for the payee rows at once, titled for the payee, with the people to choose from', () => {
+      openFor();
+      showRows([linkRow(10, 1), linkRow(11, 1)]);
+      expect(titleOf()).toBe('Link “Test Shop” to a person');
+      const options = [...dlg().querySelectorAll('#link-person option')].map((o) => flat(o));
+      expect(options).toEqual(['Test Person One', 'New person…']);
+      expect(flat(dlg().querySelector('.row-head'))).toContain('Rows of this payee');
+      expect(buttonIn(dlg(), 'Cancel')!.classList.contains('quiet')).toBe(true);
+      expect(buttonIn(dlg(), 'Back')).toBeUndefined();
+    });
+
+    it('links the ticked rows to the person chosen and says so', () => {
+      openFor();
+      showRows([linkRow(10, 1), linkRow(11, 1)]);
+      rowBoxes()[0].click();
+      tick();
+      link().click();
+      http.expectNone('/api/people');
+      const save = http.expectOne('/api/people/links');
+      expect(save.request.body).toEqual({ person_id: 2, txn_ids: [11] });
+      save.flush(saved(1));
+      http.expectOne('/api/parties').flush({ items: [] });
+      tick();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe(
+        'Linked 1 row from “Test Shop” to Test Person One.',
+      );
+    });
+
+    it('starts on the person the payee is already linked to', () => {
+      svc.parties.update((l) => [...l, party({ id: 3, kind: 'person', name: 'Another Person' })]);
+      openFor(
+        party({
+          id: 1,
+          name: 'Test Shop',
+          count: 4,
+          linked: [{ person_id: 3, name: 'Another Person', rows: 2 }],
+        }),
+      );
+      showRows([linkRow(10, 1)]);
+      expect(input('link-person').value).toBe('3');
+    });
+
+    it('adds a new person first when New person is chosen, and needs a name', () => {
+      openFor();
+      showRows([linkRow(10, 1)]);
+      const select = input('link-person') as unknown as HTMLSelectElement;
+      select.value = 'new';
+      select.dispatchEvent(new Event('change'));
+      tick();
+      expect(link().disabled).toBe(true);
+      type(input('new-person-name'), 'Test Brand New');
+      expect(link().disabled).toBe(false);
+      link().click();
+      http
+        .expectOne('/api/people')
+        .flush({ id: 8, name: 'Test Brand New', count: 0 }, { status: 201, statusText: 'Created' });
+      expect(http.expectOne('/api/people/links').request.body).toEqual({
+        person_id: 8,
+        txn_ids: [10],
+      });
     });
   });
 });

@@ -65,6 +65,57 @@ p {
   }
 }
 
+.row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+
+  h3 {
+    margin: 0;
+    font-size: var(--ft-fs-body);
+    font-weight: var(--ft-fw-medium);
+  }
+
+  .all {
+    margin-left: auto;
+    display: flex;
+    gap: 4px;
+  }
+}
+
+// The rows to tick scroll inside the popup so the buttons stay in reach however many there are.
+.row-ticks {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.lrow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px 12px;
+  padding: 10px 0;
+
+  input {
+    margin-top: 3px;
+  }
+
+  .what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .code {
+    overflow-wrap: anywhere;
+  }
+
+  &.skipped {
+    color: var(--ft-text-2);
+  }
+}
+
 .ask {
   padding: 12px 16px;
   border-left: 3px solid var(--ft-warn);

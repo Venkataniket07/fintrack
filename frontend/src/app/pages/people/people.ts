@@ -361,6 +361,17 @@ export class People implements OnInit {
     });
   }
 
+  // One payee's rows to tick and give to a person, from the payee's own row.
+  protected linkRows(p: Party, opener: HTMLElement) {
+    const data: AddPersonData = { payee: p };
+    this.dialogs.open<boolean>(AddPerson, {
+      ...FRAME_CONFIG,
+      autoFocus: 'dialog',
+      data,
+      restoreFocus: opener,
+    });
+  }
+
   private linkPayees(p: Party) {
     const data: AddPersonData = { person: p };
     const opener = this.host.nativeElement.querySelector<HTMLElement>(`[data-open="${p.id}"]`);

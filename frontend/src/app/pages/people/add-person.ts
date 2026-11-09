@@ -13,12 +13,19 @@ import {
 } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { Party } from '../../models/party';
+import { LinkRow } from '../../models/person';
 import { PartiesService, partyReason } from '../../parties.service';
+import { IsoDatePipe } from '../../shared/date';
 import { DialogFrame } from '../../shared/dialog-frame';
+import { Dropdown } from '../../shared/dropdown';
+import { Money } from '../../shared/money';
 import { Snackbar } from '../../shared/snackbar';
 
 const PAUSE_MS = 250;
 const SHOWN = 20;
+// A payee can have thousands of rows; the list shows this many at a time and the ticks cover all of them.
+const ROWS_SHOWN = 100;
+const NEW_PERSON = 'new';
 
 interface Made {
   id: number;
@@ -30,16 +37,18 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const isPayee = (p: Party) => p.kind === 'merchant' || p.kind === 'institution';
 
 export interface AddPersonData {
-  person: Party; // link payees to this existing person instead of adding one
+  person?: Party; // link payees to this existing person instead of adding one
+  payee?: Party; // link the rows of this one payee: the person is chosen in the popup
 }
 
-// Two steps in one popup. The first adds the person by name; if the box under it is ticked the second follows, where the
-// payees that are theirs are chosen and every row of them is given to the person, except rows whose person the user
-// chose by hand. One Undo takes the link back; the person stays. Opened for a person who is already there, it starts at
-// the second step.
+// Three steps in one popup. The first adds the person by name; if the box under it is ticked the second follows, where
+// the payees that are theirs are chosen, and the third lists their rows to tick: only ticked rows are given to the
+// person, and rows whose person the user chose by hand cannot be ticked. One Undo takes the link back; the person stays.
+// Opened for a person who is already there it starts at the second step; opened for a payee it starts at the third,
+// with a list of people to choose from.
 @Component({
   selector: 'app-add-person',
-  imports: [DialogFrame],
+  imports: [DialogFrame, Dropdown, IsoDatePipe, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './add-person.scss',
   templateUrl: './add-person.html',
@@ -48,8 +57,9 @@ export class AddPerson {
   private readonly svc = inject(PartiesService);
   private readonly bar = inject(Snackbar);
   protected readonly ref = inject<DialogRef<boolean>>(DialogRef);
-  protected readonly existing =
-    inject<AddPersonData | null>(DIALOG_DATA, { optional: true })?.person ?? null;
+  private readonly data = inject<AddPersonData | null>(DIALOG_DATA, { optional: true });
+  protected readonly existing = this.data?.person ?? null;
+  protected readonly payee = this.data?.payee ?? null;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -58,7 +68,23 @@ export class AddPerson {
   protected readonly search = signal('');
   // What the API found for the words typed; null while the box is empty and the whole payee list shows.
   private readonly found = signal<Party[] | null>(null);
-  protected readonly chosen = signal<Party[]>([]);
+  protected readonly chosen = signal<Party[]>(this.payee ? [this.payee] : []);
+  // The rows of the chosen payees, once asked for; null while the payees are being chosen.
+  protected readonly rows = signal<LinkRow[] | null>(null);
+  protected readonly loadingRows = signal(false);
+  protected readonly ticked = signal<ReadonlySet<number>>(new Set());
+  protected readonly rowLimit = signal(ROWS_SHOWN);
+  // Opened for a payee: who gets the rows, one of the people or a new one.
+  protected readonly people = computed(() =>
+    this.svc
+      .parties()
+      .filter((p) => p.kind === 'person')
+      .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())),
+  );
+  protected readonly choice = signal<string>(
+    String(this.payee?.linked[0]?.person_id ?? this.people()[0]?.id ?? NEW_PERSON),
+  );
+  protected readonly newName = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   // How many rows the save left because they use a UPI ID of the rows linked; the user answers before it goes on.
@@ -68,13 +94,20 @@ export class AddPerson {
   private readonly made = signal<Made | null>(
     this.existing && { id: this.existing.id, name: this.existing.name, created: false },
   );
-  protected readonly step = computed<'name' | 'payees'>(() => (this.made() ? 'payees' : 'name'));
+  protected readonly step = computed<'name' | 'payees' | 'rows'>(() => {
+    if (this.payee || this.rows() !== null) return 'rows';
+    return this.made() ? 'payees' : 'name';
+  });
   protected readonly title = computed(() => {
+    if (this.payee) return `Link “${this.payee.name}” to a person`;
     const made = this.made();
     return made ? `Link payees to ${made.name}` : 'Add person';
   });
+  protected readonly selectable = computed(() => (this.rows() ?? []).filter((r) => !r.hand_set));
+  protected readonly shownRows = computed(() => (this.rows() ?? []).slice(0, this.rowLimit()));
+  protected readonly moreRows = computed(() => (this.rows()?.length ?? 0) - this.shownRows().length);
+  protected readonly handSet = computed(() => (this.rows() ?? []).filter((r) => r.hand_set).length);
   private rowIds: number[] | null = null;
-  private handSet = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private lookup: Subscription | undefined;
 
@@ -90,6 +123,7 @@ export class AddPerson {
       clearTimeout(this.timer);
       this.lookup?.unsubscribe();
     });
+    if (this.payee) this.loadRows();
   }
 
   protected typeName(e: Event) {
@@ -138,16 +172,31 @@ export class AddPerson {
   }
 
   protected canSubmit(): boolean {
-    if (this.busy()) return false;
-    return this.step() === 'name' ? this.name().trim().length > 0 : this.chosen().length > 0;
+    if (this.busy() || this.loadingRows()) return false;
+    switch (this.step()) {
+      case 'name':
+        return this.name().trim().length > 0;
+      case 'payees':
+        return this.chosen().length > 0;
+      default:
+        return (
+          this.rows() !== null &&
+          this.ticked().size > 0 &&
+          (this.choice() !== NEW_PERSON || !this.payee || this.newName().trim().length > 0)
+        );
+    }
   }
 
   protected submit(e: Event) {
     e.preventDefault();
     if (!this.canSubmit()) return;
-    this.busy.set(true);
     this.error.set('');
     if (this.step() === 'payees') {
+      this.loadRows();
+      return;
+    }
+    this.busy.set(true);
+    if (this.step() === 'rows') {
       this.link();
       return;
     }
@@ -174,30 +223,106 @@ export class AddPerson {
     });
   }
 
-  protected answer(linkFuture: boolean) {
-    this.ask.set(null);
-    this.busy.set(true);
-    this.save(linkFuture);
-  }
-
-  private link() {
-    if (this.rowIds !== null) {
-      this.save();
-      return;
-    }
+  // Every row of the chosen payees is listed; the ones the user chose a person for by hand cannot be ticked.
+  private loadRows() {
+    this.loadingRows.set(true);
     const ids = this.chosen()
       .map((p) => p.id)
       .sort((a, b) => a - b);
     this.svc.linkRows(ids).subscribe({
       next: (rows) => {
-        const ticked = rows.filter((r) => !r.hand_set);
-        this.handSet = rows.length - ticked.length;
-        this.rowIds = ticked.map((r) => r.id);
-        if (this.rowIds.length === 0) this.finish(null);
-        else this.save();
+        this.loadingRows.set(false);
+        this.rowLimit.set(ROWS_SHOWN);
+        this.ticked.set(new Set(rows.filter((r) => !r.hand_set).map((r) => r.id)));
+        this.rows.set(rows);
+        afterNextRender(
+          () => this.host.nativeElement.querySelector<HTMLElement>('.row-ticks input')?.focus(),
+          { injector: this.injector },
+        );
       },
-      error: (err: HttpErrorResponse) => this.failed(err),
+      error: (err: HttpErrorResponse) => {
+        this.loadingRows.set(false);
+        this.failed(err);
+      },
     });
+  }
+
+  protected back() {
+    this.rows.set(null);
+    this.reset();
+    this.error.set('');
+  }
+
+  protected isTicked(r: LinkRow): boolean {
+    return this.ticked().has(r.id);
+  }
+
+  protected tickRow(r: LinkRow) {
+    this.ticked.update((set) => {
+      const next = new Set(set);
+      if (!next.delete(r.id)) next.add(r.id);
+      return next;
+    });
+    this.ask.set(null);
+  }
+
+  protected tickAll(on: boolean) {
+    this.ticked.set(on ? new Set(this.selectable().map((r) => r.id)) : new Set());
+    this.ask.set(null);
+  }
+
+  protected showMoreRows() {
+    this.rowLimit.update((n) => n + ROWS_SHOWN);
+  }
+
+  protected pickPerson(e: Event) {
+    this.choice.set((e.target as HTMLSelectElement).value);
+  }
+
+  protected typeNewName(e: Event) {
+    this.newName.set((e.target as HTMLInputElement).value);
+  }
+
+  // Why a row cannot be ticked, or who it is given to now; empty for an ordinary row.
+  protected rowNote(r: LinkRow): string {
+    if (r.hand_set) {
+      return r.person_name ? `Set to ${r.person_name} by you · skipped` : 'Set to nobody by you · skipped';
+    }
+    return r.person_name ? `Now ${r.person_name}` : '';
+  }
+
+  private link() {
+    this.rowIds = [...this.ticked()].sort((a, b) => a - b);
+    if (this.made() || !this.payee) {
+      this.save();
+      return;
+    }
+    if (this.choice() !== NEW_PERSON) {
+      const chosen = this.people().find((p) => String(p.id) === this.choice());
+      if (!chosen) {
+        this.busy.set(false);
+        return;
+      }
+      this.made.set({ id: chosen.id, name: chosen.name, created: false });
+      this.save();
+      return;
+    }
+    this.svc.addPerson(this.newName().trim()).subscribe({
+      next: ({ party, created }) => {
+        this.made.set({ id: party.id, name: party.name, created });
+        this.save();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.busy.set(false);
+        this.error.set(partyReason(err));
+      },
+    });
+  }
+
+  protected answer(linkFuture: boolean) {
+    this.ask.set(null);
+    this.busy.set(true);
+    this.save(linkFuture);
   }
 
   private save(linkFuture?: boolean) {
@@ -226,23 +351,18 @@ export class AddPerson {
     this.error.set(`${lead} ${partyReason(err)}`);
   }
 
-  // `saveId` is null when no row was left to link.
+  // `saveId` is null when no row needed changing.
   private finish(saveId: number | null) {
     const made = this.made() as Made;
-    const payees = plural(this.chosen().length, 'payee', 'payees');
-    const left = this.handSet
-      ? ` ${this.handSet} ${this.handSet === 1 ? 'row you set by hand was' : 'rows you set by hand were'} left alone.`
+    const left = this.handSet()
+      ? ` ${this.handSet()} ${this.handSet() === 1 ? 'row you set by hand was' : 'rows you set by hand were'} left alone.`
       : '';
-    this.ref.close(true);
-    if (saveId === null && this.rowIds?.length === 0) {
-      const lead = made.created ? `Added ${made.name}. ` : '';
-      this.bar.show(`${lead}Every row of those payees was set by hand, so none was linked.`);
-      return;
-    }
     const linked = plural(this.rowIds?.length ?? 0, 'row', 'rows');
+    const from = this.payee ? `“${this.payee.name}”` : plural(this.chosen().length, 'payee', 'payees');
+    this.ref.close(true);
     const text = made.created
-      ? `Added ${made.name} and linked ${linked} from ${payees}.${left}`
-      : `Linked ${linked} from ${payees} to ${made.name}.${left}`;
+      ? `Added ${made.name} and linked ${linked} from ${from}.${left}`
+      : `Linked ${linked} from ${from} to ${made.name}.${left}`;
     this.bar.show(
       text,
       saveId === null
