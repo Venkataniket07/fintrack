@@ -372,6 +372,23 @@ describe('People page', () => {
     });
   });
 
+  describe('what was spent', () => {
+    const tone = (el: Element | null | undefined) => el?.querySelector('app-money')?.getAttribute('data-tone');
+
+    it('shows Paid to and Spent in the expense colour, as the Transactions page shows a spend', () => {
+      show([me(), amy(), shop()]);
+      expect(tone(rowOf('Amy Test').querySelector('td.num'))).toBe('expense');
+      expect(tone(rowOf('Test Shop').querySelectorAll('td.num')[0])).toBe('expense');
+    });
+
+    it('leaves a zero in the plain colour and shows received in the income colour', () => {
+      show([party({ id: 1, name: 'Test Employer', credit_paise: 920000 })]);
+      const cells = rowOf('Test Employer').querySelectorAll('td.num');
+      expect(cells[0].querySelector('app-money')).toBeNull();
+      expect(tone(cells[1])).toBe('income');
+    });
+  });
+
   describe('Link rows on a payee', () => {
     it('has a Link rows button on each payee row, named for the payee', () => {
       show([me(), amy(), shop(), bank()]);

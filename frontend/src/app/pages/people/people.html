@@ -238,7 +238,13 @@
                           {{ p.name }}
                         </button>
                       </th>
-                      <td class="num"><app-money [paise]="p.debit_paise" /></td>
+                      <td class="num">
+                        @if (p.debit_paise > 0) {
+                          <app-money [paise]="p.debit_paise" tone="expense" />
+                        } @else {
+                          <app-money [paise]="0" />
+                        }
+                      </td>
                       <td class="num">
                         @if (p.credit_paise > 0) {
                           <app-money [paise]="p.credit_paise" [signed]="true" tone="income" />
@@ -339,7 +345,7 @@
                       <td class="dim kind">{{ payeeKind(p.kind) }}</td>
                       <td class="num">
                         @if (p.debit_paise > 0) {
-                          <app-money [paise]="p.debit_paise" />
+                          <app-money [paise]="p.debit_paise" tone="expense" />
                         } @else {
                           <span class="dim">—</span>
                         }
@@ -368,7 +374,7 @@
                           [attr.aria-label]="'Link rows of ' + p.name"
                           (click)="linkRows(p, $any($event.currentTarget))"
                         >
-                          Link<span class="more-label"> rows</span>
+                          <span>Link<span class="more-label"> rows</span></span>
                         </button>
                       </td>
                     </tr>
