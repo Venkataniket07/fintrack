@@ -51,8 +51,8 @@ export interface SameBusiness {
   business_name: string;
   source: Party; // merged into the target if the user says yes
   target: Party;
-  score: number; // 0 to 100: the points of the reasons added up
-  reasons: OfferReason[];
+  score?: number; // 0 to 100: the points of the reasons added up; absent from a server older than the page
+  reasons?: OfferReason[];
 }
 
 // One payee offered for a merge into another of the same kind because their names fit. Level 1 is the same name once
@@ -61,8 +61,8 @@ export interface SimilarName {
   level: 1 | 2;
   source: Party; // merged into the target if the user says yes
   target: Party;
-  score: number;
-  reasons: OfferReason[];
+  score?: number;
+  reasons?: OfferReason[];
 }
 
 export interface SimilarNameList {

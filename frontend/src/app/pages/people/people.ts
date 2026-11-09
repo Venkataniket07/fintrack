@@ -449,7 +449,8 @@ export class People implements OnInit {
 
   // The reasons as one sentence for the review popup; the row lists them with their points.
   protected offerWhy(o: Offer): string {
-    return o.reasons.map((r) => `${r.text}.`).join(' ');
+    const reasons = (o.reasons ?? []).map((r) => `${r.text}.`);
+    return reasons.length > 0 ? reasons.join(' ') : 'These two look alike enough to be one.';
   }
 
   protected offerKey(o: Offer): string {

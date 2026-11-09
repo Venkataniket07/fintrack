@@ -1062,6 +1062,25 @@ describe('People page', () => {
       expect(flat(card()!.querySelector('.offer .why'))).toBe('+80 Both are old payees of Test Shop');
     });
 
+    it('still opens the review for an offer from a server older than the page, which sends no score or reasons', () => {
+      const { score, reasons, ...old } = offer(5, 'Test Shop Old One');
+      expect([score, reasons.length]).toEqual([80, 1]);
+      showWith([old as unknown as ReturnType<typeof offer>]);
+      expect(card()!.querySelector('.offer .score, .offer .why')).toBeNull();
+      buttonIn(card()!, 'Review both sides')!.click();
+      tick();
+      const review = dialog('app-merge-review')!;
+      expect(review).not.toBeNull();
+      expect(flat(review.querySelector('.why'))).toContain('These two look alike enough to be one.');
+      expect(review.querySelector('.score')).toBeNull();
+      http
+        .expectOne('/api/parties/5/merge-preview?into=1')
+        .flush({ series_before: 0, series_after: 0, shared: [] });
+      http
+        .match((r) => r.url === '/api/transactions')
+        .forEach((r) => r.flush({ items: [], total: 0, limit: 3, offset: 0 }));
+    });
+
     it('shows the first five and offers the rest ten at a time, so the tables stay near the top', () => {
       showWith(Array.from({ length: 23 }, (_, i) => offer(10 + i, `Test Shop Old ${i}`)));
       expect(flat(card()!.querySelector('app-badge'))).toBe('23 to review');

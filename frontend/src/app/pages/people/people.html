@@ -67,15 +67,21 @@
                   <span class="av" aria-hidden="true"><app-icon name="people" /></span>
                   <span class="rmain">
                     <span class="rt">{{ o.source.name }} and {{ o.target.name }}</span>
-                    <span class="score">
-                      Score {{ o.score }} of 100
-                      <span class="meter" aria-hidden="true"><i [style.width.%]="o.score"></i></span>
-                    </span>
-                    <span class="rs why">
-                      @for (r of o.reasons; track $index) {
-                        <span class="reason"><b>+{{ r.points }}</b> {{ r.text }}</span>
-                      }
-                    </span>
+                    @if (o.score !== undefined) {
+                      <span class="score">
+                        Score {{ o.score }} of 100
+                        <span class="meter" aria-hidden="true"
+                          ><i [style.width.%]="o.score"></i
+                        ></span>
+                      </span>
+                    }
+                    @if (o.reasons?.length) {
+                      <span class="rs why">
+                        @for (r of o.reasons; track $index) {
+                          <span class="reason"><b>+{{ r.points }}</b> {{ r.text }}</span>
+                        }
+                      </span>
+                    }
                     <span class="rs figs">{{ figures(o.source) }} and {{ figures(o.target) }}</span>
                   </span>
                   <span class="actions">
