@@ -521,6 +521,23 @@ def set_auto_party(conn: sqlite3.Connection, txn_id: int, party_id: int) -> bool
                         " WHERE id = ? AND party_source IS NULL", (party_id, txn_id)).rowcount == 1
 
 
+def auto_rows_of_party(conn: sqlite3.Connection, party_id: int) -> list[Transaction]:
+    """The rows whose payee is `party_id` only because the resolver found it, oldest id first."""
+    cols = ", ".join(f"t.{c.strip()}" for c in _TXN.split(","))
+    rows = conn.execute(f'SELECT {cols} FROM "transaction" t WHERE t.party_id = ? AND t.party_source = \'auto\''
+                        " ORDER BY t.id", (party_id,))
+    return [_txn(r) for r in rows]
+
+
+def clear_auto_party(conn: sqlite3.Connection, txn_id: int) -> None:
+    """Take back the resolver's payee for a row, and the person it linked from that payee, so the row is resolved
+    afresh. Anything the user chose stays."""
+    conn.execute('UPDATE "transaction" SET person_id = NULL, person_source = NULL'
+                 " WHERE id = ? AND person_source = 'link' AND person_id = party_id", (txn_id,))
+    conn.execute('UPDATE "transaction" SET party_id = NULL, party_source = NULL'
+                 " WHERE id = ? AND party_source = 'auto'", (txn_id,))
+
+
 def set_linked_person(conn: sqlite3.Connection, txn_id: int, person_id: int) -> bool:
     """A person from a confirmed link. Only a row nobody has chosen a person for: a manual choice (even
     "nobody") stays. False when the row was not changed."""

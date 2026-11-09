@@ -65,6 +65,12 @@ def _rejoin_suffixed_vpa(fields: list[str]) -> list[str]:
     return out
 
 
+def is_cut_vpa(vpa: str) -> bool:
+    """A UPI ID of only a short number before the '@', which no bank issues: what the old dash split left of
+    `<number>-2@bank`."""
+    return _SUFFIXED_VPA.match(vpa) is not None
+
+
 def _fields(u: str) -> list[str]:
     if _DASH_LAYOUT.match(u):
         return _rejoin_suffixed_vpa([f.strip() for f in u.split("-")])

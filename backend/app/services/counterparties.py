@@ -25,7 +25,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.entities import active_entities, match_entity
-from app.narration import Narration, parse
+from app.narration import Narration, is_cut_vpa, parse
 from app.repo import parties
 from app.repo import transactions as repo
 from app.repo.db import Connection, transaction
@@ -95,6 +95,36 @@ def resolve_rows(conn: Connection, rows: Sequence[Transaction]) -> Resolved:
             if party.kind == "person":
                 repo.set_linked_person(conn, t.id, party.id)
     return Resolved(given, created)
+
+
+@dataclass(frozen=True)
+class Repaired:
+    rows: int  # rows taken off a payee that a cut UPI ID had joined them to, and resolved afresh
+    created: int  # payees made for them
+    aliases: int  # cut UPI IDs removed
+    kept: int  # cut UPI IDs the user added by hand, which are left
+
+
+def repair_cut_vpas(conn: Connection) -> Repaired:
+    """Undo what the old narration parser did with `<number>-2@bank`: it kept only `2@bank`, so every person with
+    that suffix shared one payee. Rows the resolver gave such a payee, whose narration now reads a different UPI
+    ID, are resolved afresh; the cut alias goes once no row needs it. A payee or row the user set is never touched,
+    and a second run changes nothing."""
+    with transaction(conn):
+        cut = [a for a in parties.list_vpa_aliases(conn) if is_cut_vpa(a.value)]
+        moved: list[Transaction] = []
+        gone = 0
+        for a in (c for c in cut if c.source == "auto"):
+            rows = repo.auto_rows_of_party(conn, a.party_id)
+            stale = [t for t in rows if parse(t.narration).vpa != a.value]
+            moved += stale
+            if len(stale) == len(rows):
+                parties.delete_alias(conn, a.id)
+                gone += 1
+        for t in moved:
+            repo.clear_auto_party(conn, t.id)
+        resolved = resolve_rows(conn, sorted(moved, key=lambda t: t.id))
+        return Repaired(len(moved), resolved.created, gone, sum(a.source == "manual" for a in cut))
 
 
 def resolve_import(conn: Connection, import_id: int) -> Resolved:

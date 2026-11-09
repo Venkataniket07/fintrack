@@ -138,6 +138,15 @@ def find_for_narration(conn: sqlite3.Connection, n: Narration) -> Party | None:
     return None
 
 
+def list_vpa_aliases(conn: sqlite3.Connection) -> list[Alias]:
+    rows = conn.execute("SELECT id, party_id, kind, value, source FROM party_alias WHERE kind = 'vpa' ORDER BY id")
+    return [_alias(r) for r in rows]
+
+
+def delete_alias(conn: sqlite3.Connection, alias_id: int) -> None:
+    conn.execute("DELETE FROM party_alias WHERE id = ?", (alias_id,))
+
+
 def list_aliases(conn: sqlite3.Connection, party_id: int) -> list[Alias]:
     rows = conn.execute(
         "SELECT id, party_id, kind, value, source FROM party_alias WHERE party_id = ? ORDER BY id", (party_id,))
