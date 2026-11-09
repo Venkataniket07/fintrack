@@ -138,7 +138,7 @@ describe('People page', () => {
       expect(find.querySelector('.lbl')).not.toBeNull();
     });
 
-    it('lists the offers in a grid of their own, above the people', () => {
+    it('lists the offers in one card of their own, above the people', () => {
       http.expectOne('/api/parties').flush({ items: [amy()] });
       http.expectOne('/api/parties/same-business').flush({ items: [] });
       http
@@ -153,7 +153,7 @@ describe('People page', () => {
           ],
         });
       fixture.detectChanges();
-      expect(root().querySelector('section.offers .offer-list .offer')).not.toBeNull();
+      expect(root().querySelector('section.offers ul.offer-list > li.offer')).not.toBeNull();
       expect(root().querySelector('section.offers')!.nextElementSibling).toBe(peopleCard());
     });
 
@@ -790,37 +790,57 @@ describe('People page', () => {
       expect(payees()).toEqual(['Test Shop']);
     });
 
-    it('lists each offer with how many are waiting and why it was made', () => {
+    it('lists each offer as a row with both names, how many rows and how much each side has', () => {
       showWith([offer(5, 'Test Shop Old One'), offer(6, 'Test Shop Old Two')]);
       expect(flat(card()!.querySelector('h2'))).toBe('May be one');
       expect(flat(card()!.querySelector('app-badge'))).toBe('2 to review');
       const items = [...card()!.querySelectorAll('.offer')].map((o) => flat(o));
-      expect(items[0]).toContain('“Test Shop Old One” and “Test Shop” may be one business');
-      expect(items[0]).toContain('Both are old payees of Test Shop.');
+      expect(items[0]).toContain('Test Shop Old One and Test Shop');
+      expect(items[0]).toContain('3 rows · ₹297.00 out and 4 rows');
+      expect(flat(card()!.querySelector('.offer .rt'))).toBe('Test Shop Old One and Test Shop');
     });
 
-    it('shows the first three and offers the rest on request, so the tables stay near the top', () => {
-      showWith(Array.from({ length: 9 }, (_, i) => offer(10 + i, `Test Shop Old ${i}`)));
-      expect(flat(card()!.querySelector('app-badge'))).toBe('9 to review');
-      expect(card()!.querySelectorAll('.offer').length).toBe(3);
-      buttonIn(card()!, 'Show 5 more')!.click();
-      fixture.detectChanges();
-      expect(card()!.querySelectorAll('.offer').length).toBe(8);
-      buttonIn(card()!, 'Show 1 more')!.click();
-      fixture.detectChanges();
-      expect(card()!.querySelectorAll('.offer').length).toBe(9);
-      expect(buttonIn(card()!, 'Show 1 more')).toBeUndefined();
+    it('says what the offers are once under the heading, not in every row', () => {
+      showWith([offer(5, 'Test Shop Old One'), offer(6, 'Test Shop Old Two')]);
+      expect(card()!.querySelectorAll('.offers-note').length).toBe(1);
+      expect(flat(card()!.querySelector('.offers-note'))).toContain(
+        'the same name once case, spaces and titles are ignored',
+      );
+      expect(flat(card()!.querySelector('.offers-note'))).toContain('Nothing merges until you');
+      expect(flat(card()!)).not.toContain('Both are old payees of Test Shop.');
     });
 
-    it('shows no button for more when there are three or fewer', () => {
-      showWith([
-        offer(5, 'Test Shop Old One'),
-        offer(6, 'Test Shop Old Two'),
-        offer(7, 'Test Shop Old Three'),
-      ]);
+    it('names the business only where the offer is about one', () => {
+      showWith([offer(5, 'Test Shop Old One')]);
+      expect(flat(card()!.querySelector('.offer .why'))).toBe('Same business: Test Shop');
+    });
+
+    it('shows the first five and offers the rest ten at a time, so the tables stay near the top', () => {
+      showWith(Array.from({ length: 23 }, (_, i) => offer(10 + i, `Test Shop Old ${i}`)));
+      expect(flat(card()!.querySelector('app-badge'))).toBe('23 to review');
+      expect(card()!.querySelectorAll('.offer').length).toBe(5);
+      buttonIn(card()!, 'Show 10 more')!.click();
+      fixture.detectChanges();
+      expect(card()!.querySelectorAll('.offer').length).toBe(15);
+      buttonIn(card()!, 'Show 8 more')!.click();
+      fixture.detectChanges();
+      expect(card()!.querySelectorAll('.offer').length).toBe(23);
+      expect(buttonIn(card()!, 'Show 8 more')).toBeUndefined();
+    });
+
+    it('shows no button for more when there are five or fewer', () => {
+      showWith(Array.from({ length: 5 }, (_, i) => offer(10 + i, `Test Shop Old ${i}`)));
       expect(
         [...card()!.querySelectorAll('button')].some((b) => /^Show \d+ more$/.test(flat(b))),
       ).toBe(false);
+    });
+
+    it('makes Keep apart the quiet answer, with Review both sides first', () => {
+      showWith([offer(5, 'Test Shop Old One')]);
+      const buttons = [...card()!.querySelectorAll('.offer .actions button')];
+      expect(buttons.map((b) => flat(b))).toEqual(['Review both sides', 'Keep apart']);
+      expect(buttons[0].classList.contains('primary')).toBe(true);
+      expect(buttons[1].classList.contains('quiet')).toBe(true);
     });
 
     it('opens the review of both sides for the offer chosen, and merges nothing', () => {
@@ -833,7 +853,7 @@ describe('People page', () => {
             .closest('[role="dialog"]')!
             .querySelector('#dialog-frame-title'),
         ),
-      ).toBe('“Test Shop Old One” and “Test Shop” may be one business');
+      ).toBe('May be one business');
       http
         .expectOne('/api/parties/5/merge-preview?into=1')
         .flush({ series_before: 0, series_after: 0, shared: [] });
@@ -915,35 +935,31 @@ describe('People page', () => {
       it('lists a pair of people and a pair of payees together, and counts both', () => {
         showNames([fit(2, rKumar(), ravi()), fit(1, cafeOld(), cafe())]);
         expect(
-          [...card()!.querySelectorAll('.offer')].map((o) => flat(o.querySelector('.ot'))),
-        ).toEqual([
-          '“R Kumar” and “Ravi Kumar” may be one person',
-          '“TEST CAFE” and “Test Cafe” may be one payee',
-        ]);
+          [...card()!.querySelectorAll('.offer')].map((o) => flat(o.querySelector('.rt'))),
+        ).toEqual(['R Kumar and Ravi Kumar', 'TEST CAFE and Test Cafe']);
         expect(flat(card()!.querySelector('app-badge'))).toBe('2 to review');
       });
 
-      it('says why: the same name, or a close one', () => {
+      it('says the same name once, under the heading, and nothing more in the row', () => {
         showNames([fit(1, cafeOld(), cafe())]);
-        expect(flat(card()!.querySelector('.sub'))).toBe(
-          'The names are the same once case, spaces and titles are ignored.',
+        expect(flat(card()!.querySelector('.offers-note'))).toContain(
+          'the same name once case, spaces and titles are ignored',
         );
+        expect(card()!.querySelector('.offer .why')).toBeNull();
       });
 
-      it('says a close name is close, and how', () => {
+      it('says in the row how a close name is close', () => {
         showNames([fit(2, rKumar(), ravi())]);
-        expect(flat(card()!.querySelector('.sub'))).toBe(
-          'The names are close: one name has an initial where the other has the whole word.',
+        expect(flat(card()!.querySelector('.offer .why'))).toBe(
+          'One name has an initial where the other has the whole word.',
         );
       });
 
-      it('keeps the general sentence when the names do not show which rule made them close', () => {
+      it('says nothing more when the names do not show which rule made them close', () => {
         showNames([
           fit(2, party({ id: 40, name: 'Test Alpha' }), party({ id: 41, name: 'Test Beta' })),
         ]);
-        expect(flat(card()!.querySelector('.sub'))).toBe(
-          'The names are close: the same words in another order, initials, or one letter off.',
-        );
+        expect(card()!.querySelector('.offer .why')).toBeNull();
       });
 
       it('has no score or meter, because the API does not send one', () => {
@@ -965,7 +981,7 @@ describe('People page', () => {
         tick();
         const review = dialog('app-merge-review')!;
         expect(flat(review.closest('[role="dialog"]')!.querySelector('#dialog-frame-title'))).toBe(
-          '“R Kumar” and “Ravi Kumar” may be one person',
+          'May be one person',
         );
         expect(flat(review.querySelector('.why'))).toContain('The names are close');
         http

@@ -53,12 +53,23 @@
               <h2 id="offers-title">May be one</h2>
               <app-badge tone="warn">{{ svc.offers().length }} to review</app-badge>
             </div>
-            <div class="offer-list">
+            <p class="offers-note">
+              Each pair may be one business, payee or person: the payees of one known business, the
+              same name once case, spaces and titles are ignored, or names that are close. Nothing
+              merges until you review both sides and confirm.
+            </p>
+            <ul class="offer-list">
               @for (o of shownOffers(); track offerKey(o)) {
-                <div class="offer">
-                  <div class="ot">{{ offerTitle(o) }}</div>
-                  <p class="sub">{{ offerWhy(o) }}</p>
-                  <div class="actions">
+                <li class="offer">
+                  <span class="av" aria-hidden="true"><app-icon name="people" /></span>
+                  <span class="rmain">
+                    <span class="rt">{{ o.source.name }} and {{ o.target.name }}</span>
+                    @if (offerReason(o); as reason) {
+                      <span class="rs why">{{ reason }}</span>
+                    }
+                    <span class="rs figs">{{ figures(o.source) }} and {{ figures(o.target) }}</span>
+                  </span>
+                  <span class="actions">
                     <button
                       type="button"
                       class="primary"
@@ -71,6 +82,7 @@
                     </button>
                     <button
                       type="button"
+                      class="quiet"
                       [attr.aria-label]="
                         'Keep “' + o.source.name + '” and “' + o.target.name + '” apart'
                       "
@@ -79,13 +91,13 @@
                     >
                       Keep apart
                     </button>
-                  </div>
-                </div>
+                  </span>
+                </li>
               }
-            </div>
+            </ul>
             @if (moreOffers() > 0) {
               <button type="button" class="more" (click)="showMoreOffers()">
-                Show {{ moreOffers() > 5 ? 5 : moreOffers() }} more
+                Show {{ nextOffers() }} more
               </button>
             }
           </section>

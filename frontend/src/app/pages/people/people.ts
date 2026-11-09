@@ -18,6 +18,7 @@ import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
 import { Icon } from '../../shared/icon';
 import { InfoButton } from '../../shared/info';
+import { formatInr } from '../../shared/inr';
 import { Money } from '../../shared/money';
 import { ResultService } from '../../shared/result-dialog';
 import { Snackbar } from '../../shared/snackbar';
@@ -56,9 +57,9 @@ const NOUN: Record<PartyKind, string> = {
 // Each list shows this many at a time; hundreds of payees are reached through the search.
 const PAGE = 25;
 const PAUSE_MS = 250;
-// The offers are a short list to decide on, so the tables below stay in reach: three, then five more at a time.
-const OFFERS_SHOWN = 3;
-const OFFER_STEP = 5;
+// The offers are a short list to decide on, so the tables below stay in reach: five, then ten more at a time.
+const OFFERS_SHOWN = 5;
+const OFFER_STEP = 10;
 // A popup opens on its first field, not on the Close button that comes before it.
 const FIRST_FIELD = '#new-person-name, #payee-search';
 
@@ -139,6 +140,7 @@ export class People implements OnInit {
   protected readonly moreOffers = computed(
     () => this.svc.offers().length - this.shownOffers().length,
   );
+  protected readonly nextOffers = computed(() => Math.min(OFFER_STEP, this.moreOffers()));
   protected readonly shownPeople = computed(() =>
     this.visiblePeople().slice(0, this.peopleLimit()),
   );
@@ -326,7 +328,7 @@ export class People implements OnInit {
     const data: MergeReviewData = {
       source: o.source,
       target: o.target,
-      title: this.offerTitle(o),
+      title: `May be one ${this.offerNoun(o)}`,
       why: this.offerWhy(o),
       kindLabel: (k) => KIND_LABEL[k],
       canKeepApart: true,
@@ -340,9 +342,24 @@ export class People implements OnInit {
   }
 
   // "These two are not one business", straight from the card; Undo offers the pair again.
-  protected offerTitle(o: Offer): string {
-    const what = 'business_name' in o ? 'business' : NOUN[o.source.kind];
-    return `“${o.source.name}” and “${o.target.name}” may be one ${what}`;
+  private offerNoun(o: Offer): string {
+    return 'business_name' in o ? 'business' : NOUN[o.source.kind];
+  }
+
+  // What is specific to this pair; what every offer has in common is said once under the heading.
+  protected offerReason(o: Offer): string {
+    if ('business_name' in o) return `Same business: ${o.business_name}`;
+    if (o.level === 1) return '';
+    const how = closeness(o.source.name, o.target.name);
+    return how ? how.charAt(0).toUpperCase() + how.slice(1) : '';
+  }
+
+  // "3 rows · ₹297.00 out": what one side of an offer holds, money out and in apart.
+  protected figures(p: Party): string {
+    const parts = [`${p.count} ${p.count === 1 ? 'row' : 'rows'}`];
+    if (p.debit_paise > 0) parts.push(`${formatInr(p.debit_paise)} out`);
+    if (p.credit_paise > 0) parts.push(`${formatInr(p.credit_paise)} in`);
+    return parts.join(' · ');
   }
 
   protected offerWhy(o: Offer): string {

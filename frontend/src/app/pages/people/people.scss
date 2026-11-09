@@ -136,34 +136,60 @@ td {
   margin-top: 16px;
 }
 
-// The offers are peers, side by side as far as they fit; on a phone they are a row to swipe, so the tables are not pushed
-// off the first screen. Blocks in one row share a height, with their buttons on one line along the bottom.
-.offer-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
+// One list in the card, a row for each offer as on the Transfers page: an avatar, the two names with what each side
+// holds, and the answers at the end.
+.offers-note {
+  margin: 0 0 4px;
+  color: var(--ft-text-2);
 }
 
-// Each offer is a tinted block; the space between them, not a line, tells them apart.
-.offer {
-  display: flex;
-  flex-direction: column;
-  padding: 12px 14px;
-  border-radius: var(--ft-radius-nested);
-  background: var(--ft-raised);
+.offer-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 
-  .actions {
-    margin-top: auto;
+.offer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--ft-border);
+
+  &:first-child {
+    border-top: 0;
   }
 
-  .ot {
+  .av {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--ft-raised);
+    color: var(--ft-text-2);
+  }
+
+  .rmain {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .rt {
     font-weight: var(--ft-fw-medium);
     overflow-wrap: anywhere;
   }
 
-  p {
-    margin: 4px 0 12px;
+  .rs {
     color: var(--ft-text-2);
+    font-size: var(--ft-fs-label);
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
   }
 }
 
@@ -199,16 +225,11 @@ td {
     }
   }
 
-  .offer-list {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin-inline: -4px;
-    padding: 0 4px 4px;
+  .offer {
+    grid-template-columns: auto minmax(0, 1fr);
 
-    .offer {
-      flex: 0 0 85%;
-      scroll-snap-align: start;
+    .actions {
+      grid-column: 2;
     }
   }
 

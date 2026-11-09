@@ -1,9 +1,15 @@
 <app-dialog-frame [title]="data.title" [wide]="true">
   <p class="why">{{ data.why }} Check the rows on both sides first.</p>
+  <p class="outcome">
+    Confirm merge moves everything on “{{ data.source.name }}” to “{{ data.target.name }}”, and “{{
+      data.target.name
+    }}” is the name that stays.
+  </p>
 
   <div class="sides">
-    @for (s of sides(); track s.party.id) {
+    @for (s of sides(); track s.party.id; let i = $index) {
       <section class="side" [attr.aria-labelledby]="'merge-side-' + s.party.id">
+        <span class="role" [class.stays]="i === 1">{{ i === 0 ? 'Merged away' : 'Stays' }}</span>
         <h3 id="merge-side-{{ s.party.id }}">{{ s.party.name }}</h3>
         <div class="meta">
           {{ data.kindLabel(s.party.kind) }} · {{ s.party.count }}

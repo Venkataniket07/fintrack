@@ -123,6 +123,16 @@ describe('Merge review', () => {
     expect(buttonIn(dlg(), 'Cancel')!.classList.contains('quiet')).toBe(true);
   });
 
+  it('labels the sides and says which name stays, once', () => {
+    open();
+    const sides = [...dlg().querySelectorAll('.side')];
+    expect(flat(sides[0].querySelector('.role'))).toBe('Merged away');
+    expect(flat(sides[1].querySelector('.role'))).toBe('Stays');
+    expect(flat(dlg().querySelector('.outcome'))).toBe(
+      'Confirm merge moves everything on “Test Shop Old” to “Test Shop”, and “Test Shop” is the name that stays.',
+    );
+  });
+
   it('shows both sides with their type, row count, total and the newest rows', () => {
     open();
     const sides = [...dlg().querySelectorAll('.side')];

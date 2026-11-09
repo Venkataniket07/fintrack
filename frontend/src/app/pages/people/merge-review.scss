@@ -7,7 +7,11 @@ p {
 }
 
 .why {
-  margin-bottom: 12px;
+  color: var(--ft-text-2);
+}
+
+.outcome {
+  margin: 4px 0 12px;
   color: var(--ft-text-2);
 }
 
@@ -29,6 +33,18 @@ p {
     font-size: var(--ft-fs-body);
     font-weight: var(--ft-fw-medium);
     overflow-wrap: anywhere;
+  }
+}
+
+.role {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-small);
+
+  &.stays {
+    color: var(--ft-text-2);
+    font-weight: var(--ft-fw-medium);
   }
 }
 
@@ -55,7 +71,7 @@ p {
 
 .recprev {
   display: grid;
-  gap: 8px;
+  gap: 4px;
   margin-top: 12px;
   padding: 14px 16px;
   border-radius: var(--ft-radius-nested);
