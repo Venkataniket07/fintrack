@@ -274,6 +274,13 @@ td {
     display: none;
   }
 
+  // The payees table has room for the action or the Linked to column, not both: the action says Link and stays.
+  .more-label,
+  .linked,
+  .col-linked {
+    display: none;
+  }
+
   th,
   td {
     padding-inline: 8px;
