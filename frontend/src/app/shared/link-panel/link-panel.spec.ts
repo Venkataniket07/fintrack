@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -229,6 +230,17 @@ describe('LinkPanel', () => {
       expect(items[0]).toContain('Cr');
       expect(radios().some((r) => r.checked)).toBe(false);
       expect(button('Link')!.disabled).toBe(true);
+    });
+
+    it('puts the narration on a line of its own, under the date, account and amount, as the similar rows do', () => {
+      openRows();
+      answer([mate({ narration: 'IMPS-TEST LONG NARRATION OF A CREDIT ROW' })]);
+      const text = root().querySelector('ul.candidates li')!.textContent!.replace(/\s+/g, ' ');
+      expect(text.indexOf('06 Mar 2026')).toBeLessThan(text.indexOf('+₹123.45'));
+      expect(text.indexOf('+₹123.45')).toBeLessThan(text.indexOf('IMPS-TEST LONG NARRATION'));
+      const css = readFileSync(`${process.cwd()}/src/app/shared/link-panel/link-panel.scss`, 'utf8');
+      expect(css).toMatch(/'check when amt'\s*'\. what what'/);
+      expect(css).not.toContain('110px');
     });
 
     it('says when only the nearest are shown out of how many fit', () => {

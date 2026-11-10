@@ -73,12 +73,12 @@
           <span class="name">{{ c.txn_date | isoDate }}</span>
           <span class="sub">{{ accountName(c.account_id) }}</span>
         </span>
-        <span class="what">{{ c.narration }}</span>
         <span class="amt">
           <app-money [paise]="c.direction === 'debit' ? -c.amount_paise : c.amount_paise" [signed]="true"
             [tone]="c.direction === 'debit' ? 'expense' : 'income'" />
           {{ c.direction === 'debit' ? 'Dr' : 'Cr' }}
         </span>
+        <span class="what">{{ c.narration }}</span>
       </label>
     </li>
     }
