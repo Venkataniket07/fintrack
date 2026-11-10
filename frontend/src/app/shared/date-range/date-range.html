@@ -13,6 +13,7 @@
     type="button"
     class="range-btn"
     data-open
+    [attr.data-current]="current() ? '' : null"
     aria-haspopup="dialog"
     [attr.aria-label]="'Dates: ' + label() + '. Change'"
     (click)="open($event)"

@@ -42,6 +42,21 @@
     text-overflow: ellipsis;
   }
 
+  // The period in progress carries the accent, as the date range does nowhere else.
+  &[data-current] {
+    border-color: var(--ft-accent-edge);
+    background: var(--ft-accent-tint);
+    color: var(--ft-accent);
+
+    &:hover:not(:disabled) {
+      border-color: var(--ft-accent);
+    }
+
+    .preset {
+      color: var(--ft-accent);
+    }
+  }
+
   .preset {
     margin-left: auto;
     color: var(--ft-muted);

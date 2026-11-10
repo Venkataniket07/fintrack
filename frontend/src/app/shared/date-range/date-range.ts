@@ -33,6 +33,10 @@ export class DateRange {
   protected readonly label = computed(() =>
     this.all() ? 'All dates' : rangeLabel(this.from(), this.to(), this.today()),
   );
+  // The range holds today, so it is the period in progress.
+  protected readonly current = computed(
+    () => !this.all() && this.from() <= this.today() && this.today() <= this.to(),
+  );
   protected readonly preset = computed(
     () =>
       quickRanges(this.today()).find((q) => q.from === this.from() && q.to === this.to())?.label ??

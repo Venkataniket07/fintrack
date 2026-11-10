@@ -67,6 +67,32 @@ describe('DateRange', () => {
       expect(flat(control('preset'))).toBe('');
     });
 
+    it('is marked as the current period while the range holds today', () => {
+      expect(control('open').hasAttribute('data-current')).toBe(true);
+    });
+
+    it('is not marked for a past range or for all dates', () => {
+      host.from.set('2026-09-01');
+      host.to.set('2026-09-30');
+      redraw();
+      expect(control('open').hasAttribute('data-current')).toBe(false);
+      host.from.set('');
+      host.to.set('');
+      redraw();
+      expect(control('open').hasAttribute('data-current')).toBe(false);
+    });
+
+    it('tints the current period in the accent colours', () => {
+      const css = readFileSync(
+        `${process.cwd()}/src/app/shared/date-range/date-range.scss`,
+        'utf8',
+      );
+      const rule = css.match(/&\[data-current\]\s*\{([^}]*)\}/)?.[1] ?? '';
+      expect(rule).toContain('border-color: var(--ft-accent-edge)');
+      expect(rule).toContain('background: var(--ft-accent-tint)');
+      expect(rule).toContain('color: var(--ft-accent)');
+    });
+
     it('is a button that opens a dialog and says what it chooses', () => {
       expect(control('open').getAttribute('aria-haspopup')).toBe('dialog');
       expect(control('open').getAttribute('aria-label')).toBe('Dates: 1–27 Oct 2026. Change');
