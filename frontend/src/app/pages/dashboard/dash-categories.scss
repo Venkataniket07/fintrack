@@ -169,8 +169,20 @@ button.quiet {
   }
 }
 
-.more-row {
-  margin-top: 8px;
+tr.member {
+  td:first-child .catname {
+    padding-left: 18px;
+  }
+
+  td {
+    height: 38px;
+    color: var(--ft-text-2);
+  }
+}
+
+.other .chev {
+  margin-left: 6px;
+  color: var(--ft-muted);
 }
 
 // On a phone the Rows column and the inline Set categories go; the left-out card has the second, and a row opens

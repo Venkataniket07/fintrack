@@ -125,7 +125,7 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
         'C',
         'D',
         'E',
-        'Other (1)',
+        'Other (1)▾',
         'Possible transfer',
       ]);
       expect(arcs().length).toBe(6);
@@ -195,32 +195,41 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
         ]),
       });
 
-    it('groups all after the fifth as Other, with a part of the ring and no name to open', () => {
+    it('groups all after the fifth as Other, with a part of the ring and a button that opens it', () => {
       show('spend', many());
       expect(arcs().length).toBe(6);
       const last = rows()[5];
-      expect(cells(last)).toEqual(['Other (2)', '10.7%', '5', '₹3,000.00']);
-      expect(last.querySelector('button')).toBeNull();
+      expect(cells(last)).toEqual(['Other (2)▾', '10.7%', '5', '₹3,000.00']);
+      expect(last.querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
+      expect(root().querySelector('.more-row')).toBeNull();
     });
 
-    it('shows them all on a press, and groups them again on the next', () => {
+    it('lists the lines under Other when it is pressed, and closes them on the next press', () => {
       show('spend', many());
-      const toggle = () => root().querySelector<HTMLButtonElement>('.more-row button')!;
-      expect(flat(toggle())).toBe('Show all 7');
-      toggle().click();
+      const other = () => rows()[5].querySelector<HTMLButtonElement>('button')!;
+      other().click();
       fixture.detectChanges();
-      expect(rows().length).toBe(7);
-      expect(rows().map((r) => flat(r.querySelector('td')))).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+      expect(rows().map((r) => flat(r.querySelector('td')))).toEqual(['A', 'B', 'C', 'D', 'E', 'Other (2)▴', 'F', 'G']);
+      expect(rows().filter((r) => r.classList.contains('member')).length).toBe(2);
+      expect(other().getAttribute('aria-expanded')).toBe('true');
       expect(arcs().length).toBe(6); // the ring keeps its five parts and Other
-      expect(flat(toggle())).toBe('Group the small ones');
-      toggle().click();
+      other().click();
       fixture.detectChanges();
       expect(rows().length).toBe(6);
     });
 
-    it('has no such button when there are five lines or fewer', () => {
+    it('opens the rows of a line listed under Other, and presses on the Other row itself open the list', () => {
+      show('spend', many());
+      (rows()[5] as HTMLElement).click();
+      fixture.detectChanges();
+      rows()[6].querySelector<HTMLButtonElement>('button')!.click();
+      expect(opened[0]).toMatchObject({ kind: 'spend', line: { label: 'F' } });
+      expect(rows().length).toBe(8);
+    });
+
+    it('has no Other to open when there are five lines or fewer', () => {
       show('spend');
-      expect(root().querySelector('.more-row button')).toBeNull();
+      expect(root().querySelector('tbody .other')).toBeNull();
     });
   });
 

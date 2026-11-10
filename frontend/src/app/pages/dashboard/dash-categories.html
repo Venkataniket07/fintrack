@@ -38,12 +38,23 @@
       </thead>
       <tbody>
         @for (r of rows(); track r.label) {
-          <tr [class.go]="!r.group" (click)="r.group ? null : r.waiting ? openWaiting.emit() : go(r)">
+          <tr
+            class="go"
+            [class.member]="r.member"
+            (click)="r.group ? toggleOther() : r.waiting ? openWaiting.emit() : go(r)"
+          >
             <td>
               <span class="catname">
                 <i class="sw" [style.background]="r.colour"></i>
                 @if (r.group) {
-                  {{ r.label }}
+                  <button
+                    type="button"
+                    class="linkbtn other"
+                    [attr.aria-expanded]="expanded()"
+                    (click)="toggleOther(); $event.stopPropagation()"
+                  >
+                    {{ r.label }}<span class="chev" aria-hidden="true">{{ expanded() ? '▴' : '▾' }}</span>
+                  </button>
                 } @else if (r.waiting) {
                   <button type="button" class="linkbtn" (click)="openWaiting.emit(); $event.stopPropagation()">
                     {{ r.label }}
@@ -77,12 +88,5 @@
         }
       </tbody>
     </table>
-    @if (hasOther()) {
-      <div class="more-row">
-        <button type="button" class="quiet" (click)="toggleAll()">
-          {{ all() ? 'Group the small ones' : 'Show all ' + lineCount() }}
-        </button>
-      </div>
-    }
   </div>
 </div>

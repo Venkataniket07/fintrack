@@ -14,6 +14,7 @@ interface Row extends RingPart {
   colour: string;
   share: string;
   group: boolean;
+  member: boolean; // one of the lines Other stands for, shown under it while it is open
   untagged: boolean;
   waiting: boolean; // the suggested transfers that wait for a decision, as a part of their own
 }
@@ -37,9 +38,10 @@ const RADIUS = 86;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 const SEAM = 3;
 
-// The category (or source, or payee) breakdown of the chosen figure: a ring of five parts and the rest as Other, and
-// a table with the same numbers, and the suggested transfers that wait as a part of their own in amber. A name opens
-// the rows behind it; the waiting part opens the Transfers page, where they are decided.
+// The category (or source, or payee) breakdown of the chosen figure: a ring of five parts and the rest as Other, which
+// opens in the table to list them, and a table with the same numbers, and the suggested transfers that wait as a part
+// of their own in amber. A name opens the rows behind it; the waiting part opens the Transfers page, where they are
+// decided.
 @Component({
   selector: 'app-dash-categories',
   imports: [Badge],
@@ -54,8 +56,8 @@ export class DashCategories {
   readonly open = output<OpenLine>();
   readonly openWaiting = output<void>();
 
-  // Show the small ones one by one instead of as Other.
-  protected readonly all = signal(false);
+  // Other is open: the lines it stands for are listed under it.
+  protected readonly expanded = signal(false);
 
   protected readonly names = computed(() => NAMES[this.kind()]);
 
@@ -127,26 +129,24 @@ export class DashCategories {
     const out: Row[] = [];
     this.parts().forEach((p, i) => {
       const colour = this.colour(p, i);
-      const make = (l: RingPart, group: boolean): Row => ({
+      const make = (l: RingPart, group: boolean, member = false): Row => ({
         ...l,
         colour,
         group,
+        member,
         untagged: !group && l.key === null && this.kind() === 'spend',
         waiting: false,
         share: share(l.amount_paise, total),
       });
-      if (p.group && this.all()) out.push(...(p.members ?? []).map((m) => make(m, false)));
-      else out.push(make(p, !!p.group));
+      out.push(make(p, !!p.group));
+      if (p.group && this.expanded()) out.push(...(p.members ?? []).map((m) => make(m, false, true)));
     });
     const w = this.waiting();
     if (w) {
-      out.push({ ...w, colour: WAITING, group: false, untagged: false, waiting: true, share: share(w.amount_paise, total) });
+      out.push({ ...w, colour: WAITING, group: false, member: false, untagged: false, waiting: true, share: share(w.amount_paise, total) });
     }
     return out;
   });
-
-  protected readonly hasOther = computed(() => this.parts().some((p) => p.group));
-  protected readonly lineCount = computed(() => this.lines().filter((l) => l.amount_paise > 0).length);
 
   protected readonly money = formatInr;
   protected readonly ringLabel = computed(
@@ -157,8 +157,8 @@ export class DashCategories {
         .join(', '),
   );
 
-  protected toggleAll() {
-    this.all.update((v) => !v);
+  protected toggleOther() {
+    this.expanded.update((v) => !v);
   }
 
   protected go(line: ReportLine) {
