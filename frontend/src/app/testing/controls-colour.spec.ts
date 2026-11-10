@@ -1,0 +1,46 @@
+import { readdirSync, readFileSync } from 'node:fs';
+
+const root = `${process.cwd()}/src`;
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return sources(path);
+    return /\.(scss|ts)$/.test(entry.name) && !entry.name.endsWith('.spec.ts') ? [path] : [];
+  });
+}
+
+const read = (file: string) => readFileSync(`${root}/${file}`, 'utf8');
+
+// The yellow is the brand, the primary action and the current period. The pressed state of a choice, the
+// focus ring and a score bar are not those, so they stay neutral.
+describe('where the accent colour is used', () => {
+  it('draws no focus ring in the accent', () => {
+    const rings = sources(root).filter((f) => /outline:[^;]*--ft-accent/.test(readFileSync(f, 'utf8')));
+    expect(rings).toEqual([]);
+  });
+
+  it('steps a primary button to a darker yellow on hover, not a brighter one', () => {
+    const all = sources(root).filter((f) => readFileSync(f, 'utf8').includes('brightness('));
+    expect(all).toEqual([]);
+    expect(read('styles/_controls.scss')).toMatch(/&\.primary\s*\{[\s\S]*?--ft-accent-hover/);
+    expect(read('app/shared/empty-state.ts')).toContain('--ft-accent-hover');
+  });
+
+  it('shows a pressed chip as a selected fill with a yellow edge, and its count in yellow', () => {
+    const css = read('styles/_controls.scss');
+    const pressed = css.match(/&\[aria-pressed='true'\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(pressed).toContain('border-color: var(--ft-accent)');
+    expect(pressed).toContain('background: var(--ft-selected)');
+    expect(pressed).not.toContain('background: var(--ft-accent)');
+    const count = css.match(/&\[aria-pressed='true'\] \.cnt\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(count).toContain('background: var(--ft-accent)');
+    expect(count).toContain('color: var(--ft-on-accent)');
+  });
+
+  it('draws a score bar in a neutral grey', () => {
+    for (const file of ['app/pages/transfers/transfers.scss', 'app/pages/people/people.scss', 'app/pages/people/merge-review.scss']) {
+      expect(read(file)).not.toContain('var(--ft-accent)');
+    }
+  });
+});

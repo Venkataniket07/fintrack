@@ -50,7 +50,8 @@ import { Icon, IconName } from './icon';
     }
     a:hover,
     button:hover {
-      filter: brightness(1.08);
+      border-color: var(--ft-accent-hover);
+      background: var(--ft-accent-hover);
     }
   `,
   template: `

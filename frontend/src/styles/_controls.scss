@@ -38,8 +38,8 @@ button {
     color: var(--ft-on-accent);
 
     &:hover:not(:disabled) {
-      background: var(--ft-accent);
-      filter: brightness(1.08);
+      border-color: var(--ft-accent-hover);
+      background: var(--ft-accent-hover);
     }
   }
 
@@ -51,8 +51,7 @@ button {
     border-radius: var(--ft-radius-control);
     color: var(--ft-text-2);
 
-    // Not the chip that is on: its text is the on-accent colour, and the plain text colour here would
-    // put light text on the accent fill.
+    // Not the chip that is on, which keeps its own border and text.
     &:hover:not(:disabled, [aria-pressed='true']) {
       border-color: var(--ft-control);
       color: var(--ft-text);
@@ -60,8 +59,8 @@ button {
 
     &[aria-pressed='true'] {
       border-color: var(--ft-accent);
-      background: var(--ft-accent);
-      color: var(--ft-on-accent);
+      background: var(--ft-selected);
+      color: var(--ft-text);
     }
 
     .cnt {
@@ -76,8 +75,8 @@ button {
     }
 
     &[aria-pressed='true'] .cnt {
-      background: var(--ft-on-accent);
-      color: var(--ft-accent);
+      background: var(--ft-accent);
+      color: var(--ft-on-accent);
     }
   }
 
