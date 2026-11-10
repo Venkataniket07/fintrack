@@ -38,6 +38,19 @@ describe('where the accent colour is used', () => {
     expect(count).toContain('color: var(--ft-on-accent)');
   });
 
+  it('marks a warning, a flag or a box that asks for a decision in the warn colour, not the accent', () => {
+    const stripes = sources(root).filter((f) => /(?:border-left|inset)[^;]*3px[^;]*--ft-accent/.test(readFileSync(f, 'utf8')));
+    expect(stripes).toEqual([]);
+    for (const file of ['app/session-warning.scss', 'app/shared/tx-detail/tx-note.scss', 'app/shared/tx-detail/tx-detail.scss', 'app/shared/tx-list/tx-list.scss']) {
+      expect(read(file)).not.toContain('var(--ft-accent)');
+    }
+    expect(read('app/app.scss')).not.toMatch(/\.rules-banner\s*\{[^}]*--ft-accent/);
+  });
+
+  it('keeps the active navigation icon neutral', () => {
+    expect(read('app/shared/nav-links.ts')).not.toContain('--ft-accent');
+  });
+
   it('draws a score bar in a neutral grey', () => {
     for (const file of ['app/pages/transfers/transfers.scss', 'app/pages/people/people.scss', 'app/pages/people/merge-review.scss']) {
       expect(read(file)).not.toContain('var(--ft-accent)');

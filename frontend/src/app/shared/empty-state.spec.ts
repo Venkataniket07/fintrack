@@ -11,6 +11,7 @@ import { EmptyState } from './empty-state';
     [icon]="icon()"
     [actionLabel]="label()"
     [actionLink]="link()"
+    [secondary]="secondary()"
     (action)="clicks.set(clicks() + 1)"
   />`,
 })
@@ -19,6 +20,7 @@ class Host {
   readonly icon = signal<'transactions' | undefined>('transactions');
   readonly label = signal<string | undefined>('Go to Import');
   readonly link = signal<string | undefined>('/imports');
+  readonly secondary = signal(false);
   readonly clicks = signal(0);
 }
 
@@ -65,5 +67,15 @@ describe('EmptyState', () => {
     expect(root.querySelector('app-icon')).toBeNull();
     expect(root.querySelector('p')).toBeNull();
     expect(root.querySelector('a, button')).toBeNull();
+  });
+
+  it('shows its action as the primary button unless it is marked secondary', () => {
+    const { fixture, root, host } = show();
+    host.link.set(undefined);
+    fixture.detectChanges();
+    expect(root.querySelector('button')?.classList.contains('secondary')).toBe(false);
+    host.secondary.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('button')?.classList.contains('secondary')).toBe(true);
   });
 });

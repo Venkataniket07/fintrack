@@ -53,6 +53,15 @@ import { Icon, IconName } from './icon';
       border-color: var(--ft-accent-hover);
       background: var(--ft-accent-hover);
     }
+    .secondary {
+      border-color: var(--ft-control);
+      background: transparent;
+      color: var(--ft-text);
+    }
+    .secondary:hover {
+      border-color: var(--ft-control);
+      background: var(--ft-raised);
+    }
   `,
   template: `
     @if (icon(); as name) {
@@ -64,9 +73,9 @@ import { Icon, IconName } from './icon';
     }
     @if (actionLabel(); as label) {
       @if (actionLink(); as link) {
-        <a [routerLink]="link">{{ label }}</a>
+        <a [routerLink]="link" [class.secondary]="secondary()">{{ label }}</a>
       } @else {
-        <button type="button" (click)="action.emit()">{{ label }}</button>
+        <button type="button" [class.secondary]="secondary()" (click)="action.emit()">{{ label }}</button>
       }
     }
   `,
@@ -76,6 +85,8 @@ export class EmptyState {
   readonly message = input<string>();
   readonly icon = input<IconName>();
   readonly actionLabel = input<string>();
+  // True when the view already has its primary button elsewhere, as Transfers does in its header.
+  readonly secondary = input(false);
   readonly actionLink = input<string>();
   readonly action = output<void>();
 }

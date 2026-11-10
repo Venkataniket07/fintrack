@@ -84,7 +84,7 @@ ul {
   // details say it in full.
   &[data-flagged] {
     background: var(--ft-raised);
-    box-shadow: inset 3px 0 0 var(--ft-accent);
+    box-shadow: inset 3px 0 0 var(--ft-warn);
 
     &:hover:not(:disabled) {
       background: var(--ft-selected);
@@ -200,7 +200,7 @@ ul {
   color: var(--ft-text-2);
 
   &.flagged {
-    color: var(--ft-accent);
+    color: var(--ft-warn);
   }
 
   app-icon {

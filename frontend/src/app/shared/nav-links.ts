@@ -70,9 +70,6 @@ import { openSettings } from './open-settings';
         background: var(--ft-selected);
         color: var(--ft-text);
 
-        app-icon {
-          color: var(--ft-accent);
-        }
       }
     }
   `,

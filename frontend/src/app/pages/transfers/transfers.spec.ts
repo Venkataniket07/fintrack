@@ -541,6 +541,14 @@ describe('Transfers page', () => {
       expect(cards().length).toBe(1);
     });
 
+    it('offers Find transfers in the empty state as a second action, so the view has one primary button', () => {
+      show([]);
+      const empty = root().querySelector('app-empty-state button');
+      expect(empty?.textContent?.trim()).toBe('Find transfers');
+      expect(empty?.classList.contains('secondary')).toBe(true);
+      expect(root().querySelectorAll('button.primary').length).toBe(1);
+    });
+
     it('Find transfers on this tab reloads the suggestions and not the pairs', () => {
       show([]);
       chip('Possible misses')!.click();
