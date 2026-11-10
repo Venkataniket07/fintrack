@@ -14,6 +14,7 @@ INDIAN_XLSX = Header("Test User One")  # the export masks the whole number and p
 INDIAN_PDF = Header("Test User One", "XXXXXX0001")
 UNION = Header("TEST USER ONE", "XXXXXX0001", "2026-04-03", "2026-05-12")
 BOB = Header("TEST USER ONE", "XXXXXX0001", "2026-04-01", "2026-05-07")
+AXIS = Header("TEST USER ONE", "XXXXXXXX0001", "2026-04-01", "2026-05-31")
 SBI = Header("Test User One", "XXXXXXX0001", "2026-07-01", "2026-09-30", 32_000_000, "2026-10-21")
 
 
@@ -50,6 +51,8 @@ def edited(fx, name: str, **cells: str) -> Header:
     ("sbi.pdf", SBI),
     ("union_bank.pdf", UNION),
     ("bob.pdf", BOB),
+    ("axis.pdf", AXIS),
+    ("axis_statement.xlsx", AXIS),
 ])
 def test_every_field_per_bank_and_format(fx, name, want):
     assert header(fx, name) == want

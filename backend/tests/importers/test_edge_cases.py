@@ -145,7 +145,7 @@ def test_a_continuation_of_a_row_that_could_not_be_read_is_not_given_to_another_
 
 # In PDF the layouts are best effort for every bank, so only the rows and the chain are pinned.
 PDFS = [("hdfc", s.hdfc_pdf, s.hdfc_rows), ("indian", s.indian_pdf, s.indian_rows), ("sbi", s.sbi_pdf, s.sbi_rows),
-        ("union", s.union_pdf, s.union_rows), ("bob", s.bob_pdf, s.bob_rows)]
+        ("union", s.union_pdf, s.union_rows), ("bob", s.bob_pdf, s.bob_rows), ("axis", s.axis_pdf, s.axis_rows)]
 
 
 @pytest.mark.parametrize("how", ["newest_first", "days_newest_first"])

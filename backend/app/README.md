@@ -38,7 +38,11 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 
 ## Data dependencies
 - `backend/banks/*.yaml`: one profile per bank (`detect` patterns, columns, date format, PDF and header hints).
-  Adding a bank means adding a profile.
+  Adding a bank means adding a profile. Three keys are for a layout that needs them: `pdf_branch` (a branch code is printed
+  after the balance, so it is not an amount) and `footer_rows` (the statement ends with TRANSACTION TOTAL and CLOSING BALANCE
+  rows or lines, which are checked against the rows like a summary block); Axis uses both. A zero printed as `.00` is read as 0.
+  The Axis profile comes from a sample statement and invented fixtures, not a real export: its spreadsheet column names and
+  the reference formats inside its narrations are not confirmed.
 - `backend/categories.yaml`: categories, tried top to bottom, first match wins. `fund_transfers` is last: it takes every NEFT, RTGS or IMPS debit that no keyword matched, until the user confirms it as a transfer. A file with a mistake does not stop
   the app: at startup it is set aside, logged, and no rules run (new rows stay untagged, manual categories are
   kept) until it is fixed and reloaded; `GET /api/categories/problem` says why and the shell shows it on every

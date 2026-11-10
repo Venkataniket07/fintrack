@@ -11,7 +11,7 @@ PW = "test1234"
 
 
 def files():
-    h, i, b, u, o = s.hdfc_rows(), s.indian_rows(), s.sbi_rows(), s.union_rows(), s.bob_rows()
+    h, i, b, u, o, a = s.hdfc_rows(), s.indian_rows(), s.sbi_rows(), s.union_rows(), s.bob_rows(), s.axis_rows()
     e = s.same_day_rows()
     return {
         "hdfc.xlsx": s.hdfc_xlsx(h),
@@ -33,6 +33,8 @@ def files():
         "sbi.pdf": s.sbi_pdf(b),
         "union_bank.pdf": s.union_pdf(u),
         "bob.pdf": s.bob_pdf(o),
+        "axis.pdf": s.axis_pdf(a),
+        "axis_statement.xlsx": s.axis_statement_xlsx(a),
     }
 
 
@@ -79,6 +81,11 @@ def readme():
         "| bob.pdf | Bank of Baroda layout: Sr.No, Transaction Date, Value Date, Description, Cheque Number, Debit, Credit, Balance, `-` for an empty side. "
         "The description is centred on the line of the dates and amounts (a line above, a tail below), wrapped mid-token; the first line is "
         "the opening balance with no amount; titles, a timestamp and a page note repeat per page |",
+        "| axis.pdf | Axis ruled-table layout: Tran Date, Chq No, Particulars, Debit, Credit, Balance, Init. Br. An empty side is blank, "
+        "amounts have no thousands separators, the opening balance is printed as `.00`, the branch code follows the balance, particulars wrap at spaces; "
+        "the account opens at zero and goes negative on the first row; ends with TRANSACTION TOTAL and CLOSING BALANCE lines |",
+        "| axis_statement.xlsx | The same table as a sheet: header block, an OPENING BALANCE row with no date, text dates, TRANSACTION TOTAL and CLOSING BALANCE rows. "
+        "The column names are the printed titles of the PDF; no real Axis spreadsheet has been seen |",
         "",
         "The spreadsheet layouts are copied from the real exports (cell positions, types, footers) with invented content. "
         "A real `.xls` cannot be generated here (no writer library), so the binary `.xls` reader is only exercised by `pytest -m real`.",
@@ -89,6 +96,7 @@ def readme():
         _table("SBI (sbi_statement.xlsx)", s.sbi_rows(), s.SBI_OPENING),
         _table("Union Bank (union_bank.pdf)", s.union_rows(), s.UNION_OPENING),
         _table("Bank of Baroda (bob.pdf)", s.bob_rows(), s.BOB_OPENING),
+        _table("Axis (axis.pdf, axis_statement.xlsx)", s.axis_rows(), s.AXIS_OPENING),
     ])
 
 

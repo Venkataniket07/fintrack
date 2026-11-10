@@ -29,7 +29,7 @@ Then open http://127.0.0.1:8000. It builds the UI (about a minute), serves it to
 - **Suggestions are never applied by themselves.** Transfers between your own accounts, categories and recurring payments are suggested with the evidence. You accept or reject them, and anything you set by hand is kept when rules run again.
 - **Money:** amounts are stored as whole paise and shown with two decimals. Debit and credit are separate columns, with the running balance, as on the bank's own statement.
 
-Supported banks: HDFC, Indian Bank, SBI, Union Bank and Bank of Baroda (profiles in `backend/banks/`). Adding a bank means adding one YAML file there. Spreadsheets (`.xlsx`, `.xls`, `.csv`) are the main input. Limits per import: 25 MB, 500 PDF pages, 50,000 rows.
+Supported banks: HDFC, Indian Bank, SBI, Union Bank, Bank of Baroda and Axis (profiles in `backend/banks/`). Adding a bank means adding one YAML file there. Spreadsheets (`.xlsx`, `.xls`, `.csv`) are the main input. Limits per import: 25 MB, 500 PDF pages, 50,000 rows.
 
 ## Where things are
 | Path | What |

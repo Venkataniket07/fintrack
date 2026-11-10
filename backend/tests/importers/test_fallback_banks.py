@@ -18,6 +18,7 @@ def test_every_profile_is_also_found_by_the_fallback_under_its_own_name(profile:
     ("Bank of Baroda", "Bank of Baroda"),
     ("INDIAN BANK Statement of account", "Indian Bank"),
     ("Statement from Union Bank of India", "Union Bank"),
+    ("AXIS BANK Statement", "Axis"),
 ])
 def test_a_file_with_an_unknown_layout_is_named_like_the_profile(text: str, bank: str) -> None:
     df, got = parsers.parse_file("statement.csv", f"{text}\n{HEADER}{ROW}".encode())

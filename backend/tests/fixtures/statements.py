@@ -146,6 +146,28 @@ def bob_rows():
     return _build(BOB_OPENING, items)
 
 
+AXIS_OPENING = 0
+
+
+def axis_rows():
+    """Opens at zero and goes negative on the first row, as the sample statement does. Narrations of one and of
+    several lines; a cheque number on one row; a UPI, an IMPS, a NEFT, a cash withdrawal, a POS purchase and an interest credit."""
+    d = date
+    items = [
+        (d(2026, 4, 2), "100000000001 Loan Disbursement Debit", 7_100_000, 0),
+        (d(2026, 4, 5), "UPI/P2A/426400000001/TEST PERSON ONE/Rent share", 0, 8_000_000),
+        (d(2026, 4, 9), "UPI/P2M/426400000002/TEST SHOP ONE/shop1@testbank/Groceries and household things", 45_000, 0),
+        (d(2026, 4, 12), "CWDR/TEST BRANCH ATM/000321", 300_000, 0),
+        (d(2026, 4, 20), "NEFT/TESTN00000001/TEST EMPLOYER LTD/Salary", 0, 5_500_000),
+        (d(2026, 4, 28), "IMPS/P2A/426400000003/TEST PERSON TWO/Dinner", 120_000, 0),
+        (d(2026, 4, 30), "Int.Pd:01-01-2026 to 31-03-2026", 0, 12_340),
+        (d(2026, 5, 3), "PUR/TEST SHOP TWO/426400000004", 9_990, 0),
+        (d(2026, 5, 6), "CLG/TEST PAYEE ONE", 1_234_567, 0, "000123"),
+        (d(2026, 5, 20), "NEFT/TESTN00000002/TEST EMPLOYER LTD/Salary", 0, 5_500_000),
+    ]
+    return _build(AXIS_OPENING, items)
+
+
 def fmt(p):  # 1,234,567.89
     return f"{p / 100:,.2f}"
 
@@ -363,6 +385,38 @@ def sbi_statement_xlsx(rows):
     for c, v in enumerate(vals, 1):
         ws.cell(e + 2, c, v)
     ws.cell(e + 4, 1, "This is a computer generated statement and does not require a signature.")
+    return _save(wb)
+
+
+AXIS_HEAD = ["Tran Date", "Chq No", "Particulars", "Debit", "Credit", "Balance", "Init. Br"]
+AXIS_ACCOUNT_LINE = "Statement of Axis Account No :100000000001 for the period (From : 01-04-2026 To : 31-05-2026)"
+
+
+def axis_branch(n):
+    return f"{1320 + n % 3:04d}"
+
+
+def axis_totals(rows):
+    return sum(r.dr for r in rows), sum(r.cr for r in rows), AXIS_OPENING + sum(r.cr - r.dr for r in rows)
+
+
+def axis_statement_xlsx(rows):
+    """The sample statement's table as a sheet: a header block, an OPENING BALANCE row with no date, the rows with
+    dd-mm-yyyy text dates and an empty cell for the unused side, then TRANSACTION TOTAL and CLOSING BALANCE rows."""
+    wb = Workbook()
+    ws = _sheet(wb)
+    for line in (["TEST USER ONE"], ["Joint Holder :- -"], ["1 TEST STREET, TEST AREA"], ["TEST CITY", None, None, None, None, "Customer No :100000001"],
+                 [None, None, None, None, None, "Scheme :SAVINGS-TEST"], [None, None, None, None, None, "Currency :INR"],
+                 [AXIS_ACCOUNT_LINE], []):
+        ws.append(line)
+    ws.append(AXIS_HEAD)
+    ws.append([None, None, "OPENING BALANCE", None, None, AXIS_OPENING / 100, None])
+    for n, r in enumerate(rows):
+        ws.append([r.d.strftime("%d-%m-%Y"), r.ref or None, r.narr, r.dr / 100 if r.dr else None, r.cr / 100 if r.cr else None,
+                   r.bal / 100, axis_branch(n)])
+    dr, cr, closing = axis_totals(rows)
+    ws.append([None, None, "TRANSACTION TOTAL", dr / 100, cr / 100, None, None])
+    ws.append([None, None, "CLOSING BALANCE", None, None, closing / 100, None])
     return _save(wb)
 
 
@@ -618,6 +672,79 @@ def bob_pdf(rows, password=None, per_page=4):
             y -= max(n, 2) * 8.6 + 13.4
         c.drawString(385, 60, chunk[0][0].strftime("%d/%m/%Y") + " 10:30:00 Page")
         c.drawString(268, 30, f"Page {pn} of {len(pages)}")
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def axis_pdf(rows, password=None, per_page=4, footer_of=None):
+    """Tran Date | Chq No | Particulars | Debit | Credit | Balance | Init. Br in a ruled table. An empty side is blank,
+    amounts have no thousands separators, the opening balance is printed as `.00`, and the branch code follows the
+    balance. Particulars wrap at spaces. The statement ends with TRANSACTION TOTAL and CLOSING BALANCE; `footer_of`
+    gives the rows those figures are added up from, when a test wants them to disagree with the rows printed."""
+    buf, c = _canvas(password)
+    pages = [rows[i:i + per_page] for i in range(0, len(rows), per_page)]
+    total_dr, total_cr, closing = axis_totals(footer_of if footer_of is not None else rows)
+    n = 0
+    for pn, chunk in enumerate(pages, 1):
+        c.setFont("Courier", 7)
+        y = 810
+        if pn == 1:
+            left = ["TEST USER ONE", "Joint Holder :- -", "1 TEST STREET, TEST AREA", "TEST CITY", "TESTSTATE", "500001"]
+            right = {3: "Customer No :100000001", 4: "Scheme :SAVINGS-TEST", 5: "Currency :INR"}
+            for k, text in enumerate(left):
+                c.drawString(30, y, text)
+                if k in right:
+                    c.drawRightString(565, y, right[k])
+                y -= 11
+            y -= 8
+            c.drawString(60, y, AXIS_ACCOUNT_LINE)
+            y -= 20
+        top = y + 9
+        for x, title in ((30, "Tran Date"), (82, "Chq No"), (130, "Particulars"), (510, "Init. Br")):
+            c.drawString(x, y, title)
+        for x, title in ((340, "Debit"), (410, "Credit"), (490, "Balance")):
+            c.drawRightString(x, y, title)
+        y -= 14
+        if pn == 1:
+            c.drawString(130, y, "OPENING BALANCE")
+            c.drawRightString(490, y, ".00" if AXIS_OPENING == 0 else f"{AXIS_OPENING / 100:.2f}")
+            y -= 16
+        for r in chunk:
+            lines = textwrap.wrap(r.narr, 30, break_on_hyphens=False)
+            c.drawString(30, y, r.d.strftime("%d-%m-%Y"))
+            c.drawString(82, y, r.ref)
+            c.drawString(130, y, lines[0])
+            if r.dr:
+                c.drawRightString(340, y, f"{r.dr / 100:.2f}")
+            if r.cr:
+                c.drawRightString(410, y, f"{r.cr / 100:.2f}")
+            c.drawRightString(490, y, f"{r.bal / 100:.2f}")
+            c.drawString(510, y, axis_branch(n))
+            n += 1
+            for ln in lines[1:]:
+                y -= 9
+                c.drawString(130, y, ln)
+            y -= 15
+        if pn == len(pages):
+            c.drawString(130, y, "TRANSACTION TOTAL")
+            c.drawRightString(340, y, f"{total_dr / 100:.2f}")
+            c.drawRightString(410, y, ".00" if total_cr == 0 else f"{total_cr / 100:.2f}")
+            y -= 16
+            c.drawString(130, y, "CLOSING BALANCE")
+            c.drawRightString(490, y, f"{closing / 100:.2f}")
+            y -= 12
+        for x in (26, 78, 126, 346, 416, 496, 540):  # the ruled table
+            c.line(x, top, x, y + 4)
+        for yy in (top, y + 4):
+            c.line(26, yy, 540, yy)
+        if pn == len(pages):
+            c.drawString(30, y - 50, "Unless the constituent notifies the bank immediately of any discrepancy found by him/her in this")
+            c.drawString(30, y - 60, "statement of Account, it will be taken that he/she has found the account correct.")
+            c.drawString(30, y - 80, "Legends :")
+            c.drawString(30, y - 90, "CWDR - Cash Withdrawal through ATM    PUR - POS purchase    Int.pd - Interest paid to customer")
+            c.drawString(200, y - 110, "++++ End of Statement ++++")
+        c.drawString(30, 30, f"Page {pn} of {len(pages)}")
         c.showPage()
     c.save()
     return buf.getvalue()

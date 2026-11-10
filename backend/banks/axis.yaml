@@ -1,0 +1,31 @@
+# Axis Bank statement, read from a sample PDF (netbanking, ruled table); no real statement or spreadsheet has been seen.
+# Columns: Tran Date, Chq No, Particulars, Debit, Credit, Balance, Init. Br. The cheque number comes before the
+# particulars, so it is the row's reference; an empty side is blank, not "-"; amounts have no thousands separators and
+# a zero is ".00"; the balance is negative when the account is overdrawn. The branch code printed after the balance
+# is not an amount. The table ends with TRANSACTION TOTAL (debits, credits) and CLOSING BALANCE, which the importer
+# checks against the rows; the opening balance is the OPENING BALANCE line above the first row. Dates are dd-mm-yyyy.
+# The spreadsheet names below are the printed titles, plus the short ones newer exports are said to use (DR, CR, BAL,
+# CHQNO); the reference formats inside the narration are a guess from the legends printed under the table.
+name: Axis
+detect: ['Axis Account No', 'AXIS BANK', 'UTIB0\w{6}']
+columns:
+  date: [Tran Date]
+  description: [Particulars]
+  ref: [Chq No, CHQNO]
+  debit: [Debit, DR]
+  credit: [Credit, CR]
+  balance: [Balance, BAL]
+dates: ['%d-%m-%Y']
+wrap: space
+pdf_wrap: space
+pdf_ref: first
+pdf_branch: true
+footer_rows: true
+refs: ['^UPI/\w+/(\d{12})/', '^IMPS/\w+/(\d{12})/']
+# The name is the first line of the block (the logo is a picture), above "Joint Holder"; the account number and the
+# period are in the title line "Statement of Axis Account No :... for the period (From : ... To : ...)".
+header:
+  dates: ['%d-%m-%Y']
+  holder: ['^(?!AXIS\b|STATEMENT\b)([A-Z][A-Z .''-]+)$']
+  account_no: ['\bAxis\s+Account\s+No\.?\s*:?\s*([0-9Xx*]{4,})(?=\s|$)']
+  period: ['\bFrom\s*:?\s*(\d{2}-\d{2}-\d{4})\s*To\s*:?\s*(\d{2}-\d{2}-\d{4})']

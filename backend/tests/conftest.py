@@ -42,3 +42,8 @@ def union_rows():
 @pytest.fixture
 def bob_rows():
     return s.bob_rows()
+
+
+@pytest.fixture
+def axis_rows():
+    return s.axis_rows()

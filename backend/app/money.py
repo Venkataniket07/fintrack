@@ -3,7 +3,7 @@ import re
 from decimal import Decimal
 
 EMPTY = {"", "-", "–", "—", "nil"}
-_TEXT = re.compile(r"(-?)\s*(\d+(?:\.\d+)?)\s*(CR|DR)?\.?", re.I)
+_TEXT = re.compile(r"(-?)\s*(\d+(?:\.\d+)?|\.\d+)\s*(CR|DR)?\.?", re.I)  # ".00" is an amount: Axis prints zero so
 
 
 class MoneyError(ValueError):

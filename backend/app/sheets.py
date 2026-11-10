@@ -31,6 +31,8 @@ LABELS = {
     "cr_count": re.compile(r"cr count", re.I),
 }
 COUNTS = ("dr_count", "cr_count")
+TOTAL_ROW = re.compile(r"transaction total$", re.I)  # Axis: a row of the table under the data
+CLOSING_ROW = re.compile(r"closing balance$", re.I)
 DASHES = re.compile(r"^[*\-=_\s]{4,}$")
 FOOTER_TEXT = re.compile(r"computer generated|end of statement|generated on|statement summary|does not require", re.I)
 
@@ -56,6 +58,8 @@ class Profile:
     pdf_header_stacked: bool = False  # in the PDF header block a value is printed under its label
     pdf_centred: bool = False  # the PDF centres the description on the line of figures: lines above and below it
     header: HeaderSpec = field(default_factory=HeaderSpec)  # where to find holder, account number, period
+    pdf_branch: bool = False  # the PDF prints a branch code after the balance, which is not an amount
+    footer_rows: bool = False  # the statement ends with TRANSACTION TOTAL and CLOSING BALANCE rows to check the rows against
 
 
 @dataclass
@@ -102,7 +106,8 @@ def load_profiles():
         if missing:
             raise ValueError(f"{p.name}: columns missing {missing}")
         out.append(Profile(raw["name"], raw["detect"], raw["columns"], raw["dates"], raw.get("wrap", "space"), raw.get("refs", []), raw.get("pdf_wrap", "space"),
-                           raw.get("pdf_ref", "last") == "first", raw.get("pdf_header", "beside") == "stacked", raw.get("pdf_rows", "below") == "centred", parse_spec(raw.get("header"), p.name)))
+                           raw.get("pdf_ref", "last") == "first", raw.get("pdf_header", "beside") == "stacked", raw.get("pdf_rows", "below") == "centred", parse_spec(raw.get("header"), p.name),
+                           pdf_branch=bool(raw.get("pdf_branch")), footer_rows=bool(raw.get("footer_rows"))))
     return out
 
 
@@ -274,12 +279,19 @@ def _read_rows(grid, hi, cols, profile):
     return rows, issues, i
 
 
-def _controls(grid, start, cols):
+def _controls(grid, start, cols, footer_rows=False):
     """Figures the bank prints after the data: a summary block, or a Total row under the columns."""
     out = {}
     for i in range(start, len(grid)):
         row = grid[i]
         texts = [str(c) for c in row if isinstance(c, str)]
+        label = row[cols["description"]] if footer_rows and cols["description"] < len(row) else None
+        if isinstance(label, str) and TOTAL_ROW.match(label.strip()):
+            for key, col in (("debits", cols["debit"]), ("credits", cols["credit"])):
+                if col < len(row) and row[col] is not None:
+                    out[key] = to_paise(row[col])
+        if isinstance(label, str) and CLOSING_ROW.match(label.strip()) and cols["balance"] < len(row) and row[cols["balance"]] is not None:
+            out["closing"] = to_paise(row[cols["balance"]])
         if row and isinstance(row[0], str) and re.fullmatch(r"total", row[0].strip(), re.I):
             for key, col in (("debits", cols["debit"]), ("credits", cols["credit"])):
                 if col < len(row) and row[col] is not None:
@@ -343,7 +355,7 @@ def read_statement(data):
         return None
     _, p, grid, hi, cols = best
     rows, issues, end = _read_rows(grid, hi, cols, p)
-    controls = _controls(grid, end, cols)
+    controls = _controls(grid, end, cols, p.footer_rows)
     checks, opening = reconcile(rows, controls)
     block = [[str(c) for c in row if c is not None] for row in grid[:hi]]  # everything above the column header
     return Statement(p.name, rows, controls, checks, issues, opening, read_header(block, p.header))

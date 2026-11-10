@@ -32,8 +32,12 @@ AMOUNT = re.compile(r"-?\d[\d,]*\.\d+(?:\((?:dr|cr)\))?", re.I)  # a (Dr)/(Cr) s
 SERIAL = re.compile(r"\d{1,5}")  # a serial number column before the date
 SIDE = re.compile(r"\((dr|cr)\)$", re.I)
 FILLER = {"inr", "rs", "rs.", "₹", "cr", "dr", "cr.", "dr."}
-SUMMARY = re.compile(r"statement summary", re.I)
-OPENING = re.compile(r"opening bal\w*\D*?(\d[\d,]*\.\d{2})", re.I)
+SUMMARY = re.compile(r"statement summary|transaction total", re.I)
+OPENING = re.compile(r"opening bal\w*\D*?(-?(?:\d[\d,]*)?\.\d{2})", re.I)  # Axis prints a zero as ".00"
+BRANCH = re.compile(r"\d{1,6}")  # a branch code after the balance
+FOOTER_AMOUNT = re.compile(r"-?(?:\d[\d,]*)?\.\d{2}")
+TOTAL_LINE = re.compile(r"transaction total\b", re.I)
+CLOSING_LINE = re.compile(r"closing balance\b", re.I)
 ANCHORS = ("x1", "x0", "mid")
 
 
@@ -161,15 +165,26 @@ def make_cells(words: list[Word]) -> list[Cell]:
     return [Cell(g, _cell_kind(g), s) for s, g in groups]
 
 
-def candidate(line: Line) -> Candidate | None:
+def _lead(line: Line) -> tuple[tuple[str, int], int] | None:
+    """The date a line starts with, as `split_date` gives it, and the number of words (a serial number) before it."""
     lead = split_date(line.words)
-    skip = 0
-    if lead is None and len(line.words) > 1 and SERIAL.fullmatch(line.words[0].text):
-        lead, skip = split_date(line.words[1:]), 1
-    if lead is None:
+    if lead is not None:
+        return lead, 0
+    if len(line.words) > 1 and SERIAL.fullmatch(line.words[0].text):
+        lead = split_date(line.words[1:])
+        return (lead, 1) if lead is not None else None
+    return None
+
+
+def candidate(line: Line, branch: bool = False) -> Candidate | None:
+    """`branch`: a short number after the last amount is a branch code, not part of the line's figures."""
+    found = _lead(line)
+    if found is None:
         return None
-    iso, n = lead
+    (iso, n), skip = found
     cells = make_cells(line.words[skip + n:])
+    if branch and len(cells) > 1 and cells[-1].kind == "text" and BRANCH.fullmatch(cells[-1].text):
+        cells = cells[:-1]
     text_segs = {c.seg for c in cells if c.kind == "text"}  # an amount typed inside a narration is not a column
     k = len(cells)
     while k > 0 and cells[k - 1].kind == "amount" and cells[k - 1].seg not in text_segs:
@@ -242,14 +257,50 @@ def _opening(lines: list[Line]) -> int | None:
     return None
 
 
+def _footer(lines: list[Line], anchor: str, centres: list[float], debit_col: int | None, credit_col: int | None) -> dict[str, int]:
+    """The figures of a TRANSACTION TOTAL line (debits and credits, by the column each sits in; an empty side is
+    printed as ".00") and of a CLOSING BALANCE line."""
+    out: dict[str, int] = {}
+    for ln in lines:
+        total, closing = TOTAL_LINE.match(ln.text), CLOSING_LINE.match(ln.text)
+        if not (total or closing):
+            continue
+        for w in (w for w in ln.words if FOOTER_AMOUNT.fullmatch(w.text)):
+            try:
+                paise = to_paise(w.text)
+            except MoneyError:
+                continue
+            col = _column(Cell([w], "amount", 0), anchor, centres)
+            if closing:
+                out.setdefault("closing", paise)
+            elif paise is not None and col == debit_col:
+                out.setdefault("debits", paise)
+            elif paise is not None and col == credit_col:
+                out.setdefault("credits", paise)
+    return out
+
+
 def _mask(text: str) -> str:
     return re.sub(r"\d", "9", text.lower())
+
+
+def _branch_codes(lines: list[Line]) -> bool:
+    """Whether the bank's profile says a branch code follows the balance. The bank is named above the first
+    line that starts with a date, which is before the transaction lines can be told from their branch codes."""
+    head = []
+    for ln in lines:
+        if _lead(ln) is not None:
+            break
+        head.append(ln.text)
+    profile = sheets.detect_profile(" ".join(head))
+    return bool(profile and profile.pdf_branch)
 
 
 def read_statement(pages: list[list[Word]]) -> sheets.Statement | None:
     """Rows, bank and checks of a PDF statement, or None when no transaction lines are found."""
     all_lines = [ln for n, words in enumerate(pages) for ln in lines_of(n, words)]
-    cands = {id(ln): c for ln in all_lines if (c := candidate(ln)) is not None}
+    branch = _branch_codes(all_lines)
+    cands = {id(ln): c for ln in all_lines if (c := candidate(ln, branch)) is not None}
     if not cands:
         return None
     ordered = [cands[id(ln)] for ln in all_lines if id(ln) in cands]
@@ -349,6 +400,8 @@ def read_statement(pages: list[list[Word]]) -> sheets.Statement | None:
     if not by_position:
         _sides_from_balance(out, opening, issues)
     controls = {"opening": opening} if opening is not None else {}
+    if profile and profile.footer_rows:
+        controls.update(_footer(all_lines, anchor, centres, debit_col if by_position else None, credit_col if by_position else None))
     checks, first_opening = sheets.reconcile(out, controls)
     parsed = read_header(_header_rows(header_lines, profile.pdf_header_stacked), profile.header) if profile else Header()
     return sheets.Statement(bank or "", out, controls, checks, issues,
