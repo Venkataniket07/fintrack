@@ -125,11 +125,13 @@ def _invested(g: Group) -> InvestedOut:
 
 
 @router.get("/summary", response_model=SummaryOut)
-def summary(conn: Conn, date_from: date | None = None, date_to: date | None = None) -> SummaryOut:
+def summary(conn: Conn, date_from: date | None = None, date_to: date | None = None,
+            account_id: int | None = None) -> SummaryOut:
     """Totals for a period (this month so far when no dates are given; at most one year): income, investment and
-    expense by category, what they leave out, suggested transfers still pending, and uncovered dates."""
+    expense by category, what they leave out, suggested transfers still pending, and uncovered dates. With
+    `account_id`, those of one account's rows."""
     try:
-        s = reports.summary(conn, date_from, date_to)
+        s = reports.summary(conn, date_from, date_to, account_id)
     except ReportError as e:
         raise HTTPException(status_code=400, detail={"code": e.code, "message": str(e)}) from None
     return SummaryOut(
@@ -150,11 +152,11 @@ def summary(conn: Conn, date_from: date | None = None, date_to: date | None = No
 
 
 @router.get("/monthly", response_model=MonthlyOut)
-def monthly(conn: Conn, date_from: date, date_to: date) -> MonthlyOut:
+def monthly(conn: Conn, date_from: date, date_to: date, account_id: int | None = None) -> MonthlyOut:
     """Spends, income and money put in for each calendar month from one date to another (two years at most). A month
-    the range cuts short holds only its days in the range, and each month equals the summary of the same days."""
+    the range cuts short holds only its days in the range, and each month equals the summary of the same days. With `account_id`, one account's rows only."""
     try:
-        months = reports.monthly(conn, date_from, date_to)
+        months = reports.monthly(conn, date_from, date_to, account_id)
     except ReportError as e:
         raise HTTPException(status_code=400, detail={"code": e.code, "message": str(e)}) from None
     return MonthlyOut(months=[

@@ -38,6 +38,15 @@ class RangeTooLong(ReportError):
     code = "range_too_long"
 
 
+class NoAccount(ReportError):
+    code = "no_account"
+
+
+def _known(conn: Connection, account_id: int | None) -> None:
+    if account_id is not None and all(a.id != account_id for a in accounts.list_accounts(conn)):
+        raise NoAccount("That account is not there.")
+
+
 @dataclass(frozen=True)
 class Line:
     key: str | None  # category key; None for the uncategorised line
@@ -210,11 +219,11 @@ def _excluded(groups: list[RowGroup], cats: Categories) -> Excluded:
                     sum(ln.credit_paise for ln in lines), tuple(lines))
 
 
-def _coverage(conn: Connection, date_from: str, date_to: str) -> tuple[AccountGap, ...]:
+def _coverage(conn: Connection, date_from: str, date_to: str, account_id: int | None) -> tuple[AccountGap, ...]:
     covered = {c.account_id: c for c in history.account_coverage(conn)}
     out: list[AccountGap] = []
     for a in accounts.list_accounts(conn):
-        if a.kind not in _STATEMENT_KINDS:
+        if a.kind not in _STATEMENT_KINDS or (account_id is not None and a.id != account_id):
             continue
         c = covered.get(a.id)
         ranges = () if c is None else c.ranges
@@ -223,11 +232,14 @@ def _coverage(conn: Connection, date_from: str, date_to: str) -> tuple[AccountGa
     return tuple(out)
 
 
-def summary(conn: Connection, date_from: date | None = None, date_to: date | None = None) -> Summary:
+def summary(conn: Connection, date_from: date | None = None, date_to: date | None = None,
+            account_id: int | None = None) -> Summary:
+    """The period's totals; with `account_id`, of that account's rows only."""
     start, end = resolve_period(date_from, date_to, today())
+    _known(conn, account_id)
     first, last = start.isoformat(), end.isoformat()
     cats = active_categories()
-    groups = reports.row_groups(conn, first, last)
+    groups = reports.row_groups(conn, first, last, account_id)
 
     income: dict[str | None, list[int]] = {}
     expense: dict[str | None, list[int]] = {}
@@ -244,7 +256,7 @@ def summary(conn: Connection, date_from: date | None = None, date_to: date | Non
     # The rows of a suggested transfer are already in the lines above; they are counted again as the part of their
     # line that waits, so the totals do not change.
     sides = {"invested": invested, "redeemed": redeemed, "expense": expense, "income": income}
-    for g in reports.suggested_row_groups(conn, first, last):
+    for g in reports.suggested_row_groups(conn, first, last, account_id):
         side = _side(g, cats)
         if side != "left_out":
             t = sides[side].setdefault(g.category_key, [0, 0, 0, 0])
@@ -252,11 +264,11 @@ def summary(conn: Connection, date_from: date | None = None, date_to: date | Non
             t[3] += g.amount_paise
 
     keys = [c.key for c in cats.items if c.kind == "investment" and not c.exclude_from_spend]
-    put_in = replace(_group(invested, cats), payees=_payees(reports.payee_groups(conn, first, last, keys)))
+    put_in = replace(_group(invested, cats), payees=_payees(reports.payee_groups(conn, first, last, keys, account_id)))
 
     return Summary(first, last, reports.has_active_imports(conn), _group(income, cats), _group(expense, cats),
                    Investment(put_in, _group(redeemed, cats)), _excluded(left_out, cats),
-                   reports.pending_links(conn, first, last), _coverage(conn, first, last))
+                   reports.pending_links(conn, first, last, account_id), _coverage(conn, first, last, account_id))
 
 
 _MAX_MONTHS = 24
@@ -266,7 +278,7 @@ def _month_span(start: date, end: date) -> int:
     return (end.year - start.year) * 12 + end.month - start.month + 1
 
 
-def monthly(conn: Connection, date_from: date, date_to: date) -> tuple[Month, ...]:
+def monthly(conn: Connection, date_from: date, date_to: date, account_id: int | None = None) -> tuple[Month, ...]:
     """Spends, income and money put in for each calendar month from `date_from` to `date_to`, a month the range
     cuts short counting only its days in the range. The rules are the summary's: a month's totals are what the
     summary of the same days gives."""
@@ -274,11 +286,12 @@ def monthly(conn: Connection, date_from: date, date_to: date) -> tuple[Month, ..
         raise BadRange("The start date is after the end date.")
     if _month_span(date_from, date_to) > _MAX_MONTHS:
         raise RangeTooLong("Choose up to two years.")
+    _known(conn, account_id)
     cats = active_categories()
     sums: dict[str, dict[str, list[int]]] = {}
     by_account: dict[str, dict[int, dict[str, int]]] = {}  # month, account, side: paise
     names: dict[int, str] = {}
-    for g in reports.month_groups(conn, date_from.isoformat(), date_to.isoformat()):
+    for g in reports.month_groups(conn, date_from.isoformat(), date_to.isoformat(), account_id):
         side = _side(g, cats)
         if side in ("expense", "income", "invested"):
             t = sums.setdefault(g.month, {}).setdefault(side, [0, 0])
