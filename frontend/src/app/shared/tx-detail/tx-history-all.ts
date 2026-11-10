@@ -1,16 +1,19 @@
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Transaction } from '../../models/transaction';
 import { TransactionsService } from '../../transactions.service';
 import { DialogFrame } from '../dialog-frame';
 import { Icon } from '../icon';
+import { openRowDetail } from './open-row';
 import { PastRows } from './past-rows';
+import type { TxDetailData } from './tx-detail-session';
 
 const PAGE = 50;
 
-// What the detail panel hands the second popup: the payee's id and the name to show.
-export interface TxHistoryAllData {
+// What the detail panel hands the second popup: the payee's id and the name to show, and the list's two calls that
+// a row opened from here hands on to its own details.
+export interface TxHistoryAllData extends Pick<TxDetailData, 'changed' | 'reload'> {
   partyId: number;
   payee: string;
 }
@@ -54,7 +57,7 @@ export interface TxHistoryAllData {
       @if (total() > 0) {
         <p class="hint">{{ total() }} {{ total() === 1 ? 'row' : 'rows' }}</p>
       }
-      <app-past-rows [rows]="rows()" />
+      <app-past-rows [rows]="rows()" (pick)="openRow($event)" />
       @if (failed()) {
         <p class="hint" role="alert">Payments could not be loaded.</p>
       }
@@ -71,6 +74,8 @@ export class TxHistoryAll {
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly svc = inject(TransactionsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dialog = inject(Dialog);
+  private readonly injector = inject(Injector);
 
   protected readonly rows = signal<Transaction[]>([]);
   protected readonly total = signal(0);
@@ -79,6 +84,10 @@ export class TxHistoryAll {
 
   constructor() {
     this.more();
+  }
+
+  protected openRow(pick: { row: Transaction; opener: HTMLElement }) {
+    void openRowDetail(this.dialog, this.injector, pick.row, this.data, pick.opener);
   }
 
   protected more() {

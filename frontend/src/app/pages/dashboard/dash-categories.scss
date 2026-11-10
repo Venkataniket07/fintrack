@@ -160,6 +160,11 @@ tr.go {
   }
 }
 
+tr.fold td {
+  height: 44px;
+  padding-left: 0;
+}
+
 button.quiet {
   border-color: transparent;
   color: var(--ft-text-2);
@@ -169,18 +174,7 @@ button.quiet {
   }
 }
 
-tr.member {
-  td:first-child .catname {
-    padding-left: 18px;
-  }
-
-  td {
-    height: 38px;
-    color: var(--ft-text-2);
-  }
-}
-
-.other .chev {
+.chev {
   margin-left: 6px;
   color: var(--ft-muted);
 }

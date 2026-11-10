@@ -32,7 +32,7 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
   }
 
   const root = () => fixture.nativeElement as HTMLElement;
-  const rows = () => [...root().querySelectorAll('tbody tr')];
+  const rows = () => [...root().querySelectorAll('tbody tr:not(.fold)')];
   const cells = (r: Element) => [...r.querySelectorAll('td')].map((c) => flat(c));
   const arcs = () => root().querySelectorAll('.ring circle[data-len]');
 
@@ -204,27 +204,28 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
       expect(root().querySelector('.more-row')).toBeNull();
     });
 
-    it('lists the lines under Other when it is pressed, and closes them on the next press', () => {
+    it('lists the lines in the place of Other when it is pressed, and groups them again on the fold row', () => {
       show('spend', many());
-      const other = () => rows()[5].querySelector<HTMLButtonElement>('button')!;
-      other().click();
+      rows()[5].querySelector<HTMLButtonElement>('button')!.click();
       fixture.detectChanges();
-      expect(rows().map((r) => flat(r.querySelector('td')))).toEqual(['A', 'B', 'C', 'D', 'E', 'Other (2)▴', 'F', 'G']);
-      expect(rows().filter((r) => r.classList.contains('member')).length).toBe(2);
-      expect(other().getAttribute('aria-expanded')).toBe('true');
+      expect(rows().map((r) => flat(r.querySelector('td')))).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+      expect(root().querySelector('tbody .other')).toBeNull();
       expect(arcs().length).toBe(6); // the ring keeps its five parts and Other
-      other().click();
+      const fold = root().querySelector<HTMLButtonElement>('tr.fold button')!;
+      expect(flat(fold)).toBe('Group the small ones▴');
+      fold.click();
       fixture.detectChanges();
       expect(rows().length).toBe(6);
+      expect(root().querySelector('tr.fold')).toBeNull();
     });
 
-    it('opens the rows of a line listed under Other, and presses on the Other row itself open the list', () => {
+    it('opens the rows of a line listed in the place of Other, and a press on the Other row opens the list', () => {
       show('spend', many());
       (rows()[5] as HTMLElement).click();
       fixture.detectChanges();
-      rows()[6].querySelector<HTMLButtonElement>('button')!.click();
+      rows()[5].querySelector<HTMLButtonElement>('button')!.click();
       expect(opened[0]).toMatchObject({ kind: 'spend', line: { label: 'F' } });
-      expect(rows().length).toBe(8);
+      expect(rows().length).toBe(7);
     });
 
     it('has no Other to open when there are five lines or fewer', () => {

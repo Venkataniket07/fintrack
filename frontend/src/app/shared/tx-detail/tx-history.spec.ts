@@ -227,4 +227,56 @@ describe('TxDetail past payments', () => {
       expect(document.querySelector('app-tx-detail')).not.toBeNull();
     });
   });
+
+  // A past payment opens its own details over the popup that lists it.
+  describe('a past payment', () => {
+    const details = () => [...document.querySelectorAll('app-tx-detail')] as HTMLElement[];
+
+    async function openPast(scope: () => HTMLElement) {
+      const button = scope().querySelector<HTMLButtonElement>('.past-row button')!;
+      button.focus();
+      button.click();
+      await vi.waitFor(() => expect(details()).toHaveLength(2));
+      tick();
+      // The new popup asks for its own people and its own payee's rows; nothing to say.
+      http.match((r) => r.url === '/api/people').forEach((r) => r.flush({ items: [] }));
+      http
+        .match((r) => r.url.startsWith('/api/people/row-suggestions'))
+        .forEach((r) => r.flush({ items: [] }));
+      http
+        .match((r) => r.url === '/api/transactions')
+        .forEach((r) => r.flush({ items: [], total: 0, amount_paise: 0, limit: 4, offset: 0 }));
+      tick();
+      return button;
+    }
+
+    it('opens its details when pressed in the last three, over the first popup', async () => {
+      open();
+      answer([HERE, past(1), past(2), past(3)], 9);
+      await openPast(() => section()!);
+      expect(details()).toHaveLength(2);
+      expect(flat(details()[1].querySelector('.when'))).toContain('29 Feb 2026');
+    });
+
+    it('opens its details when pressed in the list of all, over that popup', async () => {
+      open();
+      answer([HERE, past(1), past(2), past(3)], 9);
+      buttonIn(section()!, 'Show all 8')!.click();
+      tick();
+      answer([HERE, past(1), past(2)], 3, 0, 50);
+      await openPast(() => all()!);
+      expect(all()).not.toBeNull();
+      expect(details()).toHaveLength(2);
+    });
+
+    it('closes back to the popup that listed it, with the focus on the row', async () => {
+      open();
+      answer([HERE, past(1), past(2), past(3)], 9);
+      const button = await openPast(() => section()!);
+      details()[1].querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+      tick();
+      expect(details()).toHaveLength(1);
+      expect(document.activeElement).toBe(button);
+    });
+  });
 });

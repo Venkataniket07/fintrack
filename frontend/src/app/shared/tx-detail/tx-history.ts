@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
   inject,
   signal,
@@ -14,11 +15,12 @@ import { TransactionsService } from '../../transactions.service';
 import { FRAME_CONFIG } from '../dialog-frame';
 import { PastRows } from './past-rows';
 import { TxDetailSession } from './tx-detail-session';
+import { openRowDetail } from './open-row';
 import { TxHistoryAll, TxHistoryAllData } from './tx-history-all';
 
 const PREVIEW = 3;
 
-// The last few other payments to the row's payee, and a way to see all of them in a second popup. The API has
+// The last few other payments (each opens its own details) to the row's payee, and a way to see all of them in a second popup. The API has
 // no "other than this row", so one more row than shown is asked for and the open row is left out here.
 @Component({
   selector: 'app-tx-history',
@@ -32,6 +34,7 @@ export class TxHistory {
   private readonly svc = inject(TransactionsService);
   private readonly dialog = inject(Dialog);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   private readonly partyId = this.session.data.row.payee_id;
   protected readonly payee = computed(() => this.session.row().payee_name ?? '');
@@ -63,13 +66,19 @@ export class TxHistory {
 
   protected showAll(opener: HTMLElement) {
     if (this.partyId === null) return;
-    const data: TxHistoryAllData = { partyId: this.partyId, payee: this.payee() };
+    const { changed, reload } = this.session.data;
+    const data: TxHistoryAllData = { partyId: this.partyId, payee: this.payee(), changed, reload };
     this.dialog.open(TxHistoryAll, {
       data,
+      injector: this.injector,
       ...FRAME_CONFIG,
       panelClass: [...(FRAME_CONFIG.panelClass as string[]), 'ft-history'],
       restoreFocus: opener,
     });
+  }
+
+  protected openRow(pick: { row: Transaction; opener: HTMLElement }) {
+    void openRowDetail(this.dialog, this.injector, pick.row, this.session.data, pick.opener);
   }
 
   protected readonly preview = PREVIEW;

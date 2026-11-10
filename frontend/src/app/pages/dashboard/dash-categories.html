@@ -40,7 +40,6 @@
         @for (r of rows(); track r.label) {
           <tr
             class="go"
-            [class.member]="r.member"
             (click)="r.group ? toggleOther() : r.waiting ? openWaiting.emit() : go(r)"
           >
             <td>
@@ -50,10 +49,10 @@
                   <button
                     type="button"
                     class="linkbtn other"
-                    [attr.aria-expanded]="expanded()"
+                    aria-expanded="false"
                     (click)="toggleOther(); $event.stopPropagation()"
                   >
-                    {{ r.label }}<span class="chev" aria-hidden="true">{{ expanded() ? '▴' : '▾' }}</span>
+                    {{ r.label }}<span class="chev" aria-hidden="true">▾</span>
                   </button>
                 } @else if (r.waiting) {
                   <button type="button" class="linkbtn" (click)="openWaiting.emit(); $event.stopPropagation()">
@@ -84,6 +83,15 @@
         } @empty {
           <tr>
             <td colspan="4" class="faint">No {{ names().word }} in this range.</td>
+          </tr>
+        }
+        @if (folded()) {
+          <tr class="fold">
+            <td colspan="4">
+              <button type="button" class="quiet" aria-expanded="true" (click)="toggleOther()">
+                Group the small ones<span class="chev" aria-hidden="true">▴</span>
+              </button>
+            </td>
           </tr>
         }
       </tbody>
