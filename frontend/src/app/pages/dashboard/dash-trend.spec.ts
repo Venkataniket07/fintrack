@@ -59,7 +59,7 @@ describe('DashTrend (the months chart)', () => {
     expect(bars().length).toBe(4);
     expect(bars().map((b) => b.classList.contains('on'))).toEqual([false, false, false, true]);
     expect(bars().map((b) => b.classList.contains('part'))).toEqual([false, false, false, true]);
-    expect(flat(root().querySelector('.meta'))).toBe('Blue: your range · grey: months before · lighter: part of a month');
+    expect(flat(root().querySelector('.meta'))).toBe('Highlighted: your range · grey: months before · lighter: part of a month');
   });
 
   it('makes the tallest bar the month with the most', () => {

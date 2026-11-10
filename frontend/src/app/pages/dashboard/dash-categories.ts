@@ -25,7 +25,11 @@ const NAMES: Record<Kind, { title: string; word: string; head: string }> = {
 };
 
 // The base of each figure's ring; the parts step down in strength from it.
-const BASE: Record<Kind, string> = { spend: 'var(--ft-select)', income: 'var(--ft-text)', invest: 'var(--ft-text-2)' };
+const BASE: Record<Kind, string> = {
+  spend: 'var(--ft-kind-spend)',
+  income: 'var(--ft-kind-income)',
+  invest: 'var(--ft-kind-invest)',
+};
 const STEPS = [1, 0.74, 0.54, 0.38, 0.26];
 const OTHER = 'var(--ft-other)';
 const WAITING = 'var(--ft-warn)';

@@ -52,6 +52,7 @@ function tickText(paise: number): string {
 @Component({
   selector: 'app-dash-trend',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.data-kind]': 'kind()' },
   styleUrl: './dash-trend.scss',
   templateUrl: './dash-trend.html',
 })
@@ -88,7 +89,7 @@ export class DashTrend {
     const ms = this.months();
     const rangeOnly = ms.every((m) => m.inRange);
     const part = ms.some((m) => m.part);
-    return (rangeOnly ? 'Your range' : 'Blue: your range · grey: months before') + (part ? ' · lighter: part of a month' : '');
+    return (rangeOnly ? 'Your range' : 'Highlighted: your range · grey: months before') + (part ? ' · lighter: part of a month' : '');
   });
 
   protected readonly summary = computed(() => {

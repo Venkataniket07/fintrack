@@ -27,6 +27,9 @@ const TEXT: [string, string[]][] = [
   ['text-2', ['ground', 'card', 'raised', 'selected']],
   ['muted', ['ground', 'card', 'raised', 'selected']],
   ['accent', ['ground', 'card', 'raised', 'selected']],
+  ['kind-income', ['ground', 'card', 'raised', 'selected']],
+  ['kind-invest', ['ground', 'card', 'raised', 'selected']],
+  ['kind-spend', ['ground', 'card', 'raised', 'selected']],
   ['income', ['card', 'raised', 'selected', 'pill-pos-bg']],
   ['warn', ['card', 'raised', 'selected', 'pill-warn-bg']],
   ['on-accent', ['accent']],
@@ -59,8 +62,30 @@ describe('colour tokens', () => {
     }
   }
 
-  it('keeps one accent hue: the selected data is drawn in the action colour', () => {
-    expect(token('select')).toBe(token('accent'));
+  it('has no blue select colour: a kind of figure has its own hue instead', () => {
+    expect(css).not.toMatch(/--ft-select:/);
+  });
+
+  it('gives income, investments and spends three different hues, none of them the accent or a status colour', () => {
+    const kinds = ['kind-income', 'kind-invest', 'kind-spend'].map(token);
+    const others = ['accent', 'income', 'expense', 'warn'].map(token);
+    expect(new Set(kinds).size).toBe(3);
+    for (const k of kinds) expect(others).not.toContain(k);
+  });
+
+  it('keeps every category colour apart from the accent and the kind hues', () => {
+    const taken = ['accent', 'kind-income', 'kind-invest', 'kind-spend'].map(token);
+    const cats = [...css.matchAll(/--ft-cat-[a-z]+:\s*(#[0-9a-f]{6});/gi)].map((m) => m[1].toLowerCase());
+    expect(cats.length).toBe(7);
+    for (const c of cats) expect(taken).not.toContain(c);
+  });
+
+  it('keeps the surfaces and greys neutral, with no colour cast', () => {
+    for (const name of ['ground', 'card', 'raised', 'selected', 'border', 'control', 'text', 'text-2', 'muted', 'other']) {
+      const hex = token(name);
+      expect(hex.slice(1, 3)).toBe(hex.slice(3, 5));
+      expect(hex.slice(3, 5)).toBe(hex.slice(5, 7));
+    }
   });
 
   it('keeps the status colours apart from the accent and from each other', () => {

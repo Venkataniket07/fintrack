@@ -52,14 +52,14 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--ft-text);
+    background: var(--ft-kind-income);
 
     &[data-kind='spend'] {
-      background: var(--ft-select);
+      background: var(--ft-kind-spend);
     }
 
     &[data-kind='invest'] {
-      background: var(--ft-control);
+      background: var(--ft-kind-invest);
     }
   }
 

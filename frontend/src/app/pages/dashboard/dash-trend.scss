@@ -57,7 +57,15 @@
       height 0.3s var(--ft-ease);
 
     &.on {
-      fill: var(--ft-select);
+      fill: var(--ft-kind-spend);
+    }
+
+    :host([data-kind='income']) &.on {
+      fill: var(--ft-kind-income);
+    }
+
+    :host([data-kind='invest']) &.on {
+      fill: var(--ft-kind-invest);
     }
 
     &.part {
