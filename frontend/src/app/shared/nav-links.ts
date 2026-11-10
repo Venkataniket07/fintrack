@@ -1,11 +1,9 @@
-import { Dialog } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { NAV, NAV_SETUP } from '../app.routes';
 import { WaitingService } from '../waiting.service';
 import { Icon } from './icon';
 import { ImportLauncher } from './open-import';
-import { openSettings } from './open-settings';
 
 // The sidebar's links, also shown in the menu sheet on narrow screens.
 @Component({
@@ -108,10 +106,6 @@ import { openSettings } from './open-settings';
         <app-icon name="upload" />
         <span>Import a statement</span>
       </button>
-      <button type="button" (click)="backUp($event)">
-        <app-icon name="download" />
-        <span>Back up now</span>
-      </button>
     </nav>
   `,
 })
@@ -120,19 +114,12 @@ export class NavLinks {
   protected readonly setup = NAV_SETUP;
   readonly chosen = output<void>();
   private readonly counts = inject(WaitingService).counts;
-  private readonly dialog = inject(Dialog);
   private readonly importer = inject(ImportLauncher);
 
   // Import is a popup over the page on screen, not a page of its own.
   protected importStatement(e: Event) {
     this.chosen.emit();
     void this.importer.open(e.currentTarget as HTMLElement);
-  }
-
-  // Backups live in the Settings popup, under Backup & data.
-  protected backUp(e: Event) {
-    this.chosen.emit();
-    void openSettings(this.dialog, 'data', e.currentTarget as HTMLElement);
   }
 
   // How many suggestions wait on this page.

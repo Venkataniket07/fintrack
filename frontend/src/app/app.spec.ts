@@ -50,7 +50,6 @@ describe('App shell', () => {
     expect(names(navs[1])).toEqual(['Accounts']);
     expect([...navs[1].querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
       'Import a statement',
-      'Back up now',
     ]);
     http.expectOne('/api/health');
   });
@@ -260,20 +259,12 @@ describe('App shell', () => {
         root.remove();
       });
 
-      it('opens at Backup & data from Back up now in the sidebar', async () => {
+      it('has no Back up now button in the sidebar: backups are in Settings', () => {
         const fixture = render();
         const root = fixture.nativeElement as HTMLElement;
-        document.body.appendChild(root);
-        [...root.querySelectorAll<HTMLButtonElement>('nav[aria-label="Set up"] button')]
-          .find((b) => b.textContent?.trim() === 'Back up now')!
-          .click();
-        await vi.waitFor(() => expect(popup()).not.toBeNull());
-        tick();
+        const labels = [...root.querySelectorAll('nav button')].map((b) => b.textContent?.trim());
+        expect(labels).not.toContain('Back up now');
         http.expectOne('/api/health');
-        const current = popup()!.querySelector('nav[aria-label="Settings areas"] [aria-current="page"]');
-        expect(current?.textContent?.trim()).toBe('Backup & data');
-        http.match(() => true);
-        root.remove();
       });
 
       it('closes on Escape and gives focus back to the profile button', async () => {
@@ -335,7 +326,6 @@ describe('App shell', () => {
       ]);
       expect([...sheet()!.querySelectorAll('nav[aria-label="Set up"] button')].map((b) => b.textContent?.trim())).toEqual([
         'Import a statement',
-        'Back up now',
       ]);
       http.expectOne('/api/health');
     });

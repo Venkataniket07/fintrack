@@ -44,7 +44,7 @@ Supported banks: HDFC, Indian Bank, SBI, Union Bank and Bank of Baroda (profiles
 `FINTRACK_DB_URL` and `FINTRACK_UPLOADS_DIR` point the app at another database or uploads folder. Database changes after the first release are small files in `backend/migrations/`, applied automatically the next time the app opens the database; they keep your data.
 
 ## Back up and move your data
-Open **Settings** in the top-right menu, then **Backup & data**. Nothing there changes your data (the sidebar's **Back up now** opens the same place).
+Open **Settings** in the top-right menu, then **Backup & data**. Nothing there changes your data.
 
 - **Full backup (zip):** the database, every stored statement file and a CSV of all transactions. Keep it private: it holds your password hash and your statements.
 - **Transactions (CSV):** one row per transaction, plain rupee amounts, opens in Excel. Transfers are marked, not removed.
