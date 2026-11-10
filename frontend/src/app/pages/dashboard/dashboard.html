@@ -4,9 +4,7 @@
       <h1>Dashboard</h1>
       <app-info topic="dashboard" />
     </div>
-    @if (finding(); as line) {
-      <p class="sub" aria-live="polite">{{ line }}</p>
-    }
+    <p class="sub" aria-live="polite">{{ finding() }}</p>
   </div>
   <div class="head-tools">
     <select aria-label="Account" data-search="off" (change)="pickAccount($event)">

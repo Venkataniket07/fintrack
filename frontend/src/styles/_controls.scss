@@ -284,6 +284,13 @@ details.fold {
   box-shadow: 0 16px 48px rgb(0 0 0 / 50%);
 }
 
+// The CDK pane carries max-height: 100% read after the rule above, which would fill the screen edge to edge.
+@media (min-width: 601px) {
+  .cdk-overlay-pane.ft-dialog {
+    max-height: calc(100dvh - 32px);
+  }
+}
+
 @media (max-width: 600px) {
   .ft-dialog {
     width: 100vw;

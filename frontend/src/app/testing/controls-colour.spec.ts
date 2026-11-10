@@ -57,3 +57,13 @@ describe('where the accent colour is used', () => {
     }
   });
 });
+
+// The CDK sets its own max-height of 100% on the pane with the same weight as `.ft-dialog`, and its rule is read
+// later, so the popup needs a rule of two classes to keep its 16px margin and scroll inside.
+describe('the popup panel', () => {
+  it('is held to the screen less 32px by a rule that beats the CDK pane', () => {
+    expect(read('styles/_controls.scss')).toMatch(
+      /@media \(min-width: 601px\)\s*\{\s*\.cdk-overlay-pane\.ft-dialog\s*\{\s*max-height: calc\(100dvh - 32px\);/,
+    );
+  });
+});
