@@ -7,7 +7,7 @@ import pytest
 from app import transfer_match as tm
 from app.narration import Narration
 from app.transfer_match import (
-    Identity, Leg, candidate, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, near_misses, reasons_for,
+    Identity, Leg, candidate, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, near_misses, pair_score, reasons_for,
     sweep_reason,
 )
 
@@ -341,6 +341,12 @@ def test_a_row_that_names_the_user_is_compared_with_every_row_in_its_window(monk
 def test_a_pair_with_no_evidence_is_a_near_miss() -> None:
     d, c = debit(), credit()
     assert near_misses([d], [c], ME, set()) == [(d, c)]
+
+
+def test_a_near_miss_scores_what_the_amount_the_day_and_the_channel_give_and_nothing_for_evidence() -> None:
+    assert pair_score(debit(), credit(), ME) == 60
+    assert pair_score(debit(), credit(channel="NEFT"), ME) == 55
+    assert pair_score(debit(), credit(date="2026-03-12"), ME) == 45
 
 
 def test_a_pair_with_evidence_is_not_a_near_miss() -> None:

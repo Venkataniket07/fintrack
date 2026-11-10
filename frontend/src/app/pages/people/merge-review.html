@@ -4,7 +4,7 @@
     <div class="scored">
       <div class="score">
         Score {{ data.score }} of 100
-        <span class="meter" aria-hidden="true"><i [style.width.%]="data.score"></i></span>
+        <span class="meter" aria-hidden="true"><i [ftScore]="data.score"></i></span>
       </div>
       <ul class="reasons" aria-label="Why this was offered">
         @for (r of data.reasons; track $index) {

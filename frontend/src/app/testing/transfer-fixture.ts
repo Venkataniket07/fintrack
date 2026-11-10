@@ -83,6 +83,7 @@ export function transferPage(items: TransferLink[], over: Partial<TransferPage> 
 export function missedPair(over: Partial<MissedPair> = {}): MissedPair {
   return {
     days_apart: 2,
+    score: 55,
     debit: side({
       transaction: txn({ id: 40, direction: 'debit', amount_paise: 1_200_000, txn_date: '2026-09-08', narration: 'IMPS-TEST OUT NARRATION' }),
     }),

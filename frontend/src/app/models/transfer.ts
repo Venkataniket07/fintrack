@@ -65,6 +65,7 @@ export interface MissedPair {
   debit: TransferSide;
   credit: TransferSide;
   days_apart: number;
+  score: number; // 0..100 from the amount, the days apart and the channel; no evidence, so it stays low
 }
 
 export interface MissedPage {

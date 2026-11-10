@@ -18,6 +18,7 @@ import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { Icon } from '../../shared/icon';
 import { formatInr } from '../../shared/inr';
 import { Money } from '../../shared/money';
+import { ScoreFill } from '../../shared/score-fill';
 import { TransfersService } from '../../transfers.service';
 
 // A refusal that means the list on screen is out of date: nothing was changed, so show it as it is now.
@@ -28,7 +29,7 @@ const STALE = ['already_answered', 'not_a_near_miss', 'transaction_not_found', '
 // also the key the matcher is measured against.
 @Component({
   selector: 'app-possible-misses',
-  imports: [EmptyState, Icon, IsoDatePipe, Money],
+  imports: [EmptyState, Icon, IsoDatePipe, Money, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './possible-misses.scss',
   templateUrl: './possible-misses.html',

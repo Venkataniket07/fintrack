@@ -24,6 +24,7 @@ import { EmptyState } from '../../shared/empty-state';
 import { formatInr } from '../../shared/inr';
 import { InfoButton } from '../../shared/info';
 import { Money } from '../../shared/money';
+import { ScoreFill } from '../../shared/score-fill';
 import { ResultService } from '../../shared/result-dialog';
 import { Snackbar } from '../../shared/snackbar';
 import { TRANSFER_PAGE_SIZE, TransfersService } from '../../transfers.service';
@@ -59,7 +60,7 @@ const STALE = ['not_suggested', 'not_confirmed', 'not_rejected', 'transfer_not_f
 // for the pairing. The matcher only suggests: confirming and rejecting are the user's clicks, each undoable.
 @Component({
   selector: 'app-transfers',
-  imports: [Badge, EmptyState, InfoButton, IsoDatePipe, Money, NgTemplateOutlet, PossibleMisses],
+  imports: [Badge, EmptyState, InfoButton, IsoDatePipe, Money, NgTemplateOutlet, PossibleMisses, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './transfers.scss',
   templateUrl: './transfers.html',

@@ -42,9 +42,13 @@
           @for (p of ordered(); track key(p)) {
             <li class="miss">
               <span class="av" aria-hidden="true"><app-icon name="transfers" /></span>
-              <span class="rmain">
+              <span class="rmain scored">
                 <span class="rt">{{ title(p) }}</span>
                 <span class="rs">{{ dates(p) }} · {{ days(p) }} · no name or account number</span>
+                <span class="score">
+                  Score {{ p.score }} of 100
+                  <span class="meter" aria-hidden="true"><i [ftScore]="p.score"></i></span>
+                </span>
               </span>
               <span class="actions">
                 <button

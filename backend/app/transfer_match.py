@@ -170,6 +170,12 @@ def _score(reasons: Iterable[Reason]) -> int:
     return max(0, min(100, sum(r.points for r in reasons)))
 
 
+def pair_score(d: Leg, c: Leg, ident: Identity) -> int:
+    """The score of a debit and a credit as `candidate` would give it, for a pair that has no evidence and so is
+    not a candidate: what the amount, the days apart and the channel come to."""
+    return _score(reasons_for(d, c, ident))
+
+
 def _fits(d: Leg, c: Leg) -> bool:
     """Every rule but evidence: a debit and a credit, in different accounts, the same amount, within 3 days,
     not cash or card rows."""

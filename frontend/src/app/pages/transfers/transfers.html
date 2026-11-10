@@ -121,7 +121,7 @@
               } @else if (l.score !== null) {
                 <span class="score">
                   Score {{ l.score }} of 100
-                  <span class="meter" aria-hidden="true"><i [style.width.%]="l.score"></i></span>
+                  <span class="meter" aria-hidden="true"><i [ftScore]="l.score"></i></span>
                 </span>
               }
             </div>

@@ -197,7 +197,7 @@ td {
     font-size: var(--ft-fs-label);
   }
 
-  // The score as the Suggested tab on Transfers draws it: grey text, a 72 px bar filled in the accent.
+  // The score as the Suggested tab on Transfers draws it: grey text, a 72 px bar.
   .score {
     margin-top: 2px;
     color: var(--ft-text-2);
@@ -214,7 +214,6 @@ td {
 
     i {
       border-radius: 2px;
-      background: var(--ft-text-2);
     }
   }
 

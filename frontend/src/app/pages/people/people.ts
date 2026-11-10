@@ -22,6 +22,7 @@ import { Icon } from '../../shared/icon';
 import { InfoButton } from '../../shared/info';
 import { formatInr } from '../../shared/inr';
 import { Money } from '../../shared/money';
+import { ScoreFill } from '../../shared/score-fill';
 import { ResultService } from '../../shared/result-dialog';
 import { Snackbar } from '../../shared/snackbar';
 import { AddPerson, AddPersonData } from './add-person';
@@ -96,7 +97,7 @@ const KEEPS: Record<PayeeFilter, (p: Party) => boolean> = {
 // person or Link payees; a payee that is really another payee is merged. Your own party is not listed.
 @Component({
   selector: 'app-people',
-  imports: [Badge, EmptyState, Icon, InfoButton, Money],
+  imports: [Badge, EmptyState, Icon, InfoButton, Money, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './people.scss',
   templateUrl: './people.html',

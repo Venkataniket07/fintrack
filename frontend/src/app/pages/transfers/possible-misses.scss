@@ -84,6 +84,28 @@
   font-size: var(--ft-fs-label);
 }
 
+// The score as the Suggested tab draws it: grey text, a 72 px bar.
+.scored {
+  .score {
+    margin-top: 2px;
+    color: var(--ft-text-2);
+    font-size: var(--ft-fs-label);
+    font-weight: var(--ft-fw-regular);
+    white-space: nowrap;
+  }
+
+  .meter {
+    flex: 0 0 72px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ft-selected);
+
+    i {
+      border-radius: 2px;
+    }
+  }
+}
+
 button.quiet {
   border-color: transparent;
   color: var(--ft-text-2);

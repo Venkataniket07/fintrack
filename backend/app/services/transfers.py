@@ -20,7 +20,7 @@ from app.services import imports
 from app.services import links as link_service
 from app.transfer_match import (
     Identity, Leg, Reason, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, near_misses as _near_misses,
-    reasons_for, sweep_reason,
+    pair_score, reasons_for, sweep_reason,
 )
 
 log = logging.getLogger(__name__)
@@ -125,6 +125,7 @@ class MissedPair:
     debit: Side
     credit: Side
     days_apart: int
+    score: int  # 0..100, from the amount, the days apart and the channel: no evidence, so never high
 
 
 @dataclass(frozen=True)
@@ -251,8 +252,11 @@ def answered_count(conn: Connection) -> int:
 
 def missed_page(conn: Connection) -> MissedPage:
     accts = {a.id: a for a in accounts.list_accounts(conn)}
+    ident = identity(conn)
     items = [MissedPair(Side(d.account_id, accts[d.account_id].name, d), Side(c.account_id, accts[c.account_id].name, c),
-                        abs((date.fromisoformat(d.txn_date) - date.fromisoformat(c.txn_date)).days))
+                        abs((date.fromisoformat(d.txn_date) - date.fromisoformat(c.txn_date)).days),
+                        pair_score(_leg(d, accts[d.account_id].account_no_masked),
+                                   _leg(c, accts[c.account_id].account_no_masked), ident))
              for d, c in missed_sample(conn)]
     return MissedPage(items, answered_count(conn), SAMPLE_SIZE)
 

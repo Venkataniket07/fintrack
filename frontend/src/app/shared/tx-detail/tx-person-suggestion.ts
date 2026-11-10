@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Badge } from '../badge';
+import { ScoreFill } from '../score-fill';
 import { TxDetailSession } from './tx-detail-session';
 import { TxPerson } from './tx-person';
 
@@ -8,7 +9,7 @@ import { TxPerson } from './tx-person';
 // nothing is set until then. Not a person is the same save as choosing None: the row is not suggested one again.
 @Component({
   selector: 'app-tx-person-suggestion',
-  imports: [Badge],
+  imports: [Badge, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-person-suggestion.scss',
   templateUrl: './tx-person-suggestion.html',

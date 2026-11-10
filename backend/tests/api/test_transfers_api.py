@@ -348,6 +348,7 @@ def test_a_pair_is_listed_with_both_sides(client: TestClient, db: sqlite3.Connec
     assert (item["debit"]["account_name"], item["credit"]["account_name"]) == ("Test Savings", "Test Current")
     assert (item["debit"]["transaction"]["id"], item["credit"]["transaction"]["id"]) == (m.d, m.c)
     assert item["days_apart"] == 0 and page["answered"] == 0
+    assert item["score"] == 60  # the amount, the day and the channel; no evidence of the user's own money
 
 
 def test_yes_links_the_pair_by_hand_and_it_leaves_the_list(client: TestClient, db: sqlite3.Connection) -> None:

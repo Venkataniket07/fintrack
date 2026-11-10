@@ -21,6 +21,7 @@ import { Icon, IconName } from '../../shared/icon';
 import { InfoButton } from '../../shared/info';
 import { formatInr } from '../../shared/inr';
 import { Money } from '../../shared/money';
+import { ScoreFill } from '../../shared/score-fill';
 import { todayIso } from '../../shared/period';
 import { ResultService } from '../../shared/result-dialog';
 import { Snackbar } from '../../shared/snackbar';
@@ -63,7 +64,7 @@ const STALE = ['unknown_series'];
 // suggests; confirming and dismissing are the user's clicks. Nothing here changes a total.
 @Component({
   selector: 'app-recurring',
-  imports: [Badge, EmptyState, Icon, InfoButton, IsoDatePipe, Money],
+  imports: [Badge, EmptyState, Icon, InfoButton, IsoDatePipe, Money, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './recurring.scss',
   templateUrl: './recurring.html',

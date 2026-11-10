@@ -134,7 +134,7 @@
                 @if (s.score !== null) {
                   <div class="score">
                     Score {{ s.score }} of 100
-                    <span class="meter" aria-hidden="true"><i [style.width.%]="s.score"></i></span>
+                    <span class="meter" aria-hidden="true"><i [ftScore]="s.score"></i></span>
                   </div>
                   <ul class="reasons" aria-label="Why this was suggested">
                     @for (r of s.reasons; track $index) {

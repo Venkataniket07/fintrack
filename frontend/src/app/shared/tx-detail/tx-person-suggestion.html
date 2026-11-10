@@ -8,7 +8,7 @@
         }
         <div class="score">
           Score {{ f.score }} of 100
-          <span class="meter" aria-hidden="true"><i [style.width.%]="f.score"></i></span>
+          <span class="meter" aria-hidden="true"><i [ftScore]="f.score"></i></span>
         </div>
         <ul class="reasons" aria-label="Why">
           @for (r of f.reasons; track $index) {

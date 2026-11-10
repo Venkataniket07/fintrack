@@ -111,7 +111,7 @@ p {
   }
 }
 
-// The score as the Suggested tab on Transfers draws it: grey text, a 72 px bar filled in the accent.
+// The score as the Suggested tab on Transfers draws it: grey text, a 72 px bar.
 .scored {
   .score {
     color: var(--ft-text-2);
@@ -126,7 +126,6 @@ p {
 
     i {
       border-radius: 2px;
-      background: var(--ft-text-2);
     }
   }
 }

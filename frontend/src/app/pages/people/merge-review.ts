@@ -18,6 +18,7 @@ import { IsoDatePipe } from '../../shared/date';
 import { DialogFrame } from '../../shared/dialog-frame';
 import { formatInr } from '../../shared/inr';
 import { Money } from '../../shared/money';
+import { ScoreFill } from '../../shared/score-fill';
 import { Snackbar } from '../../shared/snackbar';
 
 export interface MergeReviewData {
@@ -44,7 +45,7 @@ interface Side {
 // changes until Confirm merge; the merge can be undone from the note that follows.
 @Component({
   selector: 'app-merge-review',
-  imports: [DialogFrame, IsoDatePipe, Money],
+  imports: [DialogFrame, IsoDatePipe, Money, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './merge-review.scss',
   templateUrl: './merge-review.html',

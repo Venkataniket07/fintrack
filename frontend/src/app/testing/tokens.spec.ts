@@ -43,6 +43,9 @@ const EDGES: [string, string[]][] = [
   ['control', ['ground', 'card', 'raised']],
   ['accent', ['ground', 'card']],
   ['expense', ['raised', 'selected']],
+  ['income', ['selected']],
+  ['warn', ['selected']],
+  ['text-2', ['selected']],
 ];
 
 describe('colour tokens', () => {

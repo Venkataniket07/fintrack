@@ -78,6 +78,7 @@ class MissedPairOut(BaseModel):
     debit: SideOut
     credit: SideOut
     days_apart: int
+    score: int  # 0..100 from the amount, the days apart and the channel; there is no evidence, so it stays low
 
 
 class MissedPageOut(BaseModel):
@@ -174,7 +175,8 @@ def possible_misses(conn: Conn) -> MissedPageOut:
     ids = [t.id for p in page.items for t in (p.debit.txn, p.credit.txn) if t is not None]
     marks = service.live_links(conn, ids)
     return MissedPageOut(
-        items=[MissedPairOut(debit=_side(p.debit, marks), credit=_side(p.credit, marks), days_apart=p.days_apart)
+        items=[MissedPairOut(debit=_side(p.debit, marks), credit=_side(p.credit, marks), days_apart=p.days_apart,
+                           score=p.score)
                for p in page.items], answered=page.answered, size=page.size)
 
 

@@ -273,6 +273,16 @@ describe('PossibleMisses', () => {
       expect(flat(row.querySelector('.rs'))).toBe('08 Sep 2026 to 10 Sep 2026 · 2 days apart · no name or account number');
     });
 
+    it('gives the score out of 100 with a bar coloured by how strong it is', () => {
+      open([missedPair({ score: 60 }), second()]);
+      const [first, other] = rows();
+      expect(flat(first.querySelector('.score'))).toBe('Score 60 of 100');
+      const fill = first.querySelector('.score .meter i') as HTMLElement;
+      expect(fill.style.width).toBe('60%');
+      expect(fill.dataset['strength']).toBe('mid');
+      expect(flat(other.querySelector('.score'))).toBe('Score 55 of 100');
+    });
+
     it('names one date for a pair on the same day', () => {
       open([second()]);
       expect(flat(rows()[0].querySelector('.rs'))).not.toContain(' to ');

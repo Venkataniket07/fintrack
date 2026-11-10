@@ -397,6 +397,19 @@ input[type='file'] {
   }
 }
 
+// The filled part of a score bar (the ScoreFill directive): grey, green from 80 and orange from 50.
+.meter > i {
+  background: var(--ft-text-2);
+
+  &[data-strength='high'] {
+    background: var(--ft-income);
+  }
+
+  &[data-strength='mid'] {
+    background: var(--ft-warn);
+  }
+}
+
 // A score out of 100 with a bar, and the reasons it adds up from, inside a block that carries `scored`: a person
 // suggested for a row, and a recurring payment that looks like one.
 .scored {
@@ -421,7 +434,6 @@ input[type='file'] {
       position: absolute;
       inset: 0 auto 0 0;
       border-radius: 999px;
-      background: var(--ft-text-2);
     }
   }
 

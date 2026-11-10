@@ -13,7 +13,7 @@ function sources(dir: string): string[] {
 const read = (file: string) => readFileSync(`${root}/${file}`, 'utf8');
 
 // The yellow is the brand, the primary action and the current period. The pressed state of a choice, the
-// focus ring and a score bar are not those, so they stay neutral.
+// focus ring are not those, so they stay neutral; a score bar has its own colours, by strength.
 describe('where the accent colour is used', () => {
   it('draws no focus ring in the accent', () => {
     const rings = sources(root).filter((f) => /outline:[^;]*--ft-accent/.test(readFileSync(f, 'utf8')));
@@ -51,9 +51,19 @@ describe('where the accent colour is used', () => {
     expect(read('app/shared/nav-links.ts')).not.toContain('--ft-accent');
   });
 
-  it('draws a score bar in a neutral grey', () => {
-    for (const file of ['app/pages/transfers/transfers.scss', 'app/pages/people/people.scss', 'app/pages/people/merge-review.scss']) {
-      expect(read(file)).not.toContain('var(--ft-accent)');
+  it('draws a score bar by how strong the score is, in one place and not in the yellow', () => {
+    const controls = read('styles/_controls.scss');
+    expect(controls).toMatch(/\[data-strength='high'\]\s*\{[^}]*--ft-income/);
+    expect(controls).toMatch(/\[data-strength='mid'\]\s*\{[^}]*--ft-warn/);
+    expect(controls).toMatch(/\.meter\s*>\s*i\s*\{[^}]*--ft-text-2/);
+    for (const file of [
+      'app/pages/transfers/transfers.scss',
+      'app/pages/people/people.scss',
+      'app/pages/people/merge-review.scss',
+    ]) {
+      const scss = read(file);
+      expect(scss).not.toContain('var(--ft-accent)');
+      expect(scss).not.toMatch(/\bi\s*\{[^}]*background/);
     }
   });
 });
