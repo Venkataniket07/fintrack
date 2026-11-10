@@ -30,6 +30,17 @@ describe('ReportService', () => {
     expect(service.summary()?.income.total_paise).toBe(9100000);
   });
 
+  it('narrows the summary, the period before and the months to one account, and sends none for all', () => {
+    service.load('2026-10-01', '2026-10-26', false, 2);
+    expect(call().request.params.get('account_id')).toBe('2');
+    service.loadPrevious('2026-09-01', '2026-09-26', 2);
+    expect(call().request.params.get('account_id')).toBe('2');
+    service.loadMonths({ from: '2026-10-01', to: '2026-10-26' }, null, false, 2);
+    expect(http.expectOne((r) => r.url === '/api/reports/monthly').request.params.get('account_id')).toBe('2');
+    service.load('2026-10-01', '2026-10-26');
+    expect(call().request.params.has('account_id')).toBe(false);
+  });
+
   it('keeps the totals on screen during a quiet reload, replaces them with the new answer, and keeps them if it fails', () => {
     service.load('2026-10-01', '2026-10-26');
     call().flush(summary());

@@ -9,6 +9,12 @@
     }
   </div>
   <div class="head-tools">
+    <select aria-label="Account" data-search="off" (change)="pickAccount($event)">
+      <option value="" [selected]="account() === null">All accounts</option>
+      @for (a of accounts.accounts(); track a.id) {
+        <option [value]="a.id" [selected]="account() === a.id">{{ a.name }}</option>
+      }
+    </select>
     <app-date-range [from]="from()" [to]="to()" [today]="today" (changed)="pick($event)" />
     <button type="button" class="primary" (click)="importer.open($any($event.currentTarget))">Import statement</button>
   </div>

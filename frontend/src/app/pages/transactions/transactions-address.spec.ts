@@ -81,6 +81,24 @@ describe('Transactions page filters from the address', () => {
     expect(flat(root().querySelector('.active-filter'))).toBe('Category: Untagged');
   });
 
+  it('asks for the account in the address, and writes the account chosen back to it', async () => {
+    await openWith('/transactions?account=1&kind=spend');
+    rows({ account_id: '1', kind: 'spend' }).flush(page([]));
+    harness.detectChanges();
+    expect(select('Account').value).toBe('1');
+    select('Account').value = '';
+    select('Account').dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    rows({ account_id: null, kind: 'spend' }).flush(page([]));
+    http.match((r) => r.params.get('kind') === 'review').forEach((r) => r.flush(page([], { total: 0 })));
+    await vi.waitFor(() => expect(url()).not.toContain('account='));
+  });
+
+  it('ignores an account in the address that is not a number', async () => {
+    await openWith('/transactions?account=abc');
+    rows({ account_id: null }).flush(page([]));
+  });
+
   it('opens on no dates and every kind when the address says nothing', async () => {
     await openWith('/transactions');
     rows({ date_from: null, date_to: null, kind: null, category: null }).flush(page([]));

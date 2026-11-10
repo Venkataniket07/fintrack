@@ -390,4 +390,65 @@ describe('Dashboard page', () => {
     button('Import statement')!.click();
     expect(opens).toHaveBeenCalledTimes(1);
   });
+
+  describe('the account filter', () => {
+    const two = [
+      account({ id: 1, name: 'Test Savings', bank: 'HDFC', account_no_masked: 'XXXX0001' }),
+      account({ id: 2, name: 'Test Card', bank: 'HDFC', account_no_masked: 'XXXX0002' }),
+    ];
+    const field = () => root().querySelector<HTMLSelectElement>('select[aria-label="Account"]')!;
+
+    function open() {
+      http.expectOne('/api/accounts').flush(two);
+      summaryAsk('2026-10-01', '2026-10-26').flush(summary());
+      summaryAsk('2026-09-01', '2026-09-26').flush(summary({ date_from: '2026-09-01' }));
+      const [within, earlier] = monthsAsks();
+      within.flush({ months: [month('2026-10', '2026-10-01', '2026-10-26', 150_000)] });
+      earlier.flush({ months: [month('2026-09', '2026-09-01', '2026-09-30', 200_000)] });
+      fixture.detectChanges();
+    }
+
+    function choose(id: string) {
+      field().value = id;
+      field().dispatchEvent(new Event('change'));
+    }
+
+    // What the page asks for once an account is chosen: all three reads, each with the account.
+    function answerFor(id: string) {
+      const asks = http.match((r) => r.url.startsWith('/api/reports/'));
+      expect(asks.length).toBe(4);
+      expect(asks.every((r) => r.request.params.get('account_id') === id)).toBe(true);
+      asks.forEach((r) => r.flush(r.request.url.endsWith('monthly') ? { months: [] } : summary()));
+      fixture.detectChanges();
+    }
+
+    it('offers all accounts and each account, with all chosen to begin with', () => {
+      open();
+      expect([...field().options].map((o) => o.textContent?.trim())).toEqual(['All accounts', 'Test Savings', 'Test Card']);
+      expect(field().value).toBe('');
+    });
+
+    it('asks for the totals, the period before and the months of the account chosen, and says whose they are', () => {
+      open();
+      choose('2');
+      answerFor('2');
+      expect(text()).toContain('from Test Card');
+      choose('');
+      const asks = http.match((r) => r.url.startsWith('/api/reports/'));
+      expect(asks.every((r) => !r.request.params.has('account_id'))).toBe(true);
+      asks.forEach((r) => r.flush(r.request.url.endsWith('monthly') ? { months: [] } : summary()));
+    });
+
+    it('carries the account to the rows a month, a line or the untagged button opens', () => {
+      open();
+      choose('2');
+      answerFor('2');
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const trend = fixture.debugElement.query(By.directive(DashTrend)).componentInstance as DashTrend;
+      trend.openMonth.emit({ kind: 'spend', from: '2026-10-01', to: '2026-10-26' });
+      expect(go).toHaveBeenCalledWith(['/transactions'], {
+        queryParams: { from: '2026-10-01', to: '2026-10-26', kind: 'spend', account: '2' },
+      });
+    });
+  });
 });

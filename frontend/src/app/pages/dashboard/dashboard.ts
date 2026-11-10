@@ -18,6 +18,7 @@ import { DashKpis, Kind } from './dash-kpis';
 import { DashLeftOut } from './dash-left-out';
 import { previousLabel, previousPeriod, trendWindow } from './dash-math';
 import { DashTrend, OpenMonth } from './dash-trend';
+import { Dropdown } from '../../shared/dropdown';
 import { excludedLineFilter } from './line-filter';
 import { LineRows, LineRowsData } from './line-rows';
 import { ImportLauncher } from '../../shared/open-import';
@@ -34,6 +35,7 @@ import { ImportLauncher } from '../../shared/open-import';
     DashLeftOut,
     DashTrend,
     DateRange,
+    Dropdown,
     EmptyState,
     InfoButton,
   ],
@@ -52,6 +54,11 @@ export class Dashboard implements OnInit {
   protected readonly from = signal('');
   protected readonly to = signal('');
   protected readonly kind = signal<Kind>('spend');
+  // The one account the figures are narrowed to; null is all of them.
+  protected readonly account = signal<number | null>(null);
+  protected readonly accountName = computed(
+    () => this.accounts.accounts().find((a) => a.id === this.account())?.name ?? null,
+  );
 
   protected readonly range = computed(() => rangeLabel(this.from(), this.to(), this.today));
   protected readonly earlier = computed(() => previousLabel(this.from(), this.to(), this.today));
@@ -63,7 +70,8 @@ export class Dashboard implements OnInit {
     if (!s || !s.has_imports) return '';
     const now = s.expense.total_paise;
     const before = this.svc.previous()?.expense.total_paise;
-    let text = `You spent ${formatInr(now)} in ${this.range()}`;
+    const name = this.accountName();
+    let text = `You spent ${formatInr(now)} in ${this.range()}${name ? ` from ${name}` : ''}`;
     if (before !== undefined) {
       const d = now - before;
       text += d === 0 ? `, the same as ${this.earlier()}` : `, ${formatInr(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than ${this.earlier()}`;
@@ -91,17 +99,23 @@ export class Dashboard implements OnInit {
   private apply(quiet = false) {
     const from = this.from();
     const to = this.to();
-    this.svc.load(from, to, quiet);
+    this.svc.load(from, to, quiet, this.account());
     if (!quiet) {
       const before = previousPeriod(from, to);
-      this.svc.loadPrevious(before.from, before.to);
+      this.svc.loadPrevious(before.from, before.to, this.account());
     }
     this.loadMonths(quiet);
   }
 
   private loadMonths(quiet = false) {
     const w = trendWindow(this.from(), this.to());
-    this.svc.loadMonths(w.within, w.before, quiet);
+    this.svc.loadMonths(w.within, w.before, quiet, this.account());
+  }
+
+  protected pickAccount(e: Event) {
+    const value = (e.target as HTMLSelectElement).value;
+    this.account.set(value === '' ? null : Number(value));
+    this.apply();
   }
 
   protected retry() {
@@ -124,7 +138,7 @@ export class Dashboard implements OnInit {
 
   // A month of the history chart opens Transactions on the days it holds, narrowed to the figure on show.
   protected openMonth(m: OpenMonth) {
-    void this.router.navigate(['/transactions'], { queryParams: { from: m.from, to: m.to, kind: m.kind } });
+    void this.router.navigate(['/transactions'], { queryParams: this.withAccount({ from: m.from, to: m.to, kind: m.kind }) });
   }
 
   // Suggested transfers are decided on the Transfers page.
@@ -141,7 +155,13 @@ export class Dashboard implements OnInit {
     if (!s) return;
     const queryParams: Record<string, string> = { from: s.date_from, to: s.date_to, kind };
     for (const [k, v] of Object.entries(more)) if (v) queryParams[k] = v;
-    void this.router.navigate(['/transactions'], { queryParams });
+    void this.router.navigate(['/transactions'], { queryParams: this.withAccount(queryParams) });
+  }
+
+  // Rows opened from the Dashboard are of the account it is narrowed to.
+  private withAccount(params: Record<string, string>): Record<string, string> {
+    const id = this.account();
+    return id === null ? params : { ...params, account: String(id) };
   }
 
   protected openExcluded(l: ExcludedLine) {
@@ -151,7 +171,7 @@ export class Dashboard implements OnInit {
       {
         title: l.label,
         figures: `${this.rows(l.count)} · debit ${formatInr(l.debit_paise)} · credit ${formatInr(l.credit_paise)}`,
-        filter: excludedLineFilter(l, s.date_from, s.date_to),
+        filter: { ...excludedLineFilter(l, s.date_from, s.date_to), account_id: this.account() },
       },
       s.date_from,
       s.date_to,

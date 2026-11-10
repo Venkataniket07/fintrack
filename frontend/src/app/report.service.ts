@@ -6,6 +6,12 @@ import { importFailure } from './imports.service';
 import { MonthTotals, MonthlyReport, ReportSummary } from './models/report';
 import { Period } from './shared/period';
 
+// The dates, and the one account when the dashboard is narrowed to it.
+function range(from: string, to: string, account: number | null): HttpParams {
+  const p = new HttpParams().set('date_from', from).set('date_to', to);
+  return account === null ? p : p.set('account_id', account);
+}
+
 // The period summary behind the dashboard. Read only: nothing here changes the data.
 @Injectable({ providedIn: 'root' })
 export class ReportService {
@@ -30,11 +36,11 @@ export class ReportService {
   // Totals for `from` to `to` (ISO dates, both included). `quiet` keeps what is on screen while it loads (and
   // when it fails), for a reload after the user changed rows. A newer call cancels an older one still in
   // flight, so a slow answer never overwrites a fresher one.
-  load(from: string, to: string, quiet = false) {
+  load(from: string, to: string, quiet = false, account: number | null = null) {
     this.inflight?.unsubscribe();
     if (!quiet) this.state.set('loading');
     this.refusal.set('');
-    const params = new HttpParams().set('date_from', from).set('date_to', to);
+    const params = range(from, to, account);
     this.inflight = this.http.get<ReportSummary>('/api/reports/summary', { params }).subscribe({
       next: (s) => {
         this.summary.set(s);
@@ -53,10 +59,10 @@ export class ReportService {
     });
   }
 
-  loadPrevious(from: string, to: string) {
+  loadPrevious(from: string, to: string, account: number | null = null) {
     this.inflightPrevious?.unsubscribe();
     this.previous.set(null);
-    const params = new HttpParams().set('date_from', from).set('date_to', to);
+    const params = range(from, to, account);
     this.inflightPrevious = this.http.get<ReportSummary>('/api/reports/summary', { params }).subscribe({
       next: (s) => this.previous.set(s),
       error: () => this.previous.set(null),
@@ -66,13 +72,11 @@ export class ReportService {
   // `within` is the range itself; `before` the whole months that fill the chart up to six, or null. Two asks,
   // because the range's first month may count only part of its days and the months before are whole. `quiet`
   // keeps the chart on screen while it loads, and when it fails, for a reload after the user changed rows.
-  loadMonths(within: Period, before: Period | null, quiet = false) {
+  loadMonths(within: Period, before: Period | null, quiet = false, account: number | null = null) {
     this.inflightMonths?.unsubscribe();
     if (!quiet) this.monthsState.set('loading');
     const ask = (p: Period) =>
-      this.http.get<MonthlyReport>('/api/reports/monthly', {
-        params: new HttpParams().set('date_from', p.from).set('date_to', p.to),
-      });
+      this.http.get<MonthlyReport>('/api/reports/monthly', { params: range(p.from, p.to, account) });
     this.inflightMonths = forkJoin([ask(within), before ? ask(before) : of<MonthlyReport>({ months: [] })]).subscribe({
       next: ([w, b]) => {
         this.months.set({ within: w.months, before: b.months });

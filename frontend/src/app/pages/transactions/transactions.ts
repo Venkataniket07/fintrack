@@ -43,10 +43,17 @@ interface Linked {
   to: string | null;
   kind: string | null;
   category: string | null;
+  account: string | null;
 }
 
 function linkedOf(p: ParamMap): Linked {
-  return { from: p.get('from'), to: p.get('to'), kind: p.get('kind'), category: p.get('category') };
+  return {
+    from: p.get('from'),
+    to: p.get('to'),
+    kind: p.get('kind'),
+    category: p.get('category'),
+    account: p.get('account'),
+  };
 }
 
 // The rows of every account, newest first, under a heading for each day. The range, the chips, the account and
@@ -77,14 +84,18 @@ export class Transactions {
       initialValue: '',
     },
   );
-  // The filters a link from another page chose (the Dashboard sends the range, kind and category of a line). Only a
-  // change in these four reads the address again, so typing a search never puts back a chip the user has moved.
+  // The filters a link from another page chose (the Dashboard sends the range, kind, category and account of a line). Only a
+  // change in these five reads the address again, so typing a search never puts back a chip the user has moved.
   private readonly linked = toSignal(
     this.route.queryParamMap.pipe(
       map(linkedOf),
       distinctUntilChanged(
         (a, b) =>
-          a.from === b.from && a.to === b.to && a.kind === b.kind && a.category === b.category,
+          a.from === b.from &&
+          a.to === b.to &&
+          a.kind === b.kind &&
+          a.category === b.category &&
+          a.account === b.account,
       ),
     ),
     { initialValue: linkedOf(this.route.snapshot.queryParamMap) },
@@ -172,6 +183,7 @@ export class Transactions {
     if (l.kind !== null && CHIPS.some((c) => c.value === l.kind && c.value !== ''))
       patch.kind = l.kind as KindFilter;
     if (l.category) patch.category = l.category;
+    if (l.account && /^\d+$/.test(l.account)) patch.account_id = Number(l.account);
     return patch;
   }
 
@@ -222,7 +234,7 @@ export class Transactions {
 
   protected clear() {
     this.filter.set({ ...NO_FILTER });
-    this.write({ q: null, kind: null, category: null, from: null, to: null });
+    this.write({ q: null, kind: null, category: null, account: null, from: null, to: null });
   }
 
   // The words live in the address, as when the top bar sends them, so there is one place they are read from.
@@ -246,6 +258,7 @@ export class Transactions {
   protected pickAccount(e: Event) {
     const value = (e.target as HTMLSelectElement).value;
     this.set({ account_id: value === '' ? null : Number(value) });
+    this.write({ account: value || null });
   }
 
   protected pickCategory(e: Event) {
