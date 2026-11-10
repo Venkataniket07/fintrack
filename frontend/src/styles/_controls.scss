@@ -116,7 +116,7 @@ textarea {
   min-height: 40px;
   padding: 0 12px;
   border: 1px solid var(--ft-control);
-  border-radius: 8px;
+  border-radius: var(--ft-radius-control);
   background: var(--ft-ground);
   color: var(--ft-text);
   font: inherit;
@@ -124,6 +124,7 @@ textarea {
 
 textarea {
   padding: 8px 12px;
+  border-radius: var(--ft-radius-nested);
   resize: vertical;
 }
 

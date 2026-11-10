@@ -23,7 +23,7 @@
     min-height: 44px;
     padding: 5px var(--ft-space-3);
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--ft-radius-nested);
     color: var(--ft-text-2);
     font-weight: var(--ft-fw-regular);
     text-align: left;

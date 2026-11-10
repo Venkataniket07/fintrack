@@ -12,7 +12,7 @@
   min-height: 40px;
   padding: 0 10px 0 12px;
   border: 1px solid var(--ft-control);
-  border-radius: 8px;
+  border-radius: var(--ft-radius-control);
   background: var(--ft-ground);
   color: var(--ft-text);
   font: inherit;
@@ -97,7 +97,7 @@
   margin: 0 0 6px;
   padding: 0 12px;
   border: 1px solid var(--ft-control);
-  border-radius: 10px;
+  border-radius: var(--ft-radius-control);
   background: var(--ft-card);
   color: var(--ft-text);
   font: inherit;
@@ -128,7 +128,7 @@
   gap: 12px;
   min-height: 36px;
   padding: 0 10px 0 12px;
-  border-radius: 10px;
+  border-radius: var(--ft-radius-control);
   color: var(--ft-text-2);
   cursor: pointer;
 

@@ -78,7 +78,29 @@ describe('the popup panel', () => {
   });
 });
 
-// A button is a pill. A field, a row and a menu item keep their own corners.
+// The border-radius of the rule that `path` names (each selector looked for inside the block of the one before).
+function radius(file: string, ...path: string[]): string | undefined {
+  let lines = read(file).split(/\r?\n/);
+  for (const sel of path) {
+    const at = lines.findIndex((l) => l.trim() === `${sel} {` || l.trim() === sel);
+    expect(at, `${file}: ${sel}`).toBeGreaterThanOrEqual(0);
+    lines = lines.slice(at + 1);
+  }
+  let depth = 1;
+  const block: string[] = [];
+  for (const l of lines) {
+    depth += (l.match(/\{/g) ?? []).length - (l.match(/\}/g) ?? []).length;
+    if (depth <= 0) break;
+    block.push(l);
+  }
+  return block.join('\n').match(/border-radius:\s*([^;]+);/)?.[1];
+}
+
+const PILL = 'var(--ft-radius-control)';
+const NESTED = 'var(--ft-radius-nested)';
+
+// A button, a field, a menu item and a link button that holds one line is a pill. What holds more than one line
+// (a text area, a past payment, a preset with a hint under it) keeps the nested corner, which does not pinch the text.
 describe('the shape of a button', () => {
   const pill = /border-radius:\s*var\(--ft-radius-control\)/;
 
@@ -94,5 +116,23 @@ describe('the shape of a button', () => {
       expect(css, file).toMatch(pill);
       expect(css, file).not.toMatch(/border-radius:\s*8px/);
     }
+  });
+
+  it('is a pill for a one-line field, the select trigger and its search, an option, a menu item and a link button', () => {
+    expect(radius('styles/_controls.scss', 'textarea')).toBe(PILL); // the first one closes the group of input, select and textarea
+    expect(radius('styles/_dropdown.scss', '.sel-btn')).toBe(PILL);
+    expect(radius('styles/_dropdown.scss', '.sel-search')).toBe(PILL);
+    expect(radius('styles/_dropdown.scss', '.opt')).toBe(PILL);
+    expect(radius('app/shared/nav-links.ts', 'button')).toBe(PILL);
+    expect(radius('app/app.scss', '.menu-btn', '.menu-btn')).toBe(PILL); // the second: the first is the group it shares with .profile
+    expect(radius('app/app.scss', '.profile-menu', 'button')).toBe(PILL);
+    expect(radius('app/pages/dashboard/dash-categories.scss', '.linkbtn')).toBe(PILL);
+    expect(radius('app/pages/dashboard/dash-left-out.scss', '.linkbtn')).toBe(PILL);
+  });
+
+  it('keeps the nested corner for what holds more than one line', () => {
+    expect(radius('styles/_controls.scss', 'textarea', 'textarea')).toBe(NESTED); // the rule that follows the group
+    expect(radius('app/shared/tx-detail/past-rows.ts', '.past-open')).toBe(NESTED);
+    expect(radius('app/shared/date-range/date-range-picker.scss', '.presets', 'button')).toBe(NESTED);
   });
 });

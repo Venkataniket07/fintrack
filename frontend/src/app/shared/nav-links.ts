@@ -38,7 +38,7 @@ import { ImportLauncher } from './open-import';
       min-height: 40px;
       padding: 0 12px;
       border: 0;
-      border-radius: 8px;
+      border-radius: var(--ft-radius-control);
       background: transparent;
       font: inherit;
       text-align: left;

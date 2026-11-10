@@ -31,7 +31,7 @@ import { Money } from '../money';
       min-height: 0;
       padding: 10px 8px;
       border: 0;
-      border-radius: 8px;
+      border-radius: var(--ft-radius-nested);
       background: transparent;
       color: inherit;
       font: inherit;
