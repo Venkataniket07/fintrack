@@ -38,7 +38,7 @@ categories:
     keywords: [cred, credit card, creditcard, cc payment, billdesk cc]
   - key: self_transfer
     label: Self transfer
-    kind: transfer  # own money between own accounts;
+    kind: transfer  # own money between own accounts; no keywords: a row gets it when its transfer is confirmed
     exclude_from_spend: true
 
   # --- bank lines ---

@@ -225,6 +225,13 @@ def confirmed_pair_rows(conn: sqlite3.Connection) -> list[tuple[int, Transaction
     return [(r[0], _txn(r[1:])) for r in rows]
 
 
+def confirmed_leg_ids(conn: sqlite3.Connection) -> set[int]:
+    """Every statement row that is a leg of a confirmed link."""
+    return {r[0] for r in conn.execute(
+        "SELECT debit_txn_id FROM transfer_link WHERE status = 'confirmed' AND debit_txn_id IS NOT NULL"
+        " UNION SELECT credit_txn_id FROM transfer_link WHERE status = 'confirmed' AND credit_txn_id IS NOT NULL")}
+
+
 def alias_answers(conn: sqlite3.Connection, kind: str) -> dict[int, str]:
     """The user's answer on each UPI ID (alias id) asked about with this kind."""
     return {a: answer for a, answer in conn.execute(

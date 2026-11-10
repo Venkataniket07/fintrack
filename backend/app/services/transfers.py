@@ -7,6 +7,7 @@ import logging
 from dataclasses import dataclass
 from datetime import date
 
+from app import categorize
 from app.narration import parse
 from app.repo import accounts, parties
 from app.repo import links as link_repo
@@ -16,6 +17,7 @@ from app.repo.accounts import Account
 from app.repo.db import Connection, transaction
 from app.repo.transactions import Transaction
 from app.repo.transfers import Link, LinkConflict, NewLink
+from app.services import categories as category_service
 from app.services import imports
 from app.services import links as link_service
 from app.transfer_match import (
@@ -486,9 +488,15 @@ def _require(conn: Connection, link_id: int) -> Link:
 
 def confirm(conn: Connection, link_id: int) -> LinkView:
     link = _require(conn, link_id)
-    if link.status != "suggested" or not repo.set_status(conn, link_id, "suggested", "confirmed"):
-        raise NotSuggested("Only a suggested transfer can be confirmed.")
+    with transaction(conn):
+        if link.status != "suggested" or not repo.set_status(conn, link_id, "suggested", "confirmed"):
+            raise NotSuggested("Only a suggested transfer can be confirmed.")
+        category_service.mark_confirmed_transfer(conn, _legs(link), categorize.active_categories())
     return get_link(conn, link_id)
+
+
+def _legs(link: Link) -> list[int]:
+    return [t for t in (link.debit_txn_id, link.credit_txn_id) if t is not None]
 
 
 def reject(conn: Connection, link_id: int) -> LinkView:
@@ -504,13 +512,14 @@ def unlink(conn: Connection, link_id: int) -> LinkView | None:
     link = _require(conn, link_id)
     if link.status != "confirmed":
         raise NotConfirmed("Only a confirmed transfer can be unlinked.")
-    if link.source == "manual":
-        if not repo.delete_link(conn, link_id):
+    with transaction(conn):
+        if link.source == "manual":
+            if not repo.delete_link(conn, link_id):
+                raise NotConfirmed("Only a confirmed transfer can be unlinked.")
+        elif not repo.set_status(conn, link_id, "confirmed", "suggested"):
             raise NotConfirmed("Only a confirmed transfer can be unlinked.")
-        return None
-    if not repo.set_status(conn, link_id, "confirmed", "suggested"):
-        raise NotConfirmed("Only a confirmed transfer can be unlinked.")
-    return get_link(conn, link_id)
+        category_service.release_confirmed_transfer(conn, _legs(link), categorize.active_categories())
+    return None if link.source == "manual" else get_link(conn, link_id)
 
 
 def restore(conn: Connection, link_id: int) -> LinkView:
@@ -571,6 +580,8 @@ def link_manually(conn: Connection, txn_id: int, other_txn_id: int | None = None
             (link_id,) = repo.insert_links(conn, [NewLink(
                 t.amount_paise, d_account, None if d_txn is None else d_txn.id, c_account,
                 None if c_txn is None else c_txn.id, "confirmed", "manual", None)])
+            category_service.mark_confirmed_transfer(
+                conn, [x.id for x in (d_txn, c_txn) if x is not None], categorize.active_categories())
     except LinkConflict:
         raise AlreadyLinked("That row was linked to something else a moment ago.") from None
     return get_link(conn, link_id)

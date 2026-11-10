@@ -18,7 +18,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `transfers.py` | Runs the transfer matcher, which reads as the user's own the names and UPI IDs on their own party and the UPI IDs they own in the clue-owner list (a yes, a payee marked as yours), never an ID a person owns; the user's confirm, reject, unlink, restore and manual links; `near_misses` lists pairs that meet every rule but have no evidence; `missed_sample` picks the (at most 50, same-day only) the user is asked about; `answer_missed`: yes links the pair by hand, no hides it, each answer final; `own_payee_offers` lists the payees on confirmed two-sided transfers, most transfers first, leaving out the user, persons, payees already marked as yours, and any payee with a UPI ID the user said no to or a person owns; `answer_own_payee`: yes marks the payee as yours (`links.mark_mine`, undone by its save), no keeps every UPI ID of the payee as not yours so the payee is never offered again, even for an ID it gains later; `own_vpa_offers` / `answer_own_vpa` are the same question per UPI ID and no route calls them now |
 | `recurring.py` | Runs the detector; the user's confirm and dismiss; due dates, missed payments, drift; the state of each expected payment against the account's statement coverage (a payment no statement covers is "no statement", never "missed"); which "missed" series no statement can confirm; bills that change amount and are in no series |
 | `transactions.py` | Listing, category/note/person edits, rows that look like one |
-| `categories.py` | Re-runs the rules over stored rows; reloads `categories.yaml` |
+| `categories.py` | Re-runs the rules over stored rows; reloads `categories.yaml`; gives the rows of a confirmed transfer the Self transfer category and takes it back when the transfer is unlinked (see below) |
 | `waiting.py` | Counts the suggestions that wait for a decision (suggested recurring series, suggested transfers); counts only, nothing is applied |
 | `accounts.py`, `reports.py`, `backup.py`, `auth.py` | Accounts (and what their statements say together: dates covered, balance check, behind; a failed check the user has not accepted wins, then one not run, then accepted breaks); the period summary (its money put in is also grouped by payee) and `monthly()`, the same totals for each month of a range, sharing the summary's rule for which total a row is in (each line of the summary also says how much of it is the legs of a suggested transfer that still waits, counted in the line); CSV, zip and JSON export and load; the password and sessions |
 
@@ -94,6 +94,12 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   Setting a person leaves the payee, and so recurring series (grouped by payee), as they were. A payee that is
   itself a person (merged into one) gives its new rows that person as a link. A manual choice, even "nobody", is
   never replaced.
+- **A confirmed transfer is Self transfer.** Confirming a link, making one by hand, and a rules run give both rows
+  `self_transfer` (source `rule`), so the list and the Untagged filter agree with the popup. Only a row the rules left
+  without a category or gave Fund transfers changes: a category chosen by hand, or a more specific rule such as Auto
+  sweep, stays. Unlinking, and an undo that removes the link, hand the row back to the rules; a Self transfer the user
+  chose stays. A file with no `self_transfer` category changes nothing. Migration 016 did the same for the rows already
+  confirmed.
 - **Totals.** Rows in a confirmed transfer or in a category marked `exclude_from_spend` are shown as excluded
   and are in no total. Investment is its own total and never counts as income or expense.
 - **Row kinds.** `GET /api/transactions?kind=` keeps spend, income, invest or transfer by the same rules as the

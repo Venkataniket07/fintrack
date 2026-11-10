@@ -172,6 +172,17 @@ def test_unlink_and_undo_removes_the_confirmed_link(db: sqlite3.Connection, fx: 
     assert count(db, "transaction") == other_rows == 1  # the other account's row is not part of this import
 
 
+def test_the_other_row_of_an_unlinked_transfer_gives_up_self_transfer(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
+    acc = make_account(db)
+    r = load(db, fx, "hdfc_statement.xlsx", acc)
+    link_for(db, acc, "confirmed")
+    (other,) = [t for t in transactions.list_transactions(db) if t.account_id != acc]
+    transactions.set_categories(db, [transactions.CategoryUpdate(other.id, other.channel, "self_transfer", "rule")])
+    undo.undo(db, r.import_id, unlink_transfers=True)
+    (left,) = transactions.list_transactions(db)
+    assert (left.category_key, left.category_source) == (None, "none")
+
+
 def test_unconfirmed_links_on_removed_rows_go_without_unlinking(db: sqlite3.Connection, fx: dict[str, bytes]) -> None:
     acc = make_account(db)
     r = load(db, fx, "hdfc_statement.xlsx", acc)

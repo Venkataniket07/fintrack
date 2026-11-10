@@ -208,6 +208,18 @@ def _matches(c: Category, channel: str | None, subject: str) -> bool:
     return (channel is not None and channel in c.channels) or any(f" {k} " in subject for k in c.keywords)
 
 
+SELF_TRANSFER = "self_transfer"
+# What the rules say about a bank transfer before the user confirms it as their own: nothing, or "money sent to
+# another person" (Fund transfers). Any other rule category is more specific than a transfer, and is kept.
+UNCONFIRMED_TRANSFER = (None, "fund_transfers")
+
+
+def confirmed_transfer_category(key: str | None, cats: Categories) -> str | None:
+    """The category for a row that the rules gave `key` and that is a leg of a confirmed transfer. A file with no
+    Self transfer category leaves it as it is."""
+    return SELF_TRANSFER if key in UNCONFIRMED_TRANSFER and cats.get(SELF_TRANSFER) else key
+
+
 def categorize(n: Narration, direction: str, cats: Categories) -> tuple[str | None, str]:
     """(category key, 'rule') for a debit or credit row, or (None, 'none') when no rule matches."""
     subject = _subject(n)

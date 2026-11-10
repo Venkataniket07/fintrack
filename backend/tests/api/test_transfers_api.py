@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.repo import parties
+from app.repo import transactions as txn_repo
 from tests.api.test_transactions_api import error
 from tests.repo.conftest import add_account, add_link, add_txn, count
 
@@ -389,3 +390,45 @@ def test_skip_is_not_an_answer(client: TestClient, db: sqlite3.Connection) -> No
     m = Miss(db)
     assert answer(client, m, "skip").status_code == 422
     assert len(misses(client)["items"]) == 1 and misses(client)["answered"] == 0
+
+def category(db: sqlite3.Connection, txn_id: int) -> tuple[str | None, str]:
+    t = txn_repo.get_transaction(db, txn_id)
+    assert t is not None
+    return t.category_key, t.category_source
+
+
+def test_confirming_puts_both_rows_in_self_transfer_and_unlinking_gives_them_back_to_the_rules(
+        client: TestClient, db: sqlite3.Connection, pair: Pair) -> None:
+    link = suggested(db, pair)
+    assert post(client, f"/{link}/confirm").status_code == 200
+    assert category(db, pair.d) == ("self_transfer", "rule") and category(db, pair.c) == ("self_transfer", "rule")
+    assert post(client, f"/{link}/unlink").status_code == 200
+    assert category(db, pair.d)[0] != "self_transfer" and category(db, pair.c) == (None, "none")
+
+
+def test_a_category_the_user_chose_survives_confirming_and_unlinking(client: TestClient, db: sqlite3.Connection,
+                                                                    pair: Pair) -> None:
+    txn_repo.set_manual_category(db, pair.d, "cash_deposit")
+    link = suggested(db, pair)
+    post(client, f"/{link}/confirm")
+    assert category(db, pair.d) == ("cash_deposit", "manual") and category(db, pair.c) == ("self_transfer", "rule")
+    post(client, f"/{link}/unlink")
+    assert category(db, pair.d) == ("cash_deposit", "manual")
+
+
+def test_a_link_made_by_hand_categorises_both_rows_and_removing_it_gives_them_back(client: TestClient,
+                                                                                  db: sqlite3.Connection,
+                                                                                  pair: Pair) -> None:
+    r = post(client, "", transaction_id=pair.d, other_transaction_id=pair.c)
+    assert r.status_code == 201, r.text
+    assert category(db, pair.d) == ("self_transfer", "rule") and category(db, pair.c) == ("self_transfer", "rule")
+    assert post(client, f"/{r.json()['id']}/unlink").status_code == 200
+    assert category(db, pair.c) == (None, "none")
+
+
+def test_a_row_linked_to_an_account_with_no_statement_is_categorised_too(client: TestClient, db: sqlite3.Connection,
+                                                                        pair: Pair) -> None:
+    cash = add_account(db, "cash", "Test Cash", None)
+    r = post(client, "", transaction_id=pair.d, account_id=cash)
+    assert r.status_code == 201, r.text
+    assert category(db, pair.d) == ("self_transfer", "rule")
