@@ -11,19 +11,24 @@ import {
 const CHEVRON = 'M6 9l6 6 6-6';
 const CHECK = 'M5 12.5l4.5 4.5L19 7.5';
 const SVG = 'http://www.w3.org/2000/svg';
+const SEARCH_FROM = 8;
 
 let counter = 0;
 
 // A <select> drawn in the app's style: a button that shows the choice and a list that opens under it. The native select
 // stays in the page, hidden, and keeps the value, so the component reads it and listens for `change` as before. With
 // `multiple` the list stays open while options are ticked, and the button says how many are chosen; `data-placeholder`
-// is what it says when none are.
+// is what it says when none are. A list of eight or more options has a search box on top that keeps the options holding
+// every typed word; `data-search="on"` asks for the box on a short list (categories, people) and `"off"` removes it.
 @Directive({ selector: 'select', host: { class: 'sel-native' } })
 export class Dropdown {
   private readonly select = inject<ElementRef<HTMLSelectElement>>(ElementRef).nativeElement;
   private readonly doc = inject(DOCUMENT);
   private button?: HTMLButtonElement;
   private list?: HTMLDivElement;
+  private box?: HTMLDivElement;
+  private search?: HTMLInputElement;
+  private empty?: HTMLDivElement;
   private label?: HTMLSpanElement;
   private active = 0;
   private typed = '';
@@ -67,14 +72,19 @@ export class Dropdown {
     const list = this.doc.createElement('div');
     list.id = id;
     list.className = 'sel-list';
-    list.setAttribute('role', 'listbox');
-    list.tabIndex = -1;
-    if (select.multiple) list.setAttribute('aria-multiselectable', 'true');
+    const box = this.doc.createElement('div');
+    box.id = `${id}-box`;
+    box.className = 'sel-opts';
+    box.setAttribute('role', 'listbox');
+    box.tabIndex = -1;
+    if (select.multiple) box.setAttribute('aria-multiselectable', 'true');
+    list.append(box);
     if (this.native) list.setAttribute('popover', 'auto');
     else list.hidden = true;
 
     this.button = button;
     this.list = list;
+    this.box = box;
     select.after(button, list);
 
     button.addEventListener('click', () => (this.open ? this.close() : this.show()));
@@ -88,8 +98,8 @@ export class Dropdown {
       button.setAttribute('aria-expanded', String((e as ToggleEvent).newState === 'open'));
     });
     list.addEventListener('click', (e) => {
-      const option = (e.target as Element).closest('.opt');
-      if (option) this.choose(this.items().indexOf(option as HTMLElement));
+      const option = (e.target as Element).closest<HTMLElement>('.opt');
+      if (option) this.choose(Number(option.dataset['i']));
     });
     list.addEventListener('mousemove', (e) => {
       const option = (e.target as Element).closest('.opt');
@@ -144,17 +154,52 @@ export class Dropdown {
   }
 
   private items(): HTMLElement[] {
-    return [...(this.list?.querySelectorAll<HTMLElement>('.opt') ?? [])];
+    return [...(this.box?.querySelectorAll<HTMLElement>('.opt:not([hidden])') ?? [])];
+  }
+
+  private wantsSearch(): boolean {
+    const ask = this.select.dataset['search'];
+    return ask === 'on' || (ask !== 'off' && this.select.options.length >= SEARCH_FROM);
   }
 
   private build() {
     const list = this.list!;
+    const box = this.box!;
     const id = list.id;
-    list.replaceChildren(
+    this.search?.remove();
+    this.search = undefined;
+    this.empty?.remove();
+    this.empty = undefined;
+    if (this.wantsSearch()) {
+      const input = this.doc.createElement('input');
+      input.type = 'text';
+      input.className = 'sel-search';
+      input.placeholder = 'Search…';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.setAttribute('role', 'combobox');
+      input.setAttribute('aria-expanded', 'true');
+      input.setAttribute('aria-controls', box.id);
+      input.setAttribute('aria-autocomplete', 'list');
+      const name =
+        this.select.getAttribute('aria-label') ??
+        this.doc.querySelector(`label[for="${this.select.id}"]`)?.textContent?.trim();
+      input.setAttribute('aria-label', name ? `Search ${name}` : 'Search');
+      // The box is not a field of the page: nothing around the select hears it type or leave.
+      input.addEventListener('input', (e) => {
+        e.stopPropagation();
+        this.filter();
+      });
+      input.addEventListener('change', (e) => e.stopPropagation());
+      this.search = input;
+      list.insertBefore(input, box);
+    }
+    box.replaceChildren(
       ...[...this.select.options].map((o, i) => {
         const row = this.doc.createElement('div');
         row.className = 'opt';
         row.id = `${id}-${i}`;
+        row.dataset['i'] = String(i);
         row.setAttribute('role', 'option');
         row.setAttribute('aria-selected', String(o.selected));
         if (o.disabled) row.setAttribute('aria-disabled', 'true');
@@ -164,6 +209,42 @@ export class Dropdown {
         return row;
       }),
     );
+  }
+
+  // Keep the options that hold every typed word, in any order; the first of them is the one Enter takes.
+  private filter() {
+    const words = (this.search?.value ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    const rows = [...this.box!.querySelectorAll<HTMLElement>('.opt')];
+    const rank = new Map<HTMLElement, number>();
+    for (const row of rows) {
+      const text = (row.textContent ?? '').toLowerCase();
+      row.hidden = !words.every((w) => text.includes(w));
+      // 0: the text starts with every word, 1: a word of it does, 2: the words are only somewhere inside.
+      const parts = text.split(/\s+/);
+      const worst = words.reduce(
+        (r, w) => Math.max(r, text.startsWith(w) ? 0 : parts.some((p) => p.startsWith(w)) ? 1 : 2),
+        0,
+      );
+      rank.set(row, worst);
+    }
+    rows.sort((a, b) => rank.get(a)! - rank.get(b)! || Number(a.dataset['i']) - Number(b.dataset['i']));
+    this.box!.append(...rows);
+    const items = this.items();
+    this.empty?.remove();
+    this.empty = undefined;
+    if (items.length === 0) {
+      const empty = this.doc.createElement('div');
+      empty.className = 'sel-empty';
+      empty.setAttribute('role', 'status');
+      empty.textContent = 'No matches';
+      this.list!.append(empty);
+      this.empty = empty;
+    }
+    this.mark(words.length === 0 ? Math.max(0, this.shownIndex(items)) : 0);
+  }
+
+  private shownIndex(items: HTMLElement[]): number {
+    return items.findIndex((row) => Number(row.dataset['i']) === this.select.selectedIndex);
   }
 
   // Under the button, or above it when there is not room below; at least as wide as the button.
@@ -195,8 +276,8 @@ export class Dropdown {
       button.setAttribute('aria-expanded', 'true');
     }
     this.place();
-    this.mark(Math.max(0, select.selectedIndex));
-    list.focus({ preventScroll: true });
+    this.mark(Math.max(0, this.shownIndex(this.items())));
+    (this.search ?? this.box!).focus({ preventScroll: true });
   }
 
   private close(refocus = true) {
@@ -216,17 +297,18 @@ export class Dropdown {
     if (items.length === 0) return;
     this.active = Math.max(0, Math.min(items.length - 1, i));
     items.forEach((x, k) => x.classList.toggle('active', k === this.active));
-    this.list!.setAttribute('aria-activedescendant', items[this.active].id);
+    (this.search ?? this.box!).setAttribute('aria-activedescendant', items[this.active].id);
     items[this.active].scrollIntoView?.({ block: 'nearest' });
   }
 
+  // `i` is the option's place in the select, which is not its place in the list while a search hides some.
   private choose(i: number) {
     const select = this.select;
     const option = select.options[i];
     if (!option || option.disabled) return;
     if (select.multiple) {
       option.selected = !option.selected;
-      this.items()[i]?.setAttribute('aria-selected', String(option.selected));
+      this.box?.querySelector(`.opt[data-i="${i}"]`)?.setAttribute('aria-selected', String(option.selected));
       select.dispatchEvent(new Event('change', { bubbles: true }));
       this.sync();
       return;
@@ -240,18 +322,25 @@ export class Dropdown {
   }
 
   private keys(e: KeyboardEvent) {
+    const inSearch = e.target === this.search;
     const n = this.items().length;
     const k = e.key;
     if (k === 'ArrowDown') this.mark(this.active + 1);
     else if (k === 'ArrowUp') this.mark(this.active - 1);
-    else if (k === 'Home') this.mark(0);
-    else if (k === 'End') this.mark(n - 1);
-    else if (k === 'Enter' || k === ' ') this.choose(this.active);
-    else if (k === 'Escape') this.close();
-    else if (k === 'Tab') {
+    else if (k === 'Home' && !inSearch) this.mark(0);
+    else if (k === 'End' && !inSearch) this.mark(n - 1);
+    else if (k === 'Enter' || (k === ' ' && !inSearch)) {
+      const row = this.items()[this.active];
+      if (row) this.choose(Number(row.dataset['i']));
+    } else if (k === 'Escape') {
+      if (inSearch && this.search!.value) {
+        this.search!.value = '';
+        this.filter();
+      } else this.close();
+    } else if (k === 'Tab') {
       this.close(false);
       return;
-    } else if (k.length === 1 && !e.ctrlKey && !e.metaKey) {
+    } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !this.search) {
       const now = Date.now();
       this.typed = now - this.typedAt > 600 ? k.toLowerCase() : this.typed + k.toLowerCase();
       this.typedAt = now;

@@ -27,7 +27,7 @@ export interface MergePartyData {
         <form (submit)="submit($event)" novalidate>
           <div class="field">
             <label for="merge-into">Merge into</label>
-            <select id="merge-into" [value]="target()" (change)="pick($event)">
+            <select id="merge-into" data-search="on" [value]="target()" (change)="pick($event)">
               <option value="" [selected]="!target()">
                 Choose a {{ party.kind === 'person' ? 'person' : 'party' }}…
               </option>

@@ -58,7 +58,7 @@
         </button>
       </span>
     } @else {
-      <select #categoryList aria-label="Category" (change)="pickCategory($event)">
+      <select #categoryList aria-label="Category" data-search="on" (change)="pickCategory($event)">
         <option value="" selected>All categories</option>
         <option [value]="uncategorised">Untagged</option>
         @for (c of cats.categories(); track c.key) {

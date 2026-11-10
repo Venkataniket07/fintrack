@@ -78,7 +78,7 @@
       @if (payee) {
         <div class="field">
           <label for="link-person">Person</label>
-          <select id="link-person" [value]="choice()" (change)="pickPerson($event)">
+          <select id="link-person" data-search="on" [value]="choice()" (change)="pickPerson($event)">
             @for (p of people(); track p.id) {
               <option [value]="p.id" [selected]="choice() === '' + p.id">{{ p.name }}</option>
             }

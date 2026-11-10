@@ -9,6 +9,7 @@
     <div class="line">
       <select
         data-category-select
+        data-search="on"
         [attr.aria-label]="'Category for the ' + date() + ' row'"
         [disabled]="saving()"
         (change)="choose($event)"

@@ -4,6 +4,7 @@
     <select
       id="d-person-pick"
       data-person-select
+      data-search="on"
       [attr.aria-label]="'Person for the ' + date() + ' row'"
       [disabled]="saving()"
       (change)="choose($event)"
