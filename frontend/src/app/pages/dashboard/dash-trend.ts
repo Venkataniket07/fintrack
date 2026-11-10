@@ -80,14 +80,15 @@ export class DashTrend {
     return whole.length ? Math.round(whole.reduce((a, b) => a + b, 0) / whole.length) : null;
   });
 
-  // The month on show: the one pressed, else the last of the range.
+  // The month on show: the one pressed, else the last of the range that has some of the figure.
   protected readonly selected = computed(() => {
     const ms = this.months();
     const at = ms.findIndex((m) => `${m.y}-${m.m}` === this.chosen());
     if (at >= 0) return at;
-    let last = ms.length - 1;
-    while (last > 0 && !ms[last].inRange) last--;
-    return last;
+    // The last month of the range that has any of the figure, else the last of the range, so the link is not dim.
+    const inside = ms.flatMap((m, i) => (m.inRange ? [i] : []));
+    const vals = this.values();
+    return inside.filter((i) => vals[i] > 0).pop() ?? inside.pop() ?? ms.length - 1;
   });
 
   protected readonly meta = computed(

@@ -88,6 +88,10 @@ describe('colour tokens', () => {
     }
   });
 
+  it('draws the rest of a ring (Other) at 3:1 on the card, so its part and dots can be seen', () => {
+    expect(contrast('other', 'card')).toBeGreaterThanOrEqual(3);
+  });
+
   it('keeps the status colours apart from the accent and from each other', () => {
     const status = ['income', 'expense', 'warn'].map(token);
     expect(new Set([...status, token('accent')]).size).toBe(4);

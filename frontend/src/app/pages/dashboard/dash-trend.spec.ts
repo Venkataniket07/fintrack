@@ -87,6 +87,15 @@ describe('DashTrend (the months chart)', () => {
     ]);
   });
 
+  it('begins on the last month of the range that has some of the figure, not an empty one', () => {
+    show('invest', {
+      before: [],
+      within: [month('2026-09', '2026-09-01', '2026-09-30', 1, 1, 5_000), month('2026-10', '2026-10-01', '2026-10-31', 1, 1, 0)],
+    });
+    expect(pressed()).toEqual(['true', 'false']);
+    expect(link().disabled).toBe(false);
+  });
+
   it('draws the months that are not chosen as grey bars, those before the range darker, and a part month lighter', () => {
     show('spend');
     expect(bars().length).toBe(3);
