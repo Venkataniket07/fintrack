@@ -52,7 +52,7 @@ button {
     color: var(--ft-text-2);
 
     // Not the chip that is on: its text is the on-accent colour, and the plain text colour here would
-    // put white on the white fill.
+    // put light text on the accent fill.
     &:hover:not(:disabled, [aria-pressed='true']) {
       border-color: var(--ft-control);
       color: var(--ft-text);

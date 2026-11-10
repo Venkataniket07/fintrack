@@ -91,7 +91,7 @@ export class DashKpis {
   protected readonly splitParts = computed(() => {
     const sp = this.split();
     if (!sp) return [];
-    const colours = ['var(--ft-select)', '#e6e6e6', sp.over ? 'var(--ft-expense)' : '#6b6b6b'];
+    const colours = ['var(--ft-select)', 'var(--ft-text)', sp.over ? 'var(--ft-expense)' : 'var(--ft-control)'];
     return sp.parts.map((p, i) => ({
       ...p,
       colour: colours[i],

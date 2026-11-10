@@ -45,7 +45,7 @@
   }
 
   &:hover:not(:disabled) {
-    border-color: #8a8a8a;
+    border-color: var(--ft-text-2);
   }
 
   &[aria-expanded='true'] {

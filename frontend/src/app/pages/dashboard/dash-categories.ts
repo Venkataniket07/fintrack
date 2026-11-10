@@ -25,9 +25,9 @@ const NAMES: Record<Kind, { title: string; word: string; head: string }> = {
 };
 
 // The base of each figure's ring; the parts step down in strength from it.
-const BASE: Record<Kind, string> = { spend: 'var(--ft-select)', income: '#e6e6e6', invest: '#b4b4b4' };
+const BASE: Record<Kind, string> = { spend: 'var(--ft-select)', income: 'var(--ft-text)', invest: 'var(--ft-text-2)' };
 const STEPS = [1, 0.74, 0.54, 0.38, 0.26];
-const OTHER = '#4a4a4a';
+const OTHER = 'var(--ft-other)';
 const WAITING = 'var(--ft-warn)';
 const RADIUS = 86;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -115,7 +115,7 @@ export class DashCategories {
   });
 
   private colour(p: RingPart, i: number): string {
-    return p.group ? OTHER : `color-mix(in srgb, ${BASE[this.kind()]} ${STEPS[i] * 100}%, #111)`;
+    return p.group ? OTHER : `color-mix(in srgb, ${BASE[this.kind()]} ${STEPS[i] * 100}%, var(--ft-card))`;
   }
 
   protected readonly rows = computed<Row[]>(() => {

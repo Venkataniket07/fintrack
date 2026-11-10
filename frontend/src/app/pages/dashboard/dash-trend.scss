@@ -50,7 +50,7 @@
   }
 
   .bar {
-    fill: #6b6b6b;
+    fill: var(--ft-control);
     shape-rendering: crispEdges;
     transition:
       y 0.3s var(--ft-ease),

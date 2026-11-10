@@ -1,4 +1,5 @@
-// Dark theme: black page, one step lighter per card, white for actions; each colour has one job.
+// Dark theme: a blue-black page, one step lighter per card, one teal accent for actions and the main data;
+// each colour has one job.
 // The hex values live only in this file; components use the variables.
 // Fonts are bundled from @fontsource (see angular.json): the app makes no network calls.
 @use '@angular/cdk' as cdk;
@@ -12,47 +13,48 @@ html {
   height: 100%;
 
   // Surfaces, darkest to lightest. A card is one step lighter than the page, not outlined.
-  --ft-ground: #000000;
+  --ft-ground: #0b0f12;
   --ft-sidebar: var(--ft-ground);
-  --ft-card: #111111;
-  --ft-raised: #1a1a1a;
-  --ft-selected: #2a2a2a;
-  --ft-border: #262626;
-  --ft-control: #6b6b6b; // the edge of a button or field, 3.5:1 on the card
+  --ft-card: #182025;
+  --ft-raised: #202a30;
+  --ft-selected: #2a3841;
+  --ft-border: #2f3d46;
+  --ft-control: #66777f; // the edge of a button or field, 3.5:1 on the card
 
-  // Text (contrast on the card: 18.9, 9.1, 6.2).
-  --ft-text: #ffffff;
-  --ft-text-2: #b4b4b4;
-  --ft-muted: #949494;
+  // Text (contrast on the card: 15.1, 8.7, 6.2).
+  --ft-text: #f2f5f7;
+  --ft-text-2: #b3bec5;
+  --ft-muted: #9ba7af;
 
-  // One job per colour. White is the action (buttons, focus), blue only marks the selected data, amber is
-  // "needs your decision", grey is "no statement", green is money in and done, red is money out and missed.
-  --ft-accent: #ffffff;
-  --ft-on-accent: #000000;
-  --ft-select: #5eb1ef;
-  --ft-warn: #e5a93b;
-  --ft-income: #3fc07a;
-  --ft-expense: #e5484d;
+  // One job per colour. Teal is the action (buttons, focus) and the main data (bars, rings, selection),
+  // amber is "needs your decision", grey is "no statement", green is money in and done, red is money out and missed.
+  --ft-accent: #4fc3d6;
+  --ft-on-accent: #04181d;
+  --ft-select: var(--ft-accent);
+  --ft-warn: #f0b13e;
+  --ft-income: #4ade80;
+  --ft-expense: #f2686b;
   --ft-healthy: var(--ft-income);
   --ft-transfer: var(--ft-text-2);
   --ft-neutral: var(--ft-text-2);
+  --ft-other: #46555f; // the rest of a ring, drawn quieter than any named part
 
   // A pill is a lighter ink on a dark tint of the same colour.
-  --ft-pill-pos-bg: #172a1d;
-  --ft-pill-neg-bg: #2c1a20;
-  --ft-pill-neg-ink: #e5566f;
-  --ft-pill-warn-bg: #2b2414;
-  --ft-pill-neutral-bg: #222222;
-  --ft-pill-neutral-ink: #ffffff;
+  --ft-pill-pos-bg: #12261b;
+  --ft-pill-neg-bg: #2b1a1e;
+  --ft-pill-neg-ink: #f77f82;
+  --ft-pill-warn-bg: #2a2312;
+  --ft-pill-neutral-bg: #1f272d;
+  --ft-pill-neutral-ink: var(--ft-text);
 
   // Category ramp, kept apart from the income and expense colours.
-  --ft-cat-rent: #b79cf2;
+  --ft-cat-rent: #8fb3e8;
   --ft-cat-insurance: #9bd18b;
   --ft-cat-groceries: #f2b84b;
-  --ft-cat-food: #f48fb1;
+  --ft-cat-food: #f08fa8;
   --ft-cat-shopping: #d8c49a;
   --ft-cat-transport: #5db89e;
-  --ft-cat-other: #949494;
+  --ft-cat-other: #8e9aa2;
 
   // One face. IBM Plex Sans has equal-width digits; Plex Mono is for IDs and narrations only.
   --ft-font: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;

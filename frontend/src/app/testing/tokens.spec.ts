@@ -26,7 +26,7 @@ const TEXT: [string, string[]][] = [
   ['text', ['ground', 'card', 'raised', 'selected']],
   ['text-2', ['ground', 'card', 'raised', 'selected']],
   ['muted', ['ground', 'card', 'raised', 'selected']],
-  ['select', ['card', 'raised', 'selected']],
+  ['accent', ['ground', 'card', 'raised', 'selected']],
   ['income', ['card', 'raised', 'selected', 'pill-pos-bg']],
   ['warn', ['card', 'raised', 'selected', 'pill-warn-bg']],
   ['on-accent', ['accent']],
@@ -59,19 +59,35 @@ describe('colour tokens', () => {
     }
   }
 
-  it('keeps one job per colour: blue only for the selected data', () => {
-    const blue = token('select');
-    const others = [
-      'accent',
-      'warn',
-      'income',
-      'expense',
-      'transfer',
-      'healthy',
-      'text-2',
-      'muted',
-    ];
-    expect(others.map(token)).not.toContain(blue);
+  it('keeps one accent hue: the selected data is drawn in the action colour', () => {
+    expect(token('select')).toBe(token('accent'));
+  });
+
+  it('keeps the status colours apart from the accent and from each other', () => {
+    const status = ['income', 'expense', 'warn'].map(token);
+    expect(new Set([...status, token('accent')]).size).toBe(4);
+  });
+
+  it('reads body text at 7:1 on every surface', () => {
+    for (const ground of ['ground', 'card', 'raised', 'selected']) {
+      expect(contrast('text', ground)).toBeGreaterThanOrEqual(7);
+      expect(contrast('text-2', ground)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast('text-2', 'card')).toBeGreaterThanOrEqual(7);
+  });
+
+  it('lifts each surface off the one below it', () => {
+    expect(contrast('card', 'ground')).toBeGreaterThanOrEqual(1.15);
+    expect(contrast('raised', 'card')).toBeGreaterThanOrEqual(1.1);
+    expect(contrast('selected', 'raised')).toBeGreaterThanOrEqual(1.1);
+  });
+
+  it('keeps the edge of a control at 3.5:1 on the card', () => {
+    expect(contrast('control', 'card')).toBeGreaterThanOrEqual(3.5);
+  });
+
+  it('gives a spend 4.5:1 in the expense red on the card', () => {
+    expect(contrast('expense', 'card')).toBeGreaterThanOrEqual(4.5);
   });
 });
 
