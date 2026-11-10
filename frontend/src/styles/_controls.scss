@@ -8,7 +8,7 @@ button {
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid var(--ft-control);
-  border-radius: 8px;
+  border-radius: var(--ft-radius-control);
   background: transparent;
   color: var(--ft-text);
   font: inherit;

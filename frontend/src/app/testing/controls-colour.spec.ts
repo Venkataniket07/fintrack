@@ -77,3 +77,22 @@ describe('the popup panel', () => {
     );
   });
 });
+
+// A button is a pill. A field, a row and a menu item keep their own corners.
+describe('the shape of a button', () => {
+  const pill = /border-radius:\s*var\(--ft-radius-control\)/;
+
+  it('is a pill in the shared button rule and in every link or button drawn like one', () => {
+    expect(read('styles/_controls.scss').match(/^button\s*\{[^}]*?border-radius:[^;]*;/m)?.[0]).toMatch(pill);
+    for (const file of [
+      'app/pages/dashboard/dash-left-out.scss',
+      'app/pages/history/history-detail.scss',
+      'app/shared/tx-detail/tx-transfer-suggestion.scss',
+      'app/shared/empty-state.ts',
+    ]) {
+      const css = read(file);
+      expect(css, file).toMatch(pill);
+      expect(css, file).not.toMatch(/border-radius:\s*8px/);
+    }
+  });
+});

@@ -40,7 +40,7 @@ import { Icon, IconName } from './icon';
       min-height: 36px;
       padding: 0 16px;
       border: 1px solid var(--ft-accent);
-      border-radius: 8px;
+      border-radius: var(--ft-radius-control);
       background: var(--ft-accent);
       color: var(--ft-on-accent);
       font: inherit;
