@@ -70,7 +70,9 @@ export class DashKpis {
       if (!before) return null;
       const d = deltaOf(t.goodUp, t.paise, before[t.id]);
       const amount = `${d.sign}${formatInr(d.paise)}`;
-      return { tone: d.tone, amount, label: this.previousLabel() };
+      // The arrow is the direction of the change; the colour is whether that is good.
+      const arrow = d.sign === '+' ? '▲' : '▼';
+      return { tone: d.tone, arrow, amount, label: this.previousLabel() };
     });
   });
 

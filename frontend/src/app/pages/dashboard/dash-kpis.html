@@ -22,7 +22,7 @@
               <span class="faint">Same as {{ c.label }}</span>
             }
             @default {
-              <span [class]="c.tone">{{ c.amount }}</span>&ngsp;<span class="faint">vs {{ c.label }}</span>
+              <span [class]="c.tone"><span class="arrow" aria-hidden="true">{{ c.arrow }}</span>&ngsp;{{ c.amount }}</span>&ngsp;<span class="faint">vs {{ c.label }}</span>
             }
           }
         }

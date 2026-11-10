@@ -50,9 +50,9 @@ describe('DashKpis (the three figures and where the income went)', () => {
           income: group([{ key: 'salary', label: 'Salary', count: 1, amount_paise: 8000000 }]),
         }),
       );
-      expect(change(0)).toBe('+₹1,000.00 vs Sep');
+      expect(change(0)).toBe('▲ +₹1,000.00 vs Sep');
       expect(tabs()[0].querySelector('.kd .bad')).not.toBeNull();
-      expect(change(1)).toBe('+₹11,000.00 vs Sep');
+      expect(change(1)).toBe('▲ +₹11,000.00 vs Sep');
       expect(tabs()[1].querySelector('.kd .good')).not.toBeNull();
     });
 
@@ -67,10 +67,25 @@ describe('DashKpis (the three figures and where the income went)', () => {
           },
         }),
       );
-      expect(change(0)).toBe('−₹1,000.00 vs Sep');
+      expect(change(0)).toBe('▼ −₹1,000.00 vs Sep');
       expect(tabs()[0].querySelector('.kd .good')).not.toBeNull();
-      expect(change(2)).toBe('−₹5,000.00 vs Sep');
+      expect(change(2)).toBe('▼ −₹5,000.00 vs Sep');
       expect(tabs()[2].querySelector('.kd .bad')).not.toBeNull();
+    });
+
+    it('points up for a rise and down for a fall, whatever the colour, and hides the arrow from a screen reader', () => {
+      show(
+        summary(),
+        before({
+          expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 600000 }]),
+          income: group([{ key: 'salary', label: 'Salary', count: 1, amount_paise: 8000000 }]),
+        }),
+      );
+      const arrow = (i: number) => tabs()[i].querySelector('.kd .arrow');
+      expect(arrow(0)?.textContent).toBe('▼');
+      expect(tabs()[0].querySelector('.kd .good')).not.toBeNull();
+      expect(arrow(1)?.textContent).toBe('▲');
+      expect(arrow(0)?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('says the same when nothing changed, and a dash when both periods are empty', () => {
