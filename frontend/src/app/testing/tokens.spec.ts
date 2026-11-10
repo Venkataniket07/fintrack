@@ -121,7 +121,12 @@ describe('type, spacing and motion tokens', () => {
     const sizes = ['small', 'label', 'body', 'section', 'title', 'kpi', 'lead'].map((n) =>
       token(`fs-${n}`),
     );
-    expect(sizes).toEqual(['12px', '13px', '14px', '16px', '20px', '24px', '32px']);
+    expect(sizes).toEqual(['13px', '14px', '16px', '18px', '22px', '26px', '34px']);
+  });
+
+  it('keeps the smallest text at 13 px and body text at 16 px, so it reads at a glance', () => {
+    expect(parseInt(token('fs-small'), 10)).toBeGreaterThanOrEqual(13);
+    expect(parseInt(token('fs-body'), 10)).toBeGreaterThanOrEqual(16);
   });
 
   it('gives each text size a line height on the 4 px grid', () => {
