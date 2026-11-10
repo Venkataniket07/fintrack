@@ -82,6 +82,42 @@ def test_a_month_equals_the_summary_of_the_same_days(client: TestClient, db: sql
         assert (m["invested_paise"], m["invested_count"]) == (inv["total_paise"], inv["count"]), m["month"]
 
 
+def test_a_month_splits_its_figures_by_account_and_leaves_out_an_account_with_none(
+        client: TestClient, db: sqlite3.Connection) -> None:
+    a = add_account(db, name="Test Savings")
+    b = add_account(db, name="Test Credit Card", kind="credit_card")
+    c = add_account(db, name="Test Wallet")
+    row(db, a, "debit", 1000, "2026-09-03", "groceries")
+    row(db, b, "debit", 2500, "2026-09-04", "groceries")
+    row(db, a, "credit", 50000, "2026-09-30", "salary")
+    row(db, b, "debit", 7000, "2026-09-12", "investments")
+    row(db, c, "debit", 300, "2026-08-12", "groceries")
+    months = monthly(client, "2026-08-01", "2026-10-26")
+    by_month = {m["month"]: m["accounts"] for m in months}
+    assert by_month["2026-09"] == [
+        {"account_id": a, "name": "Test Savings", "spend_paise": 1000, "income_paise": 50000, "invested_paise": 0},
+        {"account_id": b, "name": "Test Credit Card", "spend_paise": 2500, "income_paise": 0, "invested_paise": 7000},
+    ]
+    assert by_month["2026-08"] == [
+        {"account_id": c, "name": "Test Wallet", "spend_paise": 300, "income_paise": 0, "invested_paise": 0}]
+    assert by_month["2026-10"] == []
+
+
+def test_the_accounts_of_a_month_add_up_to_the_month_and_follow_its_rules(
+        client: TestClient, db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, name="Test Savings Two")
+    row(db, a, "debit", 900, "2026-09-01")
+    row(db, b, "debit", 1100, "2026-09-02", "groceries")
+    out = row(db, a, "debit", 5000, "2026-09-09", "groceries")  # a confirmed transfer is in no account's figure
+    back = row(db, b, "credit", 5000, "2026-09-09")
+    add_link(db, a, b, 5000, out, back, status="confirmed")
+    row(db, a, "credit", 1200, "2026-09-21", "investments")  # taken out: neither income nor invested
+    (month,) = monthly(client, "2026-09-01", "2026-09-30")
+    for side in ("spend_paise", "income_paise", "invested_paise"):
+        assert sum(x[side] for x in month["accounts"]) == month[side], side
+    assert [(x["spend_paise"], x["income_paise"]) for x in month["accounts"]] == [(900, 0), (1100, 0)]
+
+
 def test_it_asks_for_both_dates_in_order_and_two_years_at_most(client: TestClient) -> None:
     def code(**p: str) -> tuple[int, Any]:
         r = client.get("/api/reports/monthly", params=p)

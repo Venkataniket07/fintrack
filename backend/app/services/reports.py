@@ -97,6 +97,15 @@ class AccountGap:
 
 
 @dataclass(frozen=True)
+class MonthAccount:
+    account_id: int
+    name: str
+    spend_paise: int
+    income_paise: int
+    invested_paise: int  # money put in
+
+
+@dataclass(frozen=True)
 class Month:
     month: str  # YYYY-MM
     date_from: str  # the days of the month the range holds
@@ -107,6 +116,7 @@ class Month:
     income_count: int
     invested_paise: int  # money put in
     invested_count: int
+    accounts: tuple[MonthAccount, ...]  # the same figures by account, those with none left out
 
 
 @dataclass(frozen=True)
@@ -266,12 +276,17 @@ def monthly(conn: Connection, date_from: date, date_to: date) -> tuple[Month, ..
         raise RangeTooLong("Choose up to two years.")
     cats = active_categories()
     sums: dict[str, dict[str, list[int]]] = {}
+    by_account: dict[str, dict[int, dict[str, int]]] = {}  # month, account, side: paise
+    names: dict[int, str] = {}
     for g in reports.month_groups(conn, date_from.isoformat(), date_to.isoformat()):
         side = _side(g, cats)
         if side in ("expense", "income", "invested"):
             t = sums.setdefault(g.month, {}).setdefault(side, [0, 0])
             t[0] += g.count
             t[1] += g.amount_paise
+            names[g.account_id] = g.account_name
+            a = by_account.setdefault(g.month, {}).setdefault(g.account_id, {})
+            a[side] = a.get(side, 0) + g.amount_paise
     out: list[Month] = []
     y, m = date_from.year, date_from.month
     for _ in range(_month_span(date_from, date_to)):
@@ -279,7 +294,10 @@ def monthly(conn: Connection, date_from: date, date_to: date) -> tuple[Month, ..
         last = min(date(y, m, calendar.monthrange(y, m)[1]), date_to)
         got = sums.get(f"{y:04d}-{m:02d}", {})
         sp, inc, inv = (got.get(k, [0, 0]) for k in ("expense", "income", "invested"))
+        accounts = tuple(
+            MonthAccount(i, names[i], a.get("expense", 0), a.get("income", 0), a.get("invested", 0))
+            for i, a in sorted(by_account.get(f"{y:04d}-{m:02d}", {}).items()))
         out.append(Month(f"{y:04d}-{m:02d}", first.isoformat(), last.isoformat(), sp[1], sp[0], inc[1], inc[0],
-                         inv[1], inv[0]))
+                         inv[1], inv[0], accounts))
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     return tuple(out)

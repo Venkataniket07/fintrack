@@ -74,6 +74,14 @@ class AccountCoverageOut(BaseModel):
     missing: list[MissingOut]  # dates of the period no statement covers
 
 
+class MonthAccountOut(BaseModel):
+    account_id: int
+    name: str
+    spend_paise: int
+    income_paise: int
+    invested_paise: int  # money put in
+
+
 class MonthOut(BaseModel):
     month: str  # YYYY-MM
     date_from: str  # the days of the month the range holds
@@ -84,6 +92,7 @@ class MonthOut(BaseModel):
     income_count: int
     invested_paise: int  # money put in
     invested_count: int
+    accounts: list[MonthAccountOut]  # the same figures by account, those with none left out
 
 
 class MonthlyOut(BaseModel):
@@ -148,4 +157,5 @@ def monthly(conn: Conn, date_from: date, date_to: date) -> MonthlyOut:
         months = reports.monthly(conn, date_from, date_to)
     except ReportError as e:
         raise HTTPException(status_code=400, detail={"code": e.code, "message": str(e)}) from None
-    return MonthlyOut(months=[MonthOut(**m.__dict__) for m in months])
+    return MonthlyOut(months=[
+        MonthOut(**{**m.__dict__, "accounts": [MonthAccountOut(**a.__dict__) for a in m.accounts]}) for m in months])

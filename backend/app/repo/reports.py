@@ -17,6 +17,8 @@ class RowGroup:
 @dataclass(frozen=True)
 class MonthGroup(RowGroup):
     month: str  # YYYY-MM of the row's date
+    account_id: int
+    account_name: str
 
 
 @dataclass(frozen=True)
@@ -68,13 +70,14 @@ _LINKED = (
 
 
 def month_groups(conn: sqlite3.Connection, date_from: str, date_to: str) -> list[MonthGroup]:
-    """The same groups as `row_groups`, one set for each calendar month the rows are dated in."""
+    """The same groups as `row_groups`, one set for each calendar month the rows are dated in and each account."""
     rows = conn.execute(
-        "SELECT category_key, direction, linked, COUNT(*), SUM(amount_paise), month FROM ("
-        f" SELECT t.category_key, t.direction, t.amount_paise, substr(t.txn_date, 1, 7) AS month, {_LINKED} AS linked"
-        ' FROM "transaction" t WHERE t.txn_date BETWEEN ? AND ?) AS period_rows'
-        " GROUP BY month, category_key, direction, linked", (date_from, date_to))
-    return [MonthGroup(r[0], r[1], bool(r[2]), r[3], r[4], r[5]) for r in rows]
+        "SELECT category_key, direction, linked, COUNT(*), SUM(amount_paise), month, account_id, account_name FROM ("
+        f" SELECT t.category_key, t.direction, t.amount_paise, substr(t.txn_date, 1, 7) AS month, {_LINKED} AS linked,"
+        "  t.account_id AS account_id, a.name AS account_name"
+        ' FROM "transaction" t JOIN account a ON a.id = t.account_id WHERE t.txn_date BETWEEN ? AND ?) AS period_rows'
+        " GROUP BY month, account_id, category_key, direction, linked", (date_from, date_to))
+    return [MonthGroup(r[0], r[1], bool(r[2]), r[3], r[4], r[5], r[6], r[7]) for r in rows]
 
 
 def payee_groups(conn: sqlite3.Connection, date_from: str, date_to: str,
