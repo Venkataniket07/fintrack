@@ -17,7 +17,7 @@ import { DashCoverage } from './dash-coverage';
 import { DashKpis, Kind } from './dash-kpis';
 import { DashLeftOut } from './dash-left-out';
 import { previousLabel, previousPeriod, trendWindow } from './dash-math';
-import { DashTrend } from './dash-trend';
+import { DashTrend, OpenMonth } from './dash-trend';
 import { excludedLineFilter } from './line-filter';
 import { LineRows, LineRowsData } from './line-rows';
 import { ImportLauncher } from '../../shared/open-import';
@@ -120,6 +120,11 @@ export class Dashboard implements OnInit {
     } else {
       this.showRows(o.kind, { category: o.line.key ?? UNCATEGORISED });
     }
+  }
+
+  // A month of the history chart opens Transactions on the days it holds, narrowed to the figure on show.
+  protected openMonth(m: OpenMonth) {
+    void this.router.navigate(['/transactions'], { queryParams: { from: m.from, to: m.to, kind: m.kind } });
   }
 
   // Suggested transfers are decided on the Transfers page.

@@ -16,6 +16,7 @@ const month = (m: string, from: string, to: string, spend: number, income = 0, i
   income_count: income ? 1 : 0,
   invested_paise: invested,
   invested_count: invested ? 1 : 0,
+  accounts: [],
 });
 
 // Three whole months before, and the range itself: 1 to 26 October.
@@ -31,64 +32,174 @@ const SERIES = {
 describe('DashTrend (the months chart)', () => {
   let fixture: ComponentFixture<DashTrend>;
   let retried: number;
+  let opened: { kind: Kind; from: string; to: string }[];
 
   function show(kind: Kind = 'spend', series: typeof SERIES | null = SERIES, state: LoadState = 'ready') {
     retried = 0;
+    opened = [];
     fixture = TestBed.createComponent(DashTrend);
     fixture.componentRef.setInput('kind', kind);
     fixture.componentRef.setInput('series', series);
     fixture.componentRef.setInput('state', state);
     fixture.componentInstance.retry.subscribe(() => retried++);
+    fixture.componentInstance.openMonth.subscribe((m) => opened.push(m));
+    fixture.detectChanges();
+  }
+
+  function click(i: number) {
+    cols()[i].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     fixture.detectChanges();
   }
 
   const root = () => fixture.nativeElement as HTMLElement;
+  const cols = () => [...root().querySelectorAll<SVGGElement>('.chart g.col')];
   const bars = () => [...root().querySelectorAll<SVGRectElement>('.chart rect.bar')];
+  const segs = () => [...root().querySelectorAll<SVGRectElement>('.chart rect.seg')];
+  const pressed = () => cols().map((c) => c.getAttribute('aria-pressed'));
+  const link = () => root().querySelector<HTMLButtonElement>('button.view')!;
+  const tip = () => flat(root().querySelector('.chart .tip text'));
+
+  const A = { account_id: 1, name: 'Test Savings', spend_paise: 100_000, income_paise: 600_000, invested_paise: 20_000 };
+  const B = { account_id: 2, name: 'Test Credit Card', spend_paise: 50_000, income_paise: 0, invested_paise: 70_000 };
+  const withAccounts = (): typeof SERIES => ({
+    before: SERIES.before,
+    within: [{ ...SERIES.within[0], accounts: [A, B] }],
+  });
 
   it('is named by the chosen figure', () => {
     show('spend');
-    expect(flat(root().querySelector('h2'))).toBe('Spends by month');
+    expect(flat(root().querySelector('h2'))).toBe('Spends history');
     show('income');
-    expect(flat(root().querySelector('h2'))).toBe('Income by month');
+    expect(flat(root().querySelector('h2'))).toBe('Income history');
     show('invest');
-    expect(flat(root().querySelector('h2'))).toBe('Investments by month');
+    expect(flat(root().querySelector('h2'))).toBe('Investment history');
   });
 
-  it('draws a bar for each month, those of the range bright, the months before grey, a part month lighter', () => {
+  it('has a column for each month, and the last month of the range is the one chosen to begin with', () => {
     show('spend');
-    expect(bars().length).toBe(4);
-    expect(bars().map((b) => b.classList.contains('on'))).toEqual([false, false, false, true]);
-    expect(bars().map((b) => b.classList.contains('part'))).toEqual([false, false, false, true]);
-    expect(flat(root().querySelector('.meta'))).toBe('Highlighted: your range · grey: months before · lighter: part of a month');
+    expect(cols().length).toBe(4);
+    expect(pressed()).toEqual(['false', 'false', 'false', 'true']);
+    expect(cols().map((c) => c.getAttribute('aria-label'))).toEqual([
+      'Jul 2026: ₹1,000.00',
+      'Aug 2026: ₹3,000.00',
+      'Sep 2026: ₹2,000.00',
+      'Oct 2026: ₹1,500.00',
+    ]);
   });
 
-  it('makes the tallest bar the month with the most', () => {
+  it('draws the months that are not chosen as grey bars, those before the range darker, and a part month lighter', () => {
     show('spend');
-    const h = bars().map((b) => Number(b.getAttribute('height')));
-    expect(h[1]).toBe(Math.max(...h)); // August, ₹3,000.00
-    expect(h[0]).toBeLessThan(h[2]);
+    expect(bars().length).toBe(3);
+    expect(bars().map((b) => b.classList.contains('before'))).toEqual([true, true, true]);
+    expect(segs().map((r) => r.classList.contains('part'))).toEqual([true]);
+    show('spend', {
+      before: SERIES.before.slice(0, 1),
+      within: [month('2026-09', '2026-09-01', '2026-09-30', 200_000), SERIES.within[0]],
+    });
+    expect(bars().map((b) => b.classList.contains('before'))).toEqual([true, false]);
+  });
+
+  it('makes the tallest column the month with the most', () => {
+    show('spend');
+    click(1);
+    const h = [...bars(), ...segs()].map((r) => Number(r.getAttribute('height')));
+    expect(Math.max(...h)).toBe(Number(segs()[0].getAttribute('height')));
+    expect(segs().length).toBe(1);
   });
 
   it('says the highest and lowest months, the part month so far, and the average of the full ones', () => {
     show('spend');
     expect(flat(root().querySelector('.summary'))).toBe(
       'Spends were highest in Aug 2026 (₹3,000.00) and lowest in Jul 2026 (₹1,000.00). 1–26 Oct: ₹1,500.00. ' +
-        'The dashed line is the average of the full months, ₹2,000.00.',
+        'The dotted line is the average of the full months, ₹2,000.00.',
     );
     expect(root().querySelector('.chart line.avg')).not.toBeNull();
+    expect(flat(root().querySelector('.chart .pill text'))).toBe('avg ₹2,000.00');
+  });
+
+  it('draws a dashed guide between the months and at both ends', () => {
+    show('spend');
+    expect(root().querySelectorAll('.chart line.guide').length).toBe(5);
+  });
+
+  it('says the total of the chosen month in a callout above its column', () => {
+    show('spend');
+    expect(tip()).toBe('₹1,500.00');
+  });
+
+  it('chooses another month when its column is clicked or Enter or Space is pressed on it', () => {
+    show('spend');
+    click(1);
+    expect(pressed()).toEqual(['false', 'true', 'false', 'false']);
+    expect(tip()).toBe('₹3,000.00');
+    cols()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+    expect(pressed()[0]).toBe('true');
+    cols()[2].dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    fixture.detectChanges();
+    expect(pressed()[2]).toBe('true');
+  });
+
+  it('splits the chosen month by account, with a legend, in the order the API gives them', () => {
+    show('spend', withAccounts());
+    expect(segs().length).toBe(2);
+    expect(segs().map((r) => r.getAttribute('data-account'))).toEqual(['Test Savings', 'Test Credit Card']);
+    const [a, b] = segs().map((r) => Number(r.getAttribute('height')));
+    expect(a / b).toBeCloseTo(2, 1); // ₹1,000.00 against ₹500.00
+    expect([...root().querySelectorAll('.legend span')].map((x) => flat(x))).toEqual(['Test Savings', 'Test Credit Card']);
+  });
+
+  it('splits by the chosen figure, and leaves out an account with none of it', () => {
+    show('income', withAccounts());
+    expect(segs().map((r) => r.getAttribute('data-account'))).toEqual(['Test Savings']);
+    expect([...root().querySelectorAll('.legend span')].map((x) => flat(x))).toEqual(['Test Savings']);
+    show('invest', withAccounts());
+    expect(segs().map((r) => r.getAttribute('data-account'))).toEqual(['Test Savings', 'Test Credit Card']);
+  });
+
+  it('draws one block, and no legend, for a month that has no accounts to split by', () => {
+    show('spend');
+    expect(segs().length).toBe(1);
+    expect(root().querySelectorAll('.legend span').length).toBe(0);
+  });
+
+  it('offers the transactions of the chosen month, for the chosen figure', () => {
+    show('spend');
+    expect(flat(link())).toBe('View Oct 2026 transactions');
+    link().click();
+    expect(opened).toEqual([{ kind: 'spend', from: '2026-10-01', to: '2026-10-26' }]);
+    click(1);
+    expect(flat(link())).toBe('View Aug 2026 transactions');
+    link().click();
+    expect(opened[1]).toEqual({ kind: 'spend', from: '2026-08-01', to: '2026-08-31' });
+    show('income');
+    click(0);
+    link().click();
+    expect(opened).toEqual([{ kind: 'income', from: '2026-07-01', to: '2026-07-31' }]);
+  });
+
+  it('cannot open a month that has none of the chosen figure', () => {
+    show('invest', {
+      before: [month('2026-09', '2026-09-01', '2026-09-30', 1, 1, 5)],
+      within: [month('2026-10', '2026-10-01', '2026-10-31', 1_000, 0, 0)],
+    });
+    expect(link().disabled).toBe(true);
+    click(0);
+    expect(link().disabled).toBe(false);
   });
 
   it('describes the chart in words for a screen reader', () => {
     show('spend');
     expect(root().querySelector('.chart svg')?.getAttribute('aria-label')).toBe(
-      '4 bars from Jul to Oct; highest ₹3,000.00',
+      '4 months from Jul to Oct; highest ₹3,000.00',
     );
   });
 
   it('follows the chosen figure', () => {
     show('income');
     expect(flat(root().querySelector('.summary'))).toContain('Income was highest in Jul 2026 (₹9,000.00)');
-    expect(bars().length).toBe(4);
+    expect(cols().length).toBe(4);
+    expect(tip()).toBe('₹6,000.00');
   });
 
   it('has a table of the same numbers, closed to begin with', () => {
@@ -107,18 +218,24 @@ describe('DashTrend (the months chart)', () => {
   it('has no average line when no month is whole', () => {
     show('spend', { before: [], within: [month('2026-10', '2026-10-01', '2026-10-04', 5_000)] });
     expect(root().querySelector('.chart line.avg')).toBeNull();
-    expect(flat(root().querySelector('.summary'))).not.toContain('dashed line');
+    expect(flat(root().querySelector('.summary'))).not.toContain('dotted line');
+    expect(root().querySelector('.chart .pill')).toBeNull();
   });
 
-  it('says only Your range when the range holds every month', () => {
-    show('spend', { before: [], within: [month('2026-09', '2026-09-01', '2026-09-30', 1_000), month('2026-10', '2026-10-01', '2026-10-31', 2_000)] });
-    expect(flat(root().querySelector('.meta'))).toBe('Your range');
+  it('says to choose a month, and that a lighter column is part of one', () => {
+    show('spend');
+    expect(flat(root().querySelector('.meta'))).toBe('Choose a month · lighter: part of a month');
+    show('spend', {
+      before: [],
+      within: [month('2026-09', '2026-09-01', '2026-09-30', 1_000), month('2026-10', '2026-10-01', '2026-10-31', 2_000)],
+    });
+    expect(flat(root().querySelector('.meta'))).toBe('Choose a month');
   });
 
   it('says it is loading, and has no bars', () => {
     show('spend', null, 'loading');
     expect(root().querySelector('[role="status"]')?.textContent).toContain('Loading the months');
-    expect(bars().length).toBe(0);
+    expect(cols().length).toBe(0);
   });
 
   it('says it could not load, with a retry that asks again', () => {

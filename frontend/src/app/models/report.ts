@@ -82,6 +82,15 @@ export interface ReportSummary {
 
 // Mirrors GET /api/reports/monthly: one calendar month of a range. A month the range cuts short holds only its days
 // in the range (`date_from` to `date_to`), and equals the summary of those days.
+// One account's share of a month, those with none left out; the accounts add up to the month.
+export interface MonthAccountTotals {
+  account_id: number;
+  name: string;
+  spend_paise: number;
+  income_paise: number;
+  invested_paise: number; // money put in
+}
+
 export interface MonthTotals {
   month: string; // YYYY-MM
   date_from: string;
@@ -92,6 +101,7 @@ export interface MonthTotals {
   income_count: number;
   invested_paise: number; // money put in
   invested_count: number;
+  accounts: MonthAccountTotals[];
 }
 
 export interface MonthlyReport {

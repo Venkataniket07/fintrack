@@ -2,6 +2,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { MonthTotals, ReportSummary } from '../../models/report';
@@ -9,6 +10,7 @@ import { account } from '../../testing/account-fixture';
 import { buttonIn, flat, tick, type as typeInto } from '../../testing/dialog-helpers';
 import { group, summary } from '../../testing/report-fixture';
 import { category, page, txn } from '../../testing/transaction-fixture';
+import { DashTrend } from './dash-trend';
 import { Dashboard } from './dashboard';
 import { ImportLauncher } from '../../shared/open-import';
 
@@ -22,6 +24,7 @@ const month = (m: string, from: string, to: string, spend: number): MonthTotals 
   income_count: 0,
   invested_paise: 0,
   invested_count: 0,
+  accounts: [],
 });
 
 describe('Dashboard page', () => {
@@ -143,7 +146,7 @@ describe('Dashboard page', () => {
     });
 
     it('shows the months that were asked for', () => {
-      expect(root().querySelectorAll('.chart rect.bar').length).toBe(2);
+      expect(root().querySelectorAll('.chart g.col').length).toBe(2);
     });
 
     it('shows the bank and last four digits of an account under its name', () => {
@@ -199,7 +202,7 @@ describe('Dashboard page', () => {
       root().querySelector<HTMLButtonElement>('[role="tab"][data-kind="income"]')!.click();
       fixture.detectChanges();
       expect(flat(root().querySelector('app-dash-categories h2'))).toBe('Income by source');
-      expect(flat(root().querySelector('app-dash-trend h2'))).toBe('Income by month');
+      expect(flat(root().querySelector('app-dash-trend h2'))).toBe('Income history');
       noSummaryAsk();
       noMonthsAsk();
     });
@@ -276,6 +279,15 @@ describe('Dashboard page', () => {
         queryParams: { ...RANGE, kind: 'spend', category: 'groceries' },
       });
       expect(dialog()).toBeNull();
+    });
+
+    it('opens Transactions on the days of a month of the history chart, for its figure', () => {
+      const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const trend = fixture.debugElement.query(By.directive(DashTrend)).componentInstance as DashTrend;
+      trend.openMonth.emit({ kind: 'income', from: '2026-09-01', to: '2026-09-30' });
+      expect(go).toHaveBeenCalledWith(['/transactions'], {
+        queryParams: { from: '2026-09-01', to: '2026-09-30', kind: 'income' },
+      });
     });
 
     it('opens the income side for an income source', () => {

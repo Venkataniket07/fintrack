@@ -20,31 +20,75 @@
     <p class="summary" aria-live="polite">{{ summary() }}</p>
     <div class="chart">
       @if (months().length) {
-        <svg [attr.viewBox]="'0 0 ' + chart().w + ' ' + height" role="img" [attr.aria-label]="chart().label">
-          @for (t of chart().ticks; track $index) {
-            <line class="grid" [attr.x1]="chart().padL" [attr.x2]="chart().w" [attr.y1]="t.y" [attr.y2]="t.y" />
-            <text class="tick" [attr.x]="chart().padL - 8" [attr.y]="t.y + 4" text-anchor="end">{{ t.text }}</text>
+        <svg [attr.viewBox]="'0 0 ' + chart().w + ' ' + height" role="group" [attr.aria-label]="chart().label">
+          @for (x of chart().guides; track $index) {
+            <line class="guide" [attr.x1]="x" [attr.x2]="x" y1="6" [attr.y2]="chart().baseY + 22" />
           }
-          @for (b of chart().bars; track $index) {
-            <rect
-              class="bar"
-              [class.on]="b.on"
-              [class.part]="b.part"
-              [attr.x]="b.x"
-              [attr.y]="b.y"
-              [attr.width]="b.width"
-              [attr.height]="b.height"
+          <line class="base" [attr.x1]="chart().left" [attr.x2]="chart().right" [attr.y1]="chart().baseY" [attr.y2]="chart().baseY" />
+          @for (c of chart().cols; track c.key) {
+            <g
+              class="col"
+              role="button"
+              tabindex="0"
+              [class.on]="c.on"
+              [attr.aria-label]="c.aria"
+              [attr.aria-pressed]="c.on"
+              (click)="choose(c.key)"
+              (keydown.enter)="choose(c.key, $event)"
+              (keydown.space)="choose(c.key, $event)"
             >
-              <title>{{ b.tip }}</title>
-            </rect>
-            <text class="tick" [attr.x]="b.cx" [attr.y]="chart().baseY" text-anchor="middle">{{ b.label }}</text>
+              <rect class="hit" [attr.x]="c.bandX" y="6" [attr.width]="c.bandW" [attr.height]="chart().baseY + 18" />
+              @if (c.on) {
+                @for (s of c.segs; track $index) {
+                  <rect
+                    class="seg"
+                    [class.part]="c.part"
+                    [attr.data-account]="s.name || null"
+                    [attr.x]="c.x"
+                    [attr.y]="s.y"
+                    [attr.width]="c.width"
+                    [attr.height]="s.height"
+                    [style.fill]="s.fill"
+                  />
+                }
+                <g class="tip">
+                  <path [attr.d]="chart().tip.path" />
+                  <text [attr.x]="chart().tip.x" [attr.y]="chart().tip.y" text-anchor="middle">{{ chart().tip.text }}</text>
+                </g>
+              } @else {
+                <rect
+                  class="bar"
+                  [class.before]="c.before"
+                  [class.part]="c.part"
+                  [attr.x]="c.x"
+                  [attr.y]="c.y"
+                  [attr.width]="c.width"
+                  [attr.height]="c.height"
+                />
+              }
+              <text class="mon" [attr.x]="c.cx" [attr.y]="chart().labelY" text-anchor="middle">{{ c.label }}</text>
+            </g>
           }
-          @if (chart().avgY !== null) {
-            <line class="avg" [attr.x1]="chart().padL" [attr.x2]="chart().w" [attr.y1]="chart().avgY" [attr.y2]="chart().avgY" />
+          @if (chart().avgY !== null && chart().pill; as p) {
+            <line class="avg" [attr.x1]="chart().left" [attr.x2]="chart().right" [attr.y1]="chart().avgY" [attr.y2]="chart().avgY" />
+            <g class="pill">
+              <rect [attr.x]="p.x" [attr.y]="chart().avgY! - 12" [attr.width]="p.w" height="24" rx="12" />
+              <text [attr.x]="p.x + p.w / 2" [attr.y]="chart().avgY! + 5" text-anchor="middle">{{ p.text }}</text>
+            </g>
           }
         </svg>
       }
     </div>
+    <div class="legend" aria-label="Accounts">
+      @for (l of legend(); track l.name) {
+        <span><i [style.background]="l.fill"></i>{{ l.name }}</span>
+      }
+    </div>
+    @if (view(); as v) {
+      <div class="go">
+        <button type="button" class="view" [disabled]="v.empty" (click)="open()">{{ v.label }}</button>
+      </div>
+    }
     <details class="tbl">
       <summary>Table</summary>
       <table>

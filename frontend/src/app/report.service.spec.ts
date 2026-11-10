@@ -132,6 +132,7 @@ describe('ReportService', () => {
       income_count: 0,
       invested_paise: 0,
       invested_count: 0,
+      accounts: [],
     });
 
     it('asks for the range, and the months before it as a second ask when there are any, and keeps both', () => {

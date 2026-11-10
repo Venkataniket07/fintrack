@@ -16,39 +16,30 @@ import { formatInr } from '../../shared/inr';
 import { TrendMonth, trendMonths } from './dash-math';
 import { Kind } from './dash-kpis';
 
-const TITLES: Record<Kind, { title: string; name: string; verb: string }> = {
-  spend: { title: 'Spends by month', name: 'Spends', verb: 'were' },
-  income: { title: 'Income by month', name: 'Income', verb: 'was' },
-  invest: { title: 'Investments by month', name: 'Investments', verb: 'were' },
+const TITLES: Record<Kind, { title: string; name: string; verb: string; hue: string }> = {
+  spend: { title: 'Spends history', name: 'Spends', verb: 'were', hue: 'var(--ft-kind-spend)' },
+  income: { title: 'Income history', name: 'Income', verb: 'was', hue: 'var(--ft-kind-income)' },
+  invest: { title: 'Investment history', name: 'Investments', verb: 'were', hue: 'var(--ft-kind-invest)' },
 };
 
-const HEIGHT = 220;
+const HEIGHT = 250;
 const PAD_TOP = 8;
-const PAD_BOTTOM = 26;
+const CALLOUT = 44; // room above the tallest column for the chosen month's total
+const PAD_BOTTOM = 34;
+const PAD_X = 12;
+// The accounts of the chosen month step down in strength from the figure's own hue.
+const STEPS = [100, 68, 48, 36, 28, 22];
 
-// Round tick values from 0 up past the largest, about four steps.
-function ticks(max: number, count = 4): number[] {
-  const top = max <= 0 ? 1 : max;
-  const raw = top / count;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
-  let hi = Math.ceil(top / step) * step;
-  if (hi <= top) hi += step;
-  const out: number[] = [];
-  for (let v = 0; v <= hi + step / 2; v += step) out.push(+v.toFixed(10));
-  return out;
+export interface OpenMonth {
+  kind: Kind;
+  from: string;
+  to: string;
 }
 
-// ₹1.5L, ₹25k, ₹900: the axis keeps short.
-function tickText(paise: number): string {
-  const v = paise / 100;
-  if (v >= 100_000) return `₹${+(v / 100_000).toFixed(1)}L`;
-  if (v >= 1000) return `₹${+(v / 1000).toFixed(0)}k`;
-  return `₹${v}`;
-}
-
-// The chosen figure by month: the months of the range bright, the months before it grey, a month the range cuts
-// short lighter, a dashed line at the average of the whole months, then a sentence and a table with the same numbers.
+// The chosen figure by month, as in the history of a passbook: every month a column, the one chosen coloured and
+// split by account with its total in a callout, the others grey (those before the range darker, a month the range
+// cuts short lighter), a dotted line at the average of the whole months, then a sentence and a table with the same
+// numbers. A month is chosen by pressing its column, and its transactions are one link away.
 @Component({
   selector: 'app-dash-trend',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,10 +52,12 @@ export class DashTrend {
   readonly series = input<{ before: MonthTotals[]; within: MonthTotals[] } | null>(null);
   readonly state = input<LoadState>('ready');
   readonly retry = output<void>();
+  readonly openMonth = output<OpenMonth>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly width = signal(640);
+  private readonly chosen = signal<string | null>(null);
 
   protected readonly names = computed(() => TITLES[this.kind()]);
   protected readonly months = computed<TrendMonth[]>(() => {
@@ -72,10 +65,12 @@ export class DashTrend {
     return s ? trendMonths(s) : [];
   });
 
-  private readonly values = computed(() => {
+  private readonly figure = (m: TrendMonth): number => {
     const k = this.kind();
-    return this.months().map((m) => (k === 'spend' ? m.spend : k === 'income' ? m.income : m.invested));
-  });
+    return k === 'spend' ? m.spend : k === 'income' ? m.income : m.invested;
+  };
+
+  private readonly values = computed(() => this.months().map((m) => this.figure(m)));
 
   private readonly average = computed<number | null>(() => {
     const vals = this.values();
@@ -85,12 +80,19 @@ export class DashTrend {
     return whole.length ? Math.round(whole.reduce((a, b) => a + b, 0) / whole.length) : null;
   });
 
-  protected readonly meta = computed(() => {
+  // The month on show: the one pressed, else the last of the range.
+  protected readonly selected = computed(() => {
     const ms = this.months();
-    const rangeOnly = ms.every((m) => m.inRange);
-    const part = ms.some((m) => m.part);
-    return (rangeOnly ? 'Your range' : 'Highlighted: your range · grey: months before') + (part ? ' · lighter: part of a month' : '');
+    const at = ms.findIndex((m) => `${m.y}-${m.m}` === this.chosen());
+    if (at >= 0) return at;
+    let last = ms.length - 1;
+    while (last > 0 && !ms[last].inRange) last--;
+    return last;
   });
+
+  protected readonly meta = computed(
+    () => 'Choose a month' + (this.months().some((m) => m.part) ? ' · lighter: part of a month' : ''),
+  );
 
   protected readonly summary = computed(() => {
     const ms = this.months();
@@ -106,40 +108,112 @@ export class DashTrend {
     return (
       `${n.name} ${n.verb} highest in ${when(hi)} (${formatInr(vals[hi])}) and lowest in ${when(lo)} (${formatInr(vals[lo])}).` +
       (last.part ? ` ${last.part.from}–${last.part.to} ${last.label}: ${formatInr(vals[vals.length - 1])}.` : '') +
-      (avg !== null ? ` The dashed line is the average of the full months, ${formatInr(avg)}.` : '')
+      (avg !== null ? ` The dotted line is the average of the full months, ${formatInr(avg)}.` : '')
     );
   });
+
+  // The chosen month's figure by account, those with none of it left out; the same figure as the column.
+  private readonly parts = computed(() => {
+    const ms = this.months();
+    const m = ms[this.selected()];
+    if (!m) return [];
+    const k = this.kind();
+    return m.accounts
+      .map((a) => ({
+        name: a.name,
+        paise: k === 'spend' ? a.spend_paise : k === 'income' ? a.income_paise : a.invested_paise,
+      }))
+      .filter((a) => a.paise > 0);
+  });
+
+  private shade(i: number): string {
+    return `color-mix(in srgb, ${this.names().hue} ${STEPS[Math.min(i, STEPS.length - 1)]}%, var(--ft-card))`;
+  }
+
+  protected readonly legend = computed(() => this.parts().map((p, i) => ({ name: p.name, fill: this.shade(i) })));
 
   protected readonly chart = computed(() => {
     const vals = this.values();
     const ms = this.months();
     const w = this.width();
     const avg = this.average();
-    const yt = ticks(Math.max(0, ...vals, avg ?? 0));
-    const padL = 14 + Math.max(...yt.map((v) => tickText(v * 1).length)) * 7;
-    const band = (w - padL) / Math.max(1, ms.length);
-    const bw = Math.max(2, band * 0.62);
-    const top = yt[yt.length - 1];
-    const y = (v: number) => PAD_TOP + (HEIGHT - PAD_TOP - PAD_BOTTOM) * (1 - v / top);
+    const sel = this.selected();
+    const n = Math.max(1, ms.length);
+    const band = (w - 2 * PAD_X) / n;
+    const bw = Math.min(64, band * 0.58);
+    const baseY = HEIGHT - PAD_BOTTOM;
+    const topY = PAD_TOP + CALLOUT;
+    const max = Math.max(1, ...vals, avg ?? 0);
+    const y = (v: number) => baseY - (baseY - topY) * (v / max);
+    const parts = this.parts();
+
+    const cols = ms.map((m, i) => {
+      const cx = PAD_X + band * i + band / 2;
+      const on = i === sel;
+      let segs: { y: number; height: number; fill: string; name: string }[] = [];
+      if (on) {
+        const pieces = parts.length ? parts : [{ name: '', paise: vals[i] }];
+        let top = baseY;
+        segs = pieces.map((p, k) => {
+          const h = Math.max(0, (baseY - topY) * (p.paise / max));
+          top -= h;
+          return { y: top, height: h, fill: this.shade(k), name: p.name };
+        });
+      }
+      return {
+        key: `${m.y}-${m.m}`,
+        label: m.label,
+        aria: `${m.label} ${m.y}: ${formatInr(vals[i])}`,
+        bandX: PAD_X + band * i,
+        bandW: band,
+        width: bw,
+        x: cx - bw / 2,
+        cx,
+        y: y(vals[i]),
+        height: Math.max(0, baseY - y(vals[i])),
+        on,
+        before: !m.inRange,
+        part: !!m.part,
+        segs,
+      };
+    });
+
+    const text = formatInr(vals[sel] ?? 0);
+    const tipW = text.length * 8.4 + 26;
+    const tipH = 28;
+    const cx = cols[sel]?.cx ?? 0;
+    const tipX = Math.max(PAD_X, Math.min(cx - tipW / 2, w - PAD_X - tipW));
+    const tipY = (cols[sel] ? cols[sel].y : baseY) - tipH - 10;
+    const px = Math.max(tipX + 14, Math.min(cx, tipX + tipW - 14));
+    const tipPath =
+      `M${tipX + 6} ${tipY}h${tipW - 12}a6 6 0 0 1 6 6v${tipH - 12}a6 6 0 0 1-6 6H${px + 6}L${px} ${tipY + tipH + 6}` +
+      `L${px - 6} ${tipY + tipH}H${tipX + 6}a6 6 0 0 1-6-6v${-(tipH - 12)}a6 6 0 0 1 6-6z`;
+
+    // The average's label sits on the side away from the chosen column, so the two do not meet.
+    const avgText = avg === null ? '' : `avg ${formatInr(avg)}`;
+    const pillW = avgText.length * 7.6 + 24;
+    const pillX = sel < n / 2 ? w - PAD_X - pillW - 4 : PAD_X + 4;
+
     return {
       w,
-      ticks: yt.map((v) => ({ y: y(v), text: tickText(v) })),
-      padL,
-      bars: ms.map((m, i) => ({
-        x: padL + band * i + (band - bw) / 2,
-        y: y(vals[i]),
-        width: bw,
-        height: Math.max(0, y(0) - y(vals[i])),
-        cx: padL + band * i + band / 2,
-        label: m.label,
-        on: m.inRange,
-        part: !!m.part,
-        tip: `${m.label} ${m.y}: ${formatInr(vals[i])}`,
-      })),
+      guides: Array.from({ length: n + 1 }, (_, i) => PAD_X + band * i),
+      cols,
+      baseY,
+      labelY: HEIGHT - 10,
+      tip: { path: tipPath, x: tipX + tipW / 2, y: tipY + 19, text },
       avgY: avg === null ? null : y(avg),
-      baseY: HEIGHT - PAD_BOTTOM + 18,
-      label: `${ms.length} bars from ${ms[0]?.label} to ${ms[ms.length - 1]?.label}; highest ${formatInr(Math.max(0, ...vals))}`,
+      pill: avg === null ? null : { x: pillX, w: pillW, text: avgText },
+      left: PAD_X,
+      right: w - PAD_X,
+      label: `${ms.length} months from ${ms[0]?.label} to ${ms[ms.length - 1]?.label}; highest ${formatInr(Math.max(0, ...vals))}`,
     };
+  });
+
+  protected readonly view = computed(() => {
+    const m = this.months()[this.selected()];
+    return m
+      ? { label: `View ${m.label} ${m.y} transactions`, empty: this.figure(m) <= 0, from: m.from, to: m.to }
+      : null;
   });
 
   protected readonly height = HEIGHT;
@@ -157,6 +231,16 @@ export class DashTrend {
       watch.observe(box);
       this.destroyRef.onDestroy(() => watch.disconnect());
     });
+  }
+
+  protected choose(key: string, e?: Event) {
+    e?.preventDefault();
+    this.chosen.set(key);
+  }
+
+  protected open() {
+    const v = this.view();
+    if (v && !v.empty) this.openMonth.emit({ kind: this.kind(), from: v.from, to: v.to });
   }
 
   protected value(m: TrendMonth, k: 'spend' | 'income' | 'invested'): number {

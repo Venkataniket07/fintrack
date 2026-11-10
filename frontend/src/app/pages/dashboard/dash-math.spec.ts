@@ -220,6 +220,7 @@ describe('trendMonths', () => {
     income_count: income ? 1 : 0,
     invested_paise: invested,
     invested_count: invested ? 1 : 0,
+    accounts: [],
   });
 
   it('marks the months of the range, and the days a month holds when the range cuts it short', () => {
@@ -237,6 +238,15 @@ describe('trendMonths', () => {
       ['Oct', 2026, true, { from: 1, to: 4 }],
     ]);
     expect(rows[1]).toMatchObject({ spend: 200, income: 300, invested: 400 });
+  });
+
+  it('keeps the days each month holds as dates, and its figures by account', () => {
+    const accounts = [{ account_id: 1, name: 'Test Savings', spend_paise: 150, income_paise: 0, invested_paise: 0 }];
+    const rows = trendMonths({
+      before: [],
+      within: [{ ...month('2026-10', '2026-10-01', '2026-10-04', 150), accounts }],
+    });
+    expect(rows[0]).toMatchObject({ from: '2026-10-01', to: '2026-10-04', accounts });
   });
 
   it('puts the months before first, as whole months outside the range', () => {

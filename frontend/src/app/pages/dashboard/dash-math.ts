@@ -1,4 +1,4 @@
-import { MissingRange, MonthTotals, ReportLine } from '../../models/report';
+import { MissingRange, MonthAccountTotals, MonthTotals, ReportLine } from '../../models/report';
 import { Period, parts, toIso } from '../../shared/period';
 import { addDays, daysIn, rangeLabel } from '../../shared/range';
 
@@ -196,9 +196,12 @@ export interface TrendMonth {
   label: string;
   inRange: boolean;
   part: { from: number; to: number } | null; // the days of the month it holds, when not all of them
+  from: string; // the days it holds, as ISO dates: what its transactions are
+  to: string;
   spend: number;
   income: number;
   invested: number;
+  accounts: MonthAccountTotals[];
 }
 
 // The months chart's bars: the months before (whole, outside the range, none of them empty before the first with
@@ -215,9 +218,12 @@ export function trendMonths(series: { before: MonthTotals[]; within: MonthTotals
       label: MONTH_NAMES[m - 1],
       inRange,
       part: whole ? null : { from: fd, to: td },
+      from: t.date_from,
+      to: t.date_to,
       spend: t.spend_paise,
       income: t.income_paise,
       invested: t.invested_paise,
+      accounts: t.accounts,
     };
   };
   const filled = (t: MonthTotals) => t.spend_count + t.income_count + t.invested_count > 0;

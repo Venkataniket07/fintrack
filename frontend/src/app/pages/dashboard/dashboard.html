@@ -57,7 +57,13 @@
           </div>
 
           <div class="card">
-            <app-dash-trend [kind]="kind()" [series]="svc.months()" [state]="svc.monthsState()" (retry)="retryMonths()" />
+            <app-dash-trend
+              [kind]="kind()"
+              [series]="svc.months()"
+              [state]="svc.monthsState()"
+              (retry)="retryMonths()"
+              (openMonth)="openMonth($event)"
+            />
           </div>
 
           <div class="two">
