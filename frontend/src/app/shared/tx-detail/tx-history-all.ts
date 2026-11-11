@@ -1,5 +1,5 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Transaction } from '../../models/transaction';
 import { TransactionsService } from '../../transactions.service';
@@ -77,7 +77,8 @@ export class TxHistoryAll {
   private readonly dialog = inject(Dialog);
   private readonly injector = inject(Injector);
 
-  protected readonly rows = signal<Transaction[]>([]);
+  private readonly fetched = signal<Transaction[]>([]);
+  protected readonly rows = computed(() => this.fetched().map((t) => this.svc.latest(t)));
   protected readonly total = signal(0);
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
@@ -94,11 +95,11 @@ export class TxHistoryAll {
     this.loading.set(true);
     this.failed.set(false);
     this.svc
-      .payeeRows(this.data.partyId, PAGE, this.rows().length)
+      .payeeRows(this.data.partyId, PAGE, this.fetched().length)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (page) => {
-          this.rows.update((r) => [...r, ...page.items]);
+          this.fetched.update((r) => [...r, ...page.items]);
           this.total.set(page.total);
           this.loading.set(false);
         },

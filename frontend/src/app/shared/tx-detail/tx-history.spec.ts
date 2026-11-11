@@ -269,6 +269,36 @@ describe('TxDetail past payments', () => {
       expect(details()).toHaveLength(2);
     });
 
+    // Change a past row from the list of all, close it, and open the same row again from that list.
+    async function editThenReopen(inList: boolean) {
+      const old = past(2, { note: 'Old note' });
+      open();
+      if (inList) TestBed.inject(TransactionsService).items.set([HERE, old]);
+      answer([HERE, past(1), past(2), past(3)], 9);
+      buttonIn(section()!, 'Show all 8')!.click();
+      tick();
+      answer([old], 1, 0, 50);
+      await openPast(() => all()!);
+      buttonIn(details()[1], 'Clear note')!.click();
+      http.expectOne('/api/transactions/2').flush({ ...old, note: null });
+      tick();
+      details()[1].querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+      tick();
+      expect(details()).toHaveLength(1);
+      await openPast(() => all()!);
+      return details()[1];
+    }
+
+    it('shows what was saved when a row from the list of all is opened again, a row the list does not hold', async () => {
+      const again = await editThenReopen(false);
+      expect(again.querySelector<HTMLTextAreaElement>('#d-note-text')!.value).toBe('');
+    });
+
+    it('shows what was saved when a row from the list of all is opened again, a row the list holds', async () => {
+      const again = await editThenReopen(true);
+      expect(again.querySelector<HTMLTextAreaElement>('#d-note-text')!.value).toBe('');
+    });
+
     it('closes back to the popup that listed it, with the focus on the row', async () => {
       open();
       answer([HERE, past(1), past(2), past(3)], 9);

@@ -134,9 +134,19 @@ export class TransactionsService {
     });
   }
 
+  // The latest saved copy of each row, for the lists of a payee's rows: they are fetched on their own, so a row
+  // that is not in `items` is not refreshed by `replace` and would reopen as it was fetched.
+  readonly saved = signal<ReadonlyMap<number, Transaction>>(new Map());
+
   // A saved row replaces its old self in the list without reloading it.
   replace(row: Transaction) {
     this.items.update((list) => list.map((t) => (t.id === row.id ? row : t)));
+    this.saved.update((m) => new Map(m).set(row.id, row));
+  }
+
+  // The row as last saved here, or as given when it has not been saved.
+  latest(row: Transaction): Transaction {
+    return this.saved().get(row.id) ?? row;
   }
 
   // A row's transfer mark changes (a link made or undone) without reloading the page.
