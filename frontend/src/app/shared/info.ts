@@ -49,7 +49,7 @@ export const INFO: Readonly<Record<InfoTopic, Info>> = {
     title: 'About Recurring',
     lead: 'Payments that come again and again, such as rent, a subscription or a SIP, and whether this month’s one has come.',
     steps: [
-      'The app looks for the same payee and amount at regular gaps and suggests it under “Looks recurring?”.',
+      'The app looks for the same payee and amount at regular gaps and suggests it under Review.',
       'You say yes or no. Nothing is added by itself.',
       'Each payment is Paid, Due, Missed, Upcoming or No statement.',
     ],

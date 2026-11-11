@@ -161,10 +161,10 @@ export class Recurring implements OnInit {
             : {
                 found: true,
                 title: `Found ${n} ${n === 1 ? 'payment' : 'payments'} that may repeat`,
-                body: 'They are under “Looks recurring?”. Nothing is added until you say yes.',
+                body: 'They are under Review. Nothing is added until you say yes.',
               },
         );
-        if (n > 0) this.view.set('all');
+        if (n > 0) this.view.set('review');
       },
       error: (e: HttpErrorResponse) => {
         this.finding.set(false);

@@ -134,25 +134,6 @@ button.quiet {
   margin: 0;
 }
 
-// The dates on the left, what waits for an answer on the right; one under the other on a narrow screen, and the
-// questions alone when only Review is chosen.
-.rec-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-
-  &.one {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 900px) {
-  .rec-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 .tl {
   margin: 0;
   padding: 0;

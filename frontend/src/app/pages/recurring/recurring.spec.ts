@@ -54,6 +54,18 @@ describe('Recurring page', () => {
     fixture.detectChanges();
   }
 
+  // The suggestions are on the Review chip only.
+  function showReview(items: Series[]) {
+    show(items);
+    chip('Review').click();
+    fixture.detectChanges();
+  }
+
+  function toAll() {
+    chip('All').click();
+    fixture.detectChanges();
+  }
+
   const emi = () => series({ id: 1, party_name: 'Test Lender One' });
   const rent = () =>
     series({
@@ -98,6 +110,8 @@ describe('Recurring page', () => {
       expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not load the recurring payments');
       buttonIn(root(), 'Retry')!.click();
       show([emi()]);
+      chip('Review').click();
+      fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')).toBeNull();
       expect(suggestions().length).toBe(1);
     });
@@ -203,14 +217,33 @@ describe('Recurring page', () => {
       expect(pressed()).toEqual(['Review 1']);
       expect(root().querySelector('#month-title')).toBeNull();
       expect(root().querySelector('#payments-title')).toBeNull();
-      expect(root().querySelector('.rec-grid')?.classList.contains('one')).toBe(true);
       expect(suggestions().length).toBe(1);
+    });
+
+    it('every other chip leaves Looks recurring? out, so This month is the only card above the list', () => {
+      show(mixed());
+      for (const name of ['All', 'Spends', 'Income', 'Investments']) {
+        chip(name).click();
+        fixture.detectChanges();
+        expect(card('Looks recurring?')).toBeUndefined();
+        expect(root().querySelector('.rec-grid')).toBeNull();
+        expect(card('This month')).toBeDefined();
+      }
+      chip('Review').click();
+      fixture.detectChanges();
+      expect(card('Looks recurring?')).toBeDefined();
+      expect(card('This month')).toBeUndefined();
+    });
+
+    it('still counts the suggestions on the Review chip, so they are not missed', () => {
+      show(mixed());
+      expect(flat(chip('Review'))).toBe('Review 1');
     });
   });
 
   describe('Looks recurring?', () => {
     it('shows the score out of 100 of each suggestion with a bar, and the points of each reason', () => {
-      show([series({ id: 1, party_name: 'Test Lender One', score: 79 })]);
+      showReview([series({ id: 1, party_name: 'Test Lender One', score: 79 })]);
       const card = suggestions()[0];
       expect(flat(card.querySelector('.score'))).toBe('Score 79 of 100');
       expect(card.querySelector<HTMLElement>('.meter i')!.style.width).toBe('79%');
@@ -223,41 +256,41 @@ describe('Recurring page', () => {
     });
 
     it('shows no score for a suggestion that has none', () => {
-      show([series({ id: 1, score: null, reasons: [] })]);
+      showReview([series({ id: 1, score: null, reasons: [] })]);
       expect(suggestions()[0].querySelector('.score')).toBeNull();
     });
 
     it('counts what waits in a pill, and says none when nothing does', () => {
-      show([emi(), series({ id: 2, party_name: 'Test Lender Two' })]);
+      showReview([emi(), series({ id: 2, party_name: 'Test Lender Two' })]);
       expect(flat(card('Looks recurring?').querySelector('.pill'))).toBe('2 to review');
     });
 
     it('says no suggestion is waiting, and how new ones come', () => {
-      show([rent()]);
+      showReview([rent()]);
       expect(flat(card('Looks recurring?').querySelector('.pill'))).toBe('None to review');
       expect(flat(card('Looks recurring?'))).toContain('No suggestions waiting. New ones appear after you import statements.');
     });
 
     it('shows the payee, how often, the amount and what was seen', () => {
-      show([emi()]);
+      showReview([emi()]);
       expect(flat(suggestion('Test Lender One').querySelector('p'))).toBe(
         'Monthly, 5th · ' + formatInr(1_250_000) + ' · 6 payments · Test Account One',
       );
     });
 
     it('says money in for a credit, and one payment in the singular', () => {
-      show([series({ direction: 'credit', occurrences: 1 })]);
+      showReview([series({ direction: 'credit', occurrences: 1 })]);
       expect(flat(suggestion('Test Lender One').querySelector('p'))).toContain('1 payment · Test Account One · money in');
     });
 
     it('says every week with no day, and the day varies when there is none', () => {
-      show([series({ id: 1, party_name: 'Test Weekly', cadence: 'weekly', due_day: null }), series({ id: 2, party_name: 'Test Varies', due_day: null })]);
+      showReview([series({ id: 1, party_name: 'Test Weekly', cadence: 'weekly', due_day: null }), series({ id: 2, party_name: 'Test Varies', due_day: null })]);
       expect(flat(suggestion('Test Weekly').querySelector('p'))).toContain('Every week ·');
       expect(flat(suggestion('Test Varies').querySelector('p'))).toContain('Monthly, the day varies ·');
     });
 
     it('writes the day as an ordinal', () => {
-      show([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map((n) => series({ id: n, party_name: 'Test ' + n, due_day: n })));
+      showReview([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map((n) => series({ id: n, party_name: 'Test ' + n, due_day: n })));
       const words = suggestions().map((r) => flat(r.querySelector('p')).split(' · ')[0]);
       expect(words).toEqual([
         'Monthly, 1st', 'Monthly, 2nd', 'Monthly, 3rd', 'Monthly, 4th', 'Monthly, 11th', 'Monthly, 12th',
@@ -266,25 +299,25 @@ describe('Recurring page', () => {
     });
 
     it('shows drift with the amount paid and what the new amount means', () => {
-      show([series({ drift_paise: 50_000, drift_date: '2026-04-10' })]);
+      showReview([series({ drift_paise: 50_000, drift_date: '2026-04-10' })]);
       const t = flat(suggestion('Test Lender One'));
       expect(t).toContain('On 10 Apr 2026 it was paid ' + formatInr(1_300_000) + ' instead.');
       expect(t).toContain('it becomes its own suggestion after three payments');
     });
 
     it('offers Yes, recurring and Not recurring, naming the payee for a screen reader', () => {
-      show([emi()]);
+      showReview([emi()]);
       expect(root().querySelector('button[aria-label="Yes, recurring: monthly payment to Test Lender One"]')).not.toBeNull();
       expect(root().querySelector('button[aria-label="Not recurring: monthly payment to Test Lender One"]')).not.toBeNull();
     });
 
     it('says from for a credit', () => {
-      show([series({ direction: 'credit' })]);
+      showReview([series({ direction: 'credit' })]);
       expect(root().querySelector('button[aria-label="Yes, recurring: monthly payment from Test Lender One"]')).not.toBeNull();
     });
 
     it('confirms: the series leaves the questions, is listed with its payments and a note says what it does', () => {
-      show([emi()]);
+      showReview([emi()]);
       buttonIn(suggestion('Test Lender One'), 'Yes, recurring')!.click();
       const req = http.expectOne('/api/recurring/1/confirm');
       expect(req.request.method).toBe('POST');
@@ -293,22 +326,24 @@ describe('Recurring page', () => {
       fixture.detectChanges();
       expect(bar().current()?.text).toBe('Confirmed. New payments that fit join it.');
       expect(suggestions().length).toBe(0);
+      toAll();
       expect(payments().map((p) => flat(p.querySelector('.pn')))).toEqual(['Test Lender One']);
     });
 
     it('turns it down: it leaves the questions, is kept under Turned down and will not come again', () => {
-      show([emi()]);
+      showReview([emi()]);
       buttonIn(suggestion('Test Lender One'), 'Not recurring')!.click();
       http.expectOne('/api/recurring/1/dismiss').flush({ ...emi(), status: 'dismissed', next_due: null });
       http.match('/api/waiting').forEach((r) => r.flush({}));
       fixture.detectChanges();
       expect(bar().current()?.text).toBe('Not recurring. It will not be suggested again. You can bring it back from Turned down.');
       expect(suggestions().length).toBe(0);
+      toAll();
       expect(flat(root().querySelector('details.fold summary'))).toBe('Turned down · 1');
     });
 
     it('disables the buttons while a decision is out, so it cannot be sent twice', () => {
-      show([emi(), series({ id: 2, party_name: 'Test Lender Two' })]);
+      showReview([emi(), series({ id: 2, party_name: 'Test Lender Two' })]);
       buttonIn(suggestion('Test Lender One'), 'Yes, recurring')!.click();
       fixture.detectChanges();
       expect(buttonIn(suggestion('Test Lender Two'), 'Yes, recurring')!.disabled).toBe(true);
@@ -319,7 +354,7 @@ describe('Recurring page', () => {
     });
 
     it('shows a refusal on its own row and keeps the series where it was', () => {
-      show([emi(), series({ id: 2, party_name: 'Test Lender Two' })]);
+      showReview([emi(), series({ id: 2, party_name: 'Test Lender Two' })]);
       buttonIn(suggestion('Test Lender One'), 'Not recurring')!.click();
       http.expectOne('/api/recurring/1/dismiss').flush('boom', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
@@ -330,7 +365,7 @@ describe('Recurring page', () => {
     });
 
     it('reloads the list when the series no longer exists', () => {
-      show([emi()]);
+      showReview([emi()]);
       buttonIn(suggestion('Test Lender One'), 'Yes, recurring')!.click();
       http
         .expectOne('/api/recurring/1/confirm')
@@ -379,7 +414,7 @@ describe('Recurring page', () => {
 
     it('says nothing is confirmed yet, and how it gets here', () => {
       show([emi()]);
-      expect(flat(card('Your recurring payments'))).toContain('Nothing confirmed here yet. Say yes to a suggestion and it is listed with its next date.');
+      expect(flat(card('Your recurring payments'))).toContain('Nothing confirmed here yet. Say yes to a suggestion under Review and it is listed with its next date.');
     });
 
     it('takes a payment back with Not recurring', () => {
@@ -455,7 +490,7 @@ describe('Recurring page', () => {
     it('has no figures before there is a confirmed series, and says how dates come', () => {
       show([series()]);
       expect(root().querySelector('.strip')).toBeNull();
-      expect(flat(month())).toContain('Say yes to a suggestion and its payments are dated here.');
+      expect(flat(month())).toContain('Say yes to a suggestion under Review and its payments are dated here.');
     });
 
     it('lists this month by date with a Today line between what has passed and what is still to come', () => {

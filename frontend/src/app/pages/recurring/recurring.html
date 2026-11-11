@@ -76,47 +76,45 @@
           }
         </div>
 
-        <div class="rec-grid" [class.one]="!showPayments()">
-          @if (showPayments()) {
-            <section class="card" aria-labelledby="month-title">
-              <header class="card-h">
-                <h2 id="month-title">This month</h2>
-                <span class="meta">by date</span>
-              </header>
-              @if (month().length === 0) {
-                <p class="none">
-                  {{ confirmed().length ? 'Nothing is expected this month.' : 'Say yes to a suggestion and its payments are dated here.' }}
-                </p>
-              } @else {
-                <ol class="tl">
-                  @for (e of timeline(); track e.key) {
-                    @if (e.item; as i) {
-                      <li class="ti" [attr.data-state]="i.state">
-                        <span class="mark" aria-hidden="true">
-                          @if (mark(i); as name) {
-                            <app-icon [name]="name" />
-                          } @else {
-                            <span class="dot"></span>
-                          }
-                        </span>
-                        <div class="rmain">
-                          <span class="rt">{{ i.name }}</span>
-                          <span class="rs">{{ detail(i) }}</span>
-                        </div>
-                        <div class="ra">
-                          <app-money [paise]="i.amount_paise" [tone]="i.direction === 'credit' ? 'income' : 'none'" />
-                          <app-badge [tone]="tone(i)">{{ word(i) }}</app-badge>
-                        </div>
-                      </li>
-                    } @else {
-                      <li class="today" [attr.aria-label]="'Today, ' + todayLong">Today · {{ todayShort }}</li>
-                    }
+        @if (showPayments()) {
+          <section class="card" aria-labelledby="month-title">
+            <header class="card-h">
+              <h2 id="month-title">This month</h2>
+              <span class="meta">by date</span>
+            </header>
+            @if (month().length === 0) {
+              <p class="none">
+                {{ confirmed().length ? 'Nothing is expected this month.' : 'Say yes to a suggestion under Review and its payments are dated here.' }}
+              </p>
+            } @else {
+              <ol class="tl">
+                @for (e of timeline(); track e.key) {
+                  @if (e.item; as i) {
+                    <li class="ti" [attr.data-state]="i.state">
+                      <span class="mark" aria-hidden="true">
+                        @if (mark(i); as name) {
+                          <app-icon [name]="name" />
+                        } @else {
+                          <span class="dot"></span>
+                        }
+                      </span>
+                      <div class="rmain">
+                        <span class="rt">{{ i.name }}</span>
+                        <span class="rs">{{ detail(i) }}</span>
+                      </div>
+                      <div class="ra">
+                        <app-money [paise]="i.amount_paise" [tone]="i.direction === 'credit' ? 'income' : 'none'" />
+                        <app-badge [tone]="tone(i)">{{ word(i) }}</app-badge>
+                      </div>
+                    </li>
+                  } @else {
+                    <li class="today" [attr.aria-label]="'Today, ' + todayLong">Today · {{ todayShort }}</li>
                   }
-                </ol>
-              }
-            </section>
-          }
-
+                }
+              </ol>
+            }
+          </section>
+        } @else {
           <section class="card" aria-labelledby="review-title">
             <header class="card-h">
               <h2 id="review-title" tabindex="-1" data-heading="review">Looks recurring?</h2>
@@ -176,7 +174,7 @@
               <p class="faint">No suggestions waiting. New ones appear after you import statements.</p>
             }
           </section>
-        </div>
+        }
 
         @if (showPayments()) {
           <section class="card" aria-labelledby="payments-title">
@@ -217,7 +215,7 @@
                 }
               </div>
             } @empty {
-              <p class="faint">Nothing confirmed here yet. Say yes to a suggestion and it is listed with its next date.</p>
+              <p class="faint">Nothing confirmed here yet. Say yes to a suggestion under Review and it is listed with its next date.</p>
             }
             @if (dismissed().length) {
               <details class="fold">
