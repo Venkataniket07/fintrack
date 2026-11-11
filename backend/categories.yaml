@@ -30,12 +30,13 @@ categories:
   - key: auto_sweep
     label: Auto sweep to deposit
     kind: transfer
-    keywords: [sweep tfr]  # SBI MOD: savings into the user's own deposit, never spend
+    keywords: [sweep tfr, sweep trf]  # SBI MOD: savings into the user's own deposit (and back: "trf"), never spend
     exclude_from_spend: true
   - key: credit_card_payment
     label: Credit card bill
     kind: transfer
-    keywords: [cred, credit card, creditcard, cc payment, billdesk cc]
+    keywords: [cred, credit card, creditcard, cc payment, billdesk cc, billpay, sbi card, sbicard, amex,
+               american express, onecard]
   - key: self_transfer
     label: Self transfer
     kind: transfer  # own money between own accounts; no keywords: a row gets it when its transfer is confirmed
@@ -51,7 +52,7 @@ categories:
     label: Bank charges
     kind: expense
     keywords: [charges, charge, chg, chgs, chrg, sms alert, amc, penalty, service fee, gst, min bal,
-               debit card fee, annual fee]
+               debit card fee, annual fee, stamp duty, chq book, cheque book, chq return, cheque return, cash handling]
 
   # --- income ---
   - key: interest
@@ -69,7 +70,7 @@ categories:
   - key: refund
     label: Refund
     kind: income
-    keywords: [refund, reversal, cashback, rev]
+    keywords: [refund, reversal, cashback, rev, rvsl, reversed, chargeback, refunded]
   - key: rent_received  # the same label as rent, on the income side; no rule can tell which a row is
     label: Rent
     kind: income
@@ -79,15 +80,21 @@ categories:
     label: Investment
     kind: investment
     keywords: [zerodha, groww, upstox, mutual fund, sip, kuvera, iccl, indian clearing, nsdl, ppf, nps,
-               bse star, coindcx, coinswitch]
+               bse star, coindcx, coinswitch, icclmf, cpmycamsiprumf, angel one, angelone, icici direct, icicidirect,
+               hdfc securities, kotak securities, motilal oswal, 5paisa, smallcase, etmoney, et money, paytm money,
+               kfintech, camsonline, nippon, mirae, ppfas, parag parikh, sovereign gold]
   - key: loan_emi
     label: Loans
     kind: expense
-    keywords: [emi, loan, home loan, housing finance, bajaj finance, canfin homes, can fin homes]
+    keywords: [emi, loan, home loan, housing finance, bajaj finance, canfin homes, can fin homes, canfinhomesltd,
+               tata capital, tatacapital, lic housing, lichfl, muthoot, manappuram, kreditbee, moneyview,
+               money view, fullerton, herofincorp, hero fincorp, poonawalla]
   - key: insurance
     label: Insurance
     kind: expense
-    keywords: [lic, insurance, hdfc life, sbi life, icici pru, star health, policybazaar, acko, hdfc ergo]
+    keywords: [lic, insurance, hdfc life, sbi life, icici pru, star health, policybazaar, acko, hdfc ergo,
+               bajaj allianz, tata aia, tataaia, max life, kotak life, niva bupa, nivabupa, care health,
+               icici lombard, iffco tokio, godigit, go digit, new india assurance]
   - key: rent
     label: Rent
     kind: expense
@@ -98,61 +105,74 @@ categories:
     label: Grocery
     kind: expense
     keywords: [bigbasket, blinkit, zepto, dmart, grofers, instamart, reliance fresh, more retail, jiomart,
-               grocery, supermarket, kirana]
+               grocery, supermarket, kirana, avenue supermarts, supermartslt, avenuesupermartsltd, licious, milkbasket, milk,
+               countrydelight, country delight, spencers, star bazaar, starbazaar, ratnadeep, big bazaar, easyday]
   - key: food_dining
     label: Food and drinks
     kind: expense
     keywords: [swiggy, zomato, restaurant, cafe, dominos, mcdonald, mcdonalds, kfc, starbucks, pizza,
-               biryani, dunzo]
+               biryani, dunzo, tiffin, tiffins, foods, bakery, tea, eatsure, faasos, haldiram, haldirams, barbeque nation,
+               pizza hut, pizzahut, burger king, burgerking, chaayos, chai point, theobroma, baskin robbins,
+               wow momo]
   - key: transport
     label: Transport
     kind: expense
     keywords: [uber, ola, rapido, irctc, redbus, metro, fastag, petrol, hpcl, bpcl, iocl, indian oil, shell,
-               fuel]
+               fuel, jio bp, jiobp, nayara, bharat petroleum, hindustan petroleum, namma yatri, nammayatri, blusmart,
+               yulu, indrive]
   - key: travel
     label: Travel
     kind: expense
-    keywords: [makemytrip, goibibo, cleartrip, indigo, air india, vistara, yatra, oyo, airlines]
+    keywords: [makemytrip, goibibo, cleartrip, indigo, air india, vistara, yatra, oyo, airlines, abhibus, ixigo, railways, indianrailways, stateroad, apsrtc, apsrtconline,
+               tsrtc, ksrtc, msrtc, bmtc, easemytrip, ease my trip, spicejet, akasa, airasia, air asia, treebo,
+               fabhotels, agoda, serv station]
   - key: bills_utilities
     label: Bills
     kind: expense
     keywords: [electricity, bescom, tneb, msedcl, tsspdcl, tgspdcl, airtel, jio, vodafone, bsnl, broadband,
                recharge, fibernet, tata play, dth, gas bill, piped gas, mahanagar gas, indane, water bill, bbps,
-               postpaid]
+               postpaid, tgnpdcl, apspdcl, apcpdcl, apepdcl, tata power, adani electricity, torrent power, bses,
+               cesc, hathway, excitel, tikona, dish tv, dishtv, d2h, sun direct, sundirect, bharat gas, bharatgas,
+               hp gas, hpgas, bwssb, hmwssb]
   - key: entertainment
     label: Entertainment
     kind: expense
-    keywords: [netflix, spotify, hotstar, prime video, bookmyshow, youtube, sonyliv, zee5, google play]
+    keywords: [netflix, spotify, hotstar, prime video, bookmyshow, youtube, sonyliv, zee5, google play, pvr, cinepolis, jiocinema, sunnxt, sun nxt, gaana, wynk, audible]
   - key: health
     label: Health and wellness
     kind: expense
     keywords: [pharmacy, apollo, medplus, 1mg, pharmeasy, hospital, clinic, diagnostic, diagnostics, netmeds,
-               medical]
+               medical, pharma, chemist, dental, dentist, practo, thyrocare, lalpath, lal path, metropolis, cultfit,
+               cult fit, curefit, cure fit]
   - key: education
     label: Education
     kind: expense
-    keywords: [school, college, university, udemy, coursera, byju, tuition, unacademy]
+    keywords: [school, college, university, udemy, coursera, byju, tuition, unacademy, vedantu, physicswallah, physics wallah, upgrad, simplilearn, greatlearning,
+               great learning]
   - key: shopping
     label: Shopping
     kind: expense
-    keywords: [amazon, flipkart, myntra, ajio, meesho, nykaa, croma, reliance digital, decathlon]
+    keywords: [amazon, flipkart, myntra, ajio, meesho, nykaa, croma, reliance digital, decathlon, snapdeal, tatacliq, tata cliq, firstcry, pepperfry, ikea, shoppers stop,
+               shoppersstop, westside, pantaloons, vijay sales, vijaysales, bewakoof, lenskart]
   # Everyday purposes, often paid to a person: the row's person says who, the category says what for.
   # Keywords only where the counterparty's own name says it; the payment note is never read.
   - key: personal_care
     label: Personal care
     kind: expense
-    keywords: [salon, saloon, barber, parlour, parlor, spa]
+    keywords: [salon, saloon, barber, parlour, parlor, spa, green trends, greentrends, jawed habib, jawedhabib,
+               toni guy, toniguy, looks salon]
   - key: home_services
     label: Home services
     kind: expense
-    keywords: [urban company, urbancompany, urbanclap]
+    keywords: [urban company, urbancompany, urbanclap, housejoy, snabbit]
   - key: professional_services
     label: Professional services
     kind: expense  # fees to a doctor, lawyer, accountant, tutor: usually a person's name, so chosen by hand
   - key: gifts_donations
     label: Donations
     kind: expense
-    keywords: [giveindia, ketto, milaap, donation, charity]
+    keywords: [giveindia, ketto, milaap, donation, charity, unicef, akshayapatra, akshaya patra, helpage, pmcares,
+               pm cares, goonj, park]
   # Chosen by hand until keywords are agreed for them.
   - key: apps_software
     label: Apps and software

@@ -13,7 +13,7 @@ none of them starts the server.
 | `repair_cut_upi_ids.py` | Split payees the old parser joined through a cut UPI ID (`2@axl`); resolves those rows again by the whole ID; `--dry-run` rolls back. Back the database up first |
 | `review.py` | Parse one statement and write an HTML report to compare with the original; `--export-golden` writes a golden file |
 | `reimport.py` | Load every statement in a folder into a scratch database to check a parser change |
-| `measure.py` | Counts from a copy of the database (read-only) to judge the suggestions before and after a change; `pairs` counts the payees that may be one, per kind, and the time to compare them; `entities` lists the most frequent UPI IDs; `categories --rules FILE` runs a proposed categories file over the rows without writing and counts the rows per category and the Spends per month, before and after |
+| `measure.py` | Counts from a copy of the database (read-only) to judge the suggestions before and after a change; `pairs` counts the payees that may be one, per kind, and the time to compare them; `entities` lists the most frequent UPI IDs; `categories --rules FILE` runs a proposed categories file over the rows without writing and counts the rows per category and the Spends per month, before and after; `vocabulary [--min-rows N] [--min-share F]` lists words that could be new keywords (see Gotchas) |
 | `load_test.py` | Time the screens' reads on a large synthetic database (about 15 minutes at the default 500,000 rows) |
 
 ## Gotchas
@@ -28,6 +28,13 @@ none of them starts the server.
   `measure entities`: it lists UPI IDs with their row counts, so it never calls `save()`, ignores `--out`, and
   counts phone-number IDs (10 digits before "@") without listing them. It also prints the rows each term of
   `entities.yaml` catches (counts keyed by the file's own terms).
+- **`measure vocabulary` prints words.** Like `entities`, it never calls `save()` and ignores `--out`. It reads what the
+  rules read (counterparty name and VPA handle on a rail, the cleaned text elsewhere; never a note), keeps words of 3
+  or more letters and none with a digit, and leaves out rows whose payee is a person or the user. A word is a
+  candidate for a category when adding it to that category's keywords puts at least `--min-rows` hand-set rows right
+  with at least `--min-share` of the rows it changes right; it is chosen on the rows whose id does not end in 0, 1 or
+  2 and scored again on those. Hand-set payees that are not a person (a tiffin stall named after its owner) still
+  give names, so a word is a keyword only if it is a brand or bank wording; categories.yaml is committed.
 - **Scratch databases.** `reimport` refuses an existing file and `load_test` builds in a new temporary folder
   (removed afterwards unless `--keep`). Neither touches the app's database or uploads.
 - **Passwords** are never taken on the command line by `reset_password` (asked twice, not echoed), so they stay
