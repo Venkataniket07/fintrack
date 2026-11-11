@@ -40,6 +40,9 @@
           @if (notice()) {
             <app-icon name="check" />
             {{ notice() }}
+            @if (undoApply()) {
+              · <button type="button" class="link" (click)="offers.undo()">Undo</button>
+            }
           } @else {
             {{ origin() }}
           }

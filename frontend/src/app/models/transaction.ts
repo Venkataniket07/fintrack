@@ -51,6 +51,19 @@ export interface SimilarRows {
   items: Transaction[];
 }
 
+// What a row held before a bulk apply: its category key (or person id) and where that came from.
+export interface Earlier {
+  id: number;
+  value: string | number | null;
+  source: string | null;
+}
+
+// The answer to applying a choice to several rows: how many changed, and what each held before, for Undo.
+export interface Applied {
+  changed: number;
+  previous: Earlier[];
+}
+
 // Which rows the transfer filter keeps: '' all, none (in no transfer), suggested, confirmed, or not_confirmed
 // (in no confirmed transfer: what the report totals count).
 export type TransferFilter = '' | 'none' | 'suggested' | 'confirmed' | 'not_confirmed';

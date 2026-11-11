@@ -2,16 +2,33 @@
   <h3>{{ heading() }}</h3>
   <p>
     These rows have {{ similar().basis === 'vpa' ? 'the same VPA' : 'the same name' }}
-    {{ similar().match }}, in any account. Rows you set by hand are not listed and never change.
+    {{ similar().match }}, in any account.
+    @if (hand().length > 0) {
+    Rows you set by hand are listed apart and change only if you tick them.
+    }
     Nothing is sent until you apply.
   </p>
+  @if (free().length > 0) {
   <div class="actions">
     <button type="button" class="small" (click)="toggleAll()">
       {{ allPicked() ? 'Select none' : 'Select all' }}
     </button>
   </div>
   <ul class="similar">
-    @for (i of similar().items; track i.id) {
+    @for (i of free(); track i.id) {
+    <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: i }" />
+    }
+  </ul>
+  }
+  @if (hand().length > 0) {
+  <h4 class="by-hand">Set by you</h4>
+  <ul class="similar">
+    @for (i of hand(); track i.id) {
+    <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: i }" />
+    }
+  </ul>
+  }
+  <ng-template #row let-i>
     <li>
       <label>
         <input type="checkbox" [checked]="picked().has(i.id)" (change)="toggle(i.id)" />
@@ -39,8 +56,7 @@
         </span>
       </label>
     </li>
-    }
-  </ul>
+  </ng-template>
   @if (problem()) {
   <p class="error" role="alert">
     {{ problem() }}

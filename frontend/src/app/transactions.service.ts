@@ -4,6 +4,8 @@ import { Observable, Subscription, map } from 'rxjs';
 import { LoadState } from './accounts.service';
 import { importFailure } from './imports.service';
 import {
+  Applied,
+  Earlier,
   LinkCandidates,
   SimilarRows,
   Transaction,
@@ -176,25 +178,37 @@ export class TransactionsService {
     return this.http.patch<Transaction>(`/api/transactions/${id}`, { person_id: personId });
   }
 
-  // Rows that look like this one, for a category (the default) or for a person.
+  // Rows that look like this one, for a category (the default) or for a person. The rows the user set by hand are
+  // included, each saying so in its category_source (or person_source), so they can be changed on purpose.
   similar(id: number, kind: 'category' | 'person' = 'category'): Observable<SimilarRows> {
-    const params = kind === 'person' ? new HttpParams().set('for', 'person') : undefined;
-    return this.http.get<SimilarRows>(`/api/transactions/${id}/similar`, { params });
+    let params = new HttpParams();
+    if (kind === 'person') params = params.set('for', 'person');
+    return this.http.get<SimilarRows>(`/api/transactions/${id}/similar`, {
+      params: params.set('include_manual', 'true'),
+    });
   }
 
-  // Only the rows in `ids` change. Refused with code `rows_changed` if any is no longer similar.
-  applySimilar(id: number, categoryKey: string, ids: number[]): Observable<{ changed: number }> {
-    return this.http.post<{ changed: number }>(`/api/transactions/${id}/similar/apply`, {
+  // Only the rows in `ids` change, and the rows in `handSetIds` (set by hand before) because the user ticked them.
+  // Refused with code `rows_changed` if any is no longer similar.
+  applySimilar(id: number, categoryKey: string, ids: number[], handSetIds: number[] = []): Observable<Applied> {
+    return this.http.post<Applied>(`/api/transactions/${id}/similar/apply`, {
       category_key: categoryKey,
       transaction_ids: ids,
+      ...(handSetIds.length > 0 ? { hand_set_ids: handSetIds } : {}),
     });
   }
 
   // Same, for a person. Refused with code `rows_changed` if any row is no longer similar.
-  applySimilarPerson(id: number, personId: number, ids: number[]): Observable<{ changed: number }> {
-    return this.http.post<{ changed: number }>(`/api/transactions/${id}/similar/apply`, {
+  applySimilarPerson(id: number, personId: number, ids: number[], handSetIds: number[] = []): Observable<Applied> {
+    return this.http.post<Applied>(`/api/transactions/${id}/similar/apply`, {
       person_id: personId,
       transaction_ids: ids,
+      ...(handSetIds.length > 0 ? { hand_set_ids: handSetIds } : {}),
     });
+  }
+
+  // Takes a bulk apply back: each row goes to what it held, unless it was changed since. `restored` says how many.
+  undoSimilar(applied: { category_key: string } | { person_id: number }, rows: Earlier[]): Observable<{ restored: number }> {
+    return this.http.post<{ restored: number }>('/api/transactions/similar/undo', { ...applied, rows });
   }
 }

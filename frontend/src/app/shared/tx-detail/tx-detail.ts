@@ -47,11 +47,13 @@ export type { TxDetailData } from './tx-detail-session';
 export class TxDetail {
   private readonly session = inject(TxDetailSession);
   private readonly accounts = inject(AccountsService);
+  protected readonly offers = inject(TxDetailOffers);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
 
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
   protected readonly notice = this.session.notice;
+  protected readonly undoApply = this.session.undoApply;
   // Under the fields while nothing has just been saved: whose choice the row's person is.
   protected readonly origin = computed(() => {
     const { person_id: id, person_source: source } = this.session.row();

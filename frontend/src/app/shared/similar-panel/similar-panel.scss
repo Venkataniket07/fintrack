@@ -43,6 +43,13 @@
   }
 }
 
+.by-hand {
+  margin: 12px 0 6px;
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-label);
+  font-weight: 500;
+}
+
 .when {
   grid-area: when;
 }

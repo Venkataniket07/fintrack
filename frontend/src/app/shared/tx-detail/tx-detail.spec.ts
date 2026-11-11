@@ -247,7 +247,7 @@ describe('TxDetail', () => {
 
     function saved(key: string, similar = similarRows([])) {
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: key, category_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar').flush(similar);
+      http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similar);
       tick();
     }
 
@@ -263,7 +263,7 @@ describe('TxDetail', () => {
       expect(patch.request.method).toBe('PATCH');
       expect(patch.request.body).toEqual({ category_key: 'food' });
       patch.flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([]));
       tick();
       const block = flat(d().querySelector('[aria-labelledby="d-category"]'));
       expect(block).toContain('Food & Dining');
@@ -293,7 +293,7 @@ describe('TxDetail', () => {
       expect(alert()).toContain('is not a category');
       expect(categoryList().value).toBe('');
       expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Untagged');
-      http.expectNone('/api/transactions/1/similar');
+      http.expectNone('/api/transactions/1/similar?include_manual=true');
       expect(changed).not.toHaveBeenCalled();
     });
 
@@ -308,7 +308,7 @@ describe('TxDetail', () => {
       open();
       save('food');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar').flush('down', { status: 500, statusText: 'Server Error' });
+      http.expectOne('/api/transactions/1/similar?include_manual=true').flush('down', { status: 500, statusText: 'Server Error' });
       tick();
       expect(notice()).toContain('Saved · category Food & Dining');
       expect(notice()).toContain('Could not look for similar rows');
@@ -341,7 +341,7 @@ describe('TxDetail', () => {
         applyButton().click();
         const req = http.expectOne('/api/transactions/1/similar/apply');
         expect(req.request.body).toEqual({ category_key: 'food', transaction_ids: [10, 11] });
-        req.flush({ changed: 2 });
+        req.flush({ changed: 2, previous: [] });
         tick();
         expect(panel()).toBeNull();
         expect(notice()).toContain('Set Food & Dining on 2 more rows.');
@@ -355,7 +355,7 @@ describe('TxDetail', () => {
         applyButton().click();
         const req = http.expectOne('/api/transactions/1/similar/apply');
         expect(req.request.body).toEqual({ category_key: 'food', transaction_ids: [11] });
-        req.flush({ changed: 1 });
+        req.flush({ changed: 1, previous: [] });
         tick();
         expect(notice()).toContain('Set Food & Dining on 1 more row.');
       });
@@ -382,7 +382,7 @@ describe('TxDetail', () => {
             { detail: { code: 'rows_changed', message: 'The similar rows changed since you looked. Check the list again.' } },
             { status: 409, statusText: 'Conflict' },
           );
-        http.expectOne('/api/transactions/1/similar').flush(similarRows([others[1]]));
+        http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([others[1]]));
         tick();
         expect(panel()?.textContent).toContain('The similar rows changed since you looked');
         expect(panel()?.textContent).toContain('Also apply Food & Dining to 1 similar row?');
@@ -404,7 +404,107 @@ describe('TxDetail', () => {
         tick();
         expect(apply.disabled).toBe(true);
         apply.click();
-        http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 2 });
+        http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 2, previous: [] });
+      });
+
+      describe('rows set by hand, and Undo', () => {
+        const mine = txn({ id: 12, txn_date: '2026-01-10', narration: 'UPI-TEST SHOP TWO-TESTSHOP@YBL-3-C', category_key: 'food', category_source: 'manual' });
+        const showing = (similar: Transaction[]) => {
+          buttonIn(panel()!, 'No, only this row')!.click();
+          tick();
+          save('refund');
+          saved('refund', similarRows(similar));
+        };
+
+        it('puts them apart in the list and leaves them out of the count in the question', () => {
+          showing([others[0], mine]);
+          expect(panel()?.textContent).toContain('Also apply Refund to 1 similar row?');
+          expect(flat(panel()!.querySelector('h4'))).toBe('Set by you');
+          expect(checks().map((x) => x.checked)).toEqual([true, false]);
+        });
+
+        it('does not offer a row the user already set to the category just chosen', () => {
+          showing([{ ...mine, category_key: 'refund' }]);
+          expect(panel()).toBeNull();
+        });
+
+        it('asks to change them when they are all that is left', () => {
+          showing([mine, { ...mine, id: 13 }]);
+          expect(panel()?.textContent).toContain('2 similar rows were set by you. Change them to Refund?');
+        });
+
+        it('sends a ticked one apart, and shows what was asked for as one list', () => {
+          showing([others[0], mine]);
+          checks()[1].click();
+          tick();
+          applyButton().click();
+          const req = http.expectOne('/api/transactions/1/similar/apply');
+          expect(req.request.body).toEqual({ category_key: 'refund', transaction_ids: [10], hand_set_ids: [12] });
+          req.flush({ changed: 2, previous: [] });
+        });
+
+        const previous = [
+          { id: 10, value: 'refund', source: 'rule' },
+          { id: 11, value: null, source: 'none' },
+        ];
+
+        function applied() {
+          applyButton().click();
+          http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 2, previous });
+          tick();
+        }
+
+        it('offers Undo beside the line that says what was set', () => {
+          applied();
+          expect(notice()).toContain('Set Food & Dining on 2 more rows.');
+          expect(buttonIn(d().querySelector('.stamp')!, 'Undo')).toBeDefined();
+        });
+
+        it('has no Undo when the answer says no row changed', () => {
+          applyButton().click();
+          http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 0, previous: [] });
+          tick();
+          expect(buttonIn(d(), 'Undo')).toBeUndefined();
+        });
+
+        it('sends what was applied and what the rows held, then reloads the list and says so', () => {
+          applied();
+          reload.mockClear();
+          buttonIn(d(), 'Undo')!.click();
+          const req = http.expectOne('/api/transactions/similar/undo');
+          expect(req.request.body).toEqual({ category_key: 'food', rows: previous });
+          req.flush({ restored: 2 });
+          tick();
+          expect(notice()).toBe('Put 2 rows back.');
+          expect(buttonIn(d(), 'Undo')).toBeUndefined();
+          expect(reload).toHaveBeenCalled();
+        });
+
+        it('says how many rows had been changed since and stayed as they are', () => {
+          applied();
+          buttonIn(d(), 'Undo')!.click();
+          http.expectOne('/api/transactions/similar/undo').flush({ restored: 1 });
+          tick();
+          expect(notice()).toBe('Put 1 row back; 1 changed since and stayed as they are.');
+        });
+
+        it('keeps Undo when it failed, and says so', () => {
+          applied();
+          buttonIn(d(), 'Undo')!.click();
+          http.expectOne('/api/transactions/similar/undo').flush('down', { status: 500, statusText: 'Server Error' });
+          tick();
+          expect(notice()).toContain('Not undone.');
+          expect(buttonIn(d(), 'Undo')).toBeDefined();
+        });
+
+        it('is gone once anything else is saved', () => {
+          applied();
+          save('refund');
+          http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'refund', category_source: 'manual' }));
+          http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([]));
+          tick();
+          expect(buttonIn(d(), 'Undo')).toBeUndefined();
+        });
       });
 
       it('says when no similar rows are left after the rows changed', () => {
@@ -412,7 +512,7 @@ describe('TxDetail', () => {
         http
           .expectOne('/api/transactions/1/similar/apply')
           .flush({ detail: { code: 'rows_changed', message: 'Changed.' } }, { status: 409, statusText: 'Conflict' });
-        http.expectOne('/api/transactions/1/similar').flush(similarRows([], { count: 0 }));
+        http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([], { count: 0 }));
         tick();
         expect(panel()).toBeNull();
         expect(notice()).toContain('No similar rows are left to change.');
@@ -517,7 +617,7 @@ describe('TxDetail', () => {
       const patch = http.expectOne('/api/transactions/1');
       expect(patch.request.body).toEqual({ person_id: 2 });
       patch.flush(txn({ id: 1, person_id: 2, person_name: 'Test Person Two' }));
-      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows([]));
       tick();
       expect(suggestion()).toBeNull();
       expect(flat(d().querySelector('[aria-labelledby="d-person"]'))).toContain('Test Person Two');
@@ -573,7 +673,7 @@ describe('TxDetail', () => {
       list.value = '2';
       list.dispatchEvent(new Event('change'));
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, person_id: 2, person_name: 'Test Person Two', person_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows([]));
       tick();
       expect(notice()).toBe('Saved · person Test Person Two');
     });
@@ -670,7 +770,7 @@ describe('TxDetail', () => {
       expect(patch.request.method).toBe('PATCH');
       expect(patch.request.body).toEqual({ person_id: 2 });
       patch.flush({ ...rowWith(2, 'Test Person Two'), category_key: 'food', category_source: 'rule' });
-      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows([]));
       tick();
       expect(personBlock()).toContain('Test Person Two');
       expect(notice()).toContain('Saved · person Test Person Two');
@@ -691,7 +791,7 @@ describe('TxDetail', () => {
       tick();
       expect(alert()).toContain('That person does not exist.');
       expect(personList().value).toBe('');
-      http.expectNone('/api/transactions/1/similar?for=person');
+      http.expectNone('/api/transactions/1/similar?for=person&include_manual=true');
     });
 
     it('clears the person by choosing None, which is its own request and offers nothing', () => {
@@ -718,7 +818,7 @@ describe('TxDetail', () => {
       const patch = http.expectOne('/api/transactions/1');
       expect(patch.request.body).toEqual({ person_id: 3 });
       patch.flush(rowWith(3, 'Test Person Three'));
-      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows([]));
       tick();
       expect(personBlock()).toContain('Test Person Three');
       expect(TestBed.inject(PeopleService).people().map((p) => p.name)).toEqual([
@@ -737,7 +837,7 @@ describe('TxDetail', () => {
       const patch = http.expectOne('/api/transactions/1');
       expect(patch.request.body).toEqual({ person_id: 1 });
       patch.flush(rowWith(1, 'Test Person One'));
-      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows([]));
       tick();
       expect(TestBed.inject(PeopleService).people().length).toBe(2); // not added twice
     });
@@ -775,7 +875,7 @@ describe('TxDetail', () => {
         open();
         pick('1');
         http.expectOne('/api/transactions/1').flush(rowWith(1, 'Test Person One'));
-        http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows(others));
+        http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows(others));
         tick();
       });
 
@@ -793,7 +893,7 @@ describe('TxDetail', () => {
         applyButton().click();
         const req = http.expectOne('/api/transactions/1/similar/apply');
         expect(req.request.body).toEqual({ person_id: 1, transaction_ids: [11] });
-        req.flush({ changed: 1 });
+        req.flush({ changed: 1, previous: [] });
         tick();
         expect(panel()).toBeNull();
         expect(notice()).toContain('Set Test Person One on 1 more row.');
@@ -808,7 +908,7 @@ describe('TxDetail', () => {
             { detail: { code: 'rows_changed', message: 'The similar rows changed since you looked. Check the list again.' } },
             { status: 409, statusText: 'Conflict' },
           );
-        http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([others[1]]));
+        http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows([others[1]]));
         tick();
         expect(panel()?.textContent).toContain('The similar rows changed since you looked');
         expect(checks().length).toBe(1);
@@ -819,6 +919,19 @@ describe('TxDetail', () => {
         tick();
         expect(panel()).toBeNull();
         http.expectNone((r) => r.url.endsWith('/similar/apply'));
+      });
+
+      it('can be taken back, as a person', () => {
+        applyButton().click();
+        const previous = [{ id: 10, value: 2, source: 'manual' }];
+        http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 1, previous });
+        tick();
+        buttonIn(d(), 'Undo')!.click();
+        const req = http.expectOne('/api/transactions/similar/undo');
+        expect(req.request.body).toEqual({ person_id: 1, rows: previous });
+        req.flush({ restored: 1 });
+        tick();
+        expect(notice()).toBe('Put 1 row back.');
       });
     });
   });
@@ -1228,7 +1341,7 @@ describe('TxDetail', () => {
       open();
       choose(categoryList(), 'refund');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'refund', category_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([]));
       tick();
       expect(notice()).toBe('Saved · category Refund');
       expect(d().querySelectorAll('.saved').length).toBe(0);
@@ -1243,7 +1356,7 @@ describe('TxDetail', () => {
       open();
       choose(personList(), '1');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, person_id: 1, person_name: 'Test Person One' }));
-      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows([]));
       tick();
       expect(notice()).toBe('Saved · person Test Person One');
     });
@@ -1337,7 +1450,7 @@ describe('TxDetail', () => {
       const again = http.expectOne('/api/transactions/1');
       expect(again.request.body).toEqual({ category_key: 'food' });
       again.flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([]));
       tick();
       expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Set by you');
     });
@@ -1352,7 +1465,7 @@ describe('TxDetail', () => {
       const again = http.expectOne('/api/transactions/1');
       expect(again.request.body).toEqual({ person_id: 2 });
       again.flush(txn({ id: 1, person_id: 2, person_name: 'Test Person Two' }));
-      http.expectOne('/api/transactions/1/similar?for=person').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?for=person&include_manual=true').flush(similarRows([]));
     });
 
     it('retries applying to the ticked similar rows, sending exactly those, once', () => {
@@ -1363,7 +1476,7 @@ describe('TxDetail', () => {
       open();
       choose(categoryList(), 'food');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'food', category_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar').flush(similarRows(others));
+      http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows(others));
       tick();
       checks()[0].click();
       tick();
@@ -1376,7 +1489,7 @@ describe('TxDetail', () => {
       tick();
       const again = http.expectOne('/api/transactions/1/similar/apply');
       expect(again.request.body).toEqual({ category_key: 'food', transaction_ids: [11] });
-      again.flush({ changed: 1 });
+      again.flush({ changed: 1, previous: [] });
       tick();
       expect(panel()).toBeNull();
       expect(reload).toHaveBeenCalled();

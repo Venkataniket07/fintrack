@@ -11,12 +11,18 @@ import {
   type WritableSignal,
 } from '@angular/core';
 import { importFailure } from '../../imports.service';
-import { Transaction } from '../../models/transaction';
+import { Earlier, Transaction } from '../../models/transaction';
 import { TransactionsService } from '../../transactions.service';
 import { formatIsoDate } from '../date';
 
 // Where a save was refused for want of a session; that part shows Retry.
 export type Part = 'category' | 'person' | 'note' | 'similar' | 'undo';
+
+// What a bulk apply put on the rows and what they held before: all Undo needs to send.
+export interface UndoApply {
+  applied: { category_key: string } | { person_id: number };
+  rows: Earlier[];
+}
 
 // What TxList hands the dialog: the row, and how to tell the list that something changed.
 export interface TxDetailData {
@@ -44,6 +50,7 @@ export class TxDetailSession {
   readonly notice = signal('');
   readonly undoLink = signal<number | null>(null); // the link just made, which Undo removes
   readonly undoProblem = signal('');
+  readonly undoApply = signal<UndoApply | null>(null); // the rows just changed by "apply to similar rows"
   // The part whose save the ended session refused, and how to send it once more. Nothing sends it by itself.
   readonly unsaved = signal<Part | null>(null);
   private again: (() => void) | null = null;
@@ -85,6 +92,7 @@ export class TxDetailSession {
     this.notice.set('');
     this.undoLink.set(null);
     this.undoProblem.set('');
+    this.undoApply.set(null);
   }
 
   plural(n: number): string {

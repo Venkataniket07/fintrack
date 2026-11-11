@@ -585,7 +585,7 @@ describe('TxList', () => {
       show([txn({ id: 1 })], { categories: [category(), category({ key: 'refund', label: 'Refund' })] });
       changeCategory('refund');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'refund', category_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar').flush(similarRows([]));
+      http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([]));
       tick();
       fixture.detectChanges();
       expect(cells(rows()[0])[1]).toContain('Refund');
@@ -597,10 +597,10 @@ describe('TxList', () => {
       show([txn({ id: 1 })], { categories: [category(), category({ key: 'refund', label: 'Refund' })] });
       changeCategory('refund');
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'refund', category_source: 'manual' }));
-      http.expectOne('/api/transactions/1/similar').flush(similarRows([txn({ id: 10 })]));
+      http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([txn({ id: 10 })]));
       tick();
       detail()!.querySelector<HTMLButtonElement>('button.apply')!.click();
-      http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 1 });
+      http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 1, previous: [] });
       http.expectOne(FIRST).flush(page([txn({ id: 1, category_key: 'refund', category_source: 'manual' })]));
       settle();
       expect(root().querySelector('[role="status"]')).toBeNull(); // quiet: the rows stayed on screen

@@ -184,7 +184,7 @@ describe('TransactionsService', () => {
 
   it('asks for the similar rows of one row', () => {
     service.similar(7).subscribe();
-    const req = http.expectOne('/api/transactions/7/similar');
+    const req = http.expectOne('/api/transactions/7/similar?include_manual=true');
     expect(req.request.method).toBe('GET');
     req.flush(similarRows([txn({ id: 8 })]));
   });
@@ -217,7 +217,7 @@ describe('TransactionsService', () => {
 
   it('asks for the similar rows of a person with the for parameter', () => {
     service.similar(7, 'person').subscribe();
-    const req = http.expectOne('/api/transactions/7/similar?for=person');
+    const req = http.expectOne('/api/transactions/7/similar?for=person&include_manual=true');
     expect(req.request.method).toBe('GET');
     req.flush(similarRows([txn({ id: 8 })]));
   });
@@ -228,7 +228,7 @@ describe('TransactionsService', () => {
     const req = http.expectOne('/api/transactions/7/similar/apply');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ person_id: 3, transaction_ids: [8, 9] });
-    req.flush({ changed: 2 });
+    req.flush({ changed: 2, previous: [] });
     expect(changed).toBe(2);
   });
 
@@ -299,13 +299,37 @@ describe('TransactionsService', () => {
     });
   });
 
+  it('sends the rows set by hand apart, and only when there are some', () => {
+    service.applySimilar(7, 'food', [8], [9]).subscribe();
+    const req = http.expectOne('/api/transactions/7/similar/apply');
+    expect(req.request.body).toEqual({ category_key: 'food', transaction_ids: [8], hand_set_ids: [9] });
+    req.flush({ changed: 2, previous: [] });
+    service.applySimilarPerson(7, 3, [], [9]).subscribe();
+    const person = http.expectOne('/api/transactions/7/similar/apply');
+    expect(person.request.body).toEqual({ person_id: 3, transaction_ids: [], hand_set_ids: [9] });
+    person.flush({ changed: 1, previous: [] });
+  });
+
+  it('takes an apply back with what was applied and what the rows held', () => {
+    const rows = [{ id: 8, value: null, source: 'none' }];
+    let restored = 0;
+    service.undoSimilar({ category_key: 'food' }, rows).subscribe((r) => (restored = r.restored));
+    const req = http.expectOne('/api/transactions/similar/undo');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ category_key: 'food', rows });
+    req.flush({ restored: 1 });
+    expect(restored).toBe(1);
+    service.undoSimilar({ person_id: 3 }, rows).subscribe();
+    expect(http.expectOne('/api/transactions/similar/undo').request.body).toEqual({ person_id: 3, rows });
+  });
+
   it('applies a category to exactly the confirmed ids', () => {
     let changed = 0;
     service.applySimilar(7, 'food', [8, 9]).subscribe((r) => (changed = r.changed));
     const req = http.expectOne('/api/transactions/7/similar/apply');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ category_key: 'food', transaction_ids: [8, 9] });
-    req.flush({ changed: 2 });
+    req.flush({ changed: 2, previous: [] });
     expect(changed).toBe(2);
   });
 });

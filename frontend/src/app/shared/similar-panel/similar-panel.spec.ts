@@ -11,12 +11,12 @@ import { SimilarPanel } from './similar-panel';
 
 describe('SimilarPanel', () => {
   let fixture: ComponentFixture<SimilarPanel>;
-  let applied: number[][];
+  let applied: { ids: number[]; handSetIds: number[] }[];
   let dismissed: number;
 
   const rows = [
     txn({ id: 10, txn_date: '2026-02-01', narration: 'UPI-TEST ONE', category_key: 'food', category_source: 'rule', person_name: 'Test Person One' }),
-    txn({ id: 11, txn_date: '2026-01-15', narration: 'UPI-TEST TWO', account_id: 2, direction: 'credit', amount_paise: 50_000, category_key: 'food', category_source: 'manual' }),
+    txn({ id: 11, txn_date: '2026-01-15', narration: 'UPI-TEST TWO', account_id: 2, direction: 'credit', amount_paise: 50_000, category_key: 'food', category_source: 'rule' }),
     txn({ id: 12, txn_date: '2026-01-10', narration: 'UPI-TEST THREE' }),
   ];
 
@@ -30,7 +30,7 @@ describe('SimilarPanel', () => {
     fixture.componentRef.setInput('similar', similar);
     applied = [];
     dismissed = 0;
-    fixture.componentInstance.apply.subscribe((ids) => applied.push(ids));
+    fixture.componentInstance.apply.subscribe((pick) => applied.push(pick));
     fixture.componentInstance.dismiss.subscribe(() => dismissed++);
     fixture.detectChanges();
   }
@@ -82,7 +82,7 @@ describe('SimilarPanel', () => {
   it('shows the category each row has now, and who set it', () => {
     create('category');
     expect(items()[0]).toContain('Now: Food & Dining (by rule)');
-    expect(items()[1]).toContain('Now: Food & Dining (by you)');
+    expect(items()[1]).toContain('Now: Food & Dining (by rule)');
     expect(items()[2]).toContain('Now: Untagged');
   });
 
@@ -98,7 +98,7 @@ describe('SimilarPanel', () => {
     fixture.detectChanges();
     expect(button('Apply to 2 rows').disabled).toBe(false);
     button('Apply to 2 rows').click();
-    expect(applied).toEqual([[10, 12]]);
+    expect(applied).toEqual([{ ids: [10, 12], handSetIds: [] }]);
   });
 
   it('counts one row in the singular', () => {
@@ -166,6 +166,78 @@ describe('SimilarPanel', () => {
     expect(checks().every((c) => c.checked)).toBe(true);
   });
 
+  describe('rows set by hand', () => {
+    const mine = [
+      txn({ id: 20, txn_date: '2026-01-05', narration: 'UPI-TEST FOUR', category_key: 'food', category_source: 'manual' }),
+      txn({ id: 21, txn_date: '2026-01-04', narration: 'UPI-TEST FIVE', category_key: 'food', category_source: 'manual' }),
+    ];
+    const heading = () => root().querySelector('h4.by-hand')?.textContent?.trim();
+    const hand = () => [...root().querySelectorAll('ul.similar')].at(-1)!.querySelectorAll('li');
+
+    it('lists them apart, unticked, and says whose choice they are', () => {
+      create('category', similarRows([...rows, ...mine]));
+      expect(heading()).toBe('Set by you');
+      expect(root().textContent).toContain('listed apart and change only if you tick them');
+      expect(items()).toHaveLength(5);
+      expect(hand()[0].textContent?.replace(/\s+/g, ' ')).toContain('Now: Food & Dining (by you)');
+      expect(checks().map((x) => x.checked)).toEqual([true, true, true, false, false]);
+      expect(button('Apply to 3 rows')).toBeDefined();
+    });
+
+    it('lists nothing apart, and says nothing about them, when there are none', () => {
+      create('category');
+      expect(heading()).toBeUndefined();
+      expect(root().textContent).not.toContain('set by hand');
+    });
+
+    it('sends a ticked one apart from the ordinary rows', () => {
+      create('category', similarRows([...rows, ...mine]));
+      checks()[3].click();
+      fixture.detectChanges();
+      button('Apply to 4 rows').click();
+      expect(applied).toEqual([{ ids: [10, 11, 12], handSetIds: [20] }]);
+    });
+
+    it('is not ticked by Select all, and is left alone by Select none', () => {
+      create('category', similarRows([...rows, ...mine]));
+      checks()[4].click();
+      button('Select none').click();
+      fixture.detectChanges();
+      expect(checks().map((x) => x.checked)).toEqual([false, false, false, false, true]);
+      button('Select all').click();
+      fixture.detectChanges();
+      expect(checks().map((x) => x.checked)).toEqual([true, true, true, false, true]);
+    });
+
+    it('offers only them when no ordinary row is left, with nothing ticked', () => {
+      create('category', similarRows(mine));
+      expect(button('Select all')).toBeUndefined();
+      expect(button('Apply to 0 rows').disabled).toBe(true);
+      checks()[1].click();
+      fixture.detectChanges();
+      button('Apply to 1 row').click();
+      expect(applied).toEqual([{ ids: [], handSetIds: [21] }]);
+    });
+
+    it('goes by the person for a person, not by the category', () => {
+      const chosen = txn({ id: 22, narration: 'UPI-TEST SIX', person_id: 3, person_name: 'Test Person Two', person_source: 'manual' });
+      const byCategory = txn({ id: 23, narration: 'UPI-TEST SEVEN', category_key: 'food', category_source: 'manual' });
+      create('person', similarRows([chosen, byCategory]));
+      expect(checks().map((x) => x.checked)).toEqual([true, false]);
+      expect(hand()).toHaveLength(1);
+      expect(items()[1]).toContain('Now: Test Person Two');
+    });
+
+    it('starts again with none of them ticked when a new list arrives', () => {
+      create('category', similarRows([...rows, ...mine]));
+      checks()[3].click();
+      fixture.detectChanges();
+      fixture.componentRef.setInput('similar', similarRows([rows[0], mine[0]]));
+      fixture.detectChanges();
+      expect(checks().map((x) => x.checked)).toEqual([true, false]);
+    });
+  });
+
   it('shows Retry beside a problem only when told the save can be tried again, and sends the ticked rows', () => {
     create('category');
     fixture.componentRef.setInput('problem', 'Not saved');
@@ -176,6 +248,6 @@ describe('SimilarPanel', () => {
     checks()[0].click();
     fixture.detectChanges();
     button('Retry').click();
-    expect(applied).toEqual([[11, 12]]);
+    expect(applied).toEqual([{ ids: [11, 12], handSetIds: [] }]);
   });
 });
