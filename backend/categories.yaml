@@ -105,7 +105,7 @@ categories:
     label: Grocery
     kind: expense
     keywords: [bigbasket, blinkit, zepto, dmart, grofers, instamart, reliance fresh, more retail, jiomart,
-               grocery, supermarket, kirana, avenue supermarts, supermartslt, avenuesupermartsltd, licious, milkbasket, milk,
+               grocery, supermarket, kirana, avenue supermarts, avenue mart, avenuemart, supermartslt, avenuesupermartsltd, licious, milkbasket, milk,
                countrydelight, country delight, spencers, star bazaar, starbazaar, ratnadeep, big bazaar, easyday]
   - key: food_dining
     label: Food and drinks
@@ -117,15 +117,14 @@ categories:
   - key: transport
     label: Transport
     kind: expense
-    keywords: [uber, ola, rapido, irctc, redbus, metro, fastag, petrol, hpcl, bpcl, iocl, indian oil, shell,
-               fuel, jio bp, jiobp, nayara, bharat petroleum, hindustan petroleum, namma yatri, nammayatri, blusmart,
-               yulu, indrive]
+    keywords: [uber, ola, rapido, irctc, redbus, metro, fastag, namma yatri, nammayatri, blusmart, yulu, indrive]
   - key: travel
     label: Travel
     kind: expense
     keywords: [makemytrip, goibibo, cleartrip, indigo, air india, vistara, yatra, oyo, airlines, abhibus, ixigo, railways, indianrailways, stateroad, apsrtc, apsrtconline,
                tsrtc, ksrtc, msrtc, bmtc, easemytrip, ease my trip, spicejet, akasa, airasia, air asia, treebo,
-               fabhotels, agoda, serv station]
+               fabhotels, agoda, serv station, petrol, fuel, hpcl, bpcl, iocl, indian oil, shell, jio bp, jiobp,
+               nayara, bharat petroleum, hindustan petroleum]  # fuel is Travel, as the user files it
   - key: bills_utilities
     label: Bills
     kind: expense
