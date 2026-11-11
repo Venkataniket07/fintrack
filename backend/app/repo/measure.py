@@ -1,6 +1,7 @@
 """Read-only counts for the measure tool. Every function returns numbers, never a name, amount or narration,
-except `upi_id_counts`, which keys its counts by UPI ID and is for the screen only, and `payee_names`, which the
-tool turns into counts before anything is printed."""
+except `upi_id_counts`, which keys its counts by UPI ID and is for the screen only, `payee_names`, which the
+tool turns into counts before anything is printed, and `vocabulary_rows`, whose narrations the tool reduces to
+words for the screen."""
 
 import sqlite3
 from collections import Counter
@@ -86,6 +87,24 @@ def payee_names(conn: sqlite3.Connection) -> list[tuple[int, str, str]]:
 def upi_id_counts(conn: sqlite3.Connection) -> Counter[str]:
     """Rows per UPI ID. Rows without one are not counted."""
     return Counter(n.vpa for n in parsed_narrations(conn) if n.vpa)
+
+
+class VocabularyRow(NamedTuple):
+    id: int
+    direction: str
+    narration: str
+    category_key: str | None
+    category_source: str
+
+
+def vocabulary_rows(conn: sqlite3.Connection) -> Iterator[VocabularyRow]:
+    """Every row whose payee is not a person or the user, so a personal name cannot reach a word list. The narration
+    is for the rules to read, never to print."""
+    for r in conn.execute(
+            'SELECT t.id, t.direction, t.narration, t.category_key, t.category_source FROM "transaction" t'
+            " LEFT JOIN party p ON p.id = t.party_id WHERE p.kind IS NULL OR p.kind NOT IN ('person', 'self')"
+            " ORDER BY t.id"):
+        yield VocabularyRow(r[0], r[1], r[2], r[3], r[4])
 
 
 class CategoryRow(NamedTuple):

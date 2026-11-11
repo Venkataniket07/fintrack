@@ -3,12 +3,16 @@
     python -m app.tools.measure {transfers,recurring,pairs} --db COPY [--out DIR]
     python -m app.tools.measure entities --db COPY [--top N]
     python -m app.tools.measure categories --db COPY --rules PROPOSED.yaml [--out DIR]
+    python -m app.tools.measure vocabulary --db COPY [--min-rows N] [--min-share F]
 
 The file is opened read-only, so nothing in it can change, and a database from an older app version is
 refused instead of migrated. --db is required: copy the database first and measure the copy. The counts are
 also saved to <project>/review/measure-<date>.json (git-ignored); a second report on the same day is added to
 that file, so before and after can be compared. `entities` lists UPI IDs, so it is only printed and never saved.
 `categories` runs the proposed categories file over the rows without writing and counts what would move.
+`vocabulary` lists words, so like `entities` it is only printed and never saved: words of the counterparty fields
+of rows set by hand (never a note, never a payee that is a person, never a word with a digit) that could be new
+keywords, words the hand-set rows disagree on, and the most common words of rows no rule tagged.
 """
 import argparse
 import json
@@ -16,16 +20,19 @@ import re
 import time
 from collections import Counter
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
+from typing import NamedTuple
 
-from ..categorize import Categories, CategoryFileError, categorize, load_categories
+from ..categorize import Categories, CategoryFileError, categorize, load_categories, subject_words
 from ..entities import Entities, clues, match_entity, read_entities
 from ..names import Candidate, suggest_pairs
 from ..repo.db import Connection, open_read_only
 from ..narration import parse
 from ..repo.measure import (Counts, CategoryRow, category_rows, confirmed_pair_counts, database_counts, hand_set_counts, missed_transfer_counts,
-                            parsed_narrations, payee_names, payee_rows, series_counts, transfer_link_counts, upi_id_counts)
+                            parsed_narrations, payee_names, payee_rows, series_counts, transfer_link_counts, upi_id_counts,
+                            vocabulary_rows)
 from ..rules_file import FileProblem
 from ..repo.transactions import hand_set_person_rows
 from ..services import counterparties
@@ -145,6 +152,85 @@ def categories(conn: Connection, current: Categories, proposed: Categories) -> C
     return counts
 
 
+_WORD = re.compile(r"[a-z]{3,}")  # letters only: a reference, phone or amount can never be a word
+_FILLER = {"upi", "imps", "neft", "rtgs", "nach", "ach", "achdr", "achcr", "pos", "ecom", "the", "and", "ltd",
+           "limited", "pvt", "private"}  # rail labels and company suffixes say nothing about a category
+_HELD_OUT = 3  # a row whose id ends in 0, 1 or 2 is not looked at when candidates are chosen
+TOP_WORDS = 60
+
+
+class NewKeyword(NamedTuple):
+    word: str
+    key: str
+    fixed: int  # hand-set rows the rules miss that the word would put right
+    broken: int  # hand-set rows it would put wrong, or change to another wrong category
+    test_fixed: int  # the same two counts over the rows held out when it was chosen
+    test_broken: int
+
+
+@dataclass
+class Vocabulary:
+    rows: int
+    hand_set: int
+    uncategorised: int
+    candidates: list[NewKeyword]
+    mixed: list[tuple[str, dict[str, int]]]
+    untagged: list[tuple[str, int]]
+
+
+def vocabulary(conn: Connection, current: Categories, min_rows: int = 5, min_share: float = 0.9) -> Vocabulary:
+    """Words of the counterparty fields (what the rules read, never a note) of rows whose payee is not a person.
+    A word is a candidate for a category when adding it to that category's keywords, and re-running the rules over
+    every hand-set row, puts at least `min_rows` right with at least `min_share` of the rows it changes right. It is
+    chosen on the rows whose id does not end in 0, 1 or 2 and also scored on those. Words only, never a number."""
+    known = {k for c in current.items for k in c.keywords}
+    rows = list(vocabulary_rows(conn))
+    parsed = [parse(r.narration) for r in rows]
+    words = [{w for w in subject_words(n) if _WORD.fullmatch(w) and w not in _FILLER and w not in known} for n in parsed]
+    hand = [i for i, r in enumerate(rows) if r.category_source == "manual" and r.category_key]
+    now = {i: categorize(parsed[i], rows[i].direction, current)[0] for i in hand}
+    by_word: dict[str, list[int]] = {}
+    split: dict[str, Counter[str]] = {}
+    missed: Counter[tuple[str, str]] = Counter()
+    for i in hand:
+        key = rows[i].category_key or ""
+        for w in words[i]:
+            by_word.setdefault(w, []).append(i)
+            split.setdefault(w, Counter())[key] += 1
+            if now[i] != key and rows[i].id % 10 >= _HELD_OUT:
+                missed[w, key] += 1
+    found: list[NewKeyword] = []
+    for (w, key), n in missed.items():
+        category = current.get(key)
+        if n < min_rows or category is None:
+            continue
+        trial = Categories(tuple(replace(c, keywords=(*c.keywords, w)) if c.key == key else c for c in current.items),
+                           current.refund_key)
+        fixed = broken = test_fixed = test_broken = 0
+        for i in by_word[w]:
+            new = categorize(parsed[i], rows[i].direction, trial)[0]
+            right = rows[i].category_key
+            if new == now[i]:
+                continue
+            held = rows[i].id % 10 < _HELD_OUT
+            if new == right:
+                fixed, test_fixed = fixed + 1, test_fixed + held
+            else:
+                broken, test_broken = broken + 1, test_broken + held
+        seen_fixed, seen_broken = fixed - test_fixed, broken - test_broken
+        if seen_fixed >= min_rows and seen_fixed / (seen_fixed + seen_broken) >= min_share:
+            found.append(NewKeyword(w, key, fixed, broken, test_fixed, test_broken))
+    found.sort(key=lambda c: (-c.fixed, c.word, c.key))
+    mixed = sorted(((w, dict(sorted(s.items()))) for w, s in split.items()
+                    if len(s) > 1 and sum(s.values()) >= min_rows and max(s.values()) / sum(s.values()) < min_share),
+                   key=lambda item: (-sum(item[1].values()), item[0]))
+    untagged = Counter(w for i, r in enumerate(rows) if r.category_source == "none" for w in words[i])
+    return Vocabulary(
+        rows=len(rows), hand_set=len(hand), uncategorised=sum(r.category_source == "none" for r in rows),
+        candidates=found, mixed=mixed[:TOP_WORDS],
+        untagged=sorted(((w, n) for w, n in untagged.items() if n >= min_rows), key=lambda item: (-item[1], item[0]))[:TOP_WORDS])
+
+
 REPORTS: dict[str, Callable[[Connection], Counts]] = {"transfers": transfers, "recurring": recurring, "pairs": pairs}
 
 
@@ -187,11 +273,13 @@ def save(report: dict[str, Counts], folder: Path) -> Path:
 
 def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("report", choices=sorted([*REPORTS, "entities", "categories"]))
+    ap.add_argument("report", choices=sorted([*REPORTS, "entities", "categories", "vocabulary"]))
     ap.add_argument("--db", required=True, help="a copy of the database file")
     ap.add_argument("--out", default=str(ROOT / "review"), help="folder for the saved counts")
     ap.add_argument("--rules", help="categories: the proposed categories file")
     ap.add_argument("--top", type=int, default=TOP_UPI_IDS, help="entities: how many UPI IDs to list")
+    ap.add_argument("--min-rows", type=int, default=5, help="vocabulary: fewest rows a word must explain")
+    ap.add_argument("--min-share", type=float, default=0.9, help="vocabulary: share of the rows it changes it must put right")
     a = ap.parse_args(argv)
     path = Path(a.db)
     if not path.is_file():
@@ -207,6 +295,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         except CategoryFileError as e:
             print(f"{e} Nothing was measured.")
             return 1
+    if a.report == "vocabulary":
+        try:
+            current = load_categories()
+        except CategoryFileError as e:
+            print(f"{e} Nothing was measured.")
+            return 1
+        conn = open_read_only(str(path))
+        try:
+            found = vocabulary(conn, current, a.min_rows, a.min_share)
+        finally:
+            conn.close()
+        print(f"vocabulary: {found.rows} rows read, {found.hand_set} set by hand, {found.uncategorised} with no category")
+        print("  candidates (rows put right / wrong; on the held-out rows right / wrong):")
+        for c in found.candidates:
+            print(f"  {c.key} + {c.word}: {c.fixed} / {c.broken}; {c.test_fixed} / {c.test_broken}")
+        print("  mixed words (rows per category):")
+        for word, split in found.mixed:
+            print(f"  {word}: " + ", ".join(f"{k} {n}" for k, n in split.items()))
+        print("  most common words of rows no rule tagged (rows):")
+        for word, n in found.untagged:
+            print(f"  {word}: {n}")
+        return 0
     conn = open_read_only(str(path))
     if a.report == "entities":
         try:

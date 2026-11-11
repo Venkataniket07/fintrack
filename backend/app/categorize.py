@@ -204,6 +204,11 @@ def _subject(n: Narration) -> str:
     return f" {words(n.text)} "
 
 
+def subject_words(n: Narration) -> set[str]:
+    """The words a one-word keyword can match on this row."""
+    return set(_subject(n).split())
+
+
 def _matches(c: Category, channel: str | None, subject: str) -> bool:
     return (channel is not None and channel in c.channels) or any(f" {k} " in subject for k in c.keywords)
 

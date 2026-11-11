@@ -750,3 +750,109 @@ def test_the_categories_report_needs_a_proposed_file(categorised: Path, tmp_path
     broken.write_text("categories: [", encoding="utf-8")
     assert measure.main(["categories", "--db", str(categorised), "--rules", str(broken), "--out", str(tmp_path / "out")]) == 1
     assert "broken.yaml" in capsys.readouterr().out and not (tmp_path / "out").exists()
+
+
+VOCAB_RULES = """
+categories:
+  - key: food
+    label: Food
+    kind: expense
+    keywords: [cafe]
+  - key: groceries
+    label: Groceries
+    kind: expense
+    keywords: [grocer]
+"""
+
+
+def upi(name: str, note: str = "NOTE") -> str:
+    return f"UPI-{name}-{name.replace(' ', '')}@TESTBANK-TEST0000001-123456789012-{note}"
+
+
+@pytest.fixture
+def worded(tmp_path: Path) -> Path:
+    """Hand-set rows, all invented: a word that explains twelve groceries the rules miss, a word that is mixed, a word
+    that would steal correct rows, a person's name, a word only in a note, and untagged rows."""
+    path = tmp_path / "worded.db"
+    conn = connect(str(path))
+    acc = add_account(conn)
+    person = add_party(conn, "Test Person Alpha", "person")
+
+    paid = iter(range(1000, 9000))
+
+    def rows(n: int, narration: str, key: str | None, party: int | None = None) -> None:
+        for _ in range(n):
+            t = add_txn(conn, acc, amount=next(paid), narration=narration)
+            if key:
+                set_category(conn, t, key, "manual")
+            if party:
+                conn.execute('UPDATE "transaction" SET party_id = ? WHERE id = ?', (party, t))
+
+    rows(12, upi("FRESHMART"), "groceries")
+    rows(6, upi("TASTYBITE"), "food")
+    rows(3, upi("TASTYBITE"), "groceries")
+    rows(6, upi("OMEGA"), "food")
+    rows(3, "OMEGA GROCER", "groceries")
+    rows(6, "TEST GROCER SHOP", "groceries")
+    rows(8, upi("ALPHA PAL"), "food", person)
+    rows(8, upi("PLAINSHOP", "SECRETNOTE"), "food")
+    rows(6, upi("FRESH24"), "groceries")
+    rows(6, "BLUEBOOKS STORE", None)
+    conn.close()
+    return path
+
+
+def vocabulary(path: Path, **kw: float) -> measure.Vocabulary:
+    conn = open_read_only(str(path))
+    try:
+        return measure.vocabulary(conn, parse_categories(VOCAB_RULES), min_rows=3, **kw)
+    finally:
+        conn.close()
+
+
+def test_a_word_that_explains_rows_the_rules_miss_is_a_candidate_for_its_category(worded: Path) -> None:
+    got = vocabulary(worded)
+    found = {(c.word, c.key) for c in got.candidates}
+    assert ("freshmart", "groceries") in found and ("plainshop", "food") in found
+    top = next(c for c in got.candidates if c.word == "freshmart")
+    assert top.fixed == 12 and top.broken == 0 and top.test_broken == 0 and top.test_fixed <= 12
+
+
+def test_a_word_the_rules_already_know_or_that_would_break_rows_is_not_offered(worded: Path) -> None:
+    got = vocabulary(worded)
+    words = {c.word for c in got.candidates}
+    assert "grocer" not in words and "omega" not in words and "tastybite" not in words
+
+
+def test_a_mixed_word_is_listed_with_how_its_rows_split(worded: Path) -> None:
+    got = vocabulary(worded)
+    mixed = dict(got.mixed)
+    assert mixed["tastybite"] == {"food": 6, "groceries": 3}
+    assert mixed["omega"] == {"food": 6, "groceries": 3}
+
+
+def test_a_person_a_note_and_a_word_with_digits_never_appear(worded: Path) -> None:
+    got = vocabulary(worded)
+    shown = {c.word for c in got.candidates} | {w for w, _ in got.mixed} | {w for w, _ in got.untagged}
+    assert not shown & {"alpha", "pal", "secretnote", "fresh24"}
+    assert all(w.isalpha() and len(w) >= 3 for w in shown)
+
+
+def test_the_words_of_rows_no_rule_tagged_are_counted(worded: Path) -> None:
+    got = vocabulary(worded)
+    assert dict(got.untagged)["bluebooks"] == 6
+
+
+def test_the_vocabulary_report_prints_words_and_saves_nothing(worded: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    def refuse(*_: object, **__: object) -> None:
+        raise AssertionError("the vocabulary report must not be saved")
+
+    monkeypatch.setattr(measure, "save", refuse)
+    before = worded.read_bytes()
+    assert measure.main(["vocabulary", "--db", str(worded), "--min-rows", "3", "--out", str(tmp_path / "out")]) == 0
+    shown = capsys.readouterr().out
+    assert "freshmart" in shown and "bluebooks" in shown
+    for hidden in ("ALPHA", "alpha", "SECRETNOTE", "secretnote", "TEST0000001", "123456789012", "1000"):
+        assert hidden not in shown
+    assert worded.read_bytes() == before and not (tmp_path / "out").exists()
