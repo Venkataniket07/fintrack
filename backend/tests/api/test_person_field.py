@@ -93,7 +93,7 @@ def test_similar_rows_for_a_person_skip_the_rows_whose_person_was_chosen(client:
     client.patch(f"/api/transactions/{b}", json={"person_id": pat})
     got = client.get(f"/api/transactions/{a}/similar", params={"for": "person"}).json()
     assert [t["id"] for t in got["items"]] == [c]
-    assert client.post(f"/api/transactions/{a}/similar/apply", json={"person_id": pat, "transaction_ids": [c]}).json() == {"changed": 1}
+    assert client.post(f"/api/transactions/{a}/similar/apply", json={"person_id": pat, "transaction_ids": [c]}).json()["changed"] == 1
     assert tuple(db.execute('SELECT party_source, person_id, person_source FROM "transaction" WHERE id = ?', (c,)).fetchone()) == ("auto", pat, "manual")
 
 

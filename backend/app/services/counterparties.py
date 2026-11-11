@@ -137,14 +137,14 @@ def backfill(conn: Connection) -> Resolved:
     return resolve_rows(conn, repo.rows_without_party(conn))
 
 
-def rows_of(conn: Connection, party: Party, unset: str) -> list[Transaction]:
+def rows_of(conn: Connection, party: Party, unset: str, include_manual: bool = False) -> list[Transaction]:
     """Rows, in any account, whose narration resolves to `party` and whose `unset` (category or person) was not
-    set by hand, newest first."""
+    set by hand (or any, with `include_manual`), newest first."""
     found: dict[int, Transaction] = {}
     for a in parties.list_aliases(conn, party.id):
         # an alias is a run of the narration, or for a name its words in order, so the first word narrows the scan
         needle = a.value.split()[0] if a.kind == "name" else a.value
-        for r in repo.narration_contains(conn, needle, unset):
+        for r in repo.narration_contains(conn, needle, unset, include_manual):
             if r.id not in found and (p := find(conn, parse(r.narration))) is not None and p.id == party.id:
                 found[r.id] = r
     return sorted(found.values(), key=lambda r: (r.txn_date, r.id), reverse=True)

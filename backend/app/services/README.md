@@ -102,6 +102,14 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   confirmed.
 - **Totals.** Rows in a confirmed transfer or in a category marked `exclude_from_spend` are shown as excluded
   and are in no total. Investment is its own total and never counts as income or expense.
+- **Similar rows and rows set by hand.** `similar` lists the rows with the same VPA (else cleaned name) whose
+  category (or person) was not set by hand; with `include_manual` it lists the hand-set ones too, and the UI shows
+  them apart, unticked. Applying names them apart (`hand_set_ids`), so an ordinary list can never change one: the
+  ordinary ids must still be rows not set by hand, the hand-set ids rows still set by hand, or the whole request is
+  refused (`rows_changed`). A hand-set row changed this way is the user's choice and is `manual` again. The answer
+  carries what every changed row held before (`previous`: value and source); `POST /api/transactions/similar/undo`
+  puts a row back only while it still holds what was applied, by hand, so a later choice stays. It needs no table:
+  the client holds the answer.
 - **Row kinds.** `GET /api/transactions?kind=` keeps spend, income, invest or transfer by the same rules as the
   totals above, so the four kinds together hold every row once. `review` is the rows that still need a decision:
   no category, a flag, or only a suggested transfer, and no confirmed one.

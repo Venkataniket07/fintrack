@@ -189,7 +189,7 @@ def test_apply_a_person_to_the_confirmed_similar_rows(client: TestClient, db: sq
     b = add_txn(db, acc, narration=FRIEND_AGAIN, date="2026-01-11", balance=80000)
     pid = person(db)
     r = ok(client.post(f"/api/transactions/{tid}/similar/apply", json={"person_id": pid, "transaction_ids": [a]}))
-    assert r == {"changed": 1}
+    assert r["changed"] == 1
     assert row(client, a)["person_id"] == pid
     assert row(client, b)["person_id"] is None
     assert row(client, a)["category_source"] == "none"  # a person changes no category

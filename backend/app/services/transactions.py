@@ -11,7 +11,7 @@ from app.repo import parties
 from app.repo import transactions as repo
 from app.repo import transfers
 from app.repo.db import Connection, transaction
-from app.repo.transactions import StaleRows, Transaction, TxnFilter
+from app.repo.transactions import Earlier, StaleRows, Transaction, TxnFilter
 from app.services import counterparties, people
 
 _STALE = "The similar rows changed since you looked. Check the list again."
@@ -72,7 +72,7 @@ class Page:
 class Similar:
     basis: str | None  # vpa | name; None when the row names no counterparty
     match: str | None  # the VPA or cleaned name the rows share
-    items: list[Transaction]  # not categorised by hand, never the row itself
+    items: list[Transaction]  # not set by hand unless asked for, never the row itself
 
     @property
     def count(self) -> int:
@@ -162,8 +162,9 @@ def description(t: Transaction, person_name: str | None) -> str:
     return person_name or n.name or n.text or t.narration
 
 
-def similar(conn: Connection, txn_id: int, unset: str = "category") -> Similar:
-    """Rows with the same counterparty, in any account, whose `unset` (category or person) was not set by hand.
+def similar(conn: Connection, txn_id: int, unset: str = "category", include_manual: bool = False) -> Similar:
+    """Rows with the same counterparty, in any account, whose `unset` (category or person) was not set by hand,
+    or with `include_manual` all of them, so the user can change a choice they made earlier.
     A VPA names a counterparty better than a name does, so a row with a VPA is matched by VPA alone; only a
     row without one is matched by its cleaned name. Rows that resolve to the same party (counterparties.py)
     are listed too: the same person written as another format, or merged by the user."""
@@ -172,18 +173,19 @@ def similar(conn: Connection, txn_id: int, unset: str = "category") -> Similar:
     if n.vpa is not None:
         vpa = n.vpa
         basis, match = "vpa", vpa
-        rows = [r for r in repo.narration_contains(conn, vpa, unset) if parse(r.narration).vpa == vpa]
+        rows = [r for r in repo.narration_contains(conn, vpa, unset, include_manual) if parse(r.narration).vpa == vpa]
     elif n.name is not None:
         name = n.name
         basis, match = "name", name
         # every word of a cleaned name is a run of the narration, so the first one narrows the scan
-        rows = [r for r in repo.narration_contains(conn, name.split()[0], unset) if parse(r.narration).name == name]
+        rows = [r for r in repo.narration_contains(conn, name.split()[0], unset, include_manual)
+                if parse(r.narration).name == name]
     else:
         return Similar(None, None, [])
     party = counterparties.find(conn, n)
     if party is not None:
         seen = {r.id for r in rows}
-        rows = sorted(rows + [r for r in counterparties.rows_of(conn, party, unset) if r.id not in seen],
+        rows = sorted(rows + [r for r in counterparties.rows_of(conn, party, unset, include_manual) if r.id not in seen],
                       key=lambda r: (r.txn_date, r.id), reverse=True)
     return Similar(basis, match, [r for r in rows if r.id != t.id])
 
@@ -203,28 +205,62 @@ def link_candidates(conn: Connection, txn_id: int) -> Candidates:
     return Candidates(rows[:MAX_CANDIDATES], len(rows))
 
 
-def apply_similar(conn: Connection, txn_id: int, category_key: str, confirmed_ids: Sequence[int]) -> int:
-    """Categorise the rows the user confirmed from the list `similar` showed; returns how many changed.
-    Nothing is written unless every confirmed row is still one of the similar rows, so the rows changed
-    are the rows shown."""
+@dataclass(frozen=True)
+class Applied:
+    changed: int
+    previous: list[Earlier]  # what each changed row held before, for taking the apply back
+
+
+def _offered(conn: Connection, txn_id: int, unset: str, confirmed: Sequence[int],
+             hand_set: Sequence[int]) -> tuple[set[int], set[int]]:
+    """The ids to write, once each is checked against the rows the offer shows now: `confirmed` must be rows not set
+    by hand, `hand_set` rows the user set by hand and changes on purpose."""
+    by_hand = "category_source" if unset == "category" else "person_source"
+    shown = similar(conn, txn_id, unset, include_manual=True).items
+    manual = {r.id for r in shown if getattr(r, by_hand) == "manual"}
+    free = {r.id for r in shown} - manual
+    ids, hand = set(confirmed), set(hand_set)
+    if not ids <= free or not hand <= manual:
+        raise RowsChanged(_STALE)
+    return ids, hand
+
+
+def apply_similar(conn: Connection, txn_id: int, category_key: str, confirmed_ids: Sequence[int],
+                  hand_set_ids: Sequence[int] = ()) -> Applied:
+    """Categorise the rows the user confirmed from the list `similar` showed. `hand_set_ids` are rows the user had
+    categorised by hand and now changes on purpose. Nothing is written unless every confirmed row is still one of
+    the similar rows (and each hand-set one still set by hand), so the rows changed are the rows shown."""
     _require_category(category_key)
-    ids = set(confirmed_ids)
-    if not ids <= {r.id for r in similar(conn, txn_id).items}:
-        raise RowsChanged(_STALE)
-    try:
-        return repo.set_manual_category_many(conn, sorted(ids), category_key)
-    except StaleRows:
-        raise RowsChanged(_STALE) from None
+    ids, hand = _offered(conn, txn_id, "category", confirmed_ids, hand_set_ids)
+    with transaction(conn):
+        before = repo.category_before(conn, sorted(ids | hand))
+        try:
+            changed = repo.set_manual_category_many(conn, sorted(ids), category_key, sorted(hand))
+        except StaleRows:
+            raise RowsChanged(_STALE) from None
+    return Applied(changed, before)
 
 
-def apply_similar_person(conn: Connection, txn_id: int, person_id: int, confirmed_ids: Sequence[int]) -> int:
-    """Give the person to the rows the user confirmed from the list `similar(..., "person")` showed; returns how
-    many changed. All or nothing, as for a category."""
+def apply_similar_person(conn: Connection, txn_id: int, person_id: int, confirmed_ids: Sequence[int],
+                         hand_set_ids: Sequence[int] = ()) -> Applied:
+    """Give the person to the rows the user confirmed from the list `similar(..., "person")` showed, and to the
+    ones whose person they had chosen by hand and now change on purpose. All or nothing, as for a category."""
     people.require(conn, person_id)
-    ids = set(confirmed_ids)
-    if not ids <= {r.id for r in similar(conn, txn_id, "person").items}:
-        raise RowsChanged(_STALE)
-    try:
-        return repo.set_manual_person_many(conn, sorted(ids), person_id)
-    except StaleRows:
-        raise RowsChanged(_STALE) from None
+    ids, hand = _offered(conn, txn_id, "person", confirmed_ids, hand_set_ids)
+    with transaction(conn):
+        before = repo.person_before(conn, sorted(ids | hand))
+        try:
+            changed = repo.set_manual_person_many(conn, sorted(ids), person_id, sorted(hand))
+        except StaleRows:
+            raise RowsChanged(_STALE) from None
+    return Applied(changed, before)
+
+
+def undo_apply_category(conn: Connection, category_key: str, rows: Sequence[Earlier]) -> int:
+    """Take back an `apply_similar`; rows the user changed since stay as they are. Returns how many went back."""
+    return repo.restore_categories(conn, rows, category_key)
+
+
+def undo_apply_person(conn: Connection, person_id: int, rows: Sequence[Earlier]) -> int:
+    """Take back an `apply_similar_person`, the same way."""
+    return repo.restore_people(conn, rows, person_id)

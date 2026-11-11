@@ -216,6 +216,39 @@ def test_set_manual_category_many_writes_all_or_nothing(db: sqlite3.Connection) 
     assert got == {one: ("shopping", "manual"), two: ("shopping", "manual"), three: ("food", "manual")}
 
 
+def test_set_manual_category_many_changes_a_hand_set_row_only_when_named_apart(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [row(f"2026-01-0{d}", narration=f"UPI-TEST ROW {d}") for d in range(1, 4)])
+    free, hand, other = stored_ids(db, a)
+    transactions.set_manual_category(db, hand, "food")
+    transactions.set_manual_category(db, other, "food")
+
+    with pytest.raises(transactions.StaleRows):
+        transactions.set_manual_category_many(db, [free], "shopping", [hand, free + 100])  # one is gone
+    with pytest.raises(transactions.StaleRows):
+        transactions.set_manual_category_many(db, [], "shopping", [hand, free])  # free is not set by hand
+    with pytest.raises(ValueError):
+        transactions.set_manual_category_many(db, [hand], "shopping", [hand])
+    assert transactions.category_before(db, [free, hand]) == [
+        transactions.Earlier(free, None, "none"), transactions.Earlier(hand, "food", "manual")]
+
+    assert transactions.set_manual_category_many(db, [free], "shopping", [hand]) == 2
+    got = {t.id: t.category_key for t in transactions.list_transactions(db, a)}
+    assert got == {free: "shopping", hand: "shopping", other: "food"}
+
+
+def test_restore_categories_puts_back_only_rows_still_holding_the_applied_one(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), [row(f"2026-01-0{d}", narration=f"UPI-TEST ROW {d}") for d in range(1, 3)])
+    one, two = stored_ids(db, a)
+    earlier = transactions.category_before(db, [one, two])
+    transactions.set_manual_category_many(db, [one, two], "shopping")
+    transactions.set_manual_category(db, two, "food")  # chosen again afterwards
+    assert transactions.restore_categories(db, earlier, "shopping") == 1
+    got = {t.id: (t.category_key, t.category_source) for t in transactions.list_transactions(db, a)}
+    assert got == {one: (None, "none"), two: ("food", "manual")}
+
+
 def test_set_manual_category_many_refuses_a_missing_row(db: sqlite3.Connection) -> None:
     a = account(db)
     transactions.insert_import(db, imp(a), [row()])

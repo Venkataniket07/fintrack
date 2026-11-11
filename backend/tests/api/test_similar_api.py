@@ -143,7 +143,7 @@ def test_apply_sets_the_confirmed_rows_by_hand_and_nothing_else(client: TestClie
     shown = similar(client, src)["count"]
     r = client.post(f"/api/transactions/{src}/similar/apply", json={"category_key": "shopping", "transaction_ids": [a, b]})
     assert r.status_code == 200, r.text
-    assert r.json() == {"changed": 2}
+    assert r.json()["changed"] == 2
     assert shown == 3  # the user dropped one of the three offered
 
     after = state(db)
@@ -198,7 +198,7 @@ def test_repeated_ids_count_once(client: TestClient, db: sqlite3.Connection) -> 
     src = put(db, acc, "2026-01-05", narration=SHOP)
     a = put(db, acc, "2026-01-06", narration=SHOP_AGAIN)
     r = client.post(f"/api/transactions/{src}/similar/apply", json={"category_key": "food", "transaction_ids": [a, a]})
-    assert r.json() == {"changed": 1}
+    assert r.json()["changed"] == 1
 
 
 def test_apply_with_an_unknown_category_or_row(client: TestClient, db: sqlite3.Connection) -> None:
@@ -228,6 +228,6 @@ def test_applied_rows_survive_a_category_reload(client: TestClient, db: sqlite3.
     assert state(db)[other] == ("food", "rule")
 
     r = client.post(f"/api/transactions/{src}/similar/apply", json={"category_key": "refund", "transaction_ids": [other]})
-    assert r.json() == {"changed": 1}
+    assert r.json()["changed"] == 1
     assert client.post("/api/categories/reload").json()["manual"] == 1
     assert state(db)[other] == ("refund", "manual")

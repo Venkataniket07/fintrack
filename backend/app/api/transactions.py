@@ -82,21 +82,63 @@ class CandidatesOut(BaseModel):
 
 
 class ApplyIn(BaseModel):
-    """A category or a person, not both."""
+    """A category or a person, not both, for the rows the user confirmed. `hand_set_ids` are rows whose category (or
+    person) the user chose by hand earlier and now changes on purpose; they are named apart so that an
+    ordinary list never touches one."""
     model_config = ConfigDict(extra="forbid")
     category_key: str | None = None
     person_id: int | None = None
-    transaction_ids: Annotated[list[int], Field(min_length=1)]  # the rows the user confirmed
+    transaction_ids: list[int] = Field(default_factory=list)
+    hand_set_ids: list[int] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _one(self) -> "ApplyIn":
         if (self.category_key is None) == (self.person_id is None):
             raise ValueError("send category_key or person_id, not both")
+        if not self.transaction_ids and not self.hand_set_ids:
+            raise ValueError("send at least one row")
         return self
+
+
+class Earlier(BaseModel):
+    """What a row held before a bulk apply: its category key (or person id) and where that came from."""
+    model_config = ConfigDict(extra="forbid")
+    id: int
+    value: str | int | None
+    source: str | None
 
 
 class AppliedOut(BaseModel):
     changed: int
+    previous: list[Earlier] = []  # what each changed row held, for `POST /similar/undo`
+
+
+class UndoIn(BaseModel):
+    """What was applied (a category or a person) and what the rows held before, as the apply answered."""
+    model_config = ConfigDict(extra="forbid")
+    category_key: str | None = None
+    person_id: int | None = None
+    rows: Annotated[list[Earlier], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _fits(self) -> "UndoIn":
+        if (self.category_key is None) == (self.person_id is None):
+            raise ValueError("send category_key or person_id, not both")
+        for r in self.rows:
+            if self.category_key is not None:
+                # the table holds a key exactly when the source is not 'none'
+                ok = (r.value is None or isinstance(r.value, str)) and r.source in ("none", "rule", "manual") \
+                    and (r.source == "none") == (r.value is None)
+            else:
+                ok = (r.value is None or isinstance(r.value, int)) and r.source in (None, "manual", "link") \
+                    and (r.value is None or r.source is not None)
+            if not ok:
+                raise ValueError("a row's earlier value does not fit the table")
+        return self
+
+
+class RestoredOut(BaseModel):
+    restored: int
 
 
 def row_out(t: Transaction, transfer: tuple[int, str] | None = None, names: Mapping[int, str] | None = None,
@@ -188,11 +230,13 @@ def edit(txn_id: int, body: EditIn, conn: Conn) -> TransactionOut:
 
 @router.get("/{txn_id}/similar", response_model=SimilarOut)
 def get_similar(txn_id: int, conn: Conn,
-                for_: Annotated[Literal["category", "person"], Query(alias="for")] = "category") -> SimilarOut:
+                for_: Annotated[Literal["category", "person"], Query(alias="for")] = "category",
+                include_manual: bool = False) -> SimilarOut:
     """Rows with the same VPA (else the same cleaned name) in any account, whose category (or, for a person,
-    whose person) was not set by hand."""
+    whose person) was not set by hand; with `include_manual` the rows the user set by hand too, each saying so
+    in `category_source` (or `person_source`)."""
     try:
-        s = service.similar(conn, txn_id, for_)
+        s = service.similar(conn, txn_id, for_, include_manual)
     except TransactionError as e:
         raise _http(e) from None
     return SimilarOut(basis=s.basis, match=s.match, count=s.count, items=_outs(conn, s.items))
@@ -212,13 +256,26 @@ def get_link_candidates(txn_id: int, conn: Conn) -> CandidatesOut:
 @router.post("/{txn_id}/similar/apply", response_model=AppliedOut)
 def apply_similar(txn_id: int, body: ApplyIn, conn: Conn) -> AppliedOut:
     """Give the confirmed similar rows a category, or a person, by hand. All or nothing: a row that is no longer
-    similar (or was set by hand meanwhile) refuses the whole request."""
+    similar (or was set by hand meanwhile, unless named in `hand_set_ids`) refuses the whole request. The answer
+    says what each changed row held before, which `POST /similar/undo` takes back."""
     try:
         if body.person_id is not None:
-            changed = service.apply_similar_person(conn, txn_id, body.person_id, body.transaction_ids)
+            done = service.apply_similar_person(conn, txn_id, body.person_id, body.transaction_ids, body.hand_set_ids)
         else:
             assert body.category_key is not None  # the model allows one of the two
-            changed = service.apply_similar(conn, txn_id, body.category_key, body.transaction_ids)
+            done = service.apply_similar(conn, txn_id, body.category_key, body.transaction_ids, body.hand_set_ids)
     except (TransactionError, PersonError) as e:
         raise _http(e) from None
-    return AppliedOut(changed=changed)
+    return AppliedOut(changed=done.changed, previous=[Earlier(id=r.id, value=r.value, source=r.source)
+                                                     for r in done.previous])
+
+
+@router.post("/similar/undo", response_model=RestoredOut)
+def undo_similar(body: UndoIn, conn: Conn) -> RestoredOut:
+    """Take back a bulk apply: each row goes back to what it held, but only while it still holds what was applied,
+    by hand. A row changed since is left as it is, so `restored` can be less than the rows sent."""
+    rows = [service.Earlier(r.id, r.value, r.source) for r in body.rows]
+    if body.person_id is not None:
+        return RestoredOut(restored=service.undo_apply_person(conn, body.person_id, rows))
+    assert body.category_key is not None  # the model allows one of the two
+    return RestoredOut(restored=service.undo_apply_category(conn, body.category_key, rows))

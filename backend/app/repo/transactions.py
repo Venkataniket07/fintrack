@@ -367,21 +367,85 @@ class StaleRows(Exception):
     """Some rows to categorise were gone or had been categorised by hand meanwhile."""
 
 
-def set_manual_category_many(conn: sqlite3.Connection, txn_ids: Sequence[int], category_key: str) -> int:
-    """The user's choice for several rows, all or nothing. A row already categorised by hand is never
-    changed: if any of `txn_ids` is one (or gone), nothing is written and StaleRows is raised."""
-    ids = sorted(set(txn_ids))
+def _update_many(conn: sqlite3.Connection, assign: str, args: tuple[Any, ...], guard: str, ids: Sequence[int]) -> int:
     changed = 0
-    with transaction(conn):
-        for i in range(0, len(ids), _CHUNK):
-            part = ids[i:i + _CHUNK]
-            marks = ", ".join("?" * len(part))
-            changed += conn.execute(
-                f'UPDATE "transaction" SET category_key = ?, category_source = \'manual\''
-                f" WHERE category_source <> 'manual' AND id IN ({marks})", (category_key, *part)).rowcount
-        if changed != len(ids):
-            raise StaleRows(f"{len(ids) - changed} of {len(ids)} rows could not be changed")
+    for i in range(0, len(ids), _CHUNK):
+        part = ids[i:i + _CHUNK]
+        marks = ", ".join("?" * len(part))
+        changed += conn.execute(f'UPDATE "transaction" SET {assign} WHERE {guard} AND id IN ({marks})',
+                                (*args, *part)).rowcount
     return changed
+
+
+def _both_kinds(txn_ids: Sequence[int], hand_set_ids: Sequence[int]) -> tuple[list[int], list[int]]:
+    free, hand = sorted(set(txn_ids)), sorted(set(hand_set_ids))
+    if set(free) & set(hand):
+        raise ValueError("a row is either set by hand or not, not both")
+    return free, hand
+
+
+def set_manual_category_many(conn: sqlite3.Connection, txn_ids: Sequence[int], category_key: str,
+                             hand_set_ids: Sequence[int] = ()) -> int:
+    """The user's choice for several rows, all or nothing. `txn_ids` are rows not categorised by hand: if any is
+    one (or gone), nothing is written and StaleRows is raised. `hand_set_ids` are rows the user categorised by hand
+    and now deliberately changes: each must still be one."""
+    free, hand = _both_kinds(txn_ids, hand_set_ids)
+    assign = "category_key = ?, category_source = 'manual'"
+    with transaction(conn):
+        changed = _update_many(conn, assign, (category_key,), _NOT_MANUAL["category"], free)
+        changed += _update_many(conn, assign, (category_key,), _ONLY_MANUAL["category"], hand)
+        if changed != len(free) + len(hand):
+            raise StaleRows(f"{len(free) + len(hand) - changed} of {len(free) + len(hand)} rows could not be changed")
+    return changed
+
+
+@dataclass(frozen=True)
+class Earlier:
+    """What a row held before a bulk write: a category key (or a person id) and where it came from."""
+    id: int
+    value: str | int | None
+    source: str | None
+
+
+def category_before(conn: sqlite3.Connection, txn_ids: Sequence[int]) -> list[Earlier]:
+    ids = sorted(set(txn_ids))
+    out: list[Earlier] = []
+    for i in range(0, len(ids), _CHUNK):
+        part = ids[i:i + _CHUNK]
+        rows = conn.execute('SELECT id, category_key, category_source FROM "transaction"'
+                            f" WHERE id IN ({', '.join('?' * len(part))}) ORDER BY id", part)
+        out += [Earlier(*r) for r in rows]
+    return out
+
+
+def person_before(conn: sqlite3.Connection, txn_ids: Sequence[int]) -> list[Earlier]:
+    ids = sorted(set(txn_ids))
+    out: list[Earlier] = []
+    for i in range(0, len(ids), _CHUNK):
+        part = ids[i:i + _CHUNK]
+        rows = conn.execute('SELECT id, person_id, person_source FROM "transaction"'
+                            f" WHERE id IN ({', '.join('?' * len(part))}) ORDER BY id", part)
+        out += [Earlier(*r) for r in rows]
+    return out
+
+
+def restore_categories(conn: sqlite3.Connection, rows: Sequence[Earlier], applied: str) -> int:
+    """Take a bulk category back: each row goes to what it held, only while it still holds `applied` by hand. A row
+    changed since stays as it is. Returns how many were restored."""
+    with transaction(conn):
+        return sum(conn.execute(
+            'UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?'
+            " AND category_source = 'manual' AND category_key = ?", (r.value, r.source, r.id, applied)).rowcount
+            for r in rows)
+
+
+def restore_people(conn: sqlite3.Connection, rows: Sequence[Earlier], applied: int) -> int:
+    """Take a bulk person back, the same way: only a row that still holds `applied` by hand is restored."""
+    with transaction(conn):
+        return sum(conn.execute(
+            'UPDATE "transaction" SET person_id = ?, person_source = ? WHERE id = ?'
+            " AND person_source = 'manual' AND person_id = ?", (r.value, r.source, r.id, applied)).rowcount
+            for r in rows)
 
 
 def set_note(conn: sqlite3.Connection, txn_id: int, note: str | None) -> bool:
@@ -398,20 +462,18 @@ def set_manual_person(conn: sqlite3.Connection, txn_id: int, person_id: int | No
                             (person_id, txn_id)).rowcount == 1
 
 
-def set_manual_person_many(conn: sqlite3.Connection, txn_ids: Sequence[int], person_id: int) -> int:
-    """The user's person for several rows, all or nothing. A row whose person was already chosen by hand is never
-    changed: if any of `txn_ids` is one (or gone), nothing is written and StaleRows is raised."""
-    ids = sorted(set(txn_ids))
-    changed = 0
+def set_manual_person_many(conn: sqlite3.Connection, txn_ids: Sequence[int], person_id: int,
+                           hand_set_ids: Sequence[int] = ()) -> int:
+    """The user's person for several rows, all or nothing. `txn_ids` are rows whose person was not chosen by hand:
+    if any is one (or gone), nothing is written and StaleRows is raised. `hand_set_ids` are rows whose person the
+    user chose and now deliberately changes: each must still be one."""
+    free, hand = _both_kinds(txn_ids, hand_set_ids)
+    assign = "person_id = ?, person_source = 'manual'"
     with transaction(conn):
-        for i in range(0, len(ids), _CHUNK):
-            part = ids[i:i + _CHUNK]
-            marks = ", ".join("?" * len(part))
-            changed += conn.execute(
-                'UPDATE "transaction" SET person_id = ?, person_source = \'manual\''
-                f" WHERE {_NOT_MANUAL['person']} AND id IN ({marks})", (person_id, *part)).rowcount
-        if changed != len(ids):
-            raise StaleRows(f"{len(ids) - changed} of {len(ids)} rows could not be changed")
+        changed = _update_many(conn, assign, (person_id,), _NOT_MANUAL["person"], free)
+        changed += _update_many(conn, assign, (person_id,), _ONLY_MANUAL["person"], hand)
+        if changed != len(free) + len(hand):
+            raise StaleRows(f"{len(free) + len(hand) - changed} of {len(free) + len(hand)} rows could not be changed")
     return changed
 
 
@@ -568,13 +630,15 @@ def _like(text: str) -> str:
 # What a row must not have been given by hand to be offered again: its category, or its person.
 _NOT_MANUAL = {"category": "category_source <> 'manual'",
                "person": "(person_source IS NULL OR person_source <> 'manual')"}
+_ONLY_MANUAL = {"category": "category_source = 'manual'", "person": "person_source = 'manual'"}
 
 
-def narration_contains(conn: sqlite3.Connection, text: str, unset: str = "category") -> list[Transaction]:
-    """Rows whose `unset` (category or person) was not set by hand and whose narration contains `text`, any
-    case, newest first. A coarse filter: the caller checks each row's parsed narration."""
+def narration_contains(conn: sqlite3.Connection, text: str, unset: str = "category",
+                       include_manual: bool = False) -> list[Transaction]:
+    """Rows whose `unset` (category or person) was not set by hand (or, with `include_manual`, any) and whose
+    narration contains `text`, any case, newest first. A coarse filter: the caller checks each row's parsed narration."""
     rows = conn.execute(
-        f'SELECT {_TXN} FROM "transaction" WHERE {_NOT_MANUAL[unset]}'
+        f'SELECT {_TXN} FROM "transaction" WHERE {"1" if include_manual else _NOT_MANUAL[unset]}'
         " AND upper(narration) LIKE ? ESCAPE '\\' ORDER BY txn_date DESC, id DESC", (f"%{_like(text.upper())}%",))
     return [_txn(r) for r in rows]
 
