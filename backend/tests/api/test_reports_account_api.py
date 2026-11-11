@@ -65,7 +65,7 @@ def test_an_account_that_is_not_there_is_refused(client: TestClient) -> None:
 
 
 def test_the_months_of_an_account_equal_its_summary(client: TestClient, db: sqlite3.Connection) -> None:
-    a, b = two_accounts(db)
+    _, b = two_accounts(db)
     got = client.get("/api/reports/monthly", params={"date_from": "2026-10-01", "date_to": "2026-10-26", "account_id": str(b)})
     assert got.status_code == 200
     m = got.json()["months"][0]
