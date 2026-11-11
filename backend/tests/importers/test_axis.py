@@ -64,6 +64,13 @@ def test_the_branch_code_after_the_balance_is_not_part_of_any_narration(fx, axis
     assert df.description.tolist() == [r.narr for r in axis_rows]
 
 
+def test_a_branch_code_printed_within_a_word_space_of_the_balance_is_still_not_part_of_it(axis_rows):
+    df, bank = parsers.parse_file("axis.pdf", s.axis_pdf(axis_rows, branch_x=493))
+    assert bank == "Axis"
+    assert got(df) == expected(axis_rows)
+    assert df.attrs["issues"] == [] and failed(df) == []
+
+
 def test_the_cheque_number_is_the_reference_and_the_others_come_from_the_narration(fx):
     df, _ = parse(fx, "axis.pdf")
     refs = dict(zip(df.description, df.ref_no))

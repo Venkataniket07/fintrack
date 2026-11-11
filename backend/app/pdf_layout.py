@@ -182,7 +182,10 @@ def candidate(line: Line, branch: bool = False) -> Candidate | None:
     if found is None:
         return None
     (iso, n), skip = found
-    cells = make_cells(line.words[skip + n:])
+    words = line.words[skip + n:]
+    if branch and len(words) > 1 and BRANCH.fullmatch(words[-1].text) and AMOUNT.fullmatch(words[-2].text):
+        words = words[:-1]  # printed within a word space of the balance, it would be joined to it as text
+    cells = make_cells(words)
     if branch and len(cells) > 1 and cells[-1].kind == "text" and BRANCH.fullmatch(cells[-1].text):
         cells = cells[:-1]
     text_segs = {c.seg for c in cells if c.kind == "text"}  # an amount typed inside a narration is not a column
@@ -270,12 +273,14 @@ def _footer(lines: list[Line], anchor: str, centres: list[float], debit_col: int
                 paise = to_paise(w.text)
             except MoneyError:
                 continue
+            if paise is None:
+                continue
             col = _column(Cell([w], "amount", 0), anchor, centres)
             if closing:
                 out.setdefault("closing", paise)
-            elif paise is not None and col == debit_col:
+            elif col == debit_col:
                 out.setdefault("debits", paise)
-            elif paise is not None and col == credit_col:
+            elif col == credit_col:
                 out.setdefault("credits", paise)
     return out
 

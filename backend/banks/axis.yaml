@@ -1,4 +1,4 @@
-# Axis Bank statement, read from a sample PDF (netbanking, ruled table); no real statement or spreadsheet has been seen.
+# Axis Bank statement: the PDF layout is confirmed against netbanking PDFs (ruled table); no real spreadsheet has been seen.
 # Columns: Tran Date, Chq No, Particulars, Debit, Credit, Balance, Init. Br. The cheque number comes before the
 # particulars, so it is the row's reference; an empty side is blank, not "-"; amounts have no thousands separators and
 # a zero is ".00"; the balance is negative when the account is overdrawn. The branch code printed after the balance

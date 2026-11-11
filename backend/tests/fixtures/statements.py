@@ -677,11 +677,12 @@ def bob_pdf(rows, password=None, per_page=4):
     return buf.getvalue()
 
 
-def axis_pdf(rows, password=None, per_page=4, footer_of=None):
+def axis_pdf(rows, password=None, per_page=4, footer_of=None, branch_x=510):
     """Tran Date | Chq No | Particulars | Debit | Credit | Balance | Init. Br in a ruled table. An empty side is blank,
     amounts have no thousands separators, the opening balance is printed as `.00`, and the branch code follows the
     balance. Particulars wrap at spaces. The statement ends with TRANSACTION TOTAL and CLOSING BALANCE; `footer_of`
-    gives the rows those figures are added up from, when a test wants them to disagree with the rows printed."""
+    gives the rows those figures are added up from, when a test wants them to disagree with the rows printed. `branch_x`
+    is where the branch code starts; right after the balance, as the bank prints it, it is closer than a word space."""
     buf, c = _canvas(password)
     pages = [rows[i:i + per_page] for i in range(0, len(rows), per_page)]
     total_dr, total_cr, closing = axis_totals(footer_of if footer_of is not None else rows)
@@ -720,7 +721,7 @@ def axis_pdf(rows, password=None, per_page=4, footer_of=None):
             if r.cr:
                 c.drawRightString(410, y, f"{r.cr / 100:.2f}")
             c.drawRightString(490, y, f"{r.bal / 100:.2f}")
-            c.drawString(510, y, axis_branch(n))
+            c.drawString(branch_x, y, axis_branch(n))
             n += 1
             for ln in lines[1:]:
                 y -= 9
