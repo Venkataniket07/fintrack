@@ -26,12 +26,24 @@ function clockText(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+// The time actually left, as it is said: a warning that opens at 30 seconds must not say "1 minute".
+function saidTime(seconds: number): string {
+  if (seconds >= 90) return `${Math.round(seconds / 60)} minutes`;
+  if (seconds >= 60) return '1 minute';
+  return `${seconds} second${seconds === 1 ? '' : 's'}`;
+}
+
 // What a screen reader hears. It is spoken only at these points: a count read out every second would be noise.
-function spokenAt(mode: 'idle' | 'session', point: number): string {
-  if (mode === 'session')
-    return 'Your session reaches its time limit in 10 minutes. Save your work.';
-  const when = point === 120 ? '2 minutes' : point === 60 ? '1 minute' : '10 seconds';
-  return `You will be logged out in ${when}.`;
+// At zero the server may still hold the session (this tab only counts), so it says that and not "in 0 seconds".
+function spokenAt(mode: 'idle' | 'session', point: number, left: number): string {
+  if (mode === 'session') {
+    return left <= 0
+      ? 'Your session has reached its time limit. Log in again to go on.'
+      : 'Your session reaches its time limit in 10 minutes. Save your work.';
+  }
+  return left <= 0
+    ? 'Your session may have ended. Press Stay logged in to check.'
+    : `You will be logged out in ${saidTime(left)}.`;
 }
 
 // Warns before the shared session ends. The count only reads this tab's clock; the one request it ever makes is
@@ -83,6 +95,12 @@ export class SessionWarning {
     return limit === null ? IDLE_WARNING_SECONDS : Math.min(IDLE_WARNING_SECONDS, Math.floor((limit - WRITE_LAG_SECONDS) / 2));
   }
 
+  // The count has reached zero: this tab cannot tell whether the server has ended the session yet.
+  protected readonly over = computed(() => {
+    const seconds = this.mode() === 'idle' ? this.idleLeft() : this.sessionLeft();
+    return seconds !== null && seconds <= 0;
+  });
+
   protected readonly left = computed(() => {
     const seconds = this.mode() === 'idle' ? this.idleLeft() : this.sessionLeft();
     return seconds === null ? '' : clockText(seconds);
@@ -99,8 +117,18 @@ export class SessionWarning {
       const mode = this.mode();
       const left = mode === 'idle' ? this.idleLeft() : this.sessionLeft();
       const point =
-        mode === 'idle' && left !== null ? (left <= 10 ? 10 : left <= 60 ? 60 : 120) : 0;
-      untracked(() => this.speak(mode, point));
+        mode === 'idle' && left !== null
+          ? left <= 0
+            ? 0.5
+            : left <= 10
+              ? 10
+              : left <= 60
+                ? 60
+                : 120
+          : mode === 'session' && left !== null && left <= 0
+            ? 0.5
+            : 0;
+      untracked(() => this.speak(mode, point, left ?? 0));
     });
     effect(() => {
       const shown = this.mode() !== null;
@@ -126,11 +154,11 @@ export class SessionWarning {
     this.noted.set(true);
   }
 
-  private speak(mode: 'idle' | 'session' | null, point: number) {
+  private speak(mode: 'idle' | 'session' | null, point: number, left: number) {
     const key = mode === null ? null : `${mode}${point}`;
     if (key === this.spokenKey) return;
     this.spokenKey = key;
-    this.spoken.set(mode === null ? '' : spokenAt(mode, point));
+    this.spoken.set(mode === null ? '' : spokenAt(mode, point, left));
   }
 
   // The warning takes focus so the keyboard can answer it at once, and gives it back when it goes.

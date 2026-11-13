@@ -89,6 +89,13 @@ describe('SessionWarning', () => {
       expect(text('h3')).toBe('Still there?');
     });
 
+    it('says the time that is really left when the warning opens, not a minute it is short of', () => {
+      short(120, 120);
+      clock.touch(); // 60 s visible
+      pass(31); // the warning opened at 30 s
+      expect(spoken()).toBe('You will be logged out in 30 seconds.');
+    });
+
     it('warns a minute before at a three-minute limit', () => {
       short(180, 180);
       clock.touch(); // 120 s visible
@@ -126,6 +133,15 @@ describe('SessionWarning', () => {
       expect(buttons()).toEqual(['Stay logged in', 'Log out now']);
       pass(5);
       expect(text('.left')).toBe('1:55');
+    });
+
+    it('does not promise a logout in 0:00: at zero it says the session may have ended, and Stay logged in checks', () => {
+      begin(125);
+      pass(125);
+      expect(text('p')).toBe('Your session may have ended. Press Stay logged in to check.');
+      expect(root().querySelector('.left')).toBeNull();
+      expect(spoken()).toBe('Your session may have ended. Press Stay logged in to check.');
+      expect(buttons()).toEqual(['Stay logged in', 'Log out now']);
     });
 
     it('keeps the count out of the reading order and speaks only at 2:00, 1:00 and 0:10', () => {
@@ -215,7 +231,7 @@ describe('SessionWarning', () => {
     it('never asks the server by itself, however long it waits', () => {
       begin(125);
       pass(180);
-      expect(text('.left')).toBe('0:00');
+      expect(text('p')).toContain('may have ended');
       http.expectNone(() => true);
     });
   });
