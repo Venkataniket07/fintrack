@@ -11,6 +11,7 @@ from app.categorize import words
 
 # "Kumari" is left out: it is a surname as often as a title.
 _TITLES = frozenset({"mr", "mrs", "ms", "miss", "smt", "shri", "sri", "shree", "dr", "prof"})
+MAX_BLOCK = 50  # payees sharing one key past this are not offered: nobody answers thousands of identical pairs
 _MIN_TYPO_LETTERS = 6  # one wrong letter in "Asha" is another name; in "Ravina" it is a typo
 
 
@@ -126,7 +127,8 @@ def _block_keys(name: str) -> set[tuple]:
 def suggest_pairs(parties: Sequence[Candidate]) -> list[Pair]:
     """Pairs of the same kind that may be one: level 1 first, then 2, by name. Every pair is listed once. A reason to
     ask the user, nothing more. Names are only compared with names that share a block key, so a few thousand payees
-    take a fraction of a second; comparing everyone with everyone took a minute at 3,000."""
+    take a fraction of a second; comparing everyone with everyone took a minute at 3,000. A block of more than
+    `MAX_BLOCK` payees (one name given to hundreds of payees) is skipped, since its pairs grow with the square."""
     found: list[Pair] = []
     for kind in _MERGEABLE_KINDS:
         of_kind = sorted((p for p in parties if p.kind == kind), key=lambda p: p.id)
@@ -134,7 +136,7 @@ def suggest_pairs(parties: Sequence[Candidate]) -> list[Pair]:
         for i, p in enumerate(of_kind):
             for key in _block_keys(p.name):
                 blocks.setdefault(key, []).append(i)
-        candidates = {pair for block in blocks.values() for pair in combinations(block, 2)}
+        candidates = {pair for block in blocks.values() if len(block) <= MAX_BLOCK for pair in combinations(block, 2)}
         for i, j in sorted(candidates):
             a, b = of_kind[i], of_kind[j]
             level = fit(a.name, b.name)

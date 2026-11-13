@@ -127,3 +127,27 @@ def test_the_search_does_not_compare_every_name_with_every_other(monkeypatch: py
              for i in range(600)]
     suggest_pairs(items)
     assert len(calls) < 600 * 599 // 2 // 20
+
+
+def test_a_name_shared_by_more_payees_than_the_block_limit_is_not_paired() -> None:
+    items = [Candidate(i, "merchant", "Test Shop One") for i in range(1, names.MAX_BLOCK + 2)]
+    assert suggest_pairs(items) == []
+
+
+def test_a_name_shared_by_exactly_the_block_limit_is_still_paired() -> None:
+    items = [Candidate(i, "merchant", "Test Shop One") for i in range(1, names.MAX_BLOCK + 1)]
+    assert len(suggest_pairs(items)) == names.MAX_BLOCK * (names.MAX_BLOCK - 1) // 2
+
+
+def test_many_payees_with_one_name_are_answered_at_once() -> None:
+    import time
+    items = [Candidate(i, "merchant", "Test Shop One") for i in range(1, 3001)]
+    start = time.perf_counter()
+    suggest_pairs(items)
+    assert time.perf_counter() - start < 2.0  # 3,000 of them took over four minutes
+
+
+def test_a_small_group_is_still_found_beside_a_large_one() -> None:
+    big = [Candidate(i, "merchant", "Test Shop One") for i in range(1, 200)]
+    small = [Candidate(1000, "merchant", "Test Bakery Cafe"), Candidate(1001, "merchant", "Test Cafe Bakery")]
+    assert [(p.low_id, p.high_id) for p in suggest_pairs(big + small)] == [(1000, 1001)]

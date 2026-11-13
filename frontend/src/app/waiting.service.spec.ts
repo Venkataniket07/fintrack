@@ -51,4 +51,37 @@ describe('WaitingService', () => {
     waiting.load();
     http.expectNone('/api/waiting');
   });
+
+  it('asks again once, not once per call, when a read is already out', () => {
+    waiting.start();
+    waiting.load();
+    waiting.load();
+    waiting.load();
+    const first = http.expectOne('/api/waiting');
+    http.expectNone('/api/waiting');
+    first.flush({ recurring: 1, transfers: 1, people: 1 });
+    http.expectOne('/api/waiting').flush({ recurring: 2, transfers: 2, people: 2 });
+    http.expectNone('/api/waiting');
+    expect(waiting.counts()).toEqual({ recurring: 2, transfers: 2, people: 2 });
+  });
+
+  it('asks again after a failed read when a call came in meanwhile', () => {
+    waiting.start();
+    waiting.load();
+    waiting.load();
+    http.expectOne('/api/waiting').flush('down', { status: 500, statusText: 'Server Error' });
+    http.expectOne('/api/waiting').flush({ recurring: 3, transfers: 3, people: 3 });
+    expect(waiting.counts()).toEqual({ recurring: 3, transfers: 3, people: 3 });
+  });
+
+  it('does not ask again after a stop that came while a read was out', () => {
+    waiting.start();
+    waiting.load();
+    waiting.load();
+    const first = http.expectOne('/api/waiting');
+    waiting.stop();
+    first.flush({ recurring: 1, transfers: 1, people: 1 });
+    http.expectNone('/api/waiting');
+    expect(waiting.counts()).toEqual({ recurring: 0, transfers: 0, people: 0 });
+  });
 });

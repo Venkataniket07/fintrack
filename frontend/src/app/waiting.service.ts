@@ -15,6 +15,8 @@ const NONE: WaitingCounts = { recurring: 0, transfers: 0, people: 0 };
 export class WaitingService {
   private readonly http = inject(HttpClient);
   private started = false;
+  private reading = false;
+  private again = false;
 
   readonly counts = signal<WaitingCounts>(NONE);
 
@@ -27,12 +29,28 @@ export class WaitingService {
     this.counts.set(NONE);
   }
 
-  // A failed read keeps the last counts: a count that is a little old is better than none.
+  // A failed read keeps the last counts: a count that is a little old is better than none. The count is slow on
+  // a big history, so a call that comes while a read is out waits for it and asks once more, not once per call.
   load() {
     if (!this.started) return;
+    if (this.reading) {
+      this.again = true;
+      return;
+    }
+    this.reading = true;
+    this.again = false;
     this.http.get<WaitingCounts>('/api/waiting').subscribe({
-      next: (c) => this.counts.set({ recurring: c.recurring, transfers: c.transfers, people: c.people }),
-      error: () => undefined,
+      next: (c) => {
+        if (this.started)
+          this.counts.set({ recurring: c.recurring, transfers: c.transfers, people: c.people });
+        this.done();
+      },
+      error: () => this.done(),
     });
+  }
+
+  private done() {
+    this.reading = false;
+    if (this.again) this.load();
   }
 }
