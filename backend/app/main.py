@@ -30,6 +30,7 @@ from app.api import (
 )
 from app.api.deps import require_session
 from app.categorize import active_categories
+from app.logs import AccessLogMiddleware
 from app.entities import active_entities
 from app.repo.db import connect, db_path, latest_version
 from app.services import backup as backup_service
@@ -71,6 +72,7 @@ app = FastAPI(title="FinTrack", lifespan=lifespan, docs_url=_docs_url, redoc_url
 app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(config.ALLOWED_HOSTS))
 app.add_middleware(SecurityHeadersMiddleware)  # last added is outermost: a refused host or a 413 carries the headers too
+app.add_middleware(AccessLogMiddleware)
 
 _guarded = [Depends(require_session)]  # every router but auth; a test walks the routes to check
 app.include_router(auth.router)
@@ -118,9 +120,9 @@ async def database_error(request: Request, e: sqlite3.OperationalError) -> JSONR
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, e: Exception) -> JSONResponse:
     """Nothing about the fault goes to the client: a reference does, and the log has the traceback under it."""
-    request_id = secrets.token_hex(6)
+    request_id = request.scope.get("request_id") or secrets.token_hex(6)
     log.error("request %s: %s %s failed", request_id, request.method, request.url.path, exc_info=e)
-    return JSONResponse(status_code=500, content={"detail": {
+    return JSONResponse(status_code=500, headers={"X-Request-Id": request_id}, content={"detail": {
         "code": "internal_error", "message": f"Something went wrong. Reference {request_id}.", "request_id": request_id}})
 
 

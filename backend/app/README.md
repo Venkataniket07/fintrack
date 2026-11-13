@@ -28,6 +28,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `process_lock.py` | An exclusive lock on `<database>-lock` for the life of the app, so one process serves a database (held previews, jobs and rules live in memory) |
 | `version.py` | The version string (`/api/health` reports it, the About dialog shows it) |
 | `body_limit.py`, `security_headers.py` | Pure ASGI middleware: the request-size cap, and the security headers on every answer |
+| `logs.py` | Log setup (console and a rotating file in `logs/`; `FINTRACK_LOG_LEVEL`, `FINTRACK_LOG_DIR`) and the access middleware: one line per `/api` request with the path but never the query string, a request id also sent as `X-Request-Id` and quoted by a 500. uvicorn's own access log is off because it prints `?q=` |
 
 ## Import flow
 1. `parsers.parse_file()`: a PDF goes to `pdf_layout` (the ruled-table reader only if that finds no rows).

@@ -110,8 +110,9 @@ def test_health_reads_the_database(web: TestClient) -> None:
     r = web.get("/api/health")
     assert r.status_code == 200
     from app.repo.db import latest_version
+    from app.version import VERSION
 
-    assert r.json() == {"status": "ok", "schema": latest_version()}
+    assert r.json() == {"status": "ok", "schema": latest_version(), "version": VERSION}
 
 
 def test_health_says_unavailable_when_the_database_cannot_be_opened(

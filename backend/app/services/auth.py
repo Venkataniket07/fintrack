@@ -4,6 +4,7 @@ session token are never stored, logged or returned; only their hashes reach the 
 
 import hashlib
 import hmac
+import logging
 import math
 import secrets
 import sys
@@ -15,6 +16,8 @@ from app import config
 from app.repo import auth, settings
 from app.repo.auth import Credential, NewHash
 from app.repo.db import Connection, transaction
+
+log = logging.getLogger(__name__)  # the audit trail: what happened, never a password, code or token
 
 # Stored with each hash, so a later cost change still verifies old hashes.
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1
@@ -186,6 +189,10 @@ def _matches(secret: str, h: NewHash | None) -> bool:
     return hmac.compare_digest(got, bytes.fromhex(h.scrypt_hash))
 
 
+def _what(wrong: type[WrongPassword]) -> str:
+    return "recovery code" if wrong is WrongCode else "password"
+
+
 def _attempt(conn: Connection, right: Callable[[Credential], bool], wrong: type[WrongPassword]) -> None:
     """Counts a failure unless `right`. A password and a recovery code share the count and the wait, so a code
     is no way round the lockout. While a wait is running nothing is checked.
@@ -199,6 +206,7 @@ def _attempt(conn: Connection, right: Callable[[Credential], bool], wrong: type[
         if cred.locked_until is not None:
             left = math.ceil((datetime.fromisoformat(cred.locked_until) - now).total_seconds())
             if left > 0:
+                log.warning("%s attempt refused: locked out for %d more seconds", _what(wrong), left)
                 raise LockedOut(left)
         wait = lock_seconds(auth.add_failure(conn))
         if wait:
@@ -206,6 +214,7 @@ def _attempt(conn: Connection, right: Callable[[Credential], bool], wrong: type[
     if right(cred):
         auth.clear_failures(conn)
         return
+    log.warning("wrong %s%s", _what(wrong), f", locked out for {wait} seconds" if wait else "")
     raise wrong(wait)
 
 
@@ -287,17 +296,20 @@ def setup(conn: Connection, password: str, code: str = "") -> str:
         raise AlreadySetUp("A password is already set. Log in instead.")
     global _setup_code
     _setup_code = None
+    log.info("password set; first session started")
     return _start_session(conn)
 
 
 def login(conn: Connection, password: str) -> str:
     _verify(conn, password)
+    log.info("login ok")
     return _start_session(conn)
 
 
 def logout(conn: Connection, token: str | None) -> None:
     if token:
         auth.delete_session(conn, _token_hash(token))
+        log.info("logout")
 
 
 def change_password(conn: Connection, token: str, current: str, new: str) -> None:
@@ -305,6 +317,7 @@ def change_password(conn: Connection, token: str, current: str, new: str) -> Non
     h = _new_hash(new)
     _verify(conn, current)
     auth.replace_credential(conn, h, _iso(_now()), keep_token_hash=_token_hash(token))
+    log.info("password changed; other sessions ended")
 
 
 def reset_password(conn: Connection, new: str) -> None:
@@ -313,6 +326,7 @@ def reset_password(conn: Connection, new: str) -> None:
     h = _new_hash(new)
     _credential(conn)
     auth.replace_credential(conn, h, _iso(_now()), keep_token_hash=None)
+    log.warning("password reset from the command line; every session ended")
 
 
 def password_changed_at(conn: Connection) -> str | None:
@@ -330,6 +344,7 @@ def turn_on_recovery(conn: Connection, password: str) -> str:
     _verify(conn, password)
     code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(_CODE_GROUPS * _CODE_GROUP_SIZE))
     auth.set_recovery(conn, _hash(code), _iso(_now()))
+    log.info("recovery code turned on")
     size = _CODE_GROUP_SIZE
     return "-".join(code[i:i + size] for i in range(0, len(code), size))
 
@@ -343,11 +358,13 @@ def use_recovery(conn: Connection, code: str, new: str) -> None:
     with transaction(conn):
         auth.replace_credential(conn, h, _iso(_now()), keep_token_hash=None)
         auth.clear_recovery(conn)
+    log.warning("password reset with the recovery code; every session ended")
 
 
 def turn_off_recovery(conn: Connection) -> None:
     """Deletes the hash, so the code stops working."""
     auth.clear_recovery(conn)
+    log.info("recovery code turned off")
 
 
 def session_valid(conn: Connection, token: str | None) -> bool:

@@ -41,6 +41,9 @@ UPLOADS_DIR = Path(os.environ.get("FINTRACK_UPLOADS_DIR", Path(__file__).resolve
 # Where a download is built before it is sent (app/services/backup.py). Emptied at startup. Git-ignored.
 STAGING_DIR = Path(os.environ.get("FINTRACK_STAGING_DIR", Path(__file__).resolve().parents[2] / "staging"))
 
+# The rotating log file (app/logs.py). FINTRACK_LOG_LEVEL picks the level (default INFO). Git-ignored.
+LOG_DIR = Path(os.environ.get("FINTRACK_LOG_DIR", Path(__file__).resolve().parents[2] / "logs"))
+
 # Import limits. Read at call time, so tests can lower them.
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_BODY_BYTES = 1024 * 1024  # any other request body: the largest legitimate one is a few thousand ids
