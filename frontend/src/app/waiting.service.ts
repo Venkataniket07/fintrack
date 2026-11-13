@@ -31,10 +31,12 @@ export class WaitingService {
 
   // A failed read keeps the last counts: a count that is a little old is better than none. The count is slow on
   // a big history, so a call that comes while a read is out waits for it and asks once more, not once per call.
-  load() {
+  // `join`: a page load or a login, which changes nothing the read out now would miss, so it takes that read's answer
+  // instead of asking once more. A decision does not join: the read out may have started before it.
+  load(join = false) {
     if (!this.started) return;
     if (this.reading) {
-      this.again = true;
+      if (!join) this.again = true;
       return;
     }
     this.reading = true;

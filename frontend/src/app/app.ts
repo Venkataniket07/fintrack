@@ -72,7 +72,7 @@ export class App implements OnInit {
       untracked(() => {
         if (loggedIn) {
           this.waiting.start();
-          this.waiting.load();
+          this.waiting.load(true);
         } else {
           this.waiting.stop();
         }
@@ -81,7 +81,7 @@ export class App implements OnInit {
     this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
       if (e instanceof NavigationEnd) {
         this.onAuthPage.set(isAuthPage(e.urlAfterRedirects));
-        this.waiting.load();
+        this.waiting.load(true);
       }
     });
     inject(SessionSync).listen((event) => this.heard(event));

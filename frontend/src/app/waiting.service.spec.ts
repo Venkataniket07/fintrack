@@ -65,6 +65,23 @@ describe('WaitingService', () => {
     expect(waiting.counts()).toEqual({ recurring: 2, transfers: 2, people: 2 });
   });
 
+  it('takes the answer of the read that is out for a page load or a login, and does not ask again', () => {
+    waiting.start();
+    waiting.load(true);
+    waiting.load(true);
+    http.expectOne('/api/waiting').flush({ recurring: 1, transfers: 1, people: 1 });
+    http.expectNone('/api/waiting');
+    expect(waiting.counts()).toEqual({ recurring: 1, transfers: 1, people: 1 });
+  });
+
+  it('still asks again for a decision that comes while a page-load read is out', () => {
+    waiting.start();
+    waiting.load(true);
+    waiting.load();
+    http.expectOne('/api/waiting').flush({ recurring: 1, transfers: 1, people: 1 });
+    http.expectOne('/api/waiting').flush({ recurring: 0, transfers: 1, people: 1 });
+  });
+
   it('asks again after a failed read when a call came in meanwhile', () => {
     waiting.start();
     waiting.load();
