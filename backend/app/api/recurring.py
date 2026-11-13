@@ -1,14 +1,15 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
-from app.api.deps import Conn
+from app.api.deps import MAX_OFFSET, Conn
 from app.recurring import State
 from app.services import recurring as service  # importing it registers the detector's import and undo hooks
 from app.services.recurring import SeriesError, SeriesView
 
 router = APIRouter(prefix="/api/recurring", tags=["recurring"])
+MAX_PAGE = 500
 
 
 class ExpectedOut(BaseModel):
@@ -47,6 +48,7 @@ class SeriesOut(BaseModel):
 
 class SeriesListOut(BaseModel):
     items: list[SeriesOut]
+    total: int  # how many series there are in all (of the status asked for), so a page can say it is not everything
 
 
 class FoundOut(BaseModel):
@@ -71,9 +73,16 @@ def _refuse(e: SeriesError) -> HTTPException:
 
 
 @router.get("", response_model=SeriesListOut)
-def list_series(conn: Conn, status: Literal["suggested", "confirmed", "dismissed"] | None = None) -> SeriesListOut:
-    """Suggestions first, then confirmed, then dismissed; or the series of one status."""
-    return SeriesListOut(items=[_out(v) for v in service.listing(conn, status)])
+def list_series(
+    conn: Conn,
+    status: Literal["suggested", "confirmed", "dismissed"] | None = None,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = MAX_PAGE,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
+) -> SeriesListOut:
+    """Suggestions first, then confirmed, then dismissed; or the series of one status. At most `limit` (500) are
+    worked out and returned; `total` says how many there are."""
+    return SeriesListOut(items=[_out(v) for v in service.listing(conn, status, limit, offset)],
+                         total=service.total(conn, status))
 
 
 @router.post("/find", response_model=FoundOut)

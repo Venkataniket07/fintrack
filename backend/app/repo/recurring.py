@@ -107,6 +107,13 @@ def category_counts(conn: sqlite3.Connection, series_id: int | None = None) -> d
     return out
 
 
+def count_live(conn: sqlite3.Connection, status: str | None = None) -> int:
+    """How many live series there are, of one status or of any."""
+    if status is None:
+        return conn.execute("SELECT count(*) FROM recurring_series WHERE dropped_into_id IS NULL").fetchone()[0]
+    return count_series(conn, status)
+
+
 def count_series(conn: sqlite3.Connection, status: str) -> int:
     """How many live series have this status, without reading their rows."""
     return conn.execute("SELECT count(*) FROM recurring_series WHERE dropped_into_id IS NULL AND status = ?",

@@ -209,7 +209,7 @@ def test_the_list_filters_by_status_and_puts_suggestions_first(client: TestClien
 
 
 def test_an_empty_list(client: TestClient) -> None:
-    assert ok(client.get("/api/recurring")) == {"items": []}
+    assert ok(client.get("/api/recurring")) == {"items": [], "total": 0}
 
 
 def test_a_payment_not_yet_due_is_not_missed(client: TestClient, db: sqlite3.Connection,
@@ -405,3 +405,47 @@ def test_a_row_that_two_confirmed_series_could_take_joins_neither(client: TestCl
 def test_the_api_makes_the_detector_hooks_live() -> None:
     importlib.import_module("app.main")
     assert service.after_import in imports.POST_IMPORT_HOOKS and service.after_undo in imports.POST_UNDO_HOOKS
+
+
+def three(client: TestClient, db: sqlite3.Connection) -> tuple[int, int, int]:
+    acct = add_account(db)
+    conf = confirmed(client, db, acct, add_party(db, "Test Loan Company"))
+    sug = suggested(db, acct, add_party(db, "Test Gym"), amount=70_000)
+    dis = suggested(db, acct, add_party(db, "Test Club"), amount=30_000)
+    ok(client.post(f"/api/recurring/{dis}/dismiss"))
+    return sug, conf, dis
+
+
+def test_a_page_of_the_list_says_how_many_there_are_in_all(client: TestClient, db: sqlite3.Connection) -> None:
+    sug, conf, dis = three(client, db)
+    first = ok(client.get("/api/recurring?limit=2"))
+    assert ([s["id"] for s in first["items"]], first["total"]) == ([sug, conf], 3)
+    rest = ok(client.get("/api/recurring?limit=2&offset=2"))
+    assert ([s["id"] for s in rest["items"]], rest["total"]) == ([dis], 3)
+    assert ok(client.get("/api/recurring?offset=3"))["items"] == []
+
+
+def test_the_total_follows_the_status_asked_for(client: TestClient, db: sqlite3.Connection) -> None:
+    _, conf, _ = three(client, db)
+    got = ok(client.get("/api/recurring?status=confirmed&limit=1"))
+    assert ([s["id"] for s in got["items"]], got["total"]) == ([conf], 1)
+
+
+def test_the_series_not_on_the_page_are_never_worked_out(client: TestClient, db: sqlite3.Connection,
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    three(client, db)
+    worked: list[int] = []
+    real = service._view
+
+    def counted(conn: Any, s: Any, *a: Any) -> Any:
+        worked.append(s.id)
+        return real(conn, s, *a)
+
+    monkeypatch.setattr(service, "_view", counted)
+    assert len(ok(client.get("/api/recurring?limit=1"))["items"]) == 1
+    assert len(worked) == 1
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=501", "offset=-1", "offset=" + "9" * 25])
+def test_the_page_limits_are_bounded(client: TestClient, query: str) -> None:
+    assert client.get(f"/api/recurring?{query}").status_code == 422

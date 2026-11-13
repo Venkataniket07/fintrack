@@ -74,9 +74,17 @@ def _view(conn: Connection, s: SeriesRow, now: date, ranges: dict[int, tuple[cov
                       total, reasons, _invests(counts))
 
 
-def listing(conn: Connection, status: str | None = None) -> list[SeriesView]:
+def listing(conn: Connection, status: str | None = None, limit: int | None = None, offset: int = 0) -> list[SeriesView]:
+    """The series, suggestions first; `limit` and `offset` take a page of them, and only those are worked out."""
     now, ranges, counts = today(), _ranges(conn), repo.category_counts(conn)
-    return [_view(conn, s, now, ranges, counts.get(s.id, {})) for s in repo.list_series(conn, status)]
+    series = repo.list_series(conn, status)
+    page = series[offset:] if limit is None else series[offset:offset + limit]
+    return [_view(conn, s, now, ranges, counts.get(s.id, {})) for s in page]
+
+
+def total(conn: Connection, status: str | None = None) -> int:
+    """How many series there are in all, for a page of `listing`."""
+    return repo.count_live(conn, status)
 
 
 def decide(conn: Connection, series_id: int, status: str) -> SeriesView:

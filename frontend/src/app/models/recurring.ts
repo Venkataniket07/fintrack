@@ -43,4 +43,5 @@ export interface Found {
 
 export interface SeriesList {
   items: Series[];
+  total: number; // how many there are in all; the list holds at most 500
 }
