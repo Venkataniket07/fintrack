@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from . import chain
+from . import chain, config
 from .header import Header, HeaderSpec, parse_spec, read_header
 from .money import MoneyError, to_paise
 
@@ -39,6 +39,11 @@ FOOTER_TEXT = re.compile(r"computer generated|end of statement|generated on|stat
 
 class NotASpreadsheet(ValueError):
     pass
+
+
+class SheetTooLarge(ValueError):
+    """More rows, columns or unzipped bytes than any statement has. Not a `NotASpreadsheet`: the file is not
+    handed on to the generic reader, which would meet the same size."""
 
 
 class EncryptedWorkbook(ValueError):
@@ -117,12 +122,42 @@ def _cell(v):
     return v
 
 
+def _check_size(rows, columns):
+    if rows > config.MAX_GRID_ROWS or columns > config.MAX_GRID_COLUMNS or rows * columns > config.MAX_GRID_CELLS:
+        raise SheetTooLarge(f"a sheet of {rows} rows by {columns} columns is far larger than a statement")
+
+
+def check_zip(data):
+    """Refuse a workbook whose parts inflate past `config.MAX_INFLATED_BYTES`, by the sizes the zip declares
+    (the reader stops at them too), before any part is opened."""
+    import zipfile
+
+    try:
+        parts = zipfile.ZipFile(io.BytesIO(data)).infolist()
+    except zipfile.BadZipFile:
+        return  # the reader reports it in its own words
+    if sum(p.file_size for p in parts) > config.MAX_INFLATED_BYTES:
+        raise SheetTooLarge("the workbook inflates to far more than a statement holds")
+
+
+def csv_rows(text):
+    """The rows of a CSV, refusing more rows or columns than `config` allows as it reads them."""
+    rows = []
+    for row in csv.reader(io.StringIO(text)):
+        _check_size(len(rows) + 1, len(row))
+        rows.append(row)
+    return rows
+
+
 def read_grids(data):
     """One list of rows per sheet. Empty cells are None, dates are datetimes."""
     if data[:4] == b"PK\x03\x04":
         import openpyxl
 
+        check_zip(data)
         wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True)
+        for ws in wb.worksheets:
+            _check_size(ws.max_row or 0, ws.max_column or 0)  # before iter_rows pads every cell up to the last one
         return [[[_cell(c) for c in r] for r in ws.iter_rows(values_only=True)] for ws in wb.worksheets]
     if data[:4] == b"\xd0\xcf\x11\xe0":
         import xlrd
@@ -137,6 +172,7 @@ def read_grids(data):
             raise NotASpreadsheet(str(e)) from e
         grids = []
         for sh in wb.sheets():
+            _check_size(sh.nrows, sh.ncols)
             rows = []
             for r in range(sh.nrows):
                 row = []
@@ -155,7 +191,7 @@ def read_grids(data):
             continue
     if text is None or "," not in text[:2000]:
         raise NotASpreadsheet("not an xlsx, xls or csv file")
-    return [[[_cell(c) for c in r] for r in csv.reader(io.StringIO(text))]]
+    return [[[_cell(c) for c in r] for r in csv_rows(text)]]
 
 
 def _find_header(grid, profile):

@@ -1,4 +1,6 @@
-from typing import Annotated
+import asyncio
+import threading
+from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
@@ -22,7 +24,7 @@ _STATUS = {
     "file_too_large": 413, "too_many_pages": 413, "too_many_rows": 413, "unsupported_file": 415,
     "password_required": 422, "encrypted_workbook": 422, "unreadable": 422, "no_transactions": 422,
     "unknown_bank": 400, "preview_expired": 410, "one_file": 400, "busy": 429, "job_not_found": 404,
-    "bank_required": 400, "account_required": 400, "invalid_account": 400, "wrong_account_kind": 400,
+    "cancelled": 499, "bank_required": 400, "account_required": 400, "invalid_account": 400, "wrong_account_kind": 400,
     "account_not_found": 404, "bank_mismatch": 409, "account_number_mismatch": 409, "account_exists": 409,
     "balance_check_failed": 409, "storage_failed": 500,
 }
@@ -30,6 +32,20 @@ _STATUS = {
 
 def _http(code: str, message: str) -> HTTPException:
     return HTTPException(status_code=_STATUS[code], detail={"code": code, "message": message})
+
+
+T = TypeVar("T")
+
+
+async def until_done_or_gone(request: Request, work: "asyncio.Future[T]", cancel: threading.Event) -> T:
+    """Wait for `work`. If the client disconnects first, set `cancel`, which stops the read (and its child
+    process), and still wait for `work` to end: it does so at once."""
+    while True:
+        done, _ = await asyncio.wait({work}, timeout=0.5)
+        if done:
+            return work.result()
+        if not cancel.is_set() and await request.is_disconnected():
+            cancel.set()
 
 
 @router.post("/preview", response_model=Preview | jobs.JobView)
@@ -56,17 +72,19 @@ async def preview_file(request: Request, conn: Conn, session: Session, response:
         background = str(form.get("background") or "").lower() in ("true", "1", "on", "yes")
     finally:
         await form.close()
-    return await run_in_threadpool(_read, conn, response, session, name, data, password, bank, background)
+    cancel = threading.Event()
+    work = asyncio.ensure_future(run_in_threadpool(_read, conn, response, session, name, data, password, bank, background, cancel))
+    return await until_done_or_gone(request, work, cancel)
 
 
 def _read(conn: Connection, response: Response, session: str, name: str, data: bytes, password: str | None,
-          bank: str | None, background: bool) -> Preview | jobs.JobView:
+          bank: str | None, background: bool, cancel: threading.Event) -> Preview | jobs.JobView:
     try:
         if background and (pages := jobs.pages_if_long(data, password)) is not None:
             service.check_bank(bank)
             response.status_code = 202
             return jobs.start(name, data, password, pages, session)
-        return service.preview_file(conn, name, data, password, bank, session)
+        return service.preview_file(conn, name, data, password, bank, session, cancel)
     except PasswordRequired:
         raise _http("password_required", "This PDF is password protected, or the password is wrong.") from None
     except PreviewError as e:

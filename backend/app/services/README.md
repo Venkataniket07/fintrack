@@ -7,7 +7,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 ## Structure
 | Module | Purpose |
 |---|---|
-| `preview.py` | Parse one file, run the checks, match an account. Writes nothing; holds the parsed rows under a token |
+| `preview.py` | Parse one file (in a child process, `app/isolated.py`), run the checks, match an account. Writes nothing; holds the parsed rows under a token. A read that is too slow, too big, cancelled or refused for `busy` is a `PreviewError` with its own code |
 | `preview_jobs.py` | Reads a long PDF in a background thread; the caller polls for progress |
 | `imports.py` | `commit()` a held preview in one transaction; runs the post-import hooks |
 | `undo.py` | Undo an import: its rows, unless another import carries them, and its snapshots |

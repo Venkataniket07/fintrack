@@ -23,6 +23,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `coverage.py` | Which dates an account's statements cover, and the gaps |
 | `storage.py` | Original statement files on disk, one per sha256 |
 | `config.py` | Host, paths, login and import limits (env overrides `FINTRACK_*`; `FINTRACK_DEBUG=1` serves the API docs, `FINTRACK_COOKIE_SECURE=1` is for https) |
+| `isolated.py` | `run(fn, args, timeout=, memory=)`: a function on untrusted input in a spawned child that is killed at a deadline, when the owner cancels, or when it stops reporting; memory capped by a Windows job object (`RLIMIT_AS` elsewhere); at most `PARSE_MAX_CONCURRENT` children at once. It starts in about 1.8 s, mostly imports |
 | `body_limit.py`, `security_headers.py` | Pure ASGI middleware: the request-size cap, and the security headers on every answer |
 
 ## Import flow
@@ -64,6 +65,13 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   `money.to_paise`, so an amount past the ceiling, or one with a third decimal, is an unreadable row, not a rounded one.
 - A row dated before 1990 or more than a year ahead (`config.FIRST_ROW_DATE`) makes the file unreadable: such a date
   is a misread, and one far in the future would break the recurring-payment calendar.
+- A statement is read in a child process (`isolated.py`, from `services/preview.py`), because a hostile PDF can make
+  pdfminer expand a font table or a form for ever and nothing inside the process can stop that. The child has
+  `PARSE_MEMORY_BYTES` (2 GB) and `PARSE_TIMEOUT_SECONDS` (120; a background read has 900 but must report a page every 60 s). Before
+  that work, a sheet over `MAX_GRID_ROWS`/`MAX_GRID_COLUMNS`/`MAX_GRID_CELLS` (a lone cell far down a sheet pads every cell before it), an
+  xlsx that unzips past `MAX_INFLATED_BYTES` and a PDF stream that inflates past `MAX_STREAM_BYTES` (pdfminer's `zlib` is
+  swapped for a capped one) are refused with a typed error. `FINTRACK_PARSE_ISOLATED=0` reads in-process. Not covered:
+  `pdf_page_count` opens the PDF in the server to decide between a direct and a background read (it reads the page tree, not the pages).
 - The file extension is never trusted, and the bank is taken from the header text, never from a narration:
   narrations carry other banks' IFSCs.
 - Text from a file is untrusted. A narration over 1,000 characters (`narration.MAX_NARRATION`) is stored cut and

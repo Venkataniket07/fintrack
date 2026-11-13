@@ -39,6 +39,19 @@ MAX_BODY_BYTES = 1024 * 1024  # any other request body: the largest legitimate o
 MAX_PDF_PAGES = 500
 MAX_IMPORT_ROWS = 50_000
 FIRST_ROW_DATE = "1990-01-01"  # a row dated before this, or more than a year ahead, is a misread, not a transaction
+MAX_GRID_ROWS = 100_000  # rows a sheet or CSV may have, blank ones included, before it is read at all
+MAX_GRID_COLUMNS = 1_000
+MAX_GRID_CELLS = 5_000_000  # rows x columns: a lone cell far down a sheet makes every cell before it
+MAX_INFLATED_BYTES = 64 * 1024 * 1024  # an xlsx's parts together, once unzipped (a 50,000-row sheet is about 19 MB)
+MAX_STREAM_BYTES = 32 * 1024 * 1024  # one flate stream of a PDF, once inflated
+# A statement is read in a child process the server can stop (app/isolated.py). FINTRACK_PARSE_ISOLATED=0 reads in
+# the server's own process, for a machine that cannot confine the child.
+PARSE_ISOLATED = os.environ.get("FINTRACK_PARSE_ISOLATED", "1") != "0"
+PARSE_TIMEOUT_SECONDS = 120  # one read; a background read gets PARSE_JOB_TIMEOUT_SECONDS but must report a page every PARSE_IDLE_SECONDS
+PARSE_JOB_TIMEOUT_SECONDS = 900
+PARSE_IDLE_SECONDS = 60
+PARSE_MEMORY_BYTES = 2 * 1024 * 1024 * 1024  # a 50,000-row xlsx peaks near 0.5 GB
+PARSE_MAX_CONCURRENT = 3  # children alive at once; PREVIEW_MAX_JOBS of them may be background reads
 PREVIEW_MAX_HELD = 20
 PREVIEW_MAX_HELD_BYTES = 100 * 1024 * 1024  # the held files together; a preview holds its original file
 PREVIEW_TTL_SECONDS = 15 * 60

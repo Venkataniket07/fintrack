@@ -1,13 +1,13 @@
-import csv
 import io
 import re
+import zlib
 from collections.abc import Callable
 from datetime import datetime
 from typing import TYPE_CHECKING
 
 import pandas as pd
 
-from . import sheets
+from . import config, sheets
 from .money import to_paise
 
 if TYPE_CHECKING:
@@ -50,6 +50,40 @@ class TooManyPages(ValueError):
         super().__init__(f"PDF has {pages} pages; the limit is {limit}")
         self.pages = pages
         self.limit = limit
+
+    def __reduce__(self):
+        return (TooManyPages, (self.pages, self.limit))  # it crosses from the reading child
+
+
+class StreamTooLarge(ValueError):
+    """A PDF stream inflates past `config.MAX_STREAM_BYTES`."""
+
+
+class _CappedZlib:
+    """Stands in for the `zlib` pdfminer inflates streams with: the same, but a stream that inflates past the
+    limit raises `StreamTooLarge` instead of filling memory (a few hundred KB can hold gigabytes)."""
+
+    def __getattr__(self, name):
+        return getattr(zlib, name)
+
+    @staticmethod
+    def decompress(data, *_):
+        limit = config.MAX_STREAM_BYTES
+        inflater = zlib.decompressobj()
+        out = inflater.decompress(data, limit + 1)
+        if len(out) > limit:
+            raise StreamTooLarge(f"a PDF stream inflates to more than {limit} bytes")
+        if not inflater.eof:
+            raise zlib.error("incomplete or truncated stream")
+        return out
+
+
+def limit_pdf_streams():
+    import importlib
+
+    module = importlib.import_module("pdfminer.pdftypes")
+    if not isinstance(getattr(module, "zlib"), _CappedZlib):
+        setattr(module, "zlib", _CappedZlib())
 
 
 def _clean_header(s):
@@ -212,7 +246,7 @@ def parse_excel(data, name):
         return st.frame(), st.bank
     if name.lower().endswith(".csv"):
         text = data.decode("utf-8-sig", errors="replace")
-        grids = [list(csv.reader(io.StringIO(text)))]
+        grids = [sheets.csv_rows(text)]
     else:
         raw = pd.read_excel(io.BytesIO(data), sheet_name=None, header=None, dtype=object)
         grids = [_sheet_rows(df) for df in raw.values()]
@@ -231,6 +265,7 @@ def _open_pdf(data: bytes, password: str | None) -> "PDF":
     from pdfminer.pdfdocument import PDFPasswordIncorrect
     from pdfplumber.utils.exceptions import PdfminerException
 
+    limit_pdf_streams()
     try:
         return pdfplumber.open(io.BytesIO(data), password=password)
     except PdfminerException as e:
@@ -250,7 +285,18 @@ def parse_pdf(data: bytes, password: str | None = None, max_pages: int | None = 
               progress: Callable[[int, int], None] | None = None):
     """Rows by column position (pdf_layout); the ruled-table reader only when no such rows exist.
     More than `max_pages` pages raises TooManyPages before any page is read. `progress(done, total)` is
-    called after each page is read."""
+    called after each page is read. A stream inflating past the limit raises `StreamTooLarge`."""
+    from pdfplumber.utils.exceptions import PdfminerException
+
+    try:
+        return _read_pdf(data, password, max_pages, progress)
+    except PdfminerException as e:  # pdfplumber wraps what pdfminer raised
+        if e.args and isinstance(e.args[0], StreamTooLarge):
+            raise e.args[0] from None
+        raise
+
+
+def _read_pdf(data: bytes, password: str | None, max_pages: int | None, progress: Callable[[int, int], None] | None):
     from . import pdf_layout
 
     with _open_pdf(data, password) as pdf:

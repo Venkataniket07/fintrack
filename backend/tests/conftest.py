@@ -47,3 +47,13 @@ def bob_rows():
 @pytest.fixture
 def axis_rows():
     return s.axis_rows()
+
+
+@pytest.fixture(autouse=True)
+def _read_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A statement is read in a child process in production (app/isolated.py), which costs about two seconds
+    to start. Most tests read in the test's own process so they can patch the reader; the ones about the
+    child (tests/core/test_isolated.py, tests/api/test_parse_isolation.py) turn it back on."""
+    from app import config
+
+    monkeypatch.setattr(config, "PARSE_ISOLATED", False)

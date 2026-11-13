@@ -51,7 +51,9 @@ them.
   payee name allows 1,000 here and 100 in the service, so a name of 101 to 1,000 keeps the service's own message.
 - **Upload.** FastAPI reads a declared form body before it runs dependencies, so `imports.preview_file()` declares no
   form fields and reads `request.form()` itself, after the session check: a client without a session costs nothing.
-  It reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly one file is accepted per request.
+  It reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly one file is accepted per request. The read
+  runs in a child process; `until_done_or_gone` polls `request.is_disconnected()` while it runs and, when the client has
+  gone, sets the `cancel` event, which kills the child. A read that finds `PARSE_MAX_CONCURRENT` children alive is `busy` (429).
 - **Importing a service module registers its hooks.** `recurring.py` imports its service for that reason.
 - **Headers.** `security_headers.py` (pure ASGI, outermost, so a refused host or a 413 has them too) adds `nosniff`,
   `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a Content-Security-Policy to every answer, and

@@ -5,6 +5,7 @@ can store exactly what the user saw. The PDF password is used for the parse and 
 entry keeps the file bytes, because the commit stores the original file.
 """
 
+import logging
 import re
 import secrets
 import threading
@@ -17,13 +18,15 @@ from pathlib import PureWindowsPath
 
 import pandas as pd
 
-from app import chain, checks, config, parsers, sheets
+from app import chain, checks, config, isolated, parsers, sheets
 from app.dedupe import file_hash
 from app.header import Header
 from app.repo import accounts, transactions
 from app.repo.accounts import Account
 from app.repo.db import Connection
 from app.repo.transactions import ImportRef, NewTxn
+
+log = logging.getLogger(__name__)
 
 PROFILE_CONFIDENCE = 90  # coarse: a bank profile matched the columns and the bank's own text
 KEYWORD_CONFIDENCE = 50  # only a bank name in the header text, no profile
@@ -46,6 +49,14 @@ class TooManyPages(PreviewError):
 
 class TooManyRows(PreviewError):
     code = "too_many_rows"
+
+
+class Busy(PreviewError):
+    code = "busy"
+
+
+class Cancelled(PreviewError):
+    code = "cancelled"
 
 
 class UnsupportedFile(PreviewError):
@@ -266,14 +277,43 @@ def _display_name(name: str) -> str:
     return PureWindowsPath(name).name.strip()[:255] or "statement"
 
 
-def _parse(file_type: str, data: bytes, password: str | None,
-           progress: Callable[[int, int], None] | None = None) -> tuple[pd.DataFrame, str | None]:
+def _read_file(file_type: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None,
+               cancel: threading.Event | None) -> tuple[pd.DataFrame, str | None]:
+    """`parsers.parse_file`, in a child process the server can stop unless `config.PARSE_ISOLATED` is off.
+    A read that reports progress is a background one: it has longer, but must keep reporting."""
+    args = (f"statement.{file_type}", data, password, config.MAX_PDF_PAGES)
+    if not config.PARSE_ISOLATED:
+        return parsers.parse_file(*args, progress)
+    background = progress is not None
+    return isolated.run(
+        parsers.parse_file, args, timeout=config.PARSE_JOB_TIMEOUT_SECONDS if background else config.PARSE_TIMEOUT_SECONDS,
+        memory=config.PARSE_MEMORY_BYTES, idle=config.PARSE_IDLE_SECONDS if background else None,
+        cancel=cancel, on_progress=progress)
+
+
+def _parse(file_type: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None = None,
+           cancel: threading.Event | None = None) -> tuple[pd.DataFrame, str | None]:
     try:
-        df, bank = parsers.parse_file(f"statement.{file_type}", data, password, config.MAX_PDF_PAGES, progress)
+        df, bank = _read_file(file_type, data, password, progress, cancel)
     except parsers.PasswordRequired:
         raise
     except parsers.TooManyPages as e:
         raise TooManyPages(f"This PDF has {e.pages} pages; the limit is {e.limit}.") from None
+    except sheets.SheetTooLarge:
+        raise TooManyRows("This file has far more rows, columns or data than a bank statement.") from None
+    except parsers.StreamTooLarge:
+        raise FileTooLarge("This PDF holds far more data than a bank statement.") from None
+    except isolated.TimedOut:
+        raise Unreadable("This file took too long to read, so it was stopped.") from None
+    except isolated.OutOfMemory:
+        raise Unreadable("This file needs far more memory to read than a bank statement should.") from None
+    except isolated.Busy:
+        raise Busy("Other statements are still being read. Wait for one to finish, then try again.") from None
+    except isolated.Cancelled:
+        raise Cancelled("The request was cancelled.") from None
+    except isolated.Isolated as e:  # the child died or could not be confined
+        log.error("reading a file in a child failed: %s", e)
+        raise Unreadable("This file could not be read as a bank statement.") from e
     except sheets.EncryptedWorkbook:
         raise EncryptedSpreadsheet("This workbook is password-protected. Export it again without a password.") from None
     except Exception as e:  # any library failure on a corrupt file; the message could hold file content
@@ -347,11 +387,11 @@ def _totals(rows: list[NewTxn], opening: object) -> Totals:
 
 
 def _build(name: str, data: bytes, password: str | None, progress: Callable[[int, int], None] | None = None,
-           owner: str | None = None) -> Held:
+           owner: str | None = None, cancel: threading.Event | None = None) -> Held:
     if len(data) > config.MAX_UPLOAD_BYTES:
         raise FileTooLarge(f"This file is larger than {config.MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
     file_type = sniff(data)
-    df, bank = _parse(file_type, data, password, progress)
+    df, bank = _parse(file_type, data, password, progress, cancel)
     if len(df) == 0:
         raise NoTransactions("No transactions were found in this file.")
     if len(df) > config.MAX_IMPORT_ROWS:
@@ -493,10 +533,11 @@ def check_bank(bank: str | None) -> None:
 
 
 def preview_file(conn: Connection, name: str, data: bytes, password: str | None, bank: str | None,
-                 owner: str | None = None) -> Preview:
-    """Parse and check one file and hold the result for `owner`. Nothing is written to the database or to disk."""
+                 owner: str | None = None, cancel: threading.Event | None = None) -> Preview:
+    """Parse and check one file and hold the result for `owner`. Nothing is written to the database or to disk.
+    `cancel`, set from another thread, stops the read."""
     check_bank(bank)
-    held_ = _build(name, data, password, owner=owner)
+    held_ = _build(name, data, password, owner=owner, cancel=cancel)
     _keep(held_)
     return _view(conn, held_, bank)
 
