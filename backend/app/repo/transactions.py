@@ -530,13 +530,10 @@ def narrations_of_person(conn: sqlite3.Connection, person_id: int) -> list[str]:
     return [r[0] for r in conn.execute('SELECT DISTINCT narration FROM "transaction" WHERE person_id = ?', (person_id,))]
 
 
-def person_narrations_containing(conn: sqlite3.Connection, text: str) -> list[tuple[int, str, int]]:
-    """(person id, narration, how many rows) for the rows given to a person whose narration contains `text` in any
-    case, each pair once. A coarse filter: the caller checks each narration's parsed name."""
-    rows = conn.execute(
-        'SELECT person_id, narration, COUNT(*) FROM "transaction"'
-        " WHERE person_id IS NOT NULL AND upper(narration) LIKE ? ESCAPE '\\'"
-        " GROUP BY person_id, narration", (f"%{_like(text.upper())}%",))
+def person_narrations(conn: sqlite3.Connection) -> list[tuple[int, str, int]]:
+    """(person id, narration, how many rows) for every row given to a person, each pair once."""
+    rows = conn.execute('SELECT person_id, narration, COUNT(*) FROM "transaction"'
+                        " WHERE person_id IS NOT NULL GROUP BY person_id, narration")
     return [(r[0], r[1], r[2]) for r in rows]
 
 

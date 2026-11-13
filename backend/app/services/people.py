@@ -3,6 +3,7 @@ says what it was for, so a person changes no total."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 
 from app import names
 from app.narration import parse
@@ -80,6 +81,7 @@ class NameSuggestions:
 _MIN_NAME = 4  # letters; a shorter name is too common to suggest on
 
 
+@lru_cache(maxsize=100_000)  # a pure function of the text, and parsing every given narration is the cost of a page
 def _row_name(narration: str) -> str:
     return names.normalise(parse(narration).name or "")
 
@@ -131,7 +133,7 @@ def person_suggestions_for_row(conn: Connection, txn_id: int) -> list[PersonFit]
     t = transactions.get_transaction(conn, txn_id)
     if t is None:
         raise UnknownRow("That row no longer exists. Reload the list.")
-    matches = _matches(conn, t, {p.id: p for p in parties.list_people(conn)}, {})
+    matches = _matches(t, {p.id: p for p in parties.list_people(conn)}, _Given(conn))
     given = transactions.rows_of_payee_by_person(conn, t.party_id) if matches and t.party_id is not None else {}
     fits = [_fit(m, given.get(m.person_id, 0)) for m in matches]
     return sorted(fits, key=lambda f: (-f.score, names.normalise(f.name), f.person_id))
@@ -155,27 +157,46 @@ def _fit(m: _Match, payee_rows: int) -> PersonFit:
 
 def rows_with_person_suggestion(conn: Connection, rows: Sequence[Transaction]) -> set[int]:
     """The ids of these rows for which `person_suggestions_for_row` finds someone, asked for the whole page at once:
-    the people are read once, and the rows given to a person once for each distinct longest word."""
+    the people are read once, and so are the rows given to a person."""
     by_id = {p.id: p for p in parties.list_people(conn)}
     if not by_id:
         return set()
-    cache: dict[str, list[tuple[int, str, int]]] = {}
-    return {t.id for t in rows if _matches(conn, t, by_id, cache)}
+    given = _Given(conn)
+    return {t.id for t in rows if _matches(t, by_id, given)}
 
 
-def _matches(conn: Connection, t: Transaction, by_id: dict[int, Person],
-             cache: dict[str, list[tuple[int, str, int]]]) -> list[_Match]:
+class _Given:
+    """The narrations of the rows given to a person (each with its row count), read once on first use. A page asking
+    about many different names used to search the table, and parse the same narrations again, for each one, which
+    took 10 s on a page of 100 rows."""
+
+    def __init__(self, conn: Connection) -> None:
+        self._conn = conn
+        self._rows: list[tuple[int, str, str, int]] | None = None
+        self._by_word: dict[str, list[tuple[int, str, int]]] = {}
+
+    def linked_rows(self, word: str, name: str) -> dict[int, int]:
+        """How many rows each person was given whose cleaned name is `name`; `word` is its longest word, which a
+        narration must contain (any case) to be looked at."""
+        if word not in self._by_word:
+            if self._rows is None:
+                self._rows = [(p, n, n.upper(), c) for p, n, c in transactions.person_narrations(self._conn)]
+            upper = word.upper()
+            self._by_word[word] = [(p, n, c) for p, n, u, c in self._rows if upper in u]
+        linked: dict[int, int] = {}
+        for person_id, narration, count in self._by_word[word]:
+            if _row_name(narration) == name:
+                linked[person_id] = linked.get(person_id, 0) + count
+        return linked
+
+
+def _matches(t: Transaction, by_id: dict[int, Person], given: _Given) -> list[_Match]:
     name = _row_name(t.narration)
     if t.person_id is not None or t.person_source is not None or len(name.replace(" ", "")) < _MIN_NAME:
         return []
     own = {p.id for p in by_id.values() if names.normalise(p.name) == name}
     word = max(name.split(), key=len)
-    if word not in cache:
-        cache[word] = transactions.person_narrations_containing(conn, word)
-    linked: dict[int, int] = {}
-    for person_id, narration, count in cache[word]:
-        if person_id in by_id and _row_name(narration) == name:
-            linked[person_id] = linked.get(person_id, 0) + count
+    linked = {i: n for i, n in given.linked_rows(word, name).items() if i in by_id}
     return [_Match(i, by_id[i].name, i in own, linked.get(i, 0)) for i in sorted(own | linked.keys())]
 
 
