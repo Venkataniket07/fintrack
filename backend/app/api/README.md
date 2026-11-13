@@ -34,6 +34,9 @@ them.
   traceback is in the log under that id and nothing about the fault goes to the client.
 - **Database busy.** A write that cannot get the lock within `DB_BUSY_SECONDS` is 503 `database_busy` with `Retry-After`,
   not a 500; any other `sqlite3.OperationalError` is the usual 500 with a reference.
+- **One process.** `main.py`'s startup takes `process_lock` on `<database>-lock` before it builds or migrates the database; a
+  second process (`--workers 2`, a second copy of the app) stops with a message instead of answering 410 to previews the first
+  one holds. Held previews, jobs and the loaded rules are per-process by design.
 - **Static UI.** `ui.py` has a catch-all route and is included last. An unknown `/api/...` path is a 404, a
   missing file with an extension is a 404, and any other path returns `index.html` for Angular's router.
 

@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import config, storage
+from app import config, process_lock, storage
 from app.body_limit import BodyLimitMiddleware
 from app.api import (
     accounts,
@@ -31,7 +31,7 @@ from app.api import (
 from app.api.deps import require_session
 from app.categorize import active_categories
 from app.entities import active_entities
-from app.repo.db import connect, latest_version
+from app.repo.db import connect, db_path, latest_version
 from app.security_headers import SecurityHeadersMiddleware
 
 
@@ -40,11 +40,15 @@ log = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
-    connect().close()  # build or check the database before serving, so a bad DB fails at startup
-    active_categories()  # and a bad categories.yaml
-    active_entities()  # and a bad entities.yaml
-    storage.sweep_partial()  # temp files of a write that a crash cut short
-    yield
+    serving = process_lock.acquire(db_path(config.DB_URL))  # before the database is built: see process_lock
+    try:
+        connect().close()  # build or check the database before serving, so a bad DB fails at startup
+        active_categories()  # and a bad categories.yaml
+        active_entities()  # and a bad entities.yaml
+        storage.sweep_partial()  # temp files of a write that a crash cut short
+        yield
+    finally:
+        serving.release()
 
 
 def docs_urls(debug: bool) -> tuple[str | None, str | None]:
@@ -90,10 +94,6 @@ async def out_of_range(request: Request, e: OverflowError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": {"code": "out_of_range", "message": "A number in the request is too large."}})
 
 
-@app.exception_handler(Exception)
-async def unexpected_error(request: Request, e: Exception) -> JSONResponse:
-    """Nothing about the fault goes to the client: a reference does, and the log has the traceback under it."""
-    request_id = secrets.token_hex(6)
 @app.exception_handler(sqlite3.OperationalError)
 async def database_error(request: Request, e: sqlite3.OperationalError) -> JSONResponse:
     """Another writer held the lock for longer than `DB_BUSY_SECONDS`: try again. Any other database error is a fault."""
@@ -104,6 +104,10 @@ async def database_error(request: Request, e: sqlite3.OperationalError) -> JSONR
     return await unexpected_error(request, e)
 
 
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, e: Exception) -> JSONResponse:
+    """Nothing about the fault goes to the client: a reference does, and the log has the traceback under it."""
+    request_id = secrets.token_hex(6)
     log.error("request %s: %s %s failed", request_id, request.method, request.url.path, exc_info=e)
     return JSONResponse(status_code=500, content={"detail": {
         "code": "internal_error", "message": f"Something went wrong. Reference {request_id}.", "request_id": request_id}})
