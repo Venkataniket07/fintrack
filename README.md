@@ -93,7 +93,7 @@ It asks twice for a new password (nothing is shown as you type), ends every logi
 - Backend tests use invented statements generated in `backend/tests/fixtures`; `.\tasks.ps1 fixtures` writes them to `backend/tests/fixtures/out/` so you can open them. Tests marked `xfail(strict)` pin known parser bugs.
 - `.\tasks.ps1 test-real`: only the golden files you made from real statements; skipped if there are none.
 
-`.\tasks.ps1` with no target lists every target. A `Makefile` has the setup, test and dev targets for systems with `make`; `run` is in `tasks.ps1` only.
+`.\tasks.ps1` with no target lists every target. A `Makefile` has the same targets for systems with `make` (`make run` builds the UI and serves it on :8000). Linux is tested in CI; macOS is not: the memory cap on the statement-reading child (`RLIMIT_AS`) may not apply there.
 
 ## For development
 `.\tasks.ps1 dev-api` serves the API on http://127.0.0.1:8000 and `.\tasks.ps1 dev-ui` serves the Angular dev server on http://localhost:4300 (set in `frontend/angular.json`), which proxies `/api` to the API. Check that ports 4300 and 8000 are free first, and do not run `run` and `dev-api` at once.
