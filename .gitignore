@@ -15,6 +15,7 @@ test-data/
 review/
 uploads/
 backups/
+staging/
 
 # project docs stay local
 docs/

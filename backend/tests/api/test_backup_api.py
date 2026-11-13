@@ -29,7 +29,7 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(config, "UPLOADS_DIR", tmp_path / "uploads")
     scratch = tmp_path / "scratch"
     scratch.mkdir()
-    monkeypatch.setattr("tempfile.tempdir", str(scratch))  # a download must leave nothing here
+    monkeypatch.setattr(config, "STAGING_DIR", scratch)  # a download must leave nothing here
     return tmp_path / "uploads"
 
 

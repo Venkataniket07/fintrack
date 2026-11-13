@@ -57,3 +57,11 @@ def _read_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
     from app import config
 
     monkeypatch.setattr(config, "PARSE_ISOLATED", False)
+
+
+@pytest.fixture(autouse=True)
+def _stage_downloads_in_the_test_folder(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A download is built under config.STAGING_DIR, which the app empties at startup: never the real one."""
+    from app import config
+
+    monkeypatch.setattr(config, "STAGING_DIR", tmp_path / "staging")

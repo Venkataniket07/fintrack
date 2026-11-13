@@ -4,13 +4,14 @@ the CSV adds up to the database; the JSON keeps paise and every id as they are s
 
 import csv
 import json
+import shutil
 import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app import storage
+from app import config, storage
 from app.categorize import active_categories
 from app.money import plain
 from app.repo import backup as repo
@@ -48,6 +49,27 @@ class JsonSummary:
     @property
     def rows(self) -> int:
         return sum(self.tables.values())
+
+
+def _staging_root() -> Path:
+    config.STAGING_DIR.mkdir(parents=True, exist_ok=True)
+    return config.STAGING_DIR
+
+
+def new_staging() -> Path:
+    """A private folder to build one download in. It lives with the app's data, not in the shared temp folder, and
+    `sweep_staging` empties them at startup, so a download cut short by a crash leaves nothing behind."""
+    return Path(tempfile.mkdtemp(dir=_staging_root()))
+
+
+def sweep_staging() -> int:
+    """Remove what a download left in the staging folder; only the one process serving the database calls it."""
+    if not config.STAGING_DIR.is_dir():
+        return 0
+    left = list(config.STAGING_DIR.iterdir())
+    for p in left:
+        shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+    return len(left)
 
 
 def _text(value: str | None) -> str:
@@ -93,7 +115,7 @@ def write_backup(conn: Connection, dest: Path) -> BackupSummary:
     files = storage.names()
     have = set(files)
     missing = tuple(h for h in repo.stored_hashes(conn) if h not in have)
-    with tempfile.TemporaryDirectory() as work:
+    with tempfile.TemporaryDirectory(dir=_staging_root()) as work:
         db_copy, csv_copy = Path(work) / "fintrack.db", Path(work) / "transactions.csv"
         repo.copy_database(conn, db_copy)
         summary = write_csv(conn, csv_copy)

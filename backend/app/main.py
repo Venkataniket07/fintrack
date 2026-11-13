@@ -32,6 +32,7 @@ from app.api.deps import require_session
 from app.categorize import active_categories
 from app.entities import active_entities
 from app.repo.db import connect, db_path, latest_version
+from app.services import backup as backup_service
 from app.security_headers import SecurityHeadersMiddleware
 
 
@@ -46,6 +47,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
         active_categories()  # and a bad categories.yaml
         active_entities()  # and a bad entities.yaml
         storage.sweep_partial()  # temp files of a write that a crash cut short
+        backup_service.sweep_staging()  # and of a download that did
         yield
     finally:
         serving.release()
