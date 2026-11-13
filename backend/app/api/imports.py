@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/imports", tags=["imports"])
 # Preview errors carry {"code", "message"} as `detail`, so the screen can ask for a password or a bank.
 _STATUS = {
     "file_too_large": 413, "too_many_pages": 413, "too_many_rows": 413, "unsupported_file": 415,
-    "password_required": 422, "encrypted_workbook": 422, "unreadable": 422, "no_transactions": 422,
+    "password_required": 422, "encrypted_workbook": 422, "unreadable": 422, "no_transactions": 422, "no_text": 422,
     "unknown_bank": 400, "preview_expired": 410, "one_file": 400, "busy": 429, "job_not_found": 404,
     "cancelled": 499, "bank_required": 400, "account_required": 400, "invalid_account": 400, "wrong_account_kind": 400,
     "account_not_found": 404, "bank_mismatch": 409, "account_number_mismatch": 409, "account_exists": 409,

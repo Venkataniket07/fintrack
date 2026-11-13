@@ -55,6 +55,10 @@ class TooManyPages(ValueError):
         return (TooManyPages, (self.pages, self.limit))  # it crosses from the reading child
 
 
+class NoText(ValueError):
+    """Every page is empty of words: a photo or a scan, which only OCR could read."""
+
+
 class StreamTooLarge(ValueError):
     """A PDF stream inflates past `config.MAX_STREAM_BYTES`."""
 
@@ -309,6 +313,8 @@ def _read_pdf(data: bytes, password: str | None, max_pages: int | None, progress
                           for w in p.extract_words(x_tolerance=1.5, y_tolerance=2, extra_attrs=["size"])])
             if progress is not None:
                 progress(len(pages), total)
+        if pages and not any(pages):
+            raise NoText("the PDF has no text")
         st = pdf_layout.read_statement(pages)
         if st is not None:
             return st.frame(), st.bank or None

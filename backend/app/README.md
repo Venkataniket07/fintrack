@@ -31,7 +31,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `logs.py` | Log setup (console and a rotating file in `logs/`; `FINTRACK_LOG_LEVEL`, `FINTRACK_LOG_DIR`) and the access middleware: one line per `/api` request with the path but never the query string, a request id also sent as `X-Request-Id` and quoted by a 500. uvicorn's own access log is off because it prints `?q=` |
 
 ## Import flow
-1. `parsers.parse_file()`: a PDF goes to `pdf_layout` (the ruled-table reader only if that finds no rows).
+1. `parsers.parse_file()`: a PDF goes to `pdf_layout` (the ruled-table reader only if that finds no rows). A PDF whose pages hold no text at all (a scan or a photo) raises `NoText`, shown as code `no_text` with a message to download a PDF, Excel or CSV from the bank instead; there is no OCR.
    A spreadsheet goes to `sheets.read_statement()`. If no profile matches, the generic reader takes over.
    When it does but the header text still hits a profile's `detect` patterns, the frame carries
    `attrs["layout_changed"]` (that bank's name) and the preview warns that the bank's columns have changed.
