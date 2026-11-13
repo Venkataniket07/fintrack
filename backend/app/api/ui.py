@@ -3,12 +3,16 @@
 This is the login shell: it holds no data. Everything it shows comes from /api, which stays behind the session guard.
 """
 
+import base64
+import hashlib
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from app import config
+from app.security_headers import page_policy
 
 router = APIRouter()
 
@@ -24,6 +28,22 @@ def _file_in(root: Path, path: str) -> Path | None:
     return target if target.is_relative_to(root) and target.is_file() else None
 
 
+_INLINE_SCRIPT = re.compile(r"<script(?![^>]*\ssrc=)[^>]*>(.*?)</script>", re.DOTALL)
+_policies: dict[Path, tuple[tuple[int, int], str]] = {}
+
+
+def _policy_for(index: Path) -> str:
+    """The page's policy, allowing the build's inline script by its hash. Re-read when a new build replaces the file."""
+    stat = index.stat()
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    cached = _policies.get(index)
+    if cached is None or cached[0] != stamp:
+        html = index.read_text(encoding="utf-8")
+        hashes = tuple(base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() for m in _INLINE_SCRIPT.findall(html))
+        _policies[index] = cached = (stamp, page_policy(hashes))
+    return cached[1]
+
+
 @router.get("/{path:path}", include_in_schema=False)
 def ui(path: str) -> FileResponse:
     if path == "api" or path.startswith("api/"):
@@ -37,4 +57,5 @@ def ui(path: str) -> FileResponse:
         return FileResponse(found)
     if "." in path.rsplit("/", 1)[-1]:  # looks like an asset, so a missing one is a 404, not the page
         raise HTTPException(status_code=404, detail="Not found")
-    return FileResponse(index, headers={"Cache-Control": "no-cache"})  # a client route: Angular takes over
+    # a client route: Angular takes over
+    return FileResponse(index, headers={"Cache-Control": "no-cache", "Content-Security-Policy": _policy_for(index)})

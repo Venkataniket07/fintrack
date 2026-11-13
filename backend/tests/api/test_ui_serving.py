@@ -58,7 +58,7 @@ def test_a_missing_file_is_not_the_page(ui: Path, web: TestClient) -> None:
 
 
 def test_the_api_still_answers_and_stays_guarded(ui: Path, web: TestClient) -> None:
-    assert web.get("/api/health").json() == {"status": "ok"}
+    assert web.get("/api/health").json()["status"] == "ok"
     assert web.get("/api/reports/summary").status_code == 401
 
 

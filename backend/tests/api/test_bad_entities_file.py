@@ -25,7 +25,7 @@ def rules(db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
 def test_the_app_starts_with_a_bad_file_and_says_why_in_the_log(rules: Path, caplog: pytest.LogCaptureFixture) -> None:
     rules.write_text(BAD, encoding="utf-8")
     with caplog.at_level("WARNING"), TestClient(app, base_url=BASE) as c:
-        assert c.get("/api/health").json() == {"status": "ok"}
+        assert c.get("/api/health").json()["status"] == "ok"
     assert "entities.yaml has a problem on line 2" in caplog.text
     assert entities.active_entities().items == ()
 

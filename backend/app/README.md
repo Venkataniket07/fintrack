@@ -22,7 +22,8 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `recurring.py` | Detects repeating payments and their next due date; finds payees whose bill changes amount; `score` rates a series from 0 to 100 with the points of each reason; the days a missed payment could have fallen on; `occurrences` gives each expected payment a state (paid, due, missed, upcoming, or no statement when a statement does not cover every day it could have fallen on) |
 | `coverage.py` | Which dates an account's statements cover, and the gaps |
 | `storage.py` | Original statement files on disk, one per sha256 |
-| `config.py` | Host, paths, login and import limits (env overrides `FINTRACK_*`) |
+| `config.py` | Host, paths, login and import limits (env overrides `FINTRACK_*`; `FINTRACK_DEBUG=1` serves the API docs, `FINTRACK_COOKIE_SECURE=1` is for https) |
+| `body_limit.py`, `security_headers.py` | Pure ASGI middleware: the request-size cap, and the security headers on every answer |
 
 ## Import flow
 1. `parsers.parse_file()`: a PDF goes to `pdf_layout` (the ruled-table reader only if that finds no rows).

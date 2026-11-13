@@ -15,9 +15,15 @@ ALLOWED_HOSTS = ("127.0.0.1", "localhost")
 # The built Angular app (`tasks.ps1 run`), served by the API on the same port. Read at call time.
 UI_DIR = Path(os.environ.get("FINTRACK_UI_DIR", Path(__file__).resolve().parents[2] / "frontend" / "dist" / "frontend" / "browser"))
 
+# FINTRACK_DEBUG=1 serves the OpenAPI schema and Swagger page at /api/docs. Off otherwise: it lists every route.
+DEBUG = os.environ.get("FINTRACK_DEBUG") == "1"
+
 # Login limits. The cookie is HttpOnly, SameSite=Strict, Path=/api. The two session times are the defaults: the
 # Settings page saves its own in the database, and those win.
 SESSION_COOKIE = "fintrack_session"
+# FINTRACK_COOKIE_SECURE=1 when the app is served over https (uvicorn --ssl-certfile/--ssl-keyfile): the cookie
+# becomes Secure, takes the __Host- prefix and Path=/, which a browser holds to those rules. Read at call time.
+COOKIE_SECURE = os.environ.get("FINTRACK_COOKIE_SECURE") == "1"
 SESSION_IDLE_SECONDS = 10 * 60
 SESSION_MAX_SECONDS = 12 * 60 * 60
 LOGIN_FAILURES_BEFORE_WAIT = 5

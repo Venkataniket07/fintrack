@@ -38,7 +38,9 @@ them.
 ## Gotchas
 - **No logic here.** A rule that two routers need belongs in a service.
 - **Session cookie.** It has no `Max-Age`, so the browser drops it on close; the server ends a session on its
-  own limits. A failed password change returns 403, because a 401 would send the UI to the login screen. So does
+  own limits. It is `HttpOnly; SameSite=Strict; Path=/api`. With `FINTRACK_COOKIE_SECURE=1` (the app served over https)
+  it is also `Secure`, named `__Host-fintrack_session` and `Path=/`, which a browser holds to those rules; the name and
+  attributes come from `deps.cookie_name()` and `auth._cookie_attrs()`, so login, logout and the guard agree. A failed password change returns 403, because a 401 would send the UI to the login screen. So does
   a wrong password when turning the recovery code on, and that route is under `/api/settings`, not `/api/auth`, for
   the same reason.
 - **Request size.** `body_limit.py` (pure ASGI) refuses a body past its limit with 413 before any route reads it: by
@@ -51,4 +53,12 @@ them.
   form fields and reads `request.form()` itself, after the session check: a client without a session costs nothing.
   It reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly one file is accepted per request.
 - **Importing a service module registers its hooks.** `recurring.py` imports its service for that reason.
-- **Interactive docs** are at `/api/docs`.
+- **Headers.** `security_headers.py` (pure ASGI, outermost, so a refused host or a 413 has them too) adds `nosniff`,
+  `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a Content-Security-Policy to every answer, and
+  `Cache-Control: no-store` to `/api`; a header a route sets itself is kept. `/api` answers carry `default-src 'none'`.
+  The page's policy (`ui.py`) is own-origin only; the build's one inline script is allowed by its sha256, read from
+  `index.html` again when a new build replaces it, and `style-src` keeps `'unsafe-inline'` for Angular's component
+  styles. There is no HSTS: a browser would pin `localhost` to https for every port.
+- **Health.** `GET /api/health` opens the database, runs `SELECT 1` and compares `user_version` with the latest
+  migration: `{"status": "ok", "schema": N}`, or 503 `{"status": "unavailable"}` with the fault in the log only.
+- **Interactive docs** (`/api/docs`, `/api/openapi.json`) are served only when `FINTRACK_DEBUG=1`; otherwise 404.

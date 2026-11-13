@@ -1,10 +1,10 @@
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import config
-from app.api.deps import Conn, require_session
+from app.api.deps import Conn, cookie_name, require_session, session_token
 from app.services import auth as service
 from app.services import preview, preview_jobs
 from app.services.auth import AlreadySetUp, AuthError, BadNewPassword, LockedOut, NotSetUp, Status, WrongPassword
@@ -76,14 +76,20 @@ def _http(e: AuthError, wrong_status: int = 401) -> HTTPException:
     return HTTPException(status_code=400, detail=str(e))
 
 
+def _cookie_attrs() -> dict[str, Any]:
+    """Behind https the name carries __Host-, which a browser accepts only with Secure and Path=/."""
+    secure = config.COOKIE_SECURE
+    return {"httponly": True, "samesite": "strict", "secure": secure, "path": "/" if secure else "/api"}
+
+
 def _set_cookie(response: Response, token: str) -> None:
     # No Max-Age: the browser drops it on close; the server ends it on the session limits.
-    response.set_cookie(config.SESSION_COOKIE, token, httponly=True, samesite="strict", path="/api")
+    response.set_cookie(cookie_name(), token, **_cookie_attrs())
 
 
 @router.get("/status", response_model=StatusOut, response_model_exclude_none=True)
 def get_status(request: Request, conn: Conn) -> StatusOut:
-    return _out(service.status(conn, request.cookies.get(config.SESSION_COOKIE)))
+    return _out(service.status(conn, session_token(request)))
 
 
 @router.post("/setup", response_model=StatusOut, response_model_exclude_none=True)
@@ -119,20 +125,20 @@ def use_recovery(body: UseRecoveryIn, conn: Conn) -> Response:
 
 @router.post("/logout", status_code=204)
 def logout(request: Request, conn: Conn) -> Response:
-    token = request.cookies.get(config.SESSION_COOKIE)
+    token = session_token(request)
     if token is not None and service.session_valid(conn, token):  # a stranger's logout must not wipe the user's previews
         preview.forget_session(service.session_key(token))
         preview_jobs.forget_session(service.session_key(token))
     service.logout(conn, token)
     response = Response(status_code=204)
-    response.delete_cookie(config.SESSION_COOKIE, httponly=True, samesite="strict", path="/api")
+    response.delete_cookie(cookie_name(), **_cookie_attrs())
     return response
 
 
 @router.post("/password", status_code=204, dependencies=[Depends(require_session)])
 def change_password(body: ChangeIn, request: Request, conn: Conn) -> Response:
     """Needs the current password. Ends every other session; this one stays."""
-    token = request.cookies.get(config.SESSION_COOKIE)
+    token = session_token(request)
     assert token is not None  # require_session ran
     try:
         service.change_password(conn, token, body.current, body.new)

@@ -30,7 +30,8 @@ from app.api import (
 from app.api.deps import require_session
 from app.categorize import active_categories
 from app.entities import active_entities
-from app.repo.db import connect
+from app.repo.db import connect, latest_version
+from app.security_headers import SecurityHeadersMiddleware
 
 
 log = logging.getLogger(__name__)
@@ -45,9 +46,16 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     yield
 
 
-app = FastAPI(title="FinTrack", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
+def docs_urls(debug: bool) -> tuple[str | None, str | None]:
+    """(Swagger page, schema). They list every route and field, so they are served only when FINTRACK_DEBUG=1."""
+    return ("/api/docs", "/api/openapi.json") if debug else (None, None)
+
+
+_docs_url, _openapi_url = docs_urls(config.DEBUG)
+app = FastAPI(title="FinTrack", lifespan=lifespan, docs_url=_docs_url, redoc_url=None, openapi_url=_openapi_url)
 app.add_middleware(BodyLimitMiddleware)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(config.ALLOWED_HOSTS))
+app.add_middleware(SecurityHeadersMiddleware)  # last added is outermost: a refused host or a 413 carries the headers too
 
 _guarded = [Depends(require_session)]  # every router but auth; a test walks the routes to check
 app.include_router(auth.router)
@@ -90,9 +98,22 @@ async def unexpected_error(request: Request, e: Exception) -> JSONResponse:
         "code": "internal_error", "message": f"Something went wrong. Reference {request_id}.", "request_id": request_id}})
 
 
-@app.get("/api/health")
-def health():
-    return {"status": "ok"}
+@app.get("/api/health", response_model=None)
+def health() -> JSONResponse | dict[str, object]:
+    """Ok only if the database opens and answers; the UI shows "down" otherwise. Nothing of the fault is returned."""
+    try:
+        conn = connect()
+        try:
+            conn.execute("SELECT 1").fetchone()
+            schema = conn.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            conn.close()
+        if schema != latest_version():
+            raise RuntimeError(f"database schema {schema}, app expects {latest_version()}")
+    except Exception:
+        log.exception("health check failed")
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    return {"status": "ok", "schema": schema}
 
 
 app.include_router(ui.router)  # last: its catch-all must not shadow a route above

@@ -57,7 +57,7 @@ def test_the_problem_is_logged(rules: Path, caplog: pytest.LogCaptureFixture) ->
 def test_the_app_starts_with_a_bad_file(rules: Path) -> None:
     rules.write_text(BAD, encoding="utf-8")
     with TestClient(app, base_url=BASE) as c:  # runs the startup
-        assert c.get("/api/health").json() == {"status": "ok"}
+        assert c.get("/api/health").json()["status"] == "ok"
 
 
 def test_an_import_commits_uncategorised_and_manual_categories_stay(

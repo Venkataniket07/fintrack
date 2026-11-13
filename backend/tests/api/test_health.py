@@ -10,10 +10,11 @@ from app.repo.db import latest_version
 from tests.api.conftest import BASE
 
 
+@pytest.mark.usefixtures("db")
 def test_health():
     r = TestClient(app, base_url=BASE).get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    assert r.json() == {"status": "ok", "schema": latest_version()}
 
 
 def test_binds_loopback_only():
