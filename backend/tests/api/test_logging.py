@@ -4,6 +4,7 @@ logins, and a rotating file. All data is invented."""
 import logging
 import logging.handlers
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -94,7 +95,7 @@ def test_level_from_the_environment(given: str | None, expected: int) -> None:
 
 
 @pytest.fixture
-def clean_app_logger() -> object:
+def clean_app_logger() -> Iterator[logging.Logger]:
     log = logging.getLogger("app")
     before, level = list(log.handlers), log.level
     yield log
@@ -123,7 +124,8 @@ def test_configure_twice_adds_no_second_handler(tmp_path: Path, clean_app_logger
     assert len(clean_app_logger.handlers) == first
 
 
-def test_an_unwritable_log_folder_does_not_stop_the_app(tmp_path: Path, clean_app_logger: logging.Logger) -> None:
+@pytest.mark.usefixtures("clean_app_logger")
+def test_an_unwritable_log_folder_does_not_stop_the_app(tmp_path: Path) -> None:
     blocker = tmp_path / "file"
     blocker.write_text("x")
     logs.configure(blocker / "logs", level="INFO")  # a folder cannot be made under a file

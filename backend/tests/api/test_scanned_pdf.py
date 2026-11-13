@@ -1,7 +1,6 @@
 """A PDF with no text at all is a photo or a scan: the user is told that, not that "no transactions were found".
 Invented data."""
 
-import io
 from typing import Any
 
 import pytest

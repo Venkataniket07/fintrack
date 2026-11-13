@@ -28,8 +28,7 @@ _TOKEN_SEGMENT = re.compile(r"(/preview/)[^/]+")  # a preview token buys a commi
 
 
 def level_from(text: str | None) -> int:
-    found = logging.getLevelName((text or "").strip().upper() or "INFO")
-    return found if isinstance(found, int) else logging.INFO
+    return logging.getLevelNamesMapping().get((text or "").strip().upper(), logging.INFO)
 
 
 def configure(directory: Path | None = None, level: str | None = None) -> None:
