@@ -90,7 +90,7 @@ def test_a_second_commit_adds_no_rows(db: sqlite3.Connection, fx: dict[str, byte
     acc = make_account(db)
     p = run(db, fx, "hdfc_statement.xlsx")
     first = go(db, p.token, account_id=acc)
-    again = go(db, p.token, account_id=acc, expected_rows_new=first.rows_new)
+    again = go(db, run(db, fx, "hdfc_statement.xlsx").token, account_id=acc, expected_rows_new=first.rows_new)
     assert (again.rows_new, again.rows_duplicate, again.counts_changed) == (0, p.rows, True)
     assert again.file_stored is False and files(isolated) == [p.file_hash]
     assert count(db, "transaction") == p.rows and count(db, "import") == 2
@@ -284,9 +284,10 @@ def test_a_failed_commit_keeps_a_file_another_import_uses(db: sqlite3.Connection
     acc = make_account(db)
     p = run(db, fx, "hdfc_statement.xlsx")
     go(db, p.token, account_id=acc)
+    second = run(db, fx, "hdfc_statement.xlsx")
     monkeypatch.setattr(accounts, "add_snapshot", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("late")))
     with pytest.raises(RuntimeError):
-        go(db, p.token, account_id=acc)
+        go(db, second.token, account_id=acc)
     assert files(isolated) == [p.file_hash] and count(db, "import") == 1
 
 

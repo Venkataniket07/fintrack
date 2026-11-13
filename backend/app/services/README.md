@@ -45,7 +45,9 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   bytes (`app.config`), and are gone after a restart. Each preview and job belongs to the session that made it
   (its token hash): only that session can read or commit it, another session's token is refused like an unknown
   one, and a logout forgets only its own. A password change forgets those of every session it ends (all but the one that changed it). The PDF password is used for the parse and never kept, on the preview
-  or on a job.
+  or on a job. A token buys one commit: `commit()` claims it (`preview.claim`) so a second commit of it, even at the same
+  moment, is refused like an expired one; a refusal or a failed write releases it so the user can choose again; a commit
+  that wrote discards it. The post-import hooks run after that, so a failing hook cannot make a retry double the rows.
 - **Session times.** `auth.status` counts as activity and, for a live session, returns the seconds left before
   the idle limit and before the 12-hour limit. Both are read from the stored session, the values that really
   end it, plus the idle limit itself, which a tab needs to time itself after each request. Login and setup

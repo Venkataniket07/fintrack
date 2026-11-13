@@ -211,6 +211,7 @@ def clock() -> float:
 
 _lock = threading.Lock()
 _held: OrderedDict[str, Held] = OrderedDict()
+_claimed: set[str] = set()  # tokens a commit is working on
 
 
 def _drop_expired() -> None:
@@ -239,10 +240,36 @@ def held(token: str, owner: str | None = None) -> Held:
     return found
 
 
+def claim(token: str, owner: str | None = None) -> Held:
+    """The preview under `token`, taken for a commit: until `release` or `discard`, no other commit can take it,
+    and it is refused like an unknown token. Two commits of one token at once make one import."""
+    with _lock:
+        _drop_expired()
+        found = _held.get(token)
+        if found is None or found.owner != owner or token in _claimed:
+            raise PreviewExpired("This preview has expired. Choose the file again.")
+        _claimed.add(token)
+        return found
+
+
+def release(token: str) -> None:
+    """The commit did not happen: the preview can be used again."""
+    with _lock:
+        _claimed.discard(token)
+
+
+def discard(token: str) -> None:
+    """The commit happened: the token is spent."""
+    with _lock:
+        _claimed.discard(token)
+        _held.pop(token, None)
+
+
 def forget_all() -> None:
     """Every held preview. A restart forgets them too, because they live only in memory."""
     with _lock:
         _held.clear()
+        _claimed.clear()
 
 
 def forget_session(owner: str) -> None:

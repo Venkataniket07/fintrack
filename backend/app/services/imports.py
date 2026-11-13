@@ -137,7 +137,19 @@ def _deposit(conn: Connection, account: Account, bank: str, header: Header, impo
 
 
 def commit(conn: Connection, req: CommitRequest, owner: str | None = None) -> CommitResult:
-    h = preview.held(req.token, owner)
+    h = preview.claim(req.token, owner)
+    try:
+        result = _commit(conn, h, req)
+    except BaseException:
+        preview.release(req.token)  # a refusal or a failed write: the user may choose again
+        raise
+    preview.discard(req.token)
+    for hook in POST_IMPORT_HOOKS:
+        hook(conn, result.import_id)
+    return result
+
+
+def _commit(conn: Connection, h: Held, req: CommitRequest) -> CommitResult:
     bank, source, confidence = preview.resolve_bank(h, req.bank)
     if bank is None:
         raise _error("bank_required", "Choose the bank this statement is from.")
@@ -162,10 +174,7 @@ def commit(conn: Connection, req: CommitRequest, owner: str | None = None) -> Co
         if stored.created and not transactions.active_imports_with_hash(conn, h.file_hash):
             storage.delete(stored.file_hash)
         raise
-    result = replace(result, file_stored=stored.created)
-    for hook in POST_IMPORT_HOOKS:
-        hook(conn, result.import_id)
-    return result
+    return replace(result, file_stored=stored.created)
 
 
 def _write(conn: Connection, h: Held, req: CommitRequest, bank: str, source: str, confidence: int | None,
