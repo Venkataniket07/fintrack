@@ -29,6 +29,7 @@ UPLOADS_DIR = Path(os.environ.get("FINTRACK_UPLOADS_DIR", Path(__file__).resolve
 
 # Import limits. Read at call time, so tests can lower them.
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+MAX_BODY_BYTES = 1024 * 1024  # any other request body: the largest legitimate one is a few thousand ids
 MAX_PDF_PAGES = 500
 MAX_IMPORT_ROWS = 50_000
 FIRST_ROW_DATE = "1990-01-01"  # a row dated before this, or more than a year ahead, is a misread, not a transaction

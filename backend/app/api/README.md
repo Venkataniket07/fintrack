@@ -41,7 +41,11 @@ them.
   own limits. A failed password change returns 403, because a 401 would send the UI to the login screen. So does
   a wrong password when turning the recovery code on, and that route is under `/api/settings`, not `/api/auth`, for
   the same reason.
-- **Upload size.** `imports.preview_file()` reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly
-  one file is accepted per request.
+- **Request size.** `body_limit.py` (pure ASGI) refuses a body past its limit with 413 before any route reads it: by
+  `Content-Length`, and by counting the bytes of a body that declares none. The limit is `MAX_UPLOAD_BYTES` plus 1 MB of
+  multipart framing on `/api/imports/preview` (`file_too_large`) and `MAX_BODY_BYTES` (1 MB) elsewhere (`body_too_large`).
+- **Upload.** FastAPI reads a declared form body before it runs dependencies, so `imports.preview_file()` declares no
+  form fields and reads `request.form()` itself, after the session check: a client without a session costs nothing.
+  It reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly one file is accepted per request.
 - **Importing a service module registers its hooks.** `recurring.py` imports its service for that reason.
 - **Interactive docs** are at `/api/docs`.

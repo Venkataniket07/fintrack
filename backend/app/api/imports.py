@@ -1,10 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
 from pydantic import BaseModel, Field
 
 from app import config
 from app.api.deps import MAX_OFFSET, Conn, Session
+from app.repo.db import Connection
 from app.parsers import PasswordRequired
 from app.services import imports as commit_service
 from app.services import preview as service
@@ -30,30 +33,40 @@ def _http(code: str, message: str) -> HTTPException:
 
 
 @router.post("/preview", response_model=Preview | jobs.JobView)
-def preview_file(
-    conn: Conn,
-    session: Session,
-    response: Response,
-    file: Annotated[list[UploadFile], File()],
-    password: Annotated[str | None, Form()] = None,
-    bank: Annotated[str | None, Form()] = None,
-    background: Annotated[bool, Form()] = False,
-) -> Preview | jobs.JobView:
+async def preview_file(request: Request, conn: Conn, session: Session, response: Response) -> Preview | jobs.JobView:
     """Parse and check one statement. Writes nothing; the result is held in memory under its token.
     The password is used for this request only.
+
+    Multipart form: `file` (exactly one), and optionally `password`, `bank`, `background`. The form is read here,
+    after the session has been checked, not by FastAPI before it: a client without a session costs nothing.
 
     With `background=true`, a PDF of more than 50 pages (up to the page limit) is not read in this request:
     the answer is a job (status 202) to poll at `/api/imports/jobs/{job_id}`, which names the token when done.
     Any other file is read now, whatever `background` says."""
-    if len(file) != 1:
-        raise _http("one_file", "Send one file at a time.")
-    data = file[0].file.read(config.MAX_UPLOAD_BYTES + 1)  # one byte over is enough to refuse it
+    form = await request.form(max_files=2, max_fields=8)
     try:
-        if background and (pages := jobs.pages_if_long(data, password or None)) is not None:
+        files = [f for f in form.getlist("file") if isinstance(f, UploadFile)]
+        if not files:
+            raise HTTPException(status_code=422, detail=[{"loc": ["body", "file"], "msg": "Field required", "type": "missing"}])
+        if len(files) != 1:
+            raise _http("one_file", "Send one file at a time.")
+        name = files[0].filename or ""
+        data = files[0].file.read(config.MAX_UPLOAD_BYTES + 1)  # one byte over is enough to refuse it
+        password, bank = str(form.get("password") or "") or None, str(form.get("bank") or "") or None
+        background = str(form.get("background") or "").lower() in ("true", "1", "on", "yes")
+    finally:
+        await form.close()
+    return await run_in_threadpool(_read, conn, response, session, name, data, password, bank, background)
+
+
+def _read(conn: Connection, response: Response, session: str, name: str, data: bytes, password: str | None,
+          bank: str | None, background: bool) -> Preview | jobs.JobView:
+    try:
+        if background and (pages := jobs.pages_if_long(data, password)) is not None:
             service.check_bank(bank)
             response.status_code = 202
-            return jobs.start(file[0].filename or "", data, password or None, pages, session)
-        return service.preview_file(conn, file[0].filename or "", data, password or None, bank, session)
+            return jobs.start(name, data, password, pages, session)
+        return service.preview_file(conn, name, data, password, bank, session)
     except PasswordRequired:
         raise _http("password_required", "This PDF is password protected, or the password is wrong.") from None
     except PreviewError as e:
