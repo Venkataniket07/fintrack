@@ -38,7 +38,8 @@ describe('Setup page', () => {
   const field = (id: string) => root().querySelector(`#${id}`) as HTMLInputElement;
   const alert = () => root().querySelector('[role="alert"]')?.textContent?.trim();
 
-  function submit(first: string, second: string) {
+  function submit(first: string, second: string, code = 'TEST-CODE') {
+    field('code').value = code;
     field('password').value = first;
     field('again').value = second;
     (root().querySelector('button[type="submit"]') as HTMLButtonElement).click();
@@ -47,9 +48,14 @@ describe('Setup page', () => {
 
   it('explains the rule, the reset tool, and labels both fields', () => {
     const labels = [...root().querySelectorAll('label')].map((l) => l.textContent);
-    expect(labels).toEqual(['Password', 'Password again']);
+    expect(labels).toEqual(['Setup code', 'Password', 'Password again']);
     expect(root().textContent).toContain('8 to 256 characters');
     expect(root().textContent).toContain('reset tool');
+  });
+
+  it('asks for the setup code before anything else, without asking the API', () => {
+    submit('a good password', 'a good password', '  ');
+    expect(alert()).toContain('setup code');
   });
 
   it('refuses a short password without asking the API', () => {
@@ -65,7 +71,7 @@ describe('Setup page', () => {
   it('sets the password, logs in and goes to the app', async () => {
     submit('a good password', 'a good password');
     const req = http.expectOne('/api/auth/setup');
-    expect(req.request.body).toEqual({ password: 'a good password' });
+    expect(req.request.body).toEqual({ password: 'a good password', code: 'TEST-CODE' });
     req.flush({ password_set: true, logged_in: true });
     await harness.fixture.whenStable();
     expect(router.url).toBe('/');

@@ -33,6 +33,7 @@ from app.categorize import active_categories
 from app.entities import active_entities
 from app.repo.db import connect, db_path, latest_version
 from app.services import backup as backup_service
+from app.services import auth as auth_service
 from app.services import imports as import_service
 from app.security_headers import SecurityHeadersMiddleware
 
@@ -46,6 +47,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     try:
         conn = connect()  # build or check the database before serving, so a bad DB fails at startup
         try:
+            auth_service.announce_setup(auth_service.open_setup(conn))
             import_service.finish_pending(conn)  # an import whose after-import steps a crash cut short
         finally:
             conn.close()

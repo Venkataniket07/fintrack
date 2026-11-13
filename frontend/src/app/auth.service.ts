@@ -31,9 +31,10 @@ export class AuthService {
     return this.http.get<AuthStatus>('/api/auth/status').pipe(tap((s) => this.learn(s)));
   }
 
-  setup(password: string): Observable<AuthStatus> {
+  // The code is the one the app printed in the window it was started in; without it a first visitor could claim the app.
+  setup(password: string, code: string): Observable<AuthStatus> {
     return this.http
-      .post<AuthStatus>('/api/auth/setup', { password })
+      .post<AuthStatus>('/api/auth/setup', { password, code })
       .pipe(tap((s) => this.started(s)));
   }
 

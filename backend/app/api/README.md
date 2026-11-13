@@ -8,7 +8,7 @@ them.
 | Module | Purpose |
 |---|---|
 | `deps.py` | `Conn` (one connection per request, closed afterwards) and `require_session` (the session guard) |
-| `auth.py` | Password setup, login, logout, password change; the only router without the guard. It also holds the recovery-code routes under `/api/settings/recovery`, which are guarded, and `POST /api/auth/recovery/use`, which is open because it is for someone who cannot log in |
+| `auth.py` | Password setup (needs the setup code printed at start: `403` without it), login, logout, password change; the only router without the guard. It also holds the recovery-code routes under `/api/settings/recovery`, which are guarded, and `POST /api/auth/recovery/use`, which is open because it is for someone who cannot log in |
 | `settings.py` | The session limits (idle and absolute) the Settings page reads and saves, and `GET /api/settings/password`, when the password was last set or changed (`app_auth.changed_at`; never the password or its hash). Not under `/api/auth`, because the UI reads a 401 there as a wrong password |
 | `imports.py` | Upload and preview a statement (direct or as a background job), page the held rows, commit |
 | `history.py` | Import history, coverage, the stored original file, undo, deleting the stored original |

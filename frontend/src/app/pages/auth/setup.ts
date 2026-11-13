@@ -22,6 +22,7 @@ const MAX_LENGTH = 256;
 export class Setup {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly code = viewChild.required<ElementRef<HTMLInputElement>>('code');
   private readonly pw = viewChild.required<ElementRef<HTMLInputElement>>('pw');
   private readonly again = viewChild.required<ElementRef<HTMLInputElement>>('again');
 
@@ -29,14 +30,20 @@ export class Setup {
   protected readonly busy = signal(false);
 
   constructor() {
-    afterNextRender(() => this.pw().nativeElement.focus());
+    afterNextRender(() => this.code().nativeElement.focus());
   }
 
   protected submit(event: Event) {
     event.preventDefault();
     if (this.busy()) return;
+    const code = this.code().nativeElement;
     const first = this.pw().nativeElement;
     const second = this.again().nativeElement;
+    if (!code.value.trim()) {
+      this.error.set('Enter the setup code from the window where FinTrack was started.');
+      code.focus();
+      return;
+    }
     if (first.value.length < MIN_LENGTH || first.value.length > MAX_LENGTH) {
       this.error.set(`Use ${MIN_LENGTH} to ${MAX_LENGTH} characters.`);
       first.focus();
@@ -49,8 +56,9 @@ export class Setup {
     }
     this.busy.set(true);
     this.error.set('');
-    this.auth.setup(first.value).subscribe({
+    this.auth.setup(first.value, code.value.trim()).subscribe({
       next: () => {
+        code.value = '';
         first.value = '';
         second.value = '';
         void this.router.navigateByUrl('/');

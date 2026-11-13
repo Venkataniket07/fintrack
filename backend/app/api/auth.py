@@ -7,7 +7,8 @@ from app import config
 from app.api.deps import Conn, cookie_name, require_session, session_token
 from app.services import auth as service
 from app.services import preview, preview_jobs
-from app.services.auth import AlreadySetUp, AuthError, BadNewPassword, LockedOut, NotSetUp, Status, WrongPassword
+from app.services.auth import (AlreadySetUp, AuthError, BadNewPassword, BadSetupCode, LockedOut, NotSetUp, Status,
+                              WrongPassword)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 # Under /api/settings, not /api/auth: the page reads a 401 under /api/auth as a wrong password, and here it is a
@@ -29,6 +30,12 @@ Secret = Annotated[str, Field(max_length=1000)]  # a password or code; scrypt ru
 class PasswordIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     password: Secret
+
+
+class SetupIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: Secret
+    code: Secret = ""
 
 
 class UseRecoveryIn(BaseModel):
@@ -72,6 +79,8 @@ def _http(e: AuthError, wrong_status: int = 401) -> HTTPException:
         return HTTPException(status_code=wrong_status, detail=str(e), headers=headers)
     if isinstance(e, (NotSetUp, AlreadySetUp)):
         return HTTPException(status_code=409, detail=str(e))
+    if isinstance(e, BadSetupCode):
+        return HTTPException(status_code=403, detail=str(e))
     assert isinstance(e, BadNewPassword)
     return HTTPException(status_code=400, detail=str(e))
 
@@ -93,10 +102,10 @@ def get_status(request: Request, conn: Conn) -> StatusOut:
 
 
 @router.post("/setup", response_model=StatusOut, response_model_exclude_none=True)
-def setup(body: PasswordIn, response: Response, conn: Conn) -> StatusOut:
-    """First run only: set the app password and log in."""
+def setup(body: SetupIn, response: Response, conn: Conn) -> StatusOut:
+    """First run only: set the app password and log in. Needs the code printed where the app was started."""
     try:
-        _set_cookie(response, service.setup(conn, body.password))
+        _set_cookie(response, service.setup(conn, body.password, body.code))
     except AuthError as e:
         raise _http(e) from None  # from None: no traceback holds the request
     return _fresh(conn)

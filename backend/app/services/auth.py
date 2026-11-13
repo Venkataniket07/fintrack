@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import math
 import secrets
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -43,6 +44,10 @@ class AlreadySetUp(AuthError):
 
 
 class BadNewPassword(AuthError):
+    pass
+
+
+class BadSetupCode(AuthError):
     pass
 
 
@@ -237,10 +242,46 @@ def status(conn: Connection, token: str | None) -> Status:
     return Status(password_set, True, max(idle, 0), max(total, 0), lim.idle_seconds)
 
 
-def setup(conn: Connection, password: str) -> str:
-    """Set the first password and return a session token. Only while none is set."""
-    if not auth.create_credential(conn, _new_hash(password), _iso(_now())):
+# Whoever reaches a new install's setup page first would own it, and on a shared machine every local user can reach
+# loopback. So setup needs a code that only the process knows and prints in the window it was started in. Kept in
+# memory: a restart makes a new one, and nothing on disk or in a log holds it.
+_setup_code: str | None = None
+
+
+def open_setup(conn: Connection) -> str | None:
+    """At startup: with no password set, make the one-time setup code and return it to be shown; None when set up."""
+    global _setup_code
+    if auth.get_credential(conn) is not None:
+        _setup_code = None
+        return None
+    _setup_code = "-".join("".join(secrets.choice(_CODE_ALPHABET) for _ in range(4)) for _ in range(4))  # 80 bits
+    return _setup_code
+
+
+def announce_setup(code: str | None) -> None:
+    """Show the setup code in the window the app was started in, and nowhere else."""
+    if code is not None:
+        print(f"\nFirst run. Open http://{config.HOST}:{config.PORT}/ and enter this setup code to choose your password:\n"
+              f"    {code}\n", file=sys.stderr, flush=True)
+
+
+def _code_ok(given: str) -> bool:
+    if not config.SETUP_CODE_REQUIRED:
+        return True
+    return _setup_code is not None and hmac.compare_digest(_canonical_code(given), _canonical_code(_setup_code))
+
+
+def setup(conn: Connection, password: str, code: str = "") -> str:
+    """Set the first password and return a session token. Only while none is set, and with the setup code."""
+    if auth.get_credential(conn) is not None:
         raise AlreadySetUp("A password is already set. Log in instead.")
+    if not _code_ok(code):
+        raise BadSetupCode("That setup code is not right. FinTrack printed it in the window where it was started.")
+    hashed = _new_hash(password)
+    if not auth.create_credential(conn, hashed, _iso(_now())):
+        raise AlreadySetUp("A password is already set. Log in instead.")
+    global _setup_code
+    _setup_code = None
     return _start_session(conn)
 
 

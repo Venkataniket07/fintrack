@@ -24,6 +24,8 @@ SESSION_COOKIE = "fintrack_session"
 # FINTRACK_COOKIE_SECURE=1 when the app is served over https (uvicorn --ssl-certfile/--ssl-keyfile): the cookie
 # becomes Secure, takes the __Host- prefix and Path=/, which a browser holds to those rules. Read at call time.
 COOKIE_SECURE = os.environ.get("FINTRACK_COOKIE_SECURE") == "1"
+# First setup needs the code FinTrack prints at start (services/auth.py). Not an environment setting; tests turn it off.
+SETUP_CODE_REQUIRED = True
 SESSION_IDLE_SECONDS = 10 * 60
 SESSION_MAX_SECONDS = 12 * 60 * 60
 LOGIN_FAILURES_BEFORE_WAIT = 5

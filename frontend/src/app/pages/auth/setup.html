@@ -8,6 +8,11 @@
 
   <form (submit)="submit($event)">
     <div class="field">
+      <label for="code">Setup code</label>
+      <input #code id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-hint" />
+      <span id="code-hint" class="hint">Shown in the window where FinTrack was started.</span>
+    </div>
+    <div class="field">
       <label for="password">Password</label>
       <input #pw id="password" type="password" autocomplete="new-password" aria-describedby="rule" />
       <span id="rule" class="hint">8 to 256 characters.</span>

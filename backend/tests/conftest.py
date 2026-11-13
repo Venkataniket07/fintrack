@@ -60,6 +60,14 @@ def _read_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _setup_without_the_printed_code(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Most tests set the password directly; tests/api/test_setup_code.py turns the requirement back on."""
+    from app import config
+
+    monkeypatch.setattr(config, "SETUP_CODE_REQUIRED", False)
+
+
+@pytest.fixture(autouse=True)
 def _stage_downloads_in_the_test_folder(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A download is built under config.STAGING_DIR, which the app empties at startup: never the real one."""
     from app import config

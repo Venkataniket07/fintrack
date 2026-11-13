@@ -62,6 +62,9 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **Download staging.** A backup or export is built in a private folder under `config.STAGING_DIR` (`staging/` at the project
   root, git-ignored), not the shared temp folder, and sent from there; the route removes it afterwards. At startup, with the
   process lock held, `sweep_staging` empties the folder, so a crash mid-download leaves nothing behind.
+- **Setup code.** `open_setup` runs at startup: with no password set it makes a one-time code (80 bits, held in memory), which
+  `announce_setup` prints to stderr and nowhere else. `setup` needs it (`BadSetupCode`, 403), compares it without regard to
+  case or dashes, and forgets it once a password is set. `config.SETUP_CODE_REQUIRED` is not an environment setting; tests turn it off.
 - **Login lockout.** `_attempt` counts the attempt as a failure, and sets the wait, in one transaction before the password is
   checked, and clears the count if it was right; the slow scrypt check runs outside that transaction. Guesses that arrive
   together queue for the write lock and each sees the others' count, so at most `LOGIN_FAILURES_BEFORE_WAIT` + 1 are ever

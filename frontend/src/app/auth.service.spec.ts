@@ -38,9 +38,9 @@ describe('AuthService', () => {
   });
 
   it('sends the password in the body of setup and login, and is logged in after', () => {
-    auth.setup('first password').subscribe();
+    auth.setup('first password', 'TEST-CODE').subscribe();
     const setup = http.expectOne('/api/auth/setup');
-    expect(setup.request.body).toEqual({ password: 'first password' });
+    expect(setup.request.body).toEqual({ password: 'first password', code: 'TEST-CODE' });
     setup.flush({ password_set: true, logged_in: true });
     auth.expire();
     expect(auth.loggedIn()).toBe(false);
@@ -69,7 +69,7 @@ describe('AuthService', () => {
   it('tells the other tabs after a login, a setup and a logout', () => {
     auth.login('first password').subscribe();
     http.expectOne('/api/auth/login').flush({ password_set: true, logged_in: true });
-    auth.setup('first password').subscribe();
+    auth.setup('first password', 'TEST-CODE').subscribe();
     http.expectOne('/api/auth/setup').flush({ password_set: true, logged_in: true });
     auth.logout().subscribe();
     http.expectOne('/api/auth/logout').flush(null, { status: 204, statusText: 'No Content' });
@@ -159,7 +159,7 @@ describe('AuthService session clock', () => {
     http.expectOne('/api/auth/login').flush(live);
     expect(clock.idleSecondsLeft()).toBe(1800);
     clock.clear();
-    auth.setup('first password').subscribe();
+    auth.setup('first password', 'TEST-CODE').subscribe();
     http.expectOne('/api/auth/setup').flush(live);
     expect(clock.sessionSecondsLeft()).toBe(43200);
     clock.clear();
