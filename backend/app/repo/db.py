@@ -5,6 +5,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from glob import escape as glob_escape
 from pathlib import Path
 
 from app import config
@@ -115,6 +116,18 @@ def _migrate(conn: sqlite3.Connection, steps: list[tuple[int, Path]]) -> None:
             if conn.in_transaction:
                 conn.execute("ROLLBACK")
             raise
+
+
+def remove_migration_copies(url: str | None = None) -> int:
+    """Delete this database's before-migration copies in the backups folder beside it (they hold its data). Returns how many."""
+    path = db_path(url or config.DB_URL)
+    if path == ":memory:":
+        return 0
+    folder = Path(path).parent / BACKUPS_DIRNAME
+    found = list(folder.glob(f"{glob_escape(Path(path).stem)}.before-v*.db")) if folder.is_dir() else []
+    for p in found:
+        p.unlink(missing_ok=True)
+    return len(found)
 
 
 def _back_up_before_migrating(conn: sqlite3.Connection, file: Path, version: int) -> None:

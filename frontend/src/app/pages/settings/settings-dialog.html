@@ -112,8 +112,16 @@
 
         <div class="srow">
           <div>
+            <div class="t">Sealed backup</div>
+            <div class="d">The same zip, locked with a passphrase you choose, for a copy kept on a drive or in the cloud.</div>
+          </div>
+          <button type="button" (click)="sealedBackup($event)">Make a sealed backup</button>
+        </div>
+
+        <div class="srow">
+          <div>
             <div class="t">Getting the data back</div>
-            <div class="d">A backup zip is unzipped by hand; the JSON export is loaded with a command.</div>
+            <div class="d">A backup zip is unzipped by hand; a sealed one is opened with a command first; the JSON export is loaded with a command.</div>
           </div>
           <button type="button" (click)="restore($event)">How to restore</button>
         </div>
@@ -129,9 +137,17 @@
         <div class="srow">
           <div>
             <div class="t">Where your data lives</div>
-            <div class="d">On this computer only. Nothing is sent anywhere.</div>
+            <div class="d">On this computer only. Nothing is sent anywhere. FinTrack does not encrypt these files: turn on disk encryption (BitLocker on Windows, FileVault on a Mac).</div>
           </div>
           <span class="v">This computer</span>
+        </div>
+
+        <div class="srow">
+          <div>
+            <div class="t">Erase all data</div>
+            <div class="d">Removes every account, transaction and stored statement, and your password. Backups you saved yourself stay.</div>
+          </div>
+          <button type="button" class="danger" (click)="eraseAll($event)">Erase all data…</button>
         </div>
       </section>
     </div>

@@ -32,6 +32,8 @@ import { DialogFrame } from '../../shared/dialog-frame';
         export is loaded into a new, empty database from the command line:
       </p>
       <pre><code>python -m app.tools.load_export fintrack-export-YYYY-MM-DD.json</code></pre>
+      <p>A sealed backup (<code>.ftbackup</code>) is opened into its zip first. It asks for the passphrase:</p>
+      <pre><code>python -m app.tools.open_backup fintrack-backup-YYYY-MM-DD.ftbackup</code></pre>
       <p class="quiet">
         Run it from the <code>backend</code> folder. It refuses a database that already has data, and you set the
         password again when you first open the app.

@@ -215,6 +215,11 @@ def _verify(conn: Connection, password: str) -> None:
                                                            cred.scrypt_r, cred.scrypt_p)), WrongPassword)
 
 
+def check_password(conn: Connection, password: str) -> None:
+    """For an action that needs the password again. A wrong one counts toward the same wait as a wrong login."""
+    _verify(conn, password)
+
+
 def _canonical_code(text: str) -> str:
     """What was typed or pasted, as the hashed form: the dashes and spaces are for reading, and case is not
     significant."""

@@ -48,8 +48,11 @@ Supported banks: HDFC, Indian Bank, SBI, Union Bank, Bank of Baroda and Axis (pr
 Open **Settings** in the top-right menu, then **Backup & data**. Nothing there changes your data.
 
 - **Full backup (zip):** the database, every stored statement file and a CSV of all transactions. Keep it private: it holds your password hash and your statements.
+- **Sealed backup:** the same zip locked with a passphrase you choose (12 to 256 characters), for a copy kept on a drive or in the cloud. The passphrase is not stored and cannot be recovered. Open it into its zip from `backend/`: `..\.venv\Scripts\python -m app.tools.open_backup fintrack-backup-YYYY-MM-DD.ftbackup`.
 - **Transactions (CSV):** one row per transaction, plain rupee amounts, opens in Excel. Transfers are marked, not removed.
 - **Export (JSON):** every table with its ids, for moving the data. It has no password hash and no statement files.
+
+FinTrack does not encrypt the database or the statements in `uploads/` on your disk: turn on disk encryption (BitLocker on Windows, FileVault on a Mac). **Erase all data** (Settings, Backup & data) removes every row, stored statement and before-migration copy after you give your password again and type `erase`; the app is then as on a first run. Backups you saved yourself stay, and on an SSD a deleted file can survive in spare blocks that only disk encryption covers.
 
 To restore from a zip: stop the app, unzip it, put `fintrack.db` in the project folder as `fintrack_v2.db` and the `uploads` folder back, and start the app again. Do not overwrite a database you want to keep without copying it first.
 

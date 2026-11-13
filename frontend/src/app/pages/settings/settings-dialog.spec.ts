@@ -10,6 +10,8 @@ import { LimitsDialog } from './limits-dialog';
 import { PasswordDialog } from './password-dialog';
 import { RecoveryDialog } from './recovery-dialog';
 import { RestoreDialog } from './restore-dialog';
+import { SealedBackup } from './sealed-backup';
+import { EraseAll } from './erase-all';
 import { SettingsDialog } from './settings-dialog';
 import { ImportLauncher } from '../../shared/open-import';
 
@@ -258,6 +260,17 @@ describe('Settings popup', () => {
       expect((open.mock.calls[0] as unknown[])[0]).toBe(RestoreDialog);
     });
 
+    it('opens the sealed backup popup from its own row', () => {
+      press('Make a sealed backup');
+      expect((open.mock.calls[0] as unknown[])[0]).toBe(SealedBackup);
+    });
+
+    it('opens the erase popup from a row set apart as dangerous', () => {
+      press('Erase all data…');
+      expect((open.mock.calls[0] as unknown[])[0]).toBe(EraseAll);
+      expect(row('Erase all data').querySelector('button')?.classList).toContain('danger');
+    });
+
     it('opens the Import popup, and closes this one on the way', () => {
       const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
       close.mockClear();
@@ -268,7 +281,7 @@ describe('Settings popup', () => {
 
     it('says where the data lives', () => {
       expect(flat(row('Where your data lives').querySelector('.d'))).toBe(
-        'On this computer only. Nothing is sent anywhere.',
+        'On this computer only. Nothing is sent anywhere. FinTrack does not encrypt these files: turn on disk encryption (BitLocker on Windows, FileVault on a Mac).',
       );
       expect(flat(row('Where your data lives').querySelector('.v'))).toBe('This computer');
     });

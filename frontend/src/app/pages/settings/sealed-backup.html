@@ -1,0 +1,33 @@
+<app-dialog-frame title="Sealed backup">
+  <p class="quiet">
+    The same zip as the backup, locked with a passphrase, so a copy on a drive or in the cloud
+    cannot be read without it. The passphrase is not stored and cannot be recovered.
+  </p>
+
+  <form novalidate (submit)="submit($event)">
+    <div class="field">
+      <label for="backup-passphrase">Passphrase</label>
+      <input
+        #first
+        id="backup-passphrase"
+        type="password"
+        autocomplete="new-password"
+        aria-describedby="backup-rule"
+      />
+      <span id="backup-rule" class="sub"
+        >12 to 256 characters. A few words together work well.</span
+      >
+    </div>
+    <div class="field">
+      <label for="backup-passphrase-again">Passphrase again</label>
+      <input #second id="backup-passphrase-again" type="password" autocomplete="new-password" />
+    </div>
+    <p class="error" role="alert" [hidden]="!error()">{{ error() }}</p>
+    <div class="actions">
+      <button type="submit" class="primary" [disabled]="busy()">
+        {{ busy() ? 'Making the backup…' : 'Download sealed backup' }}
+      </button>
+      <button type="button" (click)="cancel()">Close</button>
+    </div>
+  </form>
+</app-dialog-frame>

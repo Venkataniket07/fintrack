@@ -6,10 +6,12 @@ import { SettingsService } from '../../settings.service';
 import { formatIsoDate } from '../../shared/date';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
 import { InfoButton } from '../../shared/info';
+import { EraseAll } from './erase-all';
 import { LimitsDialog } from './limits-dialog';
 import { PasswordDialog } from './password-dialog';
 import { RecoveryDialog } from './recovery-dialog';
 import { RestoreDialog } from './restore-dialog';
+import { SealedBackup } from './sealed-backup';
 import { ImportLauncher } from '../../shared/open-import';
 
 export type SettingsArea = 'security' | 'sessions' | 'data' | 'about';
@@ -145,6 +147,14 @@ export class SettingsDialog {
 
   protected restore(e: Event) {
     this.open(RestoreDialog, e);
+  }
+
+  protected sealedBackup(e: Event) {
+    this.open(SealedBackup, e);
+  }
+
+  protected eraseAll(e: Event) {
+    this.open(EraseAll, e);
   }
 
   // The popup the row opens sits over this one; focus goes back to the row's button when it closes.

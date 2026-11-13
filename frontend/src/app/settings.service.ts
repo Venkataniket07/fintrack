@@ -32,6 +32,21 @@ export class SettingsService {
     return this.http.post<{ code: string }>('/api/settings/recovery', { password }).pipe(map((r) => r.code));
   }
 
+  // The passphrase goes in the body, never a URL. The file is sealed by the server and named by it.
+  sealedBackup(passphrase: string): Observable<{ blob: Blob; name: string }> {
+    return this.http.post('/api/backup/zip/sealed', { passphrase }, { observe: 'response', responseType: 'blob' }).pipe(
+      map((r) => ({
+        blob: r.body as Blob,
+        name: /filename="?([^";]+)"?/.exec(r.headers.get('Content-Disposition') ?? '')?.[1] ?? 'fintrack-backup.ftbackup',
+      })),
+    );
+  }
+
+  // Needs the password again. Every row, stored statement and migration copy goes; the session ends.
+  eraseAll(password: string): Observable<void> {
+    return this.http.post<void>('/api/data/erase', { password, confirm: 'erase' });
+  }
+
   turnOffRecovery(): Observable<void> {
     return this.http.delete<void>('/api/settings/recovery');
   }

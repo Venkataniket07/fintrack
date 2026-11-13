@@ -1,4 +1,4 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app import config
 from app.api.deps import Conn, cookie_name, require_session, session_token
 from app.services import auth as service
+from app.services import erase
 from app.services import preview, preview_jobs
 from app.services.auth import (AlreadySetUp, AuthError, BadNewPassword, BadSetupCode, LockedOut, NotSetUp, Status,
                               WrongPassword)
@@ -14,6 +15,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 # Under /api/settings, not /api/auth: the page reads a 401 under /api/auth as a wrong password, and here it is a
 # session that ended. Included with the session guard, like the other settings.
 recovery = APIRouter(prefix="/api/settings/recovery", tags=["auth"])
+data = APIRouter(prefix="/api/data", tags=["auth"])  # guarded like the settings: it ends the session, so it sits beside the password routes
 
 
 class StatusOut(BaseModel):
@@ -48,6 +50,12 @@ class ChangeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     current: Secret
     new: Secret
+
+
+class EraseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    password: Secret
+    confirm: Literal["erase"]  # typed out, so a stray click or a replayed request cannot do it
 
 
 class RecoveryOut(BaseModel):
@@ -177,3 +185,16 @@ def turn_on_recovery(body: PasswordIn, conn: Conn) -> RecoveryCodeOut:
 def turn_off_recovery(conn: Conn) -> Response:
     service.turn_off_recovery(conn)
     return Response(status_code=204)
+
+
+@data.post("/erase", status_code=204)
+def erase_all(body: EraseIn, conn: Conn) -> Response:
+    """Erase every row, stored statement and migration copy, after the password is given again. Ends every login: the
+    app is as on a first run and needs the new setup code printed where it was started. Backups the user made stay."""
+    try:
+        erase.erase_all(conn, body.password)
+    except AuthError as e:
+        raise _http(e, wrong_status=403) from None  # a 401 here would send the UI to the login screen
+    response = Response(status_code=204)
+    response.delete_cookie(cookie_name(), **_cookie_attrs())
+    return response

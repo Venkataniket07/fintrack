@@ -82,6 +82,16 @@ def path_of(name: str) -> Path:
     return path
 
 
+def delete_all() -> int:
+    """Remove every stored statement file, and any temp file of an unfinished write. Returns how many."""
+    if not config.UPLOADS_DIR.is_dir():
+        return 0
+    found = [p for p in config.UPLOADS_DIR.iterdir() if (_HASH.fullmatch(p.name) or _PART.fullmatch(p.name)) and p.is_file()]
+    for p in found:
+        p.unlink(missing_ok=True)
+    return len(found)
+
+
 def read(name: str) -> bytes:
     return path_of(name).read_bytes()
 

@@ -87,6 +87,7 @@ app.include_router(recurring.router, dependencies=_guarded)
 app.include_router(settings.router, dependencies=_guarded)
 app.include_router(waiting.router, dependencies=_guarded)
 app.include_router(auth.recovery, dependencies=_guarded)
+app.include_router(auth.data, dependencies=_guarded)
 
 
 @app.exception_handler(RequestValidationError)
@@ -137,7 +138,7 @@ def health() -> JSONResponse | dict[str, object]:
     except Exception:
         log.exception("health check failed")
         return JSONResponse(status_code=503, content={"status": "unavailable"})
-    return {"status": "ok", "schema": schema}
+    return {"status": "ok", "schema": schema, }
 
 
 app.include_router(ui.router)  # last: its catch-all must not shadow a route above

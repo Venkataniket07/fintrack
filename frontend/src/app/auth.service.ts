@@ -63,6 +63,12 @@ export class AuthService {
     );
   }
 
+  // Everything was erased: no password, no session. The next screen is the first-run setup.
+  erased() {
+    this.learn({ password_set: false, logged_in: false });
+    this.sync.announce('logout');
+  }
+
   // The server ended the session (idle or absolute limit): the next screen is the login.
   expire() {
     this.status.update((s) => (s ? { ...s, logged_in: false } : s));

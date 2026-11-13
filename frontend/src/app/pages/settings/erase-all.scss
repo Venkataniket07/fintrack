@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+.warning {
+  color: var(--ft-expense);
+  font-weight: var(--ft-fw-medium);
+}
+
+.quiet {
+  color: var(--ft-text-2);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.danger {
+  border-color: var(--ft-expense);
+  color: var(--ft-expense);
+}

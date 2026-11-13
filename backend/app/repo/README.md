@@ -19,6 +19,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 | `reports.py` | Read-only sums for the dashboard: a period's rows (all, or one account's) by category, side and link state, the same by month, money put in by payee, and the rows that are a leg of a suggested transfer (the part of each group that waits) |
 | `auth.py` | The one password row and login sessions (hashes only). The row also has six `recovery_*` columns for the optional recovery code: all NULL while it is off, all set while it is on |
 | `settings.py` | `app_setting`: numbers the person sets on the Settings page; a missing key means the default in `app.config` |
+| `erase.py` | Erase all data: every row of every table, the `self` party put back, freed pages zeroed and the file compacted |
 | `backup.py` | Everything read for the CSV, full backup and JSON export; the load into an empty database |
 
 ## Key flows

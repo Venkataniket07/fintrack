@@ -6,3 +6,4 @@ openpyxl==3.1.5             # xlsx read
 xlrd==2.0.2                 # legacy .xls read
 pdfplumber==0.11.10         # PDF text and tables
 pyyaml==6.0.3               # categories.yaml
+cryptography==50.0.2        # sealed backups (AES-GCM)

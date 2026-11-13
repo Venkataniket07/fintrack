@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from app import config, storage
+from app import backup_crypt, config, storage
 from app.categorize import active_categories
 from app.money import plain
 from app.repo import backup as repo
@@ -132,6 +132,19 @@ def write_backup(conn: Connection, dest: Path) -> BackupSummary:
             dest.unlink(missing_ok=True)
             raise
     return BackupSummary(summary.rows, len(files), missing)
+
+
+def write_sealed_backup(conn: Connection, dest: Path, passphrase: str) -> BackupSummary:
+    """The backup zip sealed with `passphrase` (app/backup_crypt.py). The plain zip exists only in the staging folder,
+    and only while it is sealed."""
+    backup_crypt.check_passphrase(passphrase)  # before the zip is built
+    if dest.exists():
+        raise FileExistsError(str(dest))
+    with tempfile.TemporaryDirectory(dir=_staging_root()) as work:
+        plain = Path(work) / "backup.zip"
+        summary = write_backup(conn, plain)
+        backup_crypt.seal(plain, dest, passphrase)
+    return summary
 
 
 def write_json(conn: Connection, dest: Path) -> JsonSummary:

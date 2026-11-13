@@ -62,6 +62,11 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **Download staging.** A backup or export is built in a private folder under `config.STAGING_DIR` (`staging/` at the project
   root, git-ignored), not the shared temp folder, and sent from there; the route removes it afterwards. At startup, with the
   process lock held, `sweep_staging` empties the folder, so a crash mid-download leaves nothing behind.
+- **Sealed backup and erase.** `write_sealed_backup` builds the plain zip in the staging folder, seals it with the passphrase
+  (`backup_crypt`) and removes the plain one; the passphrase is in the request body and is never stored. `erase.erase_all` needs the
+  password again (a wrong one counts toward the login wait), empties every table in one transaction with `secure_delete` on, compacts
+  the file (`VACUUM`, WAL truncated), removes the stored statements, this database's before-migration copies and the staging
+  folder, drops held previews, and makes a new setup code. Backups and exports the user saved are theirs and stay.
 - **Setup code.** `open_setup` runs at startup: with no password set it makes a one-time code (80 bits, held in memory), which
   `announce_setup` prints to stderr and nowhere else. `setup` needs it (`BadSetupCode`, 403), compares it without regard to
   case or dashes, and forgets it once a password is set. `config.SETUP_CODE_REQUIRED` is not an environment setting; tests turn it off.

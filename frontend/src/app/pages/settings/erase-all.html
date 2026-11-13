@@ -1,0 +1,28 @@
+<app-dialog-frame title="Erase all data">
+  <p class="warning">
+    This removes every account, transaction, person, stored statement file and your password from
+    this computer. It cannot be undone. Backups and exports you saved yourself are not touched.
+  </p>
+  <p class="quiet">
+    Afterwards FinTrack is as it was on its first run: it prints a new setup code in the window
+    where it was started, and you set a new password. To keep your data, download a backup first.
+  </p>
+
+  <form novalidate (submit)="submit($event)">
+    <div class="field">
+      <label for="erase-password">Your password</label>
+      <input #password id="erase-password" type="password" autocomplete="current-password" />
+    </div>
+    <div class="field">
+      <label for="erase-word">Type erase to confirm</label>
+      <input #word id="erase-word" type="text" autocomplete="off" spellcheck="false" />
+    </div>
+    <p class="error" role="alert" [hidden]="!error()">{{ error() }}</p>
+    <div class="actions">
+      <button type="submit" class="danger" [disabled]="busy() || waiting()">
+        {{ busy() ? 'Erasing…' : 'Erase all data' }}
+      </button>
+      <button type="button" (click)="cancel()">Keep my data</button>
+    </div>
+  </form>
+</app-dialog-frame>
