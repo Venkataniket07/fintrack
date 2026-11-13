@@ -2,6 +2,7 @@ import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ComponentType } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { PasswordInfo, RecoveryState, SessionLimits } from '../../models/settings';
+import { HealthService } from '../../health.service';
 import { SettingsService } from '../../settings.service';
 import { formatIsoDate } from '../../shared/date';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
@@ -84,6 +85,7 @@ export class SettingsDialog {
   ] as const;
   protected readonly downloads = DOWNLOADS;
   protected readonly host = window.location.host;
+  protected readonly health = inject(HealthService);
 
   private readonly dialog = inject(Dialog);
   private readonly ref = inject<DialogRef<void>>(DialogRef);

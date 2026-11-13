@@ -26,6 +26,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `isolated.py` | `run(fn, args, timeout=, memory=)`: a function on untrusted input in a spawned child that is killed at a deadline, when the owner cancels, or when it stops reporting; memory capped by a Windows job object (`RLIMIT_AS` elsewhere); at most `PARSE_MAX_CONCURRENT` children at once. It starts in about 1.8 s, mostly imports |
 | `backup_crypt.py` | `seal` and `open_sealed`: a backup file locked with a passphrase (AES-256-GCM in 1 MiB chunks, key from scrypt at 128 MiB; a cut, reordered or changed file fails to open; a wrong passphrase and a damaged file give the same answer) |
 | `process_lock.py` | An exclusive lock on `<database>-lock` for the life of the app, so one process serves a database (held previews, jobs and rules live in memory) |
+| `version.py` | The version string (`/api/health` reports it, the About dialog shows it) |
 | `body_limit.py`, `security_headers.py` | Pure ASGI middleware: the request-size cap, and the security headers on every answer |
 
 ## Import flow

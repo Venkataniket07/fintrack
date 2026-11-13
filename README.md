@@ -13,6 +13,8 @@ Needs Python 3.12+ and Node 20.19+ (24 works). Use PowerShell in this folder:
 ```
 It makes the `.venv`, installs the backend packages and runs `npm install` for the UI.
 
+`backend/requirements-lock.txt` pins every package, including the ones the direct requirements pull in, at the versions the tests last passed with. To install exactly those: `.venv\Scripts\python -m pip install -r backend/requirements-lock.txt`. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs both test suites on Windows and Linux from that file. The app's version (`backend/app/version.py`) is shown in Settings, under About.
+
 `tasks.ps1` finds a Node 20+ on your PATH (for example one from nvm) and uses it for its own run only, then puts your PATH back. A system Node 16 kept for other projects is never changed. If you run `ng` or `npm` by hand in `frontend/`, they use whichever Node your shell has, so use `tasks.ps1` instead.
 
 ## Daily use

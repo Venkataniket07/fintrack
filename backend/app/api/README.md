@@ -67,5 +67,5 @@ them.
   `index.html` again when a new build replaces it, and `style-src` keeps `'unsafe-inline'` for Angular's component
   styles. There is no HSTS: a browser would pin `localhost` to https for every port.
 - **Health.** `GET /api/health` opens the database, runs `SELECT 1` and compares `user_version` with the latest
-  migration: `{"status": "ok", "schema": N}`, or 503 `{"status": "unavailable"}` with the fault in the log only.
+  migration: `{"status": "ok", "schema": N, "version": "0.1.0"}`, or 503 `{"status": "unavailable"}` with the fault in the log only.
 - **Interactive docs** (`/api/docs`, `/api/openapi.json`) are served only when `FINTRACK_DEBUG=1`; otherwise 404.

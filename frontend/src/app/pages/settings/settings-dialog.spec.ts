@@ -9,6 +9,7 @@ import { InfoDialog } from '../../shared/info';
 import { LimitsDialog } from './limits-dialog';
 import { PasswordDialog } from './password-dialog';
 import { RecoveryDialog } from './recovery-dialog';
+import { HealthService } from '../../health.service';
 import { RestoreDialog } from './restore-dialog';
 import { SealedBackup } from './sealed-backup';
 import { EraseAll } from './erase-all';
@@ -289,6 +290,13 @@ describe('Settings popup', () => {
 
   describe('About', () => {
     beforeEach(() => show(3));
+
+    it('shows the version once the API has said it, and none before', () => {
+      expect(row('FinTrack').querySelector('.v')).toBeNull();
+      TestBed.inject(HealthService).version.set('0.1.0');
+      fixture.detectChanges();
+      expect(flat(row('FinTrack').querySelector('.v'))).toBe('Version 0.1.0');
+    });
 
     it('names the app', () => {
       expect(flat(row('FinTrack').querySelector('.d'))).toBe('Personal finance for Indian bank statements.');

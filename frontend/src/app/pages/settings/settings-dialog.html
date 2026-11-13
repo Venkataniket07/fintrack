@@ -161,6 +161,9 @@
             <div class="t">FinTrack</div>
             <div class="d">Personal finance for Indian bank statements.</div>
           </div>
+          @if (health.version()) {
+            <span class="v">Version {{ health.version() }}</span>
+          }
         </div>
 
         <div class="srow">

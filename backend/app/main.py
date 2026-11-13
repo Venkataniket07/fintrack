@@ -36,6 +36,7 @@ from app.services import backup as backup_service
 from app.services import auth as auth_service
 from app.services import imports as import_service
 from app.security_headers import SecurityHeadersMiddleware
+from app.version import VERSION
 
 
 log = logging.getLogger(__name__)
@@ -138,7 +139,7 @@ def health() -> JSONResponse | dict[str, object]:
     except Exception:
         log.exception("health check failed")
         return JSONResponse(status_code=503, content={"status": "unavailable"})
-    return {"status": "ok", "schema": schema, }
+    return {"status": "ok", "schema": schema, "version": VERSION}
 
 
 app.include_router(ui.router)  # last: its catch-all must not shadow a route above

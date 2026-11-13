@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from app import config
 from app.main import app
 from app.repo.db import latest_version
+from app.version import VERSION
 from tests.api.conftest import BASE
 
 
@@ -14,7 +15,7 @@ from tests.api.conftest import BASE
 def test_health():
     r = TestClient(app, base_url=BASE).get("/api/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok", "schema": latest_version()}
+    assert r.json() == {"status": "ok", "schema": latest_version(), "version": VERSION}
 
 
 def test_binds_loopback_only():
