@@ -12,6 +12,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import PureWindowsPath
 
 import pandas as pd
@@ -282,13 +283,20 @@ def _parse(file_type: str, data: bytes, password: str | None,
     return df, bank
 
 
+def today_iso() -> str:
+    return date.today().isoformat()
+
+
 def _txns(df: pd.DataFrame) -> list[NewTxn]:
     try:
         rows = parsers.paise_rows(df)
-    except (ValueError, TypeError) as e:
+    except (ValueError, TypeError, ArithmeticError) as e:
         raise Unreadable("A row of this file has an amount that could not be read.") from e
+    last = (date.fromisoformat(today_iso()) + timedelta(days=365)).isoformat()
     out: list[NewTxn] = []
     for r in rows:
+        if not config.FIRST_ROW_DATE <= r["txn_date"] <= last:
+            raise Unreadable(f"A row of this file has a date outside {config.FIRST_ROW_DATE[:4]} to {last[:4]}.")
         dr, cr = r["debit_paise"], r["credit_paise"]
         if dr and cr:
             raise Unreadable("A row of this file has both a debit and a credit.")

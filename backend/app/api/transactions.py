@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.api.deps import Conn
+from app.api.deps import MAX_OFFSET, Conn
 from app.repo.db import Connection
 from app.repo.transactions import Transaction, TxnFilter
 from app.services import transactions as service
@@ -193,7 +193,7 @@ def list_transactions(
     involving_id: int | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> PageOut:
     """Rows newest first. `uncategorised` and `flagged` filter both ways: true for those rows only, false for
     the rest, left out for all. `transfer` keeps the rows in no transfer (none), in a suggested or a confirmed

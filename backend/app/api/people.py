@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.deps import Conn
+from app.api.deps import MAX_OFFSET, Conn
 from app.repo.parties import Person
 from app.services import links as link_service
 from app.services import people as service
@@ -175,7 +175,7 @@ def row_suggestions(txn_id: int, conn: Conn) -> PersonFitsOut:
 
 @router.get("/{person_id}/name-suggestions", response_model=NameSuggestionsOut)
 def name_suggestions(person_id: int, conn: Conn, limit: Annotated[int, Query(ge=1, le=200)] = 50,
-                     offset: Annotated[int, Query(ge=0)] = 0) -> NameSuggestionsOut:
+                     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0) -> NameSuggestionsOut:
     """Rows nobody has been given whose cleaned name equals the person's name or a name on their rows. Changes nothing;
     a save is what links them."""
     try:

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from . import sheets
+from .money import to_paise
 
 if TYPE_CHECKING:
     from pdfplumber.pdf import PDF
@@ -279,9 +280,9 @@ def paise_rows(df):
         if "balance_paise" in df:
             dr, cr, bal = r.debit_paise, r.credit_paise, r.balance_paise
         else:  # a ruled-table PDF or an unknown bank: rupee floats
-            dr, cr, bal = (x if pd.isna(x) else round(x * 100) for x in (r.debit, r.credit, r.balance))
+            dr, cr, bal = (None if pd.isna(x) else to_paise(x) for x in (r.debit, r.credit, r.balance))
         out.append({"txn_date": r.txn_date, "description": r.description, "ref_no": None if pd.isna(r.ref_no) else r.ref_no,
-                    "debit_paise": int(dr), "credit_paise": int(cr), "balance_paise": None if pd.isna(bal) else int(bal)})
+                    "debit_paise": int(dr or 0), "credit_paise": int(cr or 0), "balance_paise": None if pd.isna(bal) else int(bal)})
     return out
 
 

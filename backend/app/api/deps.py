@@ -19,6 +19,8 @@ def get_conn() -> Iterator[Connection]:
 
 Conn = Annotated[Connection, Depends(get_conn)]
 
+MAX_OFFSET = 2**31  # a page offset past this is no page; other ids and numbers are caught by main.out_of_range
+
 
 def session_key(request: Request) -> str:
     """Who is asking, for state held in memory per session. Only for routes behind `require_session`."""

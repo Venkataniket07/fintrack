@@ -28,7 +28,10 @@ them.
   `transactions`, `transfers`) or from the exception's `status` (`parties`, `recurring`). Other routers
   (`auth`, `accounts`, `categories`) send the message as a plain string.
 - **Validation errors.** `main.py` replaces FastAPI's 422 body so the request body, which can hold a password, is
-  not echoed back.
+  not echoed back. Page offsets are bounded (`deps.MAX_OFFSET`); any other number too large for SQLite (an id in a
+  path, query or body) raises `OverflowError`, which `main.py` answers with 422 `out_of_range`.
+- **Unexpected errors.** `main.py` answers an unhandled exception with 500 `internal_error` and a `request_id`; the
+  traceback is in the log under that id and nothing about the fault goes to the client.
 - **Static UI.** `ui.py` has a catch-all route and is included last. An unknown `/api/...` path is a 404, a
   missing file with an extension is a 404, and any other path returns `index.html` for Angular's router.
 

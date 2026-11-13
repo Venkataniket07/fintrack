@@ -99,3 +99,11 @@ def test_a_payment_dated_after_today_is_not_missed() -> None:
 
 def test_text_that_is_not_a_date_gives_nothing() -> None:
     assert timing("2026-02-30", "monthly", 5, d("2026-03-01")) is None
+
+
+def test_a_series_whose_last_date_is_far_in_the_future_has_no_timing() -> None:
+    from app.recurring import missed_windows, occurrences
+    today = d("2026-11-13")
+    assert timing("9999-12-31", "monthly", None, today) is None
+    assert missed_windows("9999-12-31", "monthly", 31, today) == []
+    assert occurrences("9999-12-31", "monthly", None, today, ()) == []

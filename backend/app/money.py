@@ -2,6 +2,7 @@
 import re
 from decimal import Decimal
 
+MAX_PAISE = 10**13  # 10,000 crore rupees: past any account, and far below what SQLite or JSON hold exactly
 EMPTY = {"", "-", "–", "—", "nil"}
 _TEXT = re.compile(r"(-?)\s*(\d+(?:\.\d+)?|\.\d+)\s*(CR|DR)?\.?", re.I)  # ".00" is an amount: Axis prints zero so
 
@@ -15,7 +16,7 @@ def to_paise(v):
 
     Handles numbers, '1,23,456.78', '₹', 'INR', and a trailing CR/DR, bare or in brackets (DR is negative, as in a
     balance column). More than two significant decimals (e.g. '171703.170' is fine, '1.005' is not)
-    raises MoneyError instead of rounding.
+    raises MoneyError instead of rounding, and so does an amount above `MAX_PAISE`.
     """
     if v is None:
         return None
@@ -40,6 +41,8 @@ def to_paise(v):
         d = Decimal(m.group(2))
         if m.group(1) or (m.group(3) or "").upper() == "DR":
             d = -d
+    if not d.is_finite() or abs(d) > MAX_PAISE // 100:
+        raise MoneyError("amount is past any account")
     paise = d * 100
     if paise != paise.to_integral_value():
         raise MoneyError(f"more than two decimals: {v!r}")

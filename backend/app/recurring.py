@@ -151,12 +151,20 @@ def _expected(last: date, cadence: str, due_day: int | None, n: int) -> tuple[da
     return due, due if due_day else date(year, month + 1, end)
 
 
+def _beyond_horizon(last: date, today: date) -> bool:
+    """A last payment more than a year ahead is a misread date: the calendar arithmetic below would run off the end
+    of year 9999."""
+    return last.year > today.year + 1
+
+
 def timing(last_date: str, cadence: str, due_day: int | None, today: date) -> Timing | None:
     """When the series is next due, given its last payment, and how many payments since then were missed.
     None when `last_date` is not a real date."""
     try:
         last = date.fromisoformat(last_date)
     except ValueError:
+        return None
+    if _beyond_horizon(last, today):
         return None
     missed = 0
     while True:
@@ -178,6 +186,8 @@ def missed_windows(last_date: str, cadence: str, due_day: int | None, today: dat
     try:
         last = date.fromisoformat(last_date)
     except ValueError:
+        return []
+    if _beyond_horizon(last, today):
         return []
     out: list[tuple[date, date]] = []
     while True:
@@ -210,6 +220,8 @@ def occurrences(last_date: str, cadence: str, due_day: int | None, today: date,
     try:
         last = date.fromisoformat(last_date)
     except ValueError:
+        return []
+    if _beyond_horizon(last, today):
         return []
     out = [Occurrence(last_date, PAID)]
     while True:

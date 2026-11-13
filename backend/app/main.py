@@ -1,3 +1,5 @@
+import logging
+import secrets
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -28,6 +30,9 @@ from app.api.deps import require_session
 from app.categorize import active_categories
 from app.entities import active_entities
 from app.repo.db import connect
+
+
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -65,6 +70,22 @@ async def validation_error(_: Request, e: RequestValidationError) -> JSONRespons
     """FastAPI's own 422 echoes the request body ("input"), which can hold the password."""
     errors = [{"loc": list(err["loc"]), "msg": err["msg"], "type": err["type"]} for err in e.errors()]
     return JSONResponse(status_code=422, content={"detail": errors})
+
+
+@app.exception_handler(OverflowError)
+async def out_of_range(request: Request, e: OverflowError) -> JSONResponse:
+    """A number too large for the database (SQLite holds 64 bits) is a bad request, not a server fault."""
+    log.warning("%s %s: %s", request.method, request.url.path, e)
+    return JSONResponse(status_code=422, content={"detail": {"code": "out_of_range", "message": "A number in the request is too large."}})
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request: Request, e: Exception) -> JSONResponse:
+    """Nothing about the fault goes to the client: a reference does, and the log has the traceback under it."""
+    request_id = secrets.token_hex(6)
+    log.error("request %s: %s %s failed", request_id, request.method, request.url.path, exc_info=e)
+    return JSONResponse(status_code=500, content={"detail": {
+        "code": "internal_error", "message": f"Something went wrong. Reference {request_id}.", "request_id": request_id}})
 
 
 @app.get("/api/health")

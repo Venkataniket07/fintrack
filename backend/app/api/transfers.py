@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 
-from app.api.deps import Conn
+from app.api.deps import MAX_OFFSET, Conn
 from app.api.transactions import TransactionOut, row_out
 from app.repo.db import Connection
 from app.services import transfers as service
@@ -158,7 +158,7 @@ def list_links(
     conn: Conn,
     status: Literal["suggested", "confirmed", "rejected"] = "suggested",
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 100,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> LinkPageOut:
     """Links with one status, newest first, each with the reasons that explain it. `counts` covers all statuses."""
     page = service.list_links(conn, status, limit, offset)

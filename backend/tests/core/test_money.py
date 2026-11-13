@@ -41,3 +41,16 @@ def test_fmt(p, s):
 def test_plain_has_no_grouping_so_a_spreadsheet_reads_it_as_a_number(p, s):
     assert plain(p) == s
     assert to_paise(s) == p  # and it round-trips
+
+
+def test_an_amount_at_the_ceiling_is_read_and_one_paisa_over_is_refused():
+    assert to_paise("99,99,99,99,999.99") == 9_999_999_999_999
+    assert to_paise("1,00,00,00,00,000.00") == 10_000_000_000_000
+    with pytest.raises(MoneyError):
+        to_paise("1,00,00,00,00,000.01")
+
+
+@pytest.mark.parametrize("huge", ["9" * 400, "9" * 25 + ".00", 10**30, 1e300, float("inf"), float("-inf"), Decimal("1E+40")])
+def test_an_amount_past_any_account_is_refused_not_an_overflow(huge):
+    with pytest.raises(MoneyError):
+        to_paise(huge)

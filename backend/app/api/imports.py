@@ -4,7 +4,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Response, Uploa
 from pydantic import BaseModel, Field
 
 from app import config
-from app.api.deps import Conn, Session
+from app.api.deps import MAX_OFFSET, Conn, Session
 from app.parsers import PasswordRequired
 from app.services import imports as commit_service
 from app.services import preview as service
@@ -74,7 +74,7 @@ def get_job(job_id: str, session: Session) -> jobs.JobView:
 def get_preview_rows(
     token: str,
     session: Session,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     flagged: bool = False,
 ) -> RowsPage:

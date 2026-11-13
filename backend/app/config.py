@@ -31,6 +31,7 @@ UPLOADS_DIR = Path(os.environ.get("FINTRACK_UPLOADS_DIR", Path(__file__).resolve
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_PDF_PAGES = 500
 MAX_IMPORT_ROWS = 50_000
+FIRST_ROW_DATE = "1990-01-01"  # a row dated before this, or more than a year ahead, is a misread, not a transaction
 PREVIEW_MAX_HELD = 20
 PREVIEW_MAX_HELD_BYTES = 100 * 1024 * 1024  # the held files together; a preview holds its original file
 PREVIEW_TTL_SECONDS = 15 * 60

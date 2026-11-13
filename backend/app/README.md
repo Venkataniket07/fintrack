@@ -11,7 +11,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `pdf_layout.py` | PDFs read by column position from pdfplumber word boxes |
 | `header.py` | Holder name, masked account number, period, SBI MOD balance from the header block |
 | `chain.py`, `checks.py` | Row order from the running balance; balance breaks and row flags |
-| `money.py` | Cell text to integer paise via `Decimal`; Indian and plain formatting |
+| `money.py` | Cell text to integer paise via `Decimal`, refusing an amount above `MAX_PAISE` (10^13); Indian and plain formatting |
 | `narration.py` | Channel, cleaned counterparty name, VPA and account number from a narration. In the `UPI-` layout a name can span fields, but stops at a UPI ID the bank cut short before the "@" (`HANDLE.TEXT`), so a changed statement format does not make a second payee |
 | `categorize.py` | Loads `backend/categories.yaml` and assigns a category per row |
 | `entities.py` | Loads `backend/entities.yaml`, the hand-edited list of known businesses, and matches a narration to one (`match_entity`, `business_key`) |
@@ -59,7 +59,10 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 
 ## Gotchas
 - Money never passes through float on the profile and column-position paths. Floats appear only in the
-  generic spreadsheet fallback and the ruled-table PDF reader, rounded to paise in `paise_rows()`.
+  generic spreadsheet fallback and the ruled-table PDF reader, turned to paise in `paise_rows()` through
+  `money.to_paise`, so an amount past the ceiling, or one with a third decimal, is an unreadable row, not a rounded one.
+- A row dated before 1990 or more than a year ahead (`config.FIRST_ROW_DATE`) makes the file unreadable: such a date
+  is a misread, and one far in the future would break the recurring-payment calendar.
 - The file extension is never trusted, and the bank is taken from the header text, never from a narration:
   narrations carry other banks' IFSCs.
 - Text from a file is untrusted. A narration over 1,000 characters (`narration.MAX_NARRATION`) is stored cut and
