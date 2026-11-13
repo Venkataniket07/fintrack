@@ -66,7 +66,7 @@ def test_too_many_pages_still_says_so(client: TestClient, fx: dict[str, bytes], 
 
 
 def test_a_read_that_takes_too_long_is_stopped_and_says_so(client: TestClient, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(config, "PARSE_TIMEOUT_SECONDS", 0.3)  # shorter than starting the child
+    monkeypatch.setattr(config, "PARSE_TIMEOUT_SECONDS", -1)  # over at the first check, however fast the child starts
     r = upload(client, fx["hdfc.csv"])
     assert (r.status_code, code_of(r)) == (422, "unreadable")
     assert "too long" in r.json()["detail"]["message"]
