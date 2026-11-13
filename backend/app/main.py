@@ -1,5 +1,6 @@
 import logging
 import secrets
+import sqlite3
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -93,6 +94,16 @@ async def out_of_range(request: Request, e: OverflowError) -> JSONResponse:
 async def unexpected_error(request: Request, e: Exception) -> JSONResponse:
     """Nothing about the fault goes to the client: a reference does, and the log has the traceback under it."""
     request_id = secrets.token_hex(6)
+@app.exception_handler(sqlite3.OperationalError)
+async def database_error(request: Request, e: sqlite3.OperationalError) -> JSONResponse:
+    """Another writer held the lock for longer than `DB_BUSY_SECONDS`: try again. Any other database error is a fault."""
+    if "locked" in str(e) or "busy" in str(e):
+        log.warning("%s %s: %s", request.method, request.url.path, e)
+        return JSONResponse(status_code=503, headers={"Retry-After": "2"}, content={"detail": {
+            "code": "database_busy", "message": "FinTrack is busy with another change. Try again in a moment."}})
+    return await unexpected_error(request, e)
+
+
     log.error("request %s: %s %s failed", request_id, request.method, request.url.path, exc_info=e)
     return JSONResponse(status_code=500, content={"detail": {
         "code": "internal_error", "message": f"Something went wrong. Reference {request_id}.", "request_id": request_id}})

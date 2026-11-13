@@ -32,6 +32,8 @@ them.
   path, query or body) raises `OverflowError`, which `main.py` answers with 422 `out_of_range`.
 - **Unexpected errors.** `main.py` answers an unhandled exception with 500 `internal_error` and a `request_id`; the
   traceback is in the log under that id and nothing about the fault goes to the client.
+- **Database busy.** A write that cannot get the lock within `DB_BUSY_SECONDS` is 503 `database_busy` with `Retry-After`,
+  not a 500; any other `sqlite3.OperationalError` is the usual 500 with a reference.
 - **Static UI.** `ui.py` has a catch-all route and is included last. An unknown `/api/...` path is a 404, a
   missing file with an extension is a 404, and any other path returns `index.html` for Angular's router.
 

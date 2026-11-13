@@ -30,6 +30,9 @@ LOGIN_FAILURES_BEFORE_WAIT = 5
 LOGIN_WAIT_FIRST_SECONDS = 30  # doubles with each further failure
 LOGIN_WAIT_MAX_SECONDS = 15 * 60
 
+# How long a connection waits for another's write lock before "database is locked". Read at call time.
+DB_BUSY_SECONDS = 10.0
+
 # Original statement files, one per sha256 (app/storage.py). Real statements: git-ignored, never in tests.
 UPLOADS_DIR = Path(os.environ.get("FINTRACK_UPLOADS_DIR", Path(__file__).resolve().parents[2] / "uploads"))
 

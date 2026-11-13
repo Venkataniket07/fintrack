@@ -51,7 +51,10 @@ take a connection and return dataclasses or plain values. They hold no business 
   `party_stats`, `list_people` and the name lookups skip a merged party, and `resolve` follows the pointer.
 - **Transactions.** The connection is in autocommit. `transaction(conn)` is all-or-nothing and becomes a
   savepoint when one is already open, so a service can make several repo calls one unit. Never write `BEGIN`
-  by hand.
+  by hand. The outermost one is `BEGIN IMMEDIATE`: it takes the write lock at once and waits for it up to
+  `config.DB_BUSY_SECONDS` (10 s, also the connection's busy timeout). A deferred `BEGIN` that reads first and writes later
+  can find the database changed under it and fail with `SQLITE_BUSY_SNAPSHOT` without waiting. A wait that runs out is
+  `database is locked`, which `main.py` answers with 503 `database_busy`. A reader does not wait (WAL).
 - **Importing.** `insert_import()` records the import and its rows in one transaction. A row's identity is
   its dedupe key, with an occurrence counter, so a repeated payment is kept and a re-import maps onto the same
   keys. `import_transaction` says which imports carry which rows.

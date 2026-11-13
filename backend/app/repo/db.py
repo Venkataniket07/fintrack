@@ -40,12 +40,14 @@ def utc_now() -> str:
 @contextmanager
 def transaction(conn: sqlite3.Connection) -> Iterator[None]:
     """All or nothing. Repo functions that write several rows open their own; inside one of these they
-    become a savepoint, so a service can make several of them one unit."""
+    become a savepoint, so a service can make several of them one unit. The outermost one takes the write
+    lock at once: a deferred BEGIN that reads first and writes later can find the database changed under it
+    and fail with SQLITE_BUSY_SNAPSHOT without waiting at all."""
     nested = conn.in_transaction
     if nested:
         conn.execute("SAVEPOINT nested")
     else:
-        conn.execute("BEGIN")
+        conn.execute("BEGIN IMMEDIATE")
     try:
         yield
     except BaseException:
@@ -171,7 +173,7 @@ def connect(url: str | None = None, migrations_dir: Path | None = None) -> sqlit
     # check_same_thread=False: FastAPI opens a request's connection, runs the route and closes it on
     # whichever worker threads are free. Each connection serves one request, one step at a time.
     path = db_path(url or config.DB_URL)
-    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False, timeout=config.DB_BUSY_SECONDS)
     try:
         conn.execute("PRAGMA foreign_keys = ON")
         version = conn.execute("PRAGMA user_version").fetchone()[0]
