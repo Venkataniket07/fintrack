@@ -56,6 +56,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   and falls back to the defaults in `app.config`. `auth.set_limits` accepts 2 to 60 minutes idle and 1 to 24
   hours absolute, and gives every open session its absolute end again from when it began, so a change applies
   to logins already open: a shorter limit ends an older login at its next request, a longer one lengthens it.
+- **Login lockout.** `_attempt` counts the attempt as a failure, and sets the wait, in one transaction before the password is
+  checked, and clears the count if it was right; the slow scrypt check runs outside that transaction. Guesses that arrive
+  together queue for the write lock and each sees the others' count, so at most `LOGIN_FAILURES_BEFORE_WAIT` + 1 are ever
+  checked (12 parallel guesses against a limit of 5 were all checked when the count came after the check).
 - **Recovery code.** Off unless turned on. `auth.turn_on_recovery` checks the password (a wrong one counts towards
   the login lockout), makes 25 characters from a 32-character alphabet without I, O, 0 and 1 (125 bits), keeps
   only their scrypt hash with its own salt and costs, and returns the code once in five groups of five. Doing it

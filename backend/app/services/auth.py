@@ -183,19 +183,24 @@ def _matches(secret: str, h: NewHash | None) -> bool:
 
 def _attempt(conn: Connection, right: Callable[[Credential], bool], wrong: type[WrongPassword]) -> None:
     """Counts a failure unless `right`. A password and a recovery code share the count and the wait, so a code
-    is no way round the lockout. While a wait is running nothing is checked."""
-    cred, now = _credential(conn), _now()
-    if cred.locked_until is not None:
-        left = math.ceil((datetime.fromisoformat(cred.locked_until) - now).total_seconds())
-        if left > 0:
-            raise LockedOut(left)
+    is no way round the lockout. While a wait is running nothing is checked.
+
+    The attempt is counted as a failure, and the wait set, in one transaction *before* it is checked, and the count is
+    cleared if it turns out right. Guesses that arrive together then queue for the write lock one at a time and
+    each sees the others' count; counting after the check would let all of them pass the check first. The slow
+    check itself runs outside the transaction."""
+    with transaction(conn):
+        cred, now = _credential(conn), _now()
+        if cred.locked_until is not None:
+            left = math.ceil((datetime.fromisoformat(cred.locked_until) - now).total_seconds())
+            if left > 0:
+                raise LockedOut(left)
+        wait = lock_seconds(auth.add_failure(conn))
+        if wait:
+            auth.set_lock(conn, _iso(now + timedelta(seconds=wait)))
     if right(cred):
-        if cred.failed_count or cred.locked_until:
-            auth.clear_failures(conn)
+        auth.clear_failures(conn)
         return
-    wait = lock_seconds(auth.add_failure(conn))
-    if wait:
-        auth.set_lock(conn, _iso(now + timedelta(seconds=wait)))
     raise wrong(wait)
 
 
