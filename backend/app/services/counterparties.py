@@ -151,12 +151,14 @@ def rows_of(conn: Connection, party: Party, unset: str, include_manual: bool = F
     return sorted(found.values(), key=lambda r: (r.txn_date, r.id), reverse=True)
 
 
-def after_import(conn: Connection, import_id: int) -> None:
-    """Post-import hook. A failure is logged and does not hide the import that triggered it."""
+def after_import(conn: Connection, import_id: int) -> bool:
+    """Post-import hook. A failure is logged and does not hide the import that triggered it; False says it failed."""
     try:
         resolve_import(conn, import_id)
     except Exception:
         log.exception("counterparty resolver failed after an import")
+        return False
+    return True
 
 
 if after_import not in imports.POST_IMPORT_HOOKS:

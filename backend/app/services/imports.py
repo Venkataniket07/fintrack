@@ -2,6 +2,7 @@
 and the account in one transaction. Everything the user decided is in the request; the parsed rows come
 from the held preview, so what is stored is what the preview showed."""
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -9,16 +10,20 @@ from app import categorize, storage
 from app.header import Header
 from app.narration import parse
 from app.repo import accounts, parties, transactions
+from app.repo import imports as imports_repo
 from app.repo.accounts import Account
 from app.repo.db import Connection, transaction
 from app.repo.transactions import NewImport, NewTxn
 from app.services import preview
 from app.services.preview import Held, PreviewError
 
-# Run after a commit, with the connection and the new import's id.
-POST_IMPORT_HOOKS: list[Callable[[Connection, int], None]] = []
+# Run after a commit, with the connection and the new import's id. Each is safe to run again, logs its own failure
+# instead of raising, and returns whether it finished: the import is recorded as finished only if all did.
+POST_IMPORT_HOOKS: list[Callable[[Connection, int], bool]] = []
 # Run after an undo (services/undo.py), with the connection and the undone import's id.
-POST_UNDO_HOOKS: list[Callable[[Connection, int], None]] = []
+POST_UNDO_HOOKS: list[Callable[[Connection, int], bool]] = []
+
+log = logging.getLogger(__name__)
 
 _DEPOSIT_PARENTS = ("savings", "current")  # what a MOD deposit can be swept from
 
@@ -144,9 +149,30 @@ def commit(conn: Connection, req: CommitRequest, owner: str | None = None) -> Co
         preview.release(req.token)  # a refusal or a failed write: the user may choose again
         raise
     preview.discard(req.token)
-    for hook in POST_IMPORT_HOOKS:
-        hook(conn, result.import_id)
+    run_hooks(conn, result.import_id)
     return result
+
+
+def run_hooks(conn: Connection, import_id: int) -> bool:
+    """Run every post-import hook, and record the import as finished only if they all did. A crash before the
+    record, or a hook that failed, leaves the import for `finish_pending` at the next start."""
+    done = all([hook(conn, import_id) for hook in POST_IMPORT_HOOKS])  # a list, so none is skipped after a failure
+    if done:
+        try:
+            with transaction(conn):
+                imports_repo.mark_hooks_done(conn, import_id)
+        except Exception:
+            log.exception("could not record that the hooks finished for import %s", import_id)
+    return done
+
+
+def finish_pending(conn: Connection) -> int:
+    """At startup: run the hooks for each import whose last run did not finish. Returns how many it ran for."""
+    pending = imports_repo.awaiting_hooks(conn)
+    for import_id in pending:
+        log.warning("import %s had not finished its after-import steps; running them now", import_id)
+        run_hooks(conn, import_id)
+    return len(pending)
 
 
 def _commit(conn: Connection, h: Held, req: CommitRequest) -> CommitResult:

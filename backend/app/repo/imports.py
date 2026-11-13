@@ -52,6 +52,16 @@ def get_import(conn: sqlite3.Connection, import_id: int) -> ImportRecord | None:
     return None if row is None else _record(row)
 
 
+def mark_hooks_done(conn: sqlite3.Connection, import_id: int) -> None:
+    """Record that the after-import steps (payees, transfers, recurring, people) finished for this import."""
+    conn.execute('UPDATE "import" SET hooks_done_at = ? WHERE id = ? AND hooks_done_at IS NULL', (utc_now(), import_id))
+
+
+def awaiting_hooks(conn: sqlite3.Connection) -> list[int]:
+    """Ids of active imports whose after-import steps have not finished, oldest first."""
+    return [r[0] for r in conn.execute("SELECT id FROM \"import\" WHERE status = 'active' AND hooks_done_at IS NULL ORDER BY id")]
+
+
 def mark_file_deleted(conn: sqlite3.Connection, file_hash: str) -> int:
     """Record that the stored file is gone for every import of it that had one. Rows are untouched.
     Returns how many imports were marked; one already marked keeps its first time."""

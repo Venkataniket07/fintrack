@@ -112,21 +112,23 @@ def run_detector(conn: Connection) -> Saved:
     return repo.save_suggestions(conn, fresh)
 
 
-def after_import(conn: Connection, import_id: int) -> None:
-    """Post-import hook. A failure is logged and does not hide the import that triggered it."""
-    _quietly(conn, "import")
+def after_import(conn: Connection, import_id: int) -> bool:
+    """Post-import hook. A failure is logged and does not hide the import that triggered it; False says it failed."""
+    return _quietly(conn, "import")
 
 
-def after_undo(conn: Connection, import_id: int) -> None:
+def after_undo(conn: Connection, import_id: int) -> bool:
     """Post-undo hook: rows are gone, so a suggestion may have lost its support."""
-    _quietly(conn, "undo")
+    return _quietly(conn, "undo")
 
 
-def _quietly(conn: Connection, after: str) -> None:
+def _quietly(conn: Connection, after: str) -> bool:
     try:
         run_detector(conn)
     except Exception:
         log.exception("recurring detector failed after an %s", after)
+        return False
+    return True
 
 
 # A series needs each row's party, so the counterparty hook must run first; importing it registered that hook.

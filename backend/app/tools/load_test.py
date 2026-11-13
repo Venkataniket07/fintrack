@@ -34,7 +34,7 @@ HEAD = ["Date", "Narration", "Chq./Ref.No.", "Value Dt", "Withdrawal Amt.", "Dep
 OPENING = 100_000_000  # paise, so no running balance goes negative
 PAYEES = 3000
 MONTHLY = 300  # payees paid the same amount on the same day every month
-Hook = Callable[[Connection, int], None]
+Hook = Callable[[Connection, int], bool]
 HOOKS: dict[str, Hook] = {"counterparties": counterparties.after_import, "transfers": transfers.after_import,
                           "recurring": recurring.after_import,
                           "links": links.after_import}  # the steps that run after every commit
@@ -150,10 +150,11 @@ def _import_all(conn: Connection, data: list[list[Line]], log: Callable[[str], N
     spent: dict[str, float] = {}
 
     def timed(name: str, hook: Hook) -> Hook:
-        def run(c: Connection, import_id: int) -> None:
+        def run(c: Connection, import_id: int) -> bool:
             start = time.perf_counter()
-            hook(c, import_id)
+            done = hook(c, import_id)
             spent[name] = spent.get(name, 0.0) + time.perf_counter() - start
+            return done
         return run
 
     saved = list(imports.POST_IMPORT_HOOKS)

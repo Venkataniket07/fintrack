@@ -290,12 +290,14 @@ def link_new_rows(conn: Connection, import_id: int) -> int:
         return sum(transactions.set_linked_person(conn, t_id, owners[v]) for t_id, v in vpas.items() if v in owners)
 
 
-def after_import(conn: Connection, import_id: int) -> None:
-    """Post-import hook. A failure is logged and does not hide the import that triggered it."""
+def after_import(conn: Connection, import_id: int) -> bool:
+    """Post-import hook. A failure is logged and does not hide the import that triggered it; False says it failed."""
     try:
         link_new_rows(conn, import_id)
     except Exception:
         log.exception("linking new rows to people failed after an import")
+        return False
+    return True
 
 
 # A row's UPI ID is found through its payee's alias, so the counterparty hook must run first.

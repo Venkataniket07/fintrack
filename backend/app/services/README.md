@@ -31,7 +31,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   themselves on `imports.POST_IMPORT_HOOKS` (and the transfer matcher and recurring detector on `POST_UNDO_HOOKS`) when their module is imported. The order
   is the import order, and `recurring` and `links` assert that the counterparty hook is already there, because a series
   needs each row's party and a UPI ID is found through its payee's alias. A hook that fails is logged and never hides the import that triggered it (the
-  post-undo hooks are not wrapped: an exception from one does not reverse the undo).
+  post-undo hooks are not wrapped: an exception from one does not reverse the undo). Each post-import hook returns
+  whether it finished; when all did, `run_hooks` sets `import.hooks_done_at`. At startup `finish_pending` runs the hooks again
+  for each active import where it is NULL (a crash between commit and hooks, or a hook that failed), so they must be safe to run twice.
+  A stored file whose import never reached the database (a crash between the two) is still left on disk.
 - **Undo.** `undo()` removes the rows only that import carries and their transfer links. A confirmed transfer
   link refuses the undo unless the caller passes `unlink_transfers`. Rows the user edited by hand (category, note or
   person) and rejected transfer pairs refuse it too (`hand_edits`) unless the caller passes `confirm_edits`;

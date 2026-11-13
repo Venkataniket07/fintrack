@@ -33,6 +33,7 @@ from app.categorize import active_categories
 from app.entities import active_entities
 from app.repo.db import connect, db_path, latest_version
 from app.services import backup as backup_service
+from app.services import imports as import_service
 from app.security_headers import SecurityHeadersMiddleware
 
 
@@ -43,7 +44,11 @@ log = logging.getLogger(__name__)
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
     serving = process_lock.acquire(db_path(config.DB_URL))  # before the database is built: see process_lock
     try:
-        connect().close()  # build or check the database before serving, so a bad DB fails at startup
+        conn = connect()  # build or check the database before serving, so a bad DB fails at startup
+        try:
+            import_service.finish_pending(conn)  # an import whose after-import steps a crash cut short
+        finally:
+            conn.close()
         active_categories()  # and a bad categories.yaml
         active_entities()  # and a bad entities.yaml
         storage.sweep_partial()  # temp files of a write that a crash cut short

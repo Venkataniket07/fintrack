@@ -407,22 +407,24 @@ def _cash_links(conn: Connection, legs: list[Leg]) -> list[NewLink]:
     return new
 
 
-def after_import(conn: Connection, import_id: int) -> None:
-    """Post-import hook. A failure is logged and does not hide the import that triggered it."""
-    _quietly(conn, "import")
+def after_import(conn: Connection, import_id: int) -> bool:
+    """Post-import hook. A failure is logged and does not hide the import that triggered it; False says it failed."""
+    return _quietly(conn, "import")
 
 
-def after_undo(conn: Connection, import_id: int) -> None:
+def after_undo(conn: Connection, import_id: int) -> bool:
     """Post-undo hook. The undo has already removed every link on the rows it removed (repo undo_import);
     the rows those links held are free again, so they are matched afresh."""
-    _quietly(conn, "undo")
+    return _quietly(conn, "undo")
 
 
-def _quietly(conn: Connection, after: str) -> None:
+def _quietly(conn: Connection, after: str) -> bool:
     try:
         run_matcher(conn)
     except Exception:
         log.exception("transfer matcher failed after an %s", after)
+        return False
+    return True
 
 
 for _hooks, _hook in ((imports.POST_IMPORT_HOOKS, after_import), (imports.POST_UNDO_HOOKS, after_undo)):
