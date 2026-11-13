@@ -52,7 +52,7 @@ class TooManyPages(ValueError):
 
 
 def _clean_header(s):
-    s = re.sub(r"\(.*?\)", "", str(s or "").lower())
+    s = re.sub(r"\([^()]*\)", "", str(s or "").lower())
     return re.sub(r"[^a-z0-9]", "", s)
 
 

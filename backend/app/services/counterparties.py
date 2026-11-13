@@ -32,6 +32,7 @@ from app.repo.db import Connection, transaction
 from app.repo.parties import Party
 from app.repo.transactions import Transaction
 from app.services import imports
+from app.services.people import NAME_MAX
 
 log = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ def resolve_rows(conn: Connection, rows: Sequence[Transaction]) -> Resolved:
             if party is None:
                 party, made = _business_party(conn, n)
                 if party is None:
-                    party, made = parties.create_party(conn, NEW_PARTY_KIND, n.name or keys[0][1]), True
+                    party, made = parties.create_party(conn, NEW_PARTY_KIND, (n.name or keys[0][1])[:NAME_MAX]), True
                 created += made
             _attach(conn, party, keys)
             given += repo.set_auto_party(conn, t.id, party.id)

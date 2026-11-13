@@ -62,6 +62,11 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   generic spreadsheet fallback and the ruled-table PDF reader, rounded to paise in `paise_rows()`.
 - The file extension is never trusted, and the bank is taken from the header text, never from a narration:
   narrations carry other banks' IFSCs.
+- Text from a file is untrusted. A narration over 1,000 characters (`narration.MAX_NARRATION`) is stored cut and
+  flagged `long-narration`; `narration.parse` reads no more than that; a payee made from a narration has a name of
+  at most 100 characters. Patterns that read file text are bounded or anchored, because an open-ended run is
+  rescanned from every start; `tests/core/test_hostile_text.py` runs a megabyte of each shape through all of them.
+  The commit parses narrations before it opens the write transaction.
 - Category rules see the bank's text about the counterparty only. The user's note never decides a category,
   and manual choices are never re-run.
 - Transfers need evidence that the money is the user's own (own name, VPA or the other account's number). An own VPA is one on the user's party or one they own in the

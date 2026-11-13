@@ -171,6 +171,7 @@ def commit(conn: Connection, req: CommitRequest, owner: str | None = None) -> Co
 def _write(conn: Connection, h: Held, req: CommitRequest, bank: str, source: str, confidence: int | None,
            new_name: str | None) -> CommitResult:
     """One transaction: a failure anywhere leaves the database as it was."""
+    txns = _txns(h)  # parsing text is not done while the write lock is held
     with transaction(conn):
         created = req.account_id is None
         if req.account_id is not None:
@@ -181,7 +182,7 @@ def _write(conn: Connection, h: Held, req: CommitRequest, bank: str, source: str
         else:
             account = None
         assert account is not None  # commit() has checked that exactly one was given
-        res = transactions.insert_import(conn, _new_import(h, account.id, bank, source, confidence), _txns(h))
+        res = transactions.insert_import(conn, _new_import(h, account.id, bank, source, confidence), txns)
         deposit_id, deposit_created = (None, False) if req.skip_deposit else _deposit(conn, account, bank, h.header, res.import_id)
         closing = h.footer.get("closing")
         if closing is not None:

@@ -9,6 +9,7 @@ after the VPA or masked account number, so nothing past those is read as a name.
 import re
 from dataclasses import dataclass
 
+MAX_NARRATION = 1000  # no bank writes more; the rest of a longer one is never read, so work stays bounded
 RAILS = ("UPI", "IMPS", "NEFT", "RTGS")  # field layouts with a counterparty and a free-text note
 # Tried in order. Rails first: a note or remark may say "ATM" or "cash", the rail word is the bank's.
 _CHANNELS = (
@@ -29,14 +30,14 @@ _INR = re.compile(r"(?<![A-Z])INR(?![A-Z])")  # the amount columns' token leakin
 _TXN_AMT = re.compile(r"TXN AMT\.?[\d,. ]*CHARGES\.?[\d,. ]*")  # an amount inside the narration
 _ACH_SIDE = re.compile(r"(?<![A-Z])ACH ([DC])(?![A-Z])")  # HDFC "ACH D-" is one word, like SBI "ACHDr"
 _IFSC = re.compile(r"(?<![A-Z0-9])[A-Z]{4}0[A-Z0-9]{6}")  # also when glued to the next word
-_VPA = re.compile(r"[A-Z0-9._-]+@[A-Z][A-Z0-9.]*")
+_VPA = re.compile(r"[A-Z0-9._-]{1,64}@[A-Z][A-Z0-9.]*")  # bounded: an open-ended run is rescanned from every start
 # A UPI ID the bank cut short before the "@" (`SHOPSERVICES.BI MANDATE`): a handle, a dot, then more text.
 _CUT_VPA = re.compile(r"^[A-Z0-9]{4,}\.[A-Z0-9]")
 _SUFFIXED_VPA = re.compile(r"^\d{1,3}@")  # the cut-off tail of `<number>-2@bank`
 _MIN_HANDLE_DIGITS = 4  # the number before the suffix: a phone, not a stray digit
 _MASK = re.compile(r"(?<![A-Z0-9])X{2,}(\d*)(?![A-Z0-9])")
 _DASH_LAYOUT = re.compile(r"^[A-Z][A-Z ]{1,11}-")  # HDFC: UPI-, IMPS-, NEFT CR-, ACHD-, ATW-
-_POS = re.compile(r"^POS[ -]\S*\d\S*[ -](.+)$")
+_POS = re.compile(r"^POS[ -]\S{0,64}\d\S{0,64}[ -](.+)$")  # the terminal or card token; bounded against backtracking
 _BANK_CODE = re.compile(r"[A-Z]{4}")
 # Labels around a name ("DEP TFR", "NEFT CR", "TRANSFER TO"); trimmed from its ends only.
 _LABELS = {"UPI", "IMPS", "NEFT", "RTGS", "NACH", "ACH", "ACHDR", "ACHCR", "CR", "DR", "P2A", "P2M", "MMT",
@@ -115,7 +116,7 @@ def _name(fields: list[str], spans: bool) -> str | None:
 
 
 def parse(narration: str) -> Narration:
-    u = _ACH_SIDE.sub(r"ACH\1R", " ".join(narration.upper().split()))
+    u = _ACH_SIDE.sub(r"ACH\1R", " ".join(narration[:MAX_NARRATION].upper().split()))
     channel = next((c for c, rx in _CHANNEL_RX if rx.search(u)), None)
     u = _TXN_AMT.sub(" ", _INR.sub(" ", u)).strip()
     fields = _fields(u)

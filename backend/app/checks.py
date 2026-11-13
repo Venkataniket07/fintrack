@@ -4,6 +4,7 @@ import re
 import pandas as pd
 
 from . import chain
+from .narration import MAX_NARRATION  # a longer narration is stored cut and flagged
 
 LONG_NARRATION = 150
 HEADER_JUNK = re.compile(r"page\s?no|date\s+transaction|tran\s+date|txn amt|statement\s?of|account\s?(no|branch)|custid", re.I)
@@ -46,9 +47,12 @@ def row_flags(df):
     for i, r in df.iterrows():
         if r["debit"] > 0 and r["credit"] > 0:
             flags[i].append("debit+credit")
+        cut = len(r["description"]) > MAX_NARRATION
+        if cut:
+            flags[i].append("long-narration")
         if from_cells:
             continue  # the leak heuristics below are for PDF text and misfire on real narrations
-        if len(r["description"]) > LONG_NARRATION:
+        if len(r["description"]) > LONG_NARRATION and not cut:
             flags[i].append("long-narration")
         if HEADER_JUNK.search(r["description"]):
             flags[i].append("header-text")

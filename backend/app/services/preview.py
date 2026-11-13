@@ -293,7 +293,7 @@ def _txns(df: pd.DataFrame) -> list[NewTxn]:
         if dr and cr:
             raise Unreadable("A row of this file has both a debit and a credit.")
         out.append(NewTxn(r["txn_date"], "debit" if dr else "credit", dr or cr, r["balance_paise"],
-                          str(r["description"]), r["ref_no"]))
+                          str(r["description"])[:checks.MAX_NARRATION], r["ref_no"]))
     return out
 
 
