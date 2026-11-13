@@ -4,10 +4,12 @@ import { Icon } from './icon';
 
 // What every form and information popup opens with. Under 640 px the stylesheet turns the `ft-sheet` panel into a
 // bottom sheet. A caller adds its own `restoreFocus` (the button that opened it) and `data`.
-export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | 'ariaLabelledBy'> = {
+export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | 'ariaLabelledBy' | 'ariaModal'> = {
   panelClass: ['ft-dialog', 'ft-sheet'],
   backdropClass: 'ft-dialog-backdrop',
   ariaLabelledBy: 'dialog-frame-title',
+  // The CDK default is false, and the popup does block the page behind it.
+  ariaModal: true,
 };
 
 // The title row and the Close button of a popup; the popup's own content goes inside. A popup opened over another

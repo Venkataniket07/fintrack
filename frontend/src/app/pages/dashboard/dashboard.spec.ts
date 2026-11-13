@@ -129,7 +129,7 @@ describe('Dashboard page', () => {
     it('has the title with its info icon, and the dates and Import statement at the top', () => {
       expect(flat(root().querySelector('h1'))).toBe('Dashboard');
       expect(root().querySelector('button[aria-label="About the Dashboard"]')).not.toBeNull();
-      expect(root().querySelector('app-date-range button[aria-label^="Dates: 1–26 Oct 2026"]')).not.toBeNull();
+      expect(root().querySelector('app-date-range button[aria-label^="1–26 Oct 2026"]')).not.toBeNull();
       expect(button('Import statement')).toBeDefined();
     });
 

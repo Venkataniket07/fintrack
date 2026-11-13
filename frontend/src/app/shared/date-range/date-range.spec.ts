@@ -95,7 +95,7 @@ describe('DateRange', () => {
 
     it('is a button that opens a dialog and says what it chooses', () => {
       expect(control('open').getAttribute('aria-haspopup')).toBe('dialog');
-      expect(control('open').getAttribute('aria-label')).toBe('Dates: 1–27 Oct 2026. Change');
+      expect(control('open').getAttribute('aria-label')).toBe('1–27 Oct 2026 This month. Change dates');
     });
 
     it('keeps one width, so the arrows stay where they are for every quick range', () => {
@@ -135,7 +135,7 @@ describe('DateRange', () => {
   describe('the popup', () => {
     it('lists the seven quick ranges and marks the one in use', () => {
       open();
-      const options = [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')];
+      const options = [...popup()!.querySelectorAll<HTMLElement>('.presets button')];
       expect(options.map((o) => flat(o.querySelector('span')))).toEqual([
         'This month',
         'Last month',
@@ -145,13 +145,13 @@ describe('DateRange', () => {
         'This year',
         'Last 12 months',
       ]);
-      expect(options.filter((o) => o.getAttribute('aria-checked') === 'true')).toHaveLength(1);
-      expect(options[0].getAttribute('aria-checked')).toBe('true');
+      expect(options.filter((o) => o.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+      expect(options[0].getAttribute('aria-pressed')).toBe('true');
     });
 
     it('a quick range applies at once and closes', () => {
       open();
-      [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')][1].click();
+      [...popup()!.querySelectorAll<HTMLElement>('.presets button')][1].click();
       tick();
       expect(host.got).toEqual([{ from: '2026-09-01', to: '2026-09-30' }]);
       expect(popup()).toBeNull();
@@ -266,9 +266,21 @@ describe('DateRange', () => {
       expect(grid.querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
     });
 
+    it('offers the quick ranges as a toolbar of buttons that press to apply, so an arrow key only moves focus', () => {
+      open();
+      const bar = popup()!.querySelector('.presets')!;
+      expect(bar.getAttribute('role')).toBe('toolbar');
+      expect(bar.getAttribute('aria-orientation')).toBe('vertical');
+      expect(popup()!.querySelector('.presets [role]')).toBeNull();
+      const first = popup()!.querySelector<HTMLElement>('.presets button')!;
+      first.focus();
+      first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      expect(popup()).not.toBeNull(); // nothing was chosen, so the popup is still open
+    });
+
     it('moves between the quick ranges with the arrow keys', () => {
       open();
-      const radios = [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')];
+      const radios = [...popup()!.querySelectorAll<HTMLElement>('.presets button')];
       radios[0].focus();
       radios[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(document.activeElement).toBe(radios[1]);
@@ -420,7 +432,7 @@ describe('DateRange', () => {
     it('says All dates, names no quick range and has no arrows', () => {
       expect(flat(control('label'))).toBe('All dates');
       expect(flat(control('preset'))).toBe('');
-      expect(control('open').getAttribute('aria-label')).toBe('Dates: All dates. Change');
+      expect(control('open').getAttribute('aria-label')).toBe('All dates. Change dates');
       expect(control('prev').disabled).toBe(true);
       expect(control('next').disabled).toBe(true);
     });
@@ -437,10 +449,10 @@ describe('DateRange', () => {
 
     it('marks All dates as the one in use, and the quick ranges as none', () => {
       open();
-      const options = [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')];
+      const options = [...popup()!.querySelectorAll<HTMLElement>('.presets button')];
       expect(options).toHaveLength(8);
       expect(
-        options.filter((o) => o.getAttribute('aria-checked') === 'true').map((o) => flat(o)),
+        options.filter((o) => o.getAttribute('aria-pressed') === 'true').map((o) => flat(o)),
       ).toEqual(['All dates']);
     });
 
@@ -458,7 +470,7 @@ describe('DateRange', () => {
 
     it('a quick range applies at once', () => {
       open();
-      [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')][1].click();
+      [...popup()!.querySelectorAll<HTMLElement>('.presets button')][1].click();
       tick();
       expect(host.got).toEqual([{ from: '2026-09-01', to: '2026-09-30' }]);
     });
@@ -467,7 +479,7 @@ describe('DateRange', () => {
   describe('taking the range off', () => {
     it('offers All dates only when the page asks for it, so the Dashboard does not get it', () => {
       open();
-      expect(popup()!.querySelectorAll('[role="radio"]')).toHaveLength(7);
+      expect(popup()!.querySelectorAll('.presets button')).toHaveLength(7);
       expect(flat(popup()!)).not.toContain('All dates');
     });
 
@@ -475,9 +487,9 @@ describe('DateRange', () => {
       host.clearable.set(true);
       redraw();
       open();
-      const options = [...popup()!.querySelectorAll<HTMLElement>('[role="radio"]')];
+      const options = [...popup()!.querySelectorAll<HTMLElement>('.presets button')];
       expect(flat(options[7])).toBe('All dates');
-      expect(options[7].getAttribute('aria-checked')).toBe('false');
+      expect(options[7].getAttribute('aria-pressed')).toBe('false');
       options[7].click();
       tick();
       expect(host.got).toEqual([{ from: '', to: '' }]);

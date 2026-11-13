@@ -42,6 +42,8 @@ export class DateRange {
       quickRanges(this.today()).find((q) => q.from === this.from() && q.to === this.to())?.label ??
       '',
   );
+  // Starts with the words on the button, so a voice command that says them finds it.
+  protected readonly name = computed(() => `${[this.label(), this.preset()].filter(Boolean).join(' ')}. Change dates`);
   protected readonly earlier = computed(() =>
     this.all() ? null : stepRange(this.from(), this.to(), this.today(), this.first(), -1),
   );

@@ -141,7 +141,7 @@ describe('Transactions page', () => {
       async function pick(label: string) {
         root().querySelector<HTMLButtonElement>('[data-open]')!.click();
         fixture.detectChanges();
-        [...document.querySelectorAll<HTMLElement>('.picker [role="radio"]')]
+        [...document.querySelectorAll<HTMLElement>('.picker .presets button')]
           .find((r) => r.textContent?.includes(label))!
           .click();
         fixture.detectChanges();
@@ -331,7 +331,7 @@ describe('Transactions page', () => {
     it('counts the dates as a filter: Clear filters shows for them alone and takes them off', async () => {
       root().querySelector<HTMLButtonElement>('[data-open]')!.click();
       fixture.detectChanges();
-      [...document.querySelectorAll<HTMLElement>('.picker [role="radio"]')]
+      [...document.querySelectorAll<HTMLElement>('.picker .presets button')]
         .find((r) => r.textContent?.includes('Last month'))!
         .click();
       fixture.detectChanges();

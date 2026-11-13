@@ -166,6 +166,10 @@ describe('DashTrend (the months chart)', () => {
     expect(segs().map((r) => r.getAttribute('data-account'))).toEqual(['Test Savings', 'Test Credit Card']);
   });
 
+  it('names the legend as a group, so its label is a permitted use of aria-label', () => {
+    expect(root().querySelector('.legend')?.getAttribute('role')).toBe('group');
+  });
+
   it('draws one block, and no legend, for a month that has no accounts to split by', () => {
     show('spend');
     expect(segs().length).toBe(1);

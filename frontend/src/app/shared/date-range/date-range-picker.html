@@ -1,10 +1,9 @@
 <form class="picker" (submit)="apply($event)">
-  <div class="presets" role="radiogroup" aria-label="Quick ranges" (keydown)="presetKey($event)">
+  <div class="presets" role="toolbar" aria-orientation="vertical" aria-label="Quick ranges" (keydown)="presetKey($event)">
     @for (q of quick; track q.id; let i = $index) {
       <button
         type="button"
-        role="radio"
-        [attr.aria-checked]="q.id === checked()"
+        [attr.aria-pressed]="q.id === checked()"
         [tabindex]="tabStop(q, i)"
         (click)="choose(q)"
       >
@@ -15,9 +14,8 @@
     @if (clearable) {
       <button
         type="button"
-        role="radio"
         data-all
-        [attr.aria-checked]="checked() === 'all'"
+        [attr.aria-pressed]="checked() === 'all'"
         [tabindex]="checked() === 'all' ? 0 : -1"
         (click)="chooseAll()"
       >

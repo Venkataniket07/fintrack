@@ -15,7 +15,7 @@
     data-open
     [attr.data-current]="current() ? '' : null"
     aria-haspopup="dialog"
-    [attr.aria-label]="'Dates: ' + label() + '. Change'"
+    [attr.aria-label]="name()"
     (click)="open($event)"
   >
     <app-icon name="calendar" />

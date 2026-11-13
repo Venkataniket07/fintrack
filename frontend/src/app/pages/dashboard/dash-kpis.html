@@ -39,7 +39,7 @@
 </div>
 
 <div class="split">
-  <h3>{{ splitTitle() }}</h3>
+  <h2>{{ splitTitle() }}</h2>
   @if (split()) {
     <div class="sbar" role="img" [attr.aria-label]="splitLabel()">
       @for (p of splitParts(); track p.name) {

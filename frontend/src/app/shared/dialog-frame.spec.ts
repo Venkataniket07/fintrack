@@ -63,6 +63,11 @@ describe('DialogFrame', () => {
     expect(second.contains(document.getElementById(second.getAttribute('aria-labelledby') ?? ''))).toBe(true);
   });
 
+  it('tells assistive technology the popup is modal, since it blocks the page behind it', () => {
+    open();
+    expect(document.querySelector('.cdk-dialog-container')?.getAttribute('aria-modal')).toBe('true');
+  });
+
   it('names the dialog by its title and shows what it is given', () => {
     open();
     const title = document.querySelector('#dialog-frame-title');

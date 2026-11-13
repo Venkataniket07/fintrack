@@ -199,7 +199,7 @@ export class DateRangePicker {
   constructor() {
     afterNextRender(() => {
       const target =
-        this.host.nativeElement.querySelector<HTMLElement>('[role="radio"][tabindex="0"]') ??
+        this.host.nativeElement.querySelector<HTMLElement>('.presets button[tabindex="0"]') ??
         this.host.nativeElement.querySelector<HTMLElement>('[data-end="from"]');
       target?.focus();
     });
@@ -226,11 +226,11 @@ export class DateRangePicker {
   protected presetKey(e: KeyboardEvent) {
     const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
     if (step === undefined) return;
-    const radios = [...this.host.nativeElement.querySelectorAll<HTMLElement>('[role="radio"]')];
-    const at = radios.indexOf(e.target as HTMLElement);
+    const buttons = [...this.host.nativeElement.querySelectorAll<HTMLElement>('.presets button')];
+    const at = buttons.indexOf(e.target as HTMLElement);
     if (at < 0) return;
     e.preventDefault();
-    radios[(at + step + radios.length) % radios.length].focus();
+    buttons[(at + step + buttons.length) % buttons.length].focus();
   }
 
   protected pick(iso: string) {

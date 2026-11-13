@@ -48,7 +48,7 @@ describe('TxList', () => {
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => flat(root());
   const rows = () => [...root().querySelectorAll('.list .row')] as HTMLElement[];
-  const days = () => [...root().querySelectorAll('.list h3.day')].map((d) => flat(d));
+  const days = () => [...root().querySelectorAll('.list h2.day')].map((d) => flat(d));
   const heads = () => [...root().querySelectorAll('.txhead span')].map((h) => h.textContent?.trim());
   const part = (row: HTMLElement, selector: string) => flat(row.querySelector(selector));
   // The payee line, then the category, the account and the signed amount.
@@ -283,7 +283,7 @@ describe('TxList', () => {
         txn({ id: 1, txn_date: '2026-10-25', description: 'Test Three' }),
       ]);
       expect(days()).toEqual(['Tue 27 Oct 2026', 'Sun 25 Oct 2026']);
-      const order = [...root().querySelectorAll('.list h3.day, .list .row')].map((r) => flat(r));
+      const order = [...root().querySelectorAll('.list h2.day, .list .row')].map((r) => flat(r));
       expect(order[0]).toBe('Tue 27 Oct 2026');
       expect(order[1]).toContain('Test One');
       expect(order[2]).toContain('Test Two');

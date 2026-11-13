@@ -45,7 +45,7 @@
     <span>Amount</span>
   </div>
   @for (day of days(); track day.date) {
-  <h3 class="day">{{ day.label }}</h3>
+  <h2 class="day">{{ day.label }}</h2>
   <ul class="day-rows">
     @for (t of day.rows; track t.id) {
     <li>

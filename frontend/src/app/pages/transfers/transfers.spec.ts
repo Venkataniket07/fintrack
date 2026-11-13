@@ -172,7 +172,7 @@ describe('Transfers page', () => {
       show([cashOutLink()], 'suggested', [account(), cashAccount()]);
       http.expectNone('/api/transfers/4/confirm');
       expect(root().querySelector('button.primary[aria-label^="Confirm"]')?.getAttribute('aria-label')).toBe(
-        'Confirm the transfer of 10 Mar 2026 from Test Savings to Test Cash',
+        'Confirm transfer: 10 Mar 2026 from Test Savings to Test Cash',
       );
     });
 
@@ -320,7 +320,7 @@ describe('Transfers page', () => {
       show([link()]);
       const confirm = root().querySelector('button.primary[aria-label^="Confirm"]');
       expect(confirm?.getAttribute('aria-label')).toBe(
-        'Confirm the transfer of 10 Mar 2026 from Test Savings to Test Current',
+        'Confirm transfer: 10 Mar 2026 from Test Savings to Test Current',
       );
     });
 

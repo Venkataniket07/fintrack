@@ -79,7 +79,7 @@
         </svg>
       }
     </div>
-    <div class="legend" aria-label="Accounts">
+    <div class="legend" role="group" aria-label="Accounts">
       @for (l of legend(); track l.name) {
         <span><i [style.background]="l.fill"></i>{{ l.name }}</span>
       }

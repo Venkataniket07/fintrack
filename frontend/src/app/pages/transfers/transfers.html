@@ -162,7 +162,7 @@
                     type="button"
                     class="primary"
                     [disabled]="busyId() !== null"
-                    [attr.aria-label]="label('Confirm', l)"
+                    [attr.aria-label]="label('Confirm transfer', l)"
                     (click)="confirm(l)"
                   >
                     Confirm transfer
@@ -170,7 +170,7 @@
                   <button
                     type="button"
                     [disabled]="busyId() !== null"
-                    [attr.aria-label]="label('Reject', l)"
+                    [attr.aria-label]="label('Not a transfer', l)"
                     (click)="reject(l)"
                   >
                     Not a transfer

@@ -32,7 +32,7 @@
       color: var(--ft-text);
     }
 
-    &[aria-checked='true'] {
+    &[aria-pressed='true'] {
       background: var(--ft-raised);
       color: var(--ft-text);
     }

@@ -124,7 +124,7 @@ describe('DashKpis (the three figures and where the income went)', () => {
 
     it('says where the income went, with each part as a share of it', () => {
       show();
-      expect(flat(split().querySelector('h3'))).toBe('Where your income of ₹91,000.00 went');
+      expect(flat(split().querySelector('h2'))).toBe('Where your income of ₹91,000.00 went');
       expect([...split().querySelectorAll('.skey span')].map((s) => flat(s))).toEqual([
         'Spends ₹5,000.00 · 5.5%',
         'Invested ₹20,000.00 · 22.0%',
@@ -155,7 +155,7 @@ describe('DashKpis (the three figures and where the income went)', () => {
           },
         }),
       );
-      expect(flat(split().querySelector('h3'))).toBe('Spends and investments were ₹2,000.00 more than income');
+      expect(flat(split().querySelector('h2'))).toBe('Spends and investments were ₹2,000.00 more than income');
       expect([...split().querySelectorAll('.skey span')].map((s) => flat(s))[2]).toBe(
         'Over income ₹2,000.00 · 16.7%',
       );

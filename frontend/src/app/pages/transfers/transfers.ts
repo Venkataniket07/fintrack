@@ -278,9 +278,10 @@ export class Transfers implements OnInit {
   }
 
   // Names the row, so a screen reader hears which of many buttons it is on.
-  protected label(verb: string, l: TransferLink): string {
+  // Begins with the words on the button, so a voice command that says them finds it.
+  protected label(visible: string, l: TransferLink): string {
     const t = l.debit.transaction ?? l.credit.transaction;
-    return `${verb} the transfer of ${formatIsoDate(t?.txn_date)} from ${l.debit.account_name} to ${l.credit.account_name}`;
+    return `${visible}: ${formatIsoDate(t?.txn_date)} from ${l.debit.account_name} to ${l.credit.account_name}`;
   }
 
   private act(l: TransferLink, call: Observable<unknown>, message: string, undo: Undo | null) {

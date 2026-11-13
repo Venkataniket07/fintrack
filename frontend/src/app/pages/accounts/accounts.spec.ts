@@ -134,7 +134,7 @@ describe('Accounts page', () => {
       show([account({ name: 'Test Savings' })]);
       const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
       const button = rows()[0].querySelector<HTMLButtonElement>('.actions button')!;
-      expect(button.getAttribute('aria-label')).toBe('Import a statement for Test Savings');
+      expect(button.getAttribute('aria-label')).toBe('Import statement for Test Savings');
       button.click();
       expect(opens).toHaveBeenCalledWith(button, 1);
     });
