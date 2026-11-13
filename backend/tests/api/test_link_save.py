@@ -4,6 +4,7 @@ exactly what one save set. All data is invented."""
 import sqlite3
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.repo import transactions as repo
@@ -283,3 +284,47 @@ def test_a_link_changes_no_recurring_series_and_no_transfer_suggestion(client: T
     assert before[0]
     ok(save(client, pat, ids))
     assert state() == before
+
+
+def _owning(db: sqlite3.Connection, count: int) -> tuple[int, list[int]]:
+    acc = add_account(db)
+    ids: list[int] = []
+    for k in range(count):
+        ids += rows(db, f"UPI-TEST PAYEE {k}-PAYEE{k}.X@OKTEST-TEST0000003-6123456789{{:02d}}-RENT", 2, account=acc,
+                    first_month=1 + 2 * (k % 5))
+    return add_party(db, "Test Pat", "person"), ids
+
+
+def _scans(db: sqlite3.Connection, person: int, ids: list[int]) -> tuple[int, int]:
+    from app.services import links
+    scans: list[str] = []
+    db.set_trace_callback(lambda sql: scans.append(sql) if "narration" in sql and "LIKE" in sql.upper() else None)
+    try:
+        saved = links.save(db, person, ids)
+    finally:
+        db.set_trace_callback(None)
+    return saved.owners_set, len(scans)
+
+
+def test_a_save_that_owns_many_upi_ids_reads_the_narrations_once(db: sqlite3.Connection) -> None:
+    from app.services import links
+    person, ids = _owning(db, links._FEW_IDS + 5)
+    owned, scans = _scans(db, person, ids)
+    assert owned == links._FEW_IDS + 5 and scans == 1
+
+
+def test_a_save_that_owns_a_few_upi_ids_looks_each_up_on_its_own(db: sqlite3.Connection) -> None:
+    person, ids = _owning(db, 3)
+    assert _scans(db, person, ids) == (3, 3)
+
+
+def test_the_unticked_count_is_the_same_with_many_upi_ids(client: TestClient, db: sqlite3.Connection,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services import links
+    monkeypatch.setattr(links, "_FEW_IDS", 0)  # the one-pass count, here for two IDs
+    pat_ids = rows(db, PAT, 4)
+    sam_ids = rows(db, SAM, 4, first_month=5)
+    person = add_party(db, "Test Pat", "person")
+    r = save(client, person, pat_ids[:2] + sam_ids[:3])
+    assert r.status_code == 409
+    assert (r.json()["detail"]["code"], r.json()["detail"]["count"]) == ("unticked_rows", 3)  # 2 of Pat's, 1 of Sam's

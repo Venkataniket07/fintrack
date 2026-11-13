@@ -1,7 +1,7 @@
 """Imports and their transactions: one confirmed import in, rows deduplicated per account."""
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -641,6 +641,13 @@ def narration_contains(conn: sqlite3.Connection, text: str, unset: str = "catego
         f'SELECT {_TXN} FROM "transaction" WHERE {"1" if include_manual else _NOT_MANUAL[unset]}'
         " AND upper(narration) LIKE ? ESCAPE '\\' ORDER BY txn_date DESC, id DESC", (f"%{_like(text.upper())}%",))
     return [_txn(r) for r in rows]
+
+
+def narrations_without_person(conn: sqlite3.Connection, text: str) -> Iterator[tuple[int, str]]:
+    """(id, narration) of the rows nobody has given a person, whose narration contains `text` (any case). One pass
+    over the table for however many things the caller then looks for in the narrations it gets back."""
+    yield from conn.execute('SELECT id, narration FROM "transaction" WHERE person_source IS NULL'
+                            " AND upper(narration) LIKE ? ESCAPE '\\'", (f"%{_like(text.upper())}%",))
 
 
 @dataclass(frozen=True)

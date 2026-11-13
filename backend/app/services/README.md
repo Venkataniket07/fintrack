@@ -68,7 +68,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **A merge keeps the source, hidden.** It moves aliases, rows (as payee and as person), the UPI IDs the source owns
   and recurring series to the target, writes down each thing it moved (`party_merge`, `party_merge_item`) and sets
   `party.merged_into_id` on the source. Every list and lookup of parties skips a merged one, and a known-business key
-  of a merged payee leads to the payee it joined (`parties.resolve`). Undoing a link save follows the same pointer, so
+  of a merged payee leads to the payee it joined (`parties.resolve`). A link save counts the unticked rows of the UPI IDs it would own by looking each up (up to 20 IDs) or, for more, in one pass over the rows (500 IDs took 70 s one by one, 4 s in a pass). Undoing a link save follows the same pointer, so
   a person merged since the save still gets its rows and UPI IDs taken back. A payee marked as yours is refused, as
   source or target, until the mark is undone.
   When both payees have the same recurring payment (account, direction, cadence, amount), `merge_preview` says how

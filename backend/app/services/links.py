@@ -3,6 +3,7 @@ that person as owner, and is logged so one Undo clears exactly that. The payee o
 recurring series is never split. Nothing here runs by itself."""
 
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.narration import parse
@@ -87,15 +88,27 @@ class Undone:
 
 
 def _vpa(t: Transaction) -> str | None:
-    n = parse(t.narration)
+    return _vpa_of(t.narration)
+
+
+def _vpa_of(narration: str) -> str | None:
+    n = parse(narration)
     return parties.normalise_alias("vpa", n.vpa) if n.vpa else None
 
 
-def _unticked(conn: Connection, vpa: str, ticked: set[int]) -> int:
-    """Rows with this UPI ID that nobody has given a person and that were not ticked. A row linked to someone else or
-    chosen by hand is not counted: a later import would not touch it either."""
-    return sum(1 for t in transactions.narration_contains(conn, vpa, "person")
-               if t.id not in ticked and t.person_source is None and _vpa(t) == vpa)
+_FEW_IDS = 20  # up to this many, one indexed-by-text lookup each is cheaper than reading every narration with an "@"
+
+
+def _unticked(conn: Connection, vpas: Iterable[str], ticked: set[int]) -> int:
+    """Rows with one of these UPI IDs that nobody has given a person and that were not ticked. A row linked to someone
+    else or chosen by hand is not counted: a later import would not touch it either. A few IDs are looked up one by
+    one; many are counted in one pass over the rows, since a lookup per ID took over a minute at 500 IDs."""
+    wanted = set(vpas)
+    if len(wanted) <= _FEW_IDS:
+        return sum(1 for vpa in wanted for t in transactions.narration_contains(conn, vpa, "person")
+                   if t.id not in ticked and t.person_source is None and _vpa(t) == vpa)
+    return sum(1 for txn_id, narration in transactions.narrations_without_person(conn, "@")
+               if txn_id not in ticked and _vpa_of(narration) in wanted)
 
 
 def save(conn: Connection, person_id: int, txn_ids: list[int], link_future: bool | None = None) -> Saved:
@@ -130,7 +143,7 @@ def save(conn: Connection, person_id: int, txn_ids: list[int], link_future: bool
                     raise OwnedByOther("A UPI ID on these rows is marked as yours. Undo that mark first.")
                 to_own[vpa] = alias.id
                 taking.add(vpa)
-        unticked = sum(_unticked(conn, vpa, ticked) for vpa in to_own)
+        unticked = _unticked(conn, to_own, ticked)
         if unticked and link_future is None:
             raise UntickedRows(unticked)
 
