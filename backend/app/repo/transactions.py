@@ -314,19 +314,15 @@ def _kind_term(f: TxnFilter) -> tuple[str, list[object]]:
             [*f.left_out_keys, *f.invest_keys])
 
 
-def query_transactions(conn: sqlite3.Connection, f: TxnFilter, limit: int, offset: int) -> tuple[list[Transaction], int]:
-    """One page of the rows matching `f`, newest first, and how many rows match in all."""
+def query_transactions(conn: sqlite3.Connection, f: TxnFilter, limit: int, offset: int) -> tuple[list[Transaction], int, int]:
+    """One page of the rows matching `f`, newest first, how many rows match in all, and their amounts added up
+    (debits and credits alike, in paise). The count and the sum share one scan of the matching rows."""
     where, params = _where(f)
-    total = conn.execute(f'SELECT count(*) FROM "transaction"{where}', params).fetchone()[0]
+    total, amount = conn.execute(
+        f'SELECT count(*), COALESCE(SUM(amount_paise), 0) FROM "transaction"{where}', params).fetchone()
     rows = conn.execute(f'SELECT {_TXN} FROM "transaction"{where} ORDER BY txn_date DESC, id DESC LIMIT ? OFFSET ?',
                         (*params, limit, offset))
-    return [_txn(r) for r in rows], total
-
-
-def sum_transactions(conn: sqlite3.Connection, f: TxnFilter) -> int:
-    """The amounts of every row matching `f` added up, debits and credits alike, in paise."""
-    where, params = _where(f)
-    return conn.execute(f'SELECT COALESCE(SUM(amount_paise), 0) FROM "transaction"{where}', params).fetchone()[0]
+    return [_txn(r) for r in rows], total, amount
 
 
 def link_candidates(conn: sqlite3.Connection, t: Transaction) -> list[Transaction]:

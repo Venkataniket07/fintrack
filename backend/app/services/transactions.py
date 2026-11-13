@@ -110,8 +110,8 @@ def list_page(conn: Connection, f: TxnFilter, limit: int, offset: int) -> Page:
         cats = active_categories().items
         f = replace(f, left_out_keys=tuple(c.key for c in cats if c.exclude_from_spend),
                     invest_keys=tuple(c.key for c in cats if c.kind == "investment"))
-    items, total = repo.query_transactions(conn, f, limit, offset)
-    return Page(items, total, limit, offset, repo.sum_transactions(conn, f))
+    items, total, amount = repo.query_transactions(conn, f, limit, offset)
+    return Page(items, total, limit, offset, amount)
 
 
 def set_category(conn: Connection, txn_id: int, category_key: str) -> Transaction:

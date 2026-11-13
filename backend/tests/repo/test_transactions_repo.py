@@ -194,10 +194,31 @@ def test_query_pages_newest_first_and_counts_the_filtered_set(db: sqlite3.Connec
     a = account(db)
     transactions.insert_import(db, imp(a), [row(f"2026-01-0{d}", narration=f"UPI-TEST ROW {d}") for d in range(1, 6)])
     oldest_first = stored_ids(db, a)
-    page, total = transactions.query_transactions(db, transactions.TxnFilter(), 2, 1)
+    page, total, _ = transactions.query_transactions(db, transactions.TxnFilter(), 2, 1)
     assert ([t.id for t in page], total) == (oldest_first[::-1][1:3], 5)
-    page, total = transactions.query_transactions(db, transactions.TxnFilter(date_from="2026-01-04"), 10, 0)
+    page, total, _ = transactions.query_transactions(db, transactions.TxnFilter(date_from="2026-01-04"), 10, 0)
     assert ([t.id for t in page], total) == (oldest_first[::-1][:2], 2)
+
+
+def test_query_adds_up_every_matching_row_not_only_the_page(db: sqlite3.Connection) -> None:
+    a = account(db)
+    transactions.insert_import(db, imp(a), STATEMENT)
+    _, total, amount = transactions.query_transactions(db, transactions.TxnFilter(), 1, 0)
+    assert (total, amount) == (3, 10000 + 50000 + 2500)
+    _, total, amount = transactions.query_transactions(db, transactions.TxnFilter(date_from="2026-01-06"), 1, 0)
+    assert (total, amount) == (2, 50000 + 2500)
+    assert transactions.query_transactions(db, transactions.TxnFilter(date_from="2030-01-01"), 10, 0) == ([], 0, 0)
+
+
+def test_a_page_reads_the_filtered_rows_twice_at_most(db: sqlite3.Connection) -> None:
+    """One query for the rows and one for the count and the sum together, however many rows match."""
+    a = account(db)
+    transactions.insert_import(db, imp(a), STATEMENT)
+    seen: list[str] = []
+    db.set_trace_callback(seen.append)
+    transactions.query_transactions(db, transactions.TxnFilter(), 10, 0)
+    db.set_trace_callback(None)
+    assert len([q for q in seen if q.lstrip().upper().startswith("SELECT")]) == 2
 
 
 def test_set_manual_category_many_writes_all_or_nothing(db: sqlite3.Connection) -> None:
