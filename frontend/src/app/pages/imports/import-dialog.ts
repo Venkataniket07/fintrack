@@ -1,7 +1,20 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  OnInit,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Subscription, TimeoutError } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { ImportsService, importFailure } from '../../imports.service';
 import { ImportFailure } from '../../models/import';
@@ -41,6 +54,9 @@ export class ImportDialog implements OnInit {
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly api = inject(ImportsService);
   protected readonly accounts = inject(AccountsService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly cards = viewChild<ElementRef<HTMLElement>>('cards');
 
   // The account chosen above the files: used for a statement that could go into several, never over what the file
   // itself matched.
@@ -50,6 +66,8 @@ export class ImportDialog implements OnInit {
   protected readonly leftOut = signal('');
   protected readonly maxFiles = MAX_FILES;
   private nextId = 1;
+  // The reads in flight, so that removing a file or closing the popup stops them instead of leaving the server parsing.
+  private readonly reads = new Map<number, Subscription>();
   // Files imported without asking; their cards stay out of sight unless something goes wrong.
   private readonly byItself = new Set<number>();
 
@@ -60,6 +78,7 @@ export class ImportDialog implements OnInit {
 
   ngOnInit() {
     this.accounts.load();
+    this.destroyRef.onDestroy(() => this.reads.forEach((read) => read.unsubscribe()));
   }
 
   protected pick(event: Event) {
@@ -96,6 +115,11 @@ export class ImportDialog implements OnInit {
       })),
     );
     this.next();
+    // The button that was pressed is gone with the form; focus goes to the first file's card, so the next Tab does not
+    // start over from the top of the popup.
+    afterNextRender(() => (this.cards()?.nativeElement.querySelector<HTMLElement>('h3') ?? this.cards()?.nativeElement)?.focus(), {
+      injector: this.injector,
+    });
   }
 
   // Start the next waiting file unless one is being read.
@@ -118,8 +142,9 @@ export class ImportDialog implements OnInit {
     const entry = this.find(id);
     if (!entry) return;
     this.patch(id, { status: 'reading', message: '' });
-    this.api.preview(entry.file, password).subscribe({
+    this.reads.set(id, this.api.preview(entry.file, password).subscribe({
       next: (preview) => {
+        this.reads.delete(id);
         this.patch(id, { status: 'ready', preview });
         const choice = autoChoice(preview, this.account());
         if (choice) {
@@ -128,7 +153,8 @@ export class ImportDialog implements OnInit {
         }
         this.next();
       },
-      error: (e: HttpErrorResponse) => {
+      error: (e: HttpErrorResponse | TimeoutError) => {
+        this.reads.delete(id);
         const failure = importFailure(e);
         if (failure.code === 'password_required') {
           this.patch(id, { status: 'password', message: password ? 'That password did not work.' : '' });
@@ -137,7 +163,7 @@ export class ImportDialog implements OnInit {
         }
         this.next();
       },
-    });
+    }));
   }
 
   protected chooseBank(id: number, bank: string) {
@@ -188,6 +214,8 @@ export class ImportDialog implements OnInit {
   }
 
   protected remove(id: number) {
+    this.reads.get(id)?.unsubscribe();
+    this.reads.delete(id);
     this.byItself.delete(id);
     this.entries.update((list) => list.filter((e) => e.id !== id));
     this.next();

@@ -1,5 +1,5 @@
 <article class="card" [attr.aria-labelledby]="'file-' + entry().id">
-  <h3 [id]="'file-' + entry().id">{{ entry().file.name }}</h3>
+  <h3 [id]="'file-' + entry().id" tabindex="-1">{{ entry().file.name }}</h3>
 
   @switch (entry().status) {
     @case ('waiting') {
@@ -8,6 +8,7 @@
     }
     @case ('reading') {
       <p role="status" class="quiet">Reading and checking this file…</p>
+      <div class="actions"><button type="button" (click)="dismiss.emit()">Stop reading</button></div>
     }
     @case ('password') {
       <form class="password" (submit)="open($event)">
@@ -126,7 +127,9 @@
           <div>
             <dt>Rows</dt>
             <dd>
-              {{ p.rows }} rows ({{ p.totals.debit_count }} debits, {{ p.totals.credit_count }} credits)
+              {{ p.rows }} {{ plural(p.rows, 'row', 'rows') }} ({{ p.totals.debit_count }}
+              {{ plural(p.totals.debit_count, 'debit', 'debits') }}, {{ p.totals.credit_count }}
+              {{ plural(p.totals.credit_count, 'credit', 'credits') }})
             </dd>
           </div>
           <div>

@@ -108,6 +108,21 @@ describe('Import a statement popup', () => {
       expect(cards().length).toBe(0);
     });
 
+    it('does not mark the file field invalid before anything is chosen', () => {
+      const input = root().querySelector<HTMLInputElement>('input[type="file"]')!;
+      expect(input.required).toBe(false);
+      expect(input.matches(':invalid')).toBe(false);
+    });
+
+    it('puts focus on the first file when Import and check replaces the form, so Tab does not start over', () => {
+      choose('one.xlsx');
+      previewReq();
+      fixture.detectChanges();
+      const heading = root().querySelector('.cards h3');
+      expect(heading).not.toBeNull();
+      expect(document.activeElement).toBe(heading);
+    });
+
     it('does not import until files are chosen, and sends nothing before Import and check', () => {
       expect(button('Import and check')!.disabled).toBe(true);
       files('one.xlsx');
@@ -354,6 +369,37 @@ describe('Import a statement popup', () => {
       button('Remove')!.click();
       fixture.detectChanges();
       expect(close).toHaveBeenCalled();
+    });
+
+    it('stops the read that is running when its file is removed, and goes on to the next file', () => {
+      choose('slow.pdf', 'next.xlsx');
+      const running = previewReq();
+      expect(sent(running)).toBe('slow.pdf');
+      button('Stop reading')!.click();
+      fixture.detectChanges();
+      expect(running.cancelled).toBe(true);
+      expect(sent(previewReq())).toBe('next.xlsx');
+    });
+
+    it('stops the read that is running when the popup is closed', () => {
+      choose('slow.pdf');
+      const running = previewReq();
+      fixture.destroy();
+      expect(running.cancelled).toBe(true);
+    });
+
+    it('says a file took too long when the API never answered, and goes on to the next', () => {
+      vi.useFakeTimers();
+      try {
+        choose('stuck.pdf', 'next.xlsx');
+        previewReq();
+        vi.advanceTimersByTime(151_000);
+        fixture.detectChanges();
+        expect(text()).toContain('did not answer in time');
+        expect(sent(previewReq())).toBe('next.xlsx');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('says the session ended when a file could not be read for want of one', () => {

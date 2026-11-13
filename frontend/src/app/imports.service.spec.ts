@@ -1,6 +1,7 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { TimeoutError } from 'rxjs';
 import { ImportsService, importFailure } from './imports.service';
 import { commitResult, preview } from './testing/import-fixture';
 
@@ -85,7 +86,66 @@ describe('ImportsService', () => {
     http.expectOne('/api/imports/preview').flush(preview());
   });
 
+  it('cancels a preview that is abandoned while it runs, and starts the next one', () => {
+    const first = service.preview(new File(['1'], 'one.pdf')).subscribe();
+    service.preview(new File(['2'], 'two.pdf')).subscribe();
+    const running = http.expectOne('/api/imports/preview');
+    first.unsubscribe();
+    expect(running.cancelled).toBe(true);
+    const next = http.expectOne('/api/imports/preview');
+    expect(((next.request.body as FormData).get('file') as File).name).toBe('two.pdf');
+    next.flush(preview());
+  });
+
+  it('never sends a preview that is abandoned before its turn', () => {
+    service.preview(new File(['1'], 'one.pdf')).subscribe();
+    const waiting = service.preview(new File(['2'], 'two.pdf')).subscribe();
+    waiting.unsubscribe();
+    http.expectOne('/api/imports/preview').flush(preview());
+    http.expectNone('/api/imports/preview');
+  });
+
+  it('gives a preview up when the server has not answered in 150 seconds, and frees the queue', () => {
+    vi.useFakeTimers();
+    try {
+      let failed: unknown;
+      service.preview(new File(['1'], 'one.pdf')).subscribe({ error: (e: unknown) => (failed = e) });
+      service.preview(new File(['2'], 'two.pdf')).subscribe();
+      const stuck = http.expectOne('/api/imports/preview');
+      vi.advanceTimersByTime(149_000);
+      expect(failed).toBeUndefined();
+      vi.advanceTimersByTime(2_000);
+      expect(failed).toBeInstanceOf(TimeoutError);
+      expect(stuck.cancelled).toBe(true);
+      http.expectOne('/api/imports/preview').flush(preview());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not time a file that is still waiting for its turn', () => {
+    vi.useFakeTimers();
+    try {
+      service.preview(new File(['1'], 'one.pdf')).subscribe();
+      let failed: unknown;
+      service.preview(new File(['2'], 'two.pdf')).subscribe({ error: (e: unknown) => (failed = e) });
+      vi.advanceTimersByTime(100_000);
+      http.expectOne('/api/imports/preview').flush(preview());
+      vi.advanceTimersByTime(100_000);
+      expect(failed).toBeUndefined();
+      http.expectOne('/api/imports/preview').flush(preview());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('importFailure', () => {
+    it('says the API did not answer in time for a client timeout', () => {
+      const f = importFailure(new TimeoutError());
+      expect(f.code).toBe('too_slow');
+      expect(f.message).toContain('did not answer in time');
+    });
+
     const fail = (body: unknown, status: number) =>
       new HttpErrorResponse({ error: body, status, statusText: 'x' });
 

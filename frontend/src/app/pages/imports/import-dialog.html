@@ -20,7 +20,6 @@
           type="file"
           multiple
           accept=".pdf,.xlsx,.xls,.csv"
-          required
           (change)="pick($event)"
         />
         <span class="hint">PDF, Excel or CSV from your bank. Up to {{ maxFiles }} files at a time.</span>
@@ -35,7 +34,7 @@
       </div>
     </form>
   } @else {
-    <div class="cards" aria-live="polite">
+    <div #cards class="cards" aria-live="polite" tabindex="-1">
       @for (e of entries(); track e.id) {
         @if (quietly(e)) {
           <p class="line" role="status">

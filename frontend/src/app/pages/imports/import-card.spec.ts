@@ -53,6 +53,12 @@ describe('ImportCard', () => {
     fixture.componentRef.setInput('entry', e);
     fixture.detectChanges();
   };
+  it('says 1 credit and 1 row, not 1 credits', () => {
+    show(entry({ preview: preview({ rows: 1, totals: { ...preview().totals, debit_count: 0, credit_count: 1 } }) }));
+    const rows = [...root().querySelectorAll('dt')].find((d) => d.textContent === 'Rows')?.nextElementSibling;
+    expect(rows?.textContent?.replace(/\s+/g, ' ').trim()).toBe('1 row (0 debits, 1 credit)');
+  });
+
   const ready = (p: Partial<Preview>, extra: Partial<Entry> = {}) => show(entry({ preview: preview(p), ...extra }));
   const control = (label: string) => {
     const id = [...root().querySelectorAll('label')].find((l) => l.textContent?.trim() === label)?.htmlFor;

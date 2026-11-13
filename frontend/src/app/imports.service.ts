@@ -1,7 +1,11 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, Subject, concatMap } from 'rxjs';
+import { Observable, Subject, TimeoutError, concatMap, timeout } from 'rxjs';
 import { CommitBody, CommitResult, ImportFailure, Preview } from './models/import';
+
+// The server gives a read up after 120 seconds and says why; this is a little longer, so that answer arrives first and
+// only a server that has stopped answering is cut off here.
+const PREVIEW_TIMEOUT_MS = 150_000;
 
 @Injectable({ providedIn: 'root' })
 export class ImportsService {
@@ -22,7 +26,7 @@ export class ImportsService {
     form.append('file', file);
     if (password) form.append('password', password);
     if (bank) form.append('bank', bank);
-    return this.inTurn(this.http.post<Preview>('/api/imports/preview', form));
+    return this.inTurn(this.http.post<Preview>('/api/imports/preview', form).pipe(timeout(PREVIEW_TIMEOUT_MS)));
   }
 
   // The held preview again, matched against the accounts as they are now, optionally for another bank.
@@ -40,10 +44,12 @@ export class ImportsService {
   }
 
   // Run `request` after the ones asked before it have finished, whether they worked or not. One that is
-  // abandoned before its turn is skipped.
+  // abandoned before its turn is skipped; one abandoned while it runs is cancelled (the browser drops the connection,
+  // which stops the server reading the file) and the next one starts.
   private inTurn<T>(request: Observable<T>): Observable<T> {
     return new Observable<T>((subscriber) => {
       let abandoned = false;
+      let end: (() => void) | undefined;
       this.turns.next(
         new Observable<void>((turn) => {
           if (abandoned) {
@@ -61,18 +67,26 @@ export class ImportsService {
               turn.complete();
             },
           });
+          end = () => {
+            inner.unsubscribe();
+            turn.complete();
+          };
           return () => inner.unsubscribe();
         }),
       );
       return () => {
         abandoned = true;
+        end?.();
       };
     });
   }
 }
 
 // The API's refusal as {code, message}, or a plain one when it sent none.
-export function importFailure(e: HttpErrorResponse): ImportFailure {
+export function importFailure(e: HttpErrorResponse | TimeoutError): ImportFailure {
+  if (e instanceof TimeoutError) {
+    return { code: 'too_slow', message: 'The local API did not answer in time. Remove this file and try it again.' };
+  }
   if (e.status === 0) {
     return { code: 'unreachable', message: 'Could not reach the local API. Check that it is running, then try again.' };
   }
