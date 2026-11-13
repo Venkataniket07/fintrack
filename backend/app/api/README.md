@@ -44,6 +44,9 @@ them.
 - **Request size.** `body_limit.py` (pure ASGI) refuses a body past its limit with 413 before any route reads it: by
   `Content-Length`, and by counting the bytes of a body that declares none. The limit is `MAX_UPLOAD_BYTES` plus 1 MB of
   multipart framing on `/api/imports/preview` (`file_too_large`) and `MAX_BODY_BYTES` (1 MB) elsewhere (`body_too_large`).
+- **Field limits.** Names, notes, keys, passwords and lists have a `max_length`: at most `deps.MAX_IDS` (10,000) row ids in
+  one link save, apply or undo, 100 payees on the link screen, 100 characters for an account name or bank. A person or
+  payee name allows 1,000 here and 100 in the service, so a name of 101 to 1,000 keeps the service's own message.
 - **Upload.** FastAPI reads a declared form body before it runs dependencies, so `imports.preview_file()` declares no
   form fields and reads `request.form()` itself, after the session check: a client without a session costs nothing.
   It reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly one file is accepted per request.

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.api.deps import MAX_OFFSET, Conn
+from app.api.deps import MAX_IDS, MAX_OFFSET, Conn
 from app.repo.db import Connection
 from app.repo.transactions import Transaction, TxnFilter
 from app.services import transactions as service
@@ -56,8 +56,8 @@ class PageOut(BaseModel):
 class EditIn(BaseModel):
     """Only the fields sent are changed; null clears a note or a person."""
     model_config = ConfigDict(extra="forbid")
-    category_key: str | None = None
-    note: str | None = None
+    category_key: str | None = Field(default=None, max_length=100)
+    note: str | None = Field(default=None, max_length=5000)  # the service refuses past 500 with its own message
     person_id: int | None = None
 
     @model_validator(mode="after")
@@ -86,10 +86,10 @@ class ApplyIn(BaseModel):
     person) the user chose by hand earlier and now changes on purpose; they are named apart so that an
     ordinary list never touches one."""
     model_config = ConfigDict(extra="forbid")
-    category_key: str | None = None
+    category_key: str | None = Field(default=None, max_length=100)
     person_id: int | None = None
-    transaction_ids: list[int] = Field(default_factory=list)
-    hand_set_ids: list[int] = Field(default_factory=list)
+    transaction_ids: list[int] = Field(default_factory=list, max_length=MAX_IDS)
+    hand_set_ids: list[int] = Field(default_factory=list, max_length=MAX_IDS)
 
     @model_validator(mode="after")
     def _one(self) -> "ApplyIn":
@@ -116,9 +116,9 @@ class AppliedOut(BaseModel):
 class UndoIn(BaseModel):
     """What was applied (a category or a person) and what the rows held before, as the apply answered."""
     model_config = ConfigDict(extra="forbid")
-    category_key: str | None = None
+    category_key: str | None = Field(default=None, max_length=100)
     person_id: int | None = None
-    rows: Annotated[list[Earlier], Field(min_length=1)]
+    rows: Annotated[list[Earlier], Field(min_length=1, max_length=MAX_IDS)]
 
     @model_validator(mode="after")
     def _fits(self) -> "UndoIn":

@@ -19,6 +19,7 @@ def get_conn() -> Iterator[Connection]:
 
 Conn = Annotated[Connection, Depends(get_conn)]
 
+MAX_IDS = 10_000  # rows named in one request (a person's link, a bulk apply or undo); a body of them stays well under 1 MB
 MAX_OFFSET = 2**31  # a page offset past this is no page; other ids and numbers are caught by main.out_of_range
 
 

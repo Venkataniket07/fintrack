@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.deps import MAX_OFFSET, Conn
+from app.api.deps import MAX_IDS, MAX_OFFSET, Conn
 from app.repo.parties import Person
 from app.services import links as link_service
 from app.services import people as service
@@ -76,7 +76,7 @@ class PersonFitsOut(BaseModel):
 class LinkIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     person_id: int
-    txn_ids: list[int] = Field(min_length=1)  # the rows ticked
+    txn_ids: list[int] = Field(min_length=1, max_length=MAX_IDS)  # the rows ticked
     link_future: bool | None = None  # answer to the unticked-rows warning: own the UPI IDs anyway (true) or not (false)
 
 
@@ -135,7 +135,7 @@ class MarkedOut(BaseModel):
 
 class PersonIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    name: str
+    name: str = Field(max_length=1000)  # the service refuses past 100 with its own message; this only bounds the read
 
 
 def _out(p: Person) -> PersonOut:
@@ -149,7 +149,7 @@ def list_people(conn: Conn) -> PeopleOut:
 
 
 @router.get("/link-rows", response_model=LinkRowsOut)
-def link_rows(payee: Annotated[list[int], Query()], conn: Conn) -> LinkRowsOut:
+def link_rows(payee: Annotated[list[int], Query(max_length=100)], conn: Conn) -> LinkRowsOut:
     """The rows of the chosen payees, newest first, to tick on the link screen. Changes nothing."""
     try:
         rows = service.rows_to_tick(conn, payee)

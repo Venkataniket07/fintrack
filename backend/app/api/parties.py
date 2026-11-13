@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import Conn
 from app.repo.parties import PartyStat
@@ -110,7 +110,7 @@ class CheckedOut(BaseModel):
 
 class RenameIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    name: str
+    name: str = Field(max_length=1000)  # the service refuses past 100 with its own message; this only bounds the read
 
 
 class MergeIn(BaseModel):

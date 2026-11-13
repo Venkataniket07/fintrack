@@ -9,7 +9,9 @@ from app.services.accounts import AccountNotFound, AccountView, InvalidAccount, 
 
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Bank = Annotated[str, StringConstraints(max_length=100)]
+AccountNo = Annotated[str, StringConstraints(max_length=40)]
 
 
 class SnapshotOut(BaseModel):
@@ -42,8 +44,8 @@ class AccountIn(BaseModel):
     model_config = ConfigDict(extra="forbid")  # the owner is always the user
     kind: Literal["savings", "current", "deposit", "cash", "credit_card"]
     name: Name
-    bank: str | None = None
-    account_no_masked: str | None = None
+    bank: Bank | None = None
+    account_no_masked: AccountNo | None = None
     parent_account_id: int | None = None
 
 
@@ -51,7 +53,7 @@ class AccountPatch(BaseModel):
     """Only the fields sent change. Kind and bank are fixed once the account exists."""
     model_config = ConfigDict(extra="forbid")
     name: Name | None = None
-    account_no_masked: str | None = None
+    account_no_masked: AccountNo | None = None
     parent_account_id: int | None = None
 
 

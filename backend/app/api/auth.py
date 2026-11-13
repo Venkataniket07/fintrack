@@ -1,5 +1,7 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app import config
 from app.api.deps import Conn, require_session
@@ -21,21 +23,24 @@ class StatusOut(BaseModel):
     idle_limit_seconds: int | None = None
 
 
+Secret = Annotated[str, Field(max_length=1000)]  # a password or code; scrypt runs on whatever is sent
+
+
 class PasswordIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    password: str
+    password: Secret
 
 
 class UseRecoveryIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    code: str
-    new: str
+    code: Secret
+    new: Secret
 
 
 class ChangeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    current: str
-    new: str
+    current: Secret
+    new: Secret
 
 
 class RecoveryOut(BaseModel):
