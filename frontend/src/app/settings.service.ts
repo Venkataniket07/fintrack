@@ -3,9 +3,25 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { PasswordInfo, RecoveryState, SessionLimits } from './models/settings';
 
+export interface StorageUsage {
+  used_bytes: number;
+  limit_bytes: number;
+  files: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SettingsService {
   private readonly http = inject(HttpClient);
+
+  storageUsage(): Observable<StorageUsage> {
+    return this.http.get<StorageUsage>('/api/settings/storage');
+  }
+
+  deleteStatements(): Observable<{ files_removed: number; failed_files: number }> {
+    return this.http.delete<{ files_removed: number; failed_files: number }>(
+      '/api/settings/storage?confirm=true',
+    );
+  }
 
   passwordInfo(): Observable<PasswordInfo> {
     return this.http.get<PasswordInfo>('/api/settings/password');

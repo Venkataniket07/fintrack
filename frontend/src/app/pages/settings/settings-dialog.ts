@@ -3,7 +3,7 @@ import { ComponentType } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { PasswordInfo, RecoveryState, SessionLimits } from '../../models/settings';
 import { HealthService } from '../../health.service';
-import { SettingsService } from '../../settings.service';
+import { SettingsService, StorageUsage } from '../../settings.service';
 import { formatIsoDate } from '../../shared/date';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
 import { InfoButton } from '../../shared/info';
@@ -13,6 +13,7 @@ import { PasswordDialog } from './password-dialog';
 import { RecoveryDialog } from './recovery-dialog';
 import { RestoreDialog } from './restore-dialog';
 import { SealedBackup } from './sealed-backup';
+import { StoredStatements } from './stored-statements';
 import { ImportLauncher } from '../../shared/open-import';
 
 export type SettingsArea = 'security' | 'sessions' | 'data' | 'about';
@@ -96,6 +97,21 @@ export class SettingsDialog {
   protected readonly area = signal<SettingsArea>(this.start?.area ?? 'security');
   protected readonly recovery = signal<RecoveryState | null>(null);
   protected readonly recoveryFailed = signal(false);
+  protected readonly storage = signal<StorageUsage | null>(null);
+  protected readonly storageFailed = signal(false);
+  protected readonly storageText = computed(() => {
+    const usage = this.storage();
+    if (!usage) return '';
+    const size = (bytes: number) =>
+      bytes < 1024
+        ? `${bytes} B`
+        : bytes < 1024 * 1024
+          ? `${(bytes / 1024).toFixed(1)} KiB`
+          : bytes < 1024 * 1024 * 1024
+            ? `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
+            : `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GiB`;
+    return `${size(usage.used_bytes)} of ${size(usage.limit_bytes)} used · ${usage.files} ${usage.files === 1 ? 'file' : 'files'}`;
+  });
   private readonly password = signal<PasswordInfo | null>(null);
   protected readonly passwordDate = computed(() => {
     const at = this.password()?.changed_at;
@@ -109,6 +125,7 @@ export class SettingsDialog {
     this.loadPassword();
     this.loadRecovery();
     this.loadLimits();
+    this.loadStorage();
   }
 
   protected loadRecovery() {
@@ -117,6 +134,18 @@ export class SettingsDialog {
       next: (s) => this.recovery.set(s),
       error: () => this.recoveryFailed.set(true),
     });
+  }
+
+  protected loadStorage() {
+    this.storageFailed.set(false);
+    this.svc.storageUsage().subscribe({
+      next: (usage) => this.storage.set(usage),
+      error: () => this.storageFailed.set(true),
+    });
+  }
+
+  protected deleteStatements(e: Event) {
+    this.open(StoredStatements, e, () => this.loadStorage());
   }
 
   private loadPassword() {

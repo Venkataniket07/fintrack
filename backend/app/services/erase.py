@@ -20,6 +20,7 @@ class Erased:
     migration_copies: int
 
 
+@storage.access()
 def erase_all(conn: Connection, password: str) -> Erased:
     auth.check_password(conn, password)
     repo.erase_all_rows(conn)  # first: this is the part that matters if the process stops half-way

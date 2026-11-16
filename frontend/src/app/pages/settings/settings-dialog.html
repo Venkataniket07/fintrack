@@ -136,6 +136,26 @@
 
         <div class="srow">
           <div>
+            <div class="t">Stored statements</div>
+            <div class="d">
+              @if (storageFailed()) {
+                Could not read storage usage.
+              } @else if (storage()) {
+                {{ storageText() }}. Deleting originals frees space; your transactions stay.
+              } @else {
+                Loading…
+              }
+            </div>
+          </div>
+          @if (storageFailed()) {
+            <button type="button" (click)="loadStorage()">Retry storage usage</button>
+          } @else {
+            <button type="button" class="danger" [disabled]="!storage()?.files" (click)="deleteStatements($event)">Delete stored statements…</button>
+          }
+        </div>
+
+        <div class="srow">
+          <div>
             <div class="t">Where your data lives</div>
             <div class="d">On this computer only. Nothing is sent anywhere. FinTrack does not encrypt these files: turn on disk encryption (BitLocker on Windows, FileVault on a Mac).</div>
           </div>

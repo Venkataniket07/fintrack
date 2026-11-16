@@ -3,6 +3,7 @@ All data is invented."""
 
 import hashlib
 import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -135,3 +136,29 @@ def test_names_lists_the_stored_files_only(uploads: Path) -> None:
     (uploads / PART).write_bytes(b"half")  # an unfinished write is not a stored file
     (uploads / "notes.txt").write_text("not ours")
     assert storage.names() == sorted([HASH, other])
+
+
+def test_quota_counts_unique_bytes_and_allows_existing_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "MAX_STORED_UPLOAD_BYTES", len(DATA))
+    storage.put(DATA)
+    assert not storage.put(DATA).created
+    with pytest.raises(storage.QuotaExceeded):
+        storage.put(b'new')
+    monkeypatch.setattr(config, "MAX_STORED_UPLOAD_BYTES", 1)
+    assert not storage.put(DATA).created
+    storage.delete(HASH)
+    assert storage.put(b'x').created
+
+
+def test_concurrent_writes_cannot_exceed_quota(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "MAX_STORED_UPLOAD_BYTES", 10)
+
+    def put(n: int) -> bool:
+        try:
+            return storage.put(bytes([n]) * 10).created
+        except storage.QuotaExceeded:
+            return False
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert sum(pool.map(put, range(8))) == 1
+    assert storage.usage().used_bytes == 10

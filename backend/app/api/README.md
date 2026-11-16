@@ -69,3 +69,8 @@ them.
 - **Health.** `GET /api/health` opens the database, runs `SELECT 1` and compares `user_version` with the latest
   migration: `{"status": "ok", "schema": N, "version": "0.1.0"}`, or 503 `{"status": "unavailable"}` with the fault in the log only.
 - **Interactive docs** (`/api/docs`, `/api/openapi.json`) are served only when `FINTRACK_DEBUG=1`; otherwise 404.
+
+## Statement storage
+
+Authenticated `GET /api/settings/storage` returns `{used_bytes, limit_bytes, files}`.
+`DELETE /api/settings/storage?confirm=true` deletes originals only and returns `{files_removed, failed_files}`; missing confirmation is 400. Partial file failures return their count so the UI can offer a retry. Import commit returns 409 with code `upload_quota_exceeded` at the quota.

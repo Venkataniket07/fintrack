@@ -90,3 +90,5 @@ carries, each after the tables it points to; the password and sessions are left 
   which took seconds at 500,000 rows.
 - **Migrations** are named `NNN_name.sql`, numbered without a gap, and hold no `BEGIN` or `COMMIT`: `connect()`
   wraps each file and its `user_version` in one transaction. Never edit one that has shipped.
+
+`imports.mark_files_deleted` records deletion timestamps for supplied hashes in batches of 500 inside one transaction. It preserves earlier deletion timestamps and changes no transactions or accounts. No schema migration is needed for bulk original-file deletion.

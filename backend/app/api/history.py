@@ -1,7 +1,9 @@
+import shutil
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 
 from app.api.deps import Conn
 from app.services import history as service
@@ -41,11 +43,12 @@ def get_coverage(conn: Conn) -> list[AccountCoverage]:
 def download_file(import_id: int, conn: Conn) -> FileResponse:
     """The original statement file, as uploaded (an encrypted PDF stays encrypted)."""
     try:
-        record, path = service.stored_file(conn, import_id)
+        record, path = service.stage_file(conn, import_id)
     except HistoryError as e:
         raise _http(e) from None
     return FileResponse(path, media_type=_MIME[record.file_type], filename=record.file_name,
-                        content_disposition_type="attachment", headers={"X-Content-Type-Options": "nosniff"})
+                        content_disposition_type="attachment", headers={"X-Content-Type-Options": "nosniff"},
+                        background=BackgroundTask(shutil.rmtree, path.parent, ignore_errors=True))
 
 
 @router.get("/{import_id}/undo-preview", response_model=UndoPreview)

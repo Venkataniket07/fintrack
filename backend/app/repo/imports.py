@@ -5,7 +5,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Any
 
-from app.repo.db import utc_now
+from app.repo.db import transaction, utc_now
 
 _IMPORT = ("i.id, i.account_id, a.name, i.bank, i.file_name, i.file_type, i.file_hash, i.file_size, i.file_deleted_at,"
            " i.period_from, i.period_to, i.rows_new, i.rows_duplicate, i.balance_check, i.balance_breaks,"
@@ -68,6 +68,16 @@ def mark_file_deleted(conn: sqlite3.Connection, file_hash: str) -> int:
     cur = conn.execute('UPDATE "import" SET file_deleted_at = ? WHERE file_hash = ? AND file_size IS NOT NULL'
                        " AND file_deleted_at IS NULL", (utc_now(), file_hash))
     return cur.rowcount
+
+
+def mark_files_deleted(conn: sqlite3.Connection, hashes: list[str]) -> None:
+    now = utc_now()
+    with transaction(conn):
+        for start in range(0, len(hashes), 500):
+            batch = hashes[start:start + 500]
+            placeholders = ",".join("?" for _ in batch)
+            conn.execute(f'UPDATE "import" SET file_deleted_at = ? WHERE file_hash IN ({placeholders})'
+                         ' AND file_deleted_at IS NULL', (now, *batch))
 
 
 @dataclass(frozen=True)

@@ -140,3 +140,9 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **Text search.** `GET /api/transactions?q=` keeps the rows where every word typed is in the payee name, the
   person name, the note or the narration, in any case; `%` and `_` are plain characters. Words may match in
   different fields.
+
+## Retained originals
+
+Import commit reports `upload_quota_exceeded` without consuming its preview or changing database rows.
+`history.delete_files` deletes stored originals and orphans while retaining transactions, accounts and import history. Successful or already-missing hashes get deletion metadata in batches; failed file removals remain retryable and are counted in the result. A database failure after file removal is repairable by retrying.
+Storage operations and backup snapshots share `storage.access()`. Original-file downloads use a private staging copy so deletion cannot break a response; response cleanup or the startup sweep removes the copy.

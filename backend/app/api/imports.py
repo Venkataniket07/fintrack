@@ -26,7 +26,7 @@ _STATUS = {
     "unknown_bank": 400, "preview_expired": 410, "one_file": 400, "busy": 429, "job_not_found": 404,
     "cancelled": 499, "bank_required": 400, "account_required": 400, "invalid_account": 400, "wrong_account_kind": 400,
     "account_not_found": 404, "bank_mismatch": 409, "account_number_mismatch": 409, "account_exists": 409,
-    "balance_check_failed": 409, "storage_failed": 500,
+    "balance_check_failed": 409, "storage_failed": 500, "upload_quota_exceeded": 409,
 }
 
 

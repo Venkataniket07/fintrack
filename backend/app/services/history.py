@@ -1,12 +1,15 @@
 """The import history, statement coverage and the stored original files."""
 
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 from app import coverage, storage
 from app.coverage import Gap, Jump, Range
 from app.repo import accounts, imports
+from app.repo import backup as backup_repo
 from app.repo.db import Connection
+from app.services import backup
 
 
 class HistoryError(Exception):
@@ -110,6 +113,21 @@ def stored_file(conn: Connection, import_id: int) -> tuple[imports.ImportRecord,
         raise FileNotStored("The original file of this import is no longer on disk.") from None
 
 
+@storage.access()
+def stage_file(conn: Connection, import_id: int) -> tuple[imports.ImportRecord, Path]:
+    """A download keeps its copy if the originals are deleted before the response is sent."""
+    record, source = stored_file(conn, import_id)
+    work = backup.new_staging()
+    dest = work / record.file_hash
+    try:
+        shutil.copyfile(source, dest)
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return record, dest
+
+
+@storage.access()
 def delete_file(conn: Connection, import_id: int, confirm: bool) -> FileDeleted:
     """Delete the stored original of this import, which is the file of every import with the same
     content. The imports and their rows stay."""
@@ -118,3 +136,27 @@ def delete_file(conn: Connection, import_id: int, confirm: bool) -> FileDeleted:
     r = _stored_import(conn, import_id)
     removed = storage.delete(r.file_hash)  # the file first: a failure after it only leaves a record to correct
     return FileDeleted(imports.mark_file_deleted(conn, r.file_hash), removed)
+
+
+@dataclass(frozen=True)
+class FilesDeleted:
+    files_removed: int
+    failed_files: int
+
+
+@storage.access()
+def delete_files(conn: Connection, confirm: bool) -> FilesDeleted:
+    """Delete originals, including orphans; keep failed files retryable and repair missing-file records."""
+    if not confirm:
+        raise ConfirmationRequired("Deleting stored statements cannot be undone. Confirm to delete them.")
+    completed: list[str] = []
+    removed = failed = 0
+    for name in sorted(set(storage.names()) | set(backup_repo.stored_hashes(conn))):
+        try:
+            removed += storage.delete(name)
+        except OSError:
+            failed += 1
+        else:
+            completed.append(name)
+    imports.mark_files_deleted(conn, completed)
+    return FilesDeleted(removed, failed)

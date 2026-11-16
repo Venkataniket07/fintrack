@@ -107,6 +107,7 @@ def write_csv(conn: Connection, dest: Path) -> CsvSummary:
     return CsvSummary(rows, debit, credit)
 
 
+@storage.access()
 def write_backup(conn: Connection, dest: Path) -> BackupSummary:
     """A zip with the database (`fintrack.db`), every stored statement file (`uploads/<sha256>`), the CSV
     and `backup.json`. The database holds the password hash, so keep the zip as private as the database."""

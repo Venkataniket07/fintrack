@@ -1,12 +1,26 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 
-from app import config
+from app import config, storage
 from app.api.deps import Conn
 from app.services import auth as service
 from app.services.auth import BadLimits, Limits
+from app.services import history
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
+
+
+@router.get("/storage", response_model=storage.Usage)
+def get_storage() -> storage.Usage:
+    return storage.usage()
+
+
+@router.delete("/storage", response_model=history.FilesDeleted)
+def delete_storage(conn: Conn, confirm: bool = False) -> history.FilesDeleted:
+    try:
+        return history.delete_files(conn, confirm)
+    except history.ConfirmationRequired as e:
+        raise HTTPException(status_code=400, detail={"code": e.code, "message": str(e)}) from None
 
 
 class SessionLimitsIn(BaseModel):

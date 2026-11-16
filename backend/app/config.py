@@ -37,6 +37,9 @@ DB_BUSY_SECONDS = 10.0
 
 # Original statement files, one per sha256 (app/storage.py). Real statements: git-ignored, never in tests.
 UPLOADS_DIR = Path(os.environ.get("FINTRACK_UPLOADS_DIR", Path(__file__).resolve().parents[2] / "uploads"))
+MAX_STORED_UPLOAD_BYTES = int(os.environ.get("FINTRACK_UPLOAD_QUOTA_BYTES", str(1024 * 1024 * 1024)))
+if MAX_STORED_UPLOAD_BYTES < 0:
+    raise ValueError("FINTRACK_UPLOAD_QUOTA_BYTES must be non-negative")
 
 # Where a download is built before it is sent (app/services/backup.py). Emptied at startup. Git-ignored.
 STAGING_DIR = Path(os.environ.get("FINTRACK_STAGING_DIR", Path(__file__).resolve().parents[2] / "staging"))

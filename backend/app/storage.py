@@ -7,6 +7,9 @@ uploaded; the password is never kept."""
 import os
 import re
 import secrets
+import threading
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,11 +17,36 @@ from app import config
 from app.dedupe import file_hash
 
 _HASH = re.compile(r"[0-9a-f]{64}")
+_lock = threading.RLock()
 _PART = re.compile(r"[0-9a-f]{64}\.[0-9a-f]{8}\.part")  # the temp name put() writes
 
 
 class FileMissing(Exception):
     pass
+
+
+class QuotaExceeded(Exception):
+    pass
+
+
+@contextmanager
+def access() -> Generator[None]:
+    """One process owns the store. Hold this across file and database changes, always before a DB transaction."""
+    with _lock:
+        yield
+
+
+@dataclass(frozen=True)
+class Usage:
+    used_bytes: int
+    limit_bytes: int
+    files: int
+
+
+@access()
+def usage() -> Usage:
+    files = names()
+    return Usage(sum(_path(name).stat().st_size for name in files), config.MAX_STORED_UPLOAD_BYTES, len(files))
 
 
 @dataclass(frozen=True)
@@ -38,11 +66,14 @@ def exists(name: str) -> bool:
     return _path(name).is_file()
 
 
+@access()
 def put(data: bytes) -> Stored:
     digest = file_hash(data)
     path = _path(digest)
     if path.is_file():
         return Stored(digest, created=False)
+    if usage().used_bytes + len(data) > config.MAX_STORED_UPLOAD_BYTES:
+        raise QuotaExceeded()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{digest}.{secrets.token_hex(4)}.part")
     try:
@@ -82,6 +113,7 @@ def path_of(name: str) -> Path:
     return path
 
 
+@access()
 def delete_all() -> int:
     """Remove every stored statement file, and any temp file of an unfinished write. Returns how many."""
     if not config.UPLOADS_DIR.is_dir():
@@ -96,6 +128,7 @@ def read(name: str) -> bytes:
     return path_of(name).read_bytes()
 
 
+@access()
 def delete(name: str) -> bool:
     """True when a file was removed; a file already gone is not an error."""
     path = _path(name)

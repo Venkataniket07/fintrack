@@ -175,6 +175,7 @@ def finish_pending(conn: Connection) -> int:
     return len(pending)
 
 
+@storage.access()
 def _commit(conn: Connection, h: Held, req: CommitRequest) -> CommitResult:
     bank, source, confidence = preview.resolve_bank(h, req.bank)
     if bank is None:
@@ -191,6 +192,8 @@ def _commit(conn: Connection, h: Held, req: CommitRequest) -> CommitResult:
 
     try:
         stored = storage.put(h.data)
+    except storage.QuotaExceeded:
+        raise _error("upload_quota_exceeded", "Stored statements have reached the storage limit. Delete stored statements in Settings > Backup & data, then try again.") from None
     except OSError:
         raise _error("storage_failed", "The statement file could not be saved.") from None
     try:

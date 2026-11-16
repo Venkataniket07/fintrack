@@ -13,6 +13,7 @@ import { HealthService } from '../../health.service';
 import { RestoreDialog } from './restore-dialog';
 import { SealedBackup } from './sealed-backup';
 import { EraseAll } from './erase-all';
+import { StoredStatements } from './stored-statements';
 import { SettingsDialog } from './settings-dialog';
 import { ImportLauncher } from '../../shared/open-import';
 
@@ -51,6 +52,7 @@ describe('Settings popup', () => {
     http.expectOne('/api/settings/password').flush({ changed_at: '2026-10-03T10:00:00+00:00' });
     http.expectOne('/api/settings/recovery').flush({ on: false, created_at: null });
     http.expectOne('/api/settings/session').flush(LIMITS);
+    http.expectOne('/api/settings/storage').flush({ used_bytes: 1024, limit_bytes: 1073741824, files: 1 });
     fixture.detectChanges();
   });
 
@@ -72,6 +74,17 @@ describe('Settings popup', () => {
     return b;
   };
   const reload = (url: string): TestRequest => http.expectOne(url);
+
+  it('shows usage and refreshes it after deleting stored statements', () => {
+    show(2);
+    expect(flat(row('Stored statements'))).toContain('1.0 KiB of 1.0 GiB used');
+    press('Delete stored statements…');
+    expect(open.mock.calls[0][0]).toBe(StoredStatements);
+    opened.next();
+    reload('/api/settings/storage').flush({ used_bytes: 0, limit_bytes: 1073741824, files: 0 });
+    fixture.detectChanges();
+    expect(row('Stored statements').querySelector('button')?.disabled).toBe(true);
+  });
 
   it('is a popup titled Settings with a Close button, and no page heading', () => {
     expect(root().querySelector('#dialog-frame-title')?.textContent?.trim()).toBe('Settings');
@@ -158,6 +171,7 @@ describe('Settings popup', () => {
       http.expectOne('/api/settings/password').flush({ changed_at: null });
       http.expectOne('/api/settings/recovery').flush({ on: false, created_at: null });
       http.expectOne('/api/settings/session').flush(LIMITS);
+      http.expectOne('/api/settings/storage').flush({ used_bytes: 1024, limit_bytes: 1073741824, files: 1 });
       fixture.detectChanges();
       expect(flat(row('Password').querySelector('.d'))).toBe('Changing it ends your other logins.');
     });
@@ -186,6 +200,7 @@ describe('Settings popup', () => {
       http.expectOne('/api/settings/password').flush({ changed_at: null });
       http.expectOne('/api/settings/recovery').error(new ProgressEvent('error'));
       http.expectOne('/api/settings/session').flush(LIMITS);
+      http.expectOne('/api/settings/storage').flush({ used_bytes: 1024, limit_bytes: 1073741824, files: 1 });
       fixture.detectChanges();
       expect(flat(row('Recovery code').querySelector('.d'))).toContain('Could not read');
       press('Retry', row('Recovery code'));
@@ -223,6 +238,7 @@ describe('Settings popup', () => {
       http.expectOne('/api/settings/password').flush({ changed_at: null });
       http.expectOne('/api/settings/recovery').flush({ on: false, created_at: null });
       http.expectOne('/api/settings/session').flush({ ...LIMITS, idle_seconds: 60, max_seconds: 3600 });
+      http.expectOne('/api/settings/storage').flush({ used_bytes: 1024, limit_bytes: 1073741824, files: 1 });
       fixture.detectChanges();
       expect(flat(row('Idle time').querySelector('.v'))).toBe('1 minute');
       expect(flat(row('Longest session').querySelector('.v'))).toBe('1 hour');

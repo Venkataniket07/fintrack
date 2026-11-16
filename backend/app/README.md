@@ -89,3 +89,9 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   clue-owner list; a person's is never evidence.
   Amount and date alone are not enough. Every matcher and detector only suggests; the user confirms.
 - `config` values marked "read at call time" are read on each use, so tests can lower them.
+
+## Stored statement quota
+
+`FINTRACK_UPLOAD_QUOTA_BYTES` caps retained originals (default 1 GiB; non-negative integer bytes).
+`storage.usage()` counts actual hash-named files, including orphan originals, once each. Unrelated files and unfinished `.part` files are excluded; startup removes unfinished writes. Existing originals remain usable even above a lowered limit; new unique files are refused before writing. No automatic eviction.
+`storage.access()` serializes storage writes, import persistence/rollback, deletion and backup snapshots in the single server process. Acquire it before a database write transaction. The quota excludes the database, backups, staging and in-memory previews.
