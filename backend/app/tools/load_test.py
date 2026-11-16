@@ -1,11 +1,17 @@
 """Time FinTrack on a large synthetic database. Invented data only.
 
-    python -m app.tools.load_test [--accounts 10] [--rows 50000] [--export] [--load] [--keep]
+    python -m app.tools.load_test [--accounts 10] [--rows 50000] [--people 30] [--series 300]
+                                  [--migration FILE] [--export] [--load] [--keep]
 
 Builds a scratch database in a new temporary folder (never the app's own database or uploads), imports one
 generated HDFC-style spreadsheet per account through the real preview and commit code, including the
-after-import steps, then times the reads the screens make: the transaction list, the dashboard summary, People &
-payees and Recurring. `--rows` is per account and at most the import limit (50,000), so the default of 10
+after-import steps, gives the rows of the busiest payees to `--people` people through the link code, then times
+the reads the screens make: the transaction list, the dashboard summary, People & payees, Recurring, the sidebar's
+`/api/waiting` counts, the link screen and a link save (the mean of the calls made). Every payee has a distinct name
+once cleaned. `--series` is how many payees are paid every month, so how many recurring series there are.
+`--migration FILE` applies that SQL file, as the next migration, to a copy of the finished database (best of 3
+copies) and times it with the copy the app makes before migrating; "open the database" is the time to open it with nothing to apply.
+`--rows` is per account and at most the import limit (50,000), so the default of 10
 accounts x 50,000 rows is 500,000 rows and takes about 15 minutes. `--export` also times the JSON export;
 `--load` also loads it into a second scratch database and reports Python's peak memory (slow). The folder is
 removed afterwards unless `--keep`.
@@ -26,14 +32,28 @@ from typing import NamedTuple
 from openpyxl import Workbook
 
 from .. import config
-from ..repo.db import Connection, connect
+from ..repo import backup as backup_repo
+from ..repo import parties as party_repo
+from ..repo.db import MIGRATIONS, Connection, connect, latest_version, migrations
 from ..repo.transactions import TxnFilter
-from ..services import accounts, backup, counterparties, imports, links, parties, preview, recurring, reports, transactions, transfers
+from ..services import (accounts, backup, counterparties, imports, links, parties, people, preview, recurring, reports,
+                        transactions, transfers, waiting)
 
 HEAD = ["Date", "Narration", "Chq./Ref.No.", "Value Dt", "Withdrawal Amt.", "Deposit Amt.", "Closing Balance"]
 OPENING = 100_000_000  # paise, so no running balance goes negative
 PAYEES = 3000
 MONTHLY = 300  # payees paid the same amount on the same day every month
+PEOPLE = 30
+MAX_PEOPLE = 300
+PEOPLE_PAYEES = 5  # payees whose rows each person is given
+_FIRST = ("amber birch cedar dune ember fern glade harbor indigo jade kite lotus maple noble olive pearl quartz raven "
+          "sable tulip umber velvet willow yarrow zephyr azure brook coral delta eagle frost garnet hazel iris juniper "
+          "lagoon meadow nectar orchid pebble quill ridge summit thistle upland valley wren aspen basil cobalt dawn "
+          "elm flint grove heron ivory jasper larch moss north").split()
+_SECOND = ("traders mart store foods works cafe labs studio sweets tailors motors books cycles fabrics dairy bakery "
+           "travels optics pharma hardware stationers jewellers florists tyres paints mobiles gadgets spices textiles "
+           "electricals laundry salon garage kitchen nursery press print repairs supplies agency clinic tutors gym "
+           "courier cinema bookshop toys cookware grocers decor furnishings plumbing glass tiles lighting pets").split()
 Hook = Callable[[Connection, int], bool]
 HOOKS: dict[str, Hook] = {"counterparties": counterparties.after_import, "transfers": transfers.after_import,
                           "recurring": recurring.after_import,
@@ -76,12 +96,18 @@ class Report:
     load_peak_bytes: int | None = None
 
 
-def synthetic(accounts_: int, per: int, seed: int = 7) -> list[list[Line]]:
+def payee_names() -> list[str]:
+    """Distinct invented two-word names, upper case, letters only: digits would be cleaned away and every payee
+    would become one. The first PAYEES are payees and the rest are for people."""
+    return [f"{a} {b}".upper() for b in _SECOND for a in _FIRST]
+
+
+def synthetic(accounts_: int, per: int, seed: int = 7, monthly: int = MONTHLY) -> list[list[Line]]:
     """`per` lines for each account, oldest first: shop and UPI payments, refunds, ATM, salary, interest, a monthly
-    payment to some payees, and own transfers (a debit in one account, the same credit in another)."""
+    payment to `monthly` payees, and own transfers (a debit in one account, the same credit in another)."""
     rng = random.Random(seed)
-    names = [f"PAYEE {n:04d}" for n in range(PAYEES)]
-    monthly = {n: (rng.randint(1, 28), rng.randint(10_000, 400_000)) for n in range(MONTHLY)}
+    names = payee_names()[:PAYEES]
+    monthly_payees = {n: (rng.randint(1, 28), rng.randint(10_000, 400_000)) for n in range(monthly)}
     rows: list[list[Line]] = [[] for _ in range(accounts_)]
     day, seq = date(2019, 1, 1), 0
     while min(len(r) for r in rows) < per:
@@ -104,11 +130,11 @@ def synthetic(accounts_: int, per: int, seed: int = 7) -> list[list[Line]]:
                     line = Line(day, f"NEFT CR-ACME{seq:07d}-ACME CORP LTD-TEST USER ONE-SALARY", 0,
                                 rng.randint(1, 50) * 100_000, ref)
                 elif k < 0.95:
-                    line = Line(day, f"IMPS-{seq:012d}-SHOP {rng.randrange(500)}-PAYMENT", rng.randint(5_000, 900_000), 0, ref)
+                    line = Line(day, f"IMPS-{seq:012d}-{names[rng.randrange(PAYEES)]}-PAYMENT", rng.randint(5_000, 900_000), 0, ref)
                 else:
                     line = Line(day, f"INT.PD:{seq}", 0, rng.randint(100, 5_000), ref)
                 rows[a].append(line)
-            for n, (due_day, amount) in monthly.items():
+            for n, (due_day, amount) in monthly_payees.items():
                 if day.day == due_day and n % accounts_ == a:
                     rows[a].append(Line(day, f"ACH D- {names[n]}-EMI {n:04d}", amount, 0, f"{seq:016d}"))
         if accounts_ > 1 and rng.random() < 0.3:
@@ -181,6 +207,52 @@ def _import_all(conn: Connection, data: list[list[Line]], log: Callable[[str], N
     return done
 
 
+def _give_to_people(conn: Connection, count: int, log: Callable[[str], None]) -> list[Timing]:
+    """Give the rows of the busiest payees, PEOPLE_PAYEES for each person, to `count` invented people by the link
+    screen's own calls. The two timings are the mean of those calls."""
+    busiest = sorted((p for p in party_repo.party_stats(conn, "merchant") if p.count), key=lambda p: (-p.count, p.id))
+    pool = payee_names()[PAYEES:]
+    screens: list[float] = []
+    saves: list[float] = []
+    rows = 0
+    for i in range(count):
+        chosen = [p.id for p in busiest[i * PEOPLE_PAYEES:(i + 1) * PEOPLE_PAYEES]]
+        if not chosen:
+            break
+        person, _ = people.add(conn, pool[i].title())
+        seconds, ticks = _timed(lambda: people.rows_to_tick(conn, chosen))
+        assert isinstance(ticks, list)
+        screens.append(seconds)
+        ids = [t.row.id for t in ticks if not t.hand_set]
+        seconds, _ = _timed(lambda: links.save(conn, person.id, ids, link_future=True))
+        saves.append(seconds)
+        rows += len(ids)
+    log(f"gave {rows:,} rows to {len(saves)} people")
+    if not saves:
+        return []
+    return [Timing("people", "link screen rows", sum(screens) / len(screens), rows),
+            Timing("people", "save a link", sum(saves) / len(saves), rows)]
+
+
+def _time_candidate(conn: Connection, work: Path, candidate: Path, runs: int = 3) -> Timing:
+    """`candidate` as the next migration, applied to a fresh copy of the database each run (the best run is kept,
+    as a copy's time varies with the disk); the copy the app takes before migrating is part of the time."""
+    folder = work / "candidate"
+    folder.mkdir()
+    for _, path in migrations(MIGRATIONS):
+        shutil.copy(path, folder / path.name)
+    shutil.copy(candidate, folder / f"{latest_version() + 1:03d}_candidate.sql")
+    best = float("inf")
+    for n in range(runs):
+        copy = folder / f"copy{n}.db"
+        backup_repo.copy_database(conn, copy)
+        seconds, opened = _timed(lambda: connect(str(copy), migrations_dir=folder))
+        assert isinstance(opened, Connection)
+        opened.close()
+        best = min(best, seconds)
+    return Timing("migrate", f"apply {candidate.name}", best)
+
+
 def _best(fn: Callable[[], object], runs: int) -> tuple[float, object]:
     best, out = _timed(fn)
     for _ in range(runs - 1):
@@ -188,7 +260,7 @@ def _best(fn: Callable[[], object], runs: int) -> tuple[float, object]:
     return best, out
 
 
-def _reads(conn: Connection) -> list[Timing]:
+def _reads(conn: Connection, db_file: Path) -> list[Timing]:
     page = transactions.list_page(conn, TxnFilter(), 50, 0)
     total = page.total
     mid = date.fromisoformat(page.items[len(page.items) // 2].txn_date) if page.items else date.today()
@@ -214,7 +286,13 @@ def _reads(conn: Connection) -> list[Timing]:
         ("page", "People & payees", lambda: parties.listing(conn), 3),
         ("page", "Recurring", lambda: recurring.listing(conn), 3),
         ("page", "Accounts", lambda: accounts.list_accounts(conn), 3),
+        ("page", "waiting counts", lambda: [waiting.counts(conn)], 3),
+        ("migrate", "open the database", lambda: [connect(str(db_file)).close()], 3),
     ]
+    given = max(people.people(conn), key=lambda p: p.count, default=None)
+    if given is not None and given.count:
+        cases += [("people", "name suggestions", lambda: people.name_suggestions(conn, given.id).items, 3),
+                  ("people", "recent links", lambda: links.recent(conn), 3)]
     if category:
         cases.insert(4, ("list", f"category {category}", listing(TxnFilter(category_key=category)), 3))
     out: list[Timing] = []
@@ -225,23 +303,33 @@ def _reads(conn: Connection) -> list[Timing]:
 
 
 def run(accounts_: int, rows: int, work: Path, export: bool = False, load: bool = False,
-        log: Callable[[str], None] = print) -> Report:
+        log: Callable[[str], None] = print, people_: int = PEOPLE, series: int = MONTHLY,
+        migration: Path | None = None) -> Report:
     """Build and measure in `work`, a folder that does not exist yet."""
     if not 1 <= rows <= config.MAX_IMPORT_ROWS:
         raise ValueError(f"rows per account must be 1 to {config.MAX_IMPORT_ROWS}")
     if accounts_ < 1:
         raise ValueError("at least one account")
+    if not 0 <= people_ <= MAX_PEOPLE:
+        raise ValueError(f"people must be 0 to {MAX_PEOPLE}")
+    if not 0 <= series <= PAYEES:
+        raise ValueError(f"series must be 0 to {PAYEES}")
+    if migration is not None and not migration.is_file():
+        raise FileNotFoundError(migration)
     work.mkdir(parents=True)
     uploads = config.UPLOADS_DIR
     config.UPLOADS_DIR = work / "uploads"  # the commit stores each file; keep them out of the real folder
     conn = connect(str(work / "load.db"))
     try:
         start = time.perf_counter()
-        data = synthetic(accounts_, rows)
+        data = synthetic(accounts_, rows, monthly=series)
         log(f"generated {sum(len(r) for r in data):,} lines in {time.perf_counter() - start:.1f}s")
         done = _import_all(conn, data, log)
+        linked = _give_to_people(conn, people_, log)
         report = Report(transactions.list_page(conn, TxnFilter(), 1, 0).total, (work / "load.db").stat().st_size, done,
-                        _reads(conn))
+                        _reads(conn, work / "load.db") + linked)
+        if migration is not None:
+            report.reads.append(_time_candidate(conn, work, migration))
         if export or load:
             dest = work / "export.json"
             seconds, _ = _timed(lambda: backup.write_json(conn, dest))
@@ -266,13 +354,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--accounts", type=int, default=10, help="accounts to create (default 10)")
     ap.add_argument("--rows", type=int, default=config.MAX_IMPORT_ROWS, help="rows per account (default the import limit)")
+    ap.add_argument("--people", type=int, default=PEOPLE, help=f"people given payees' rows (default {PEOPLE}, up to {MAX_PEOPLE})")
+    ap.add_argument("--series", type=int, default=MONTHLY, help=f"payees paid every month (default {MONTHLY}, up to {PAYEES})")
+    ap.add_argument("--migration", type=Path, help="a SQL file to time as the next migration, on a copy")
     ap.add_argument("--export", action="store_true", help="also time the JSON export")
     ap.add_argument("--load", action="store_true", help="also load the export into a second database (slow)")
     ap.add_argument("--keep", action="store_true", help="keep the scratch folder and print its path")
     a = ap.parse_args(argv)
     work = Path(tempfile.mkdtemp(prefix="fintrack_load_")) / "run"
     try:
-        report = run(a.accounts, a.rows, work, export=a.export, load=a.load)
+        report = run(a.accounts, a.rows, work, export=a.export, load=a.load, people_=a.people, series=a.series,
+                     migration=a.migration)
     finally:
         if a.keep:
             print(f"Scratch folder kept: {work.parent}")

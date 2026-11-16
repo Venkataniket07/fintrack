@@ -2,10 +2,12 @@
 touched, and every measurement is made. The 500,000-row run is by hand."""
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from app import config
+from app import config, narration
+from app.repo import db, parties as party_repo
 from app.services import imports
 from app.tools import load_test
 
@@ -50,10 +52,59 @@ def test_a_run_imports_every_row_measures_every_read_and_leaves_the_real_folders
     assert any(label.startswith("dashboard summary") for label in labels)
     assert all(t.seconds >= 0 for t in report.reads)
     assert report.export_bytes and report.load_seconds is not None and report.load_peak_bytes
-    assert len(messages) == 3  # the generated count and one line per import
+    assert len(messages) == 4  # the generated count, one line per import and the people given rows
     assert not uploads.exists()  # the stored statements went into the scratch folder
     assert (work / "uploads").is_dir() and config.UPLOADS_DIR == uploads  # and the setting is back
     assert imports.POST_IMPORT_HOOKS == HOOKS_BEFORE  # the app's own after-import steps are restored
+
+
+def test_every_payee_name_stays_distinct_once_the_narration_is_cleaned() -> None:
+    names = load_test.payee_names()
+    assert len(names) == len(set(names)) >= load_test.PAYEES + load_test.MAX_PEOPLE
+    cleaned = {narration.parse(f"UPI-{n.upper()}-{n.replace(' ', '').upper()}@OKAXIS-YESB0YBLUPI-1-PAYMENT").name
+               for n in names[:load_test.PAYEES]}
+    assert len(cleaned) == load_test.PAYEES
+
+
+def test_the_number_of_monthly_payees_sets_the_number_of_series() -> None:
+    def monthly(n: int) -> int:
+        return len({ln.narration for lines in load_test.synthetic(1, 4000, monthly=n) for ln in lines
+                    if ln.narration.startswith("ACH D-")})
+    assert monthly(0) == 0 and monthly(10) == 10 and monthly(40) == 40
+
+
+def test_a_run_gives_rows_to_people_and_times_waiting_the_link_screens_and_a_candidate_migration(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "UPLOADS_DIR", tmp_path / "real_uploads")
+    candidate = tmp_path / "candidate.sql"
+    candidate.write_text("CREATE TABLE load_probe (id INTEGER PRIMARY KEY);\n", encoding="utf-8")
+    work = tmp_path / "work"
+
+    report = load_test.run(2, 600, work, people_=3, series=20, migration=candidate, log=lambda _: None)
+
+    reads = {t.label: t for t in report.reads}
+    assert {"waiting counts", "link screen rows", "save a link", "name suggestions", "open the database",
+            "apply candidate.sql"} <= set(reads)
+    conn = db.connect(str(work / "load.db"))
+    try:
+        assert len([p for p in party_repo.list_people(conn) if p.count]) == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.latest_version()  # the candidate went on a copy
+    finally:
+        conn.close()
+
+
+def test_a_missing_candidate_migration_is_refused_before_anything_is_made(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        load_test.run(1, 10, tmp_path / "never", migration=tmp_path / "none.sql")
+    assert not (tmp_path / "never").exists()
+
+
+@pytest.mark.parametrize("kwargs", [{"people_": -1}, {"people_": load_test.MAX_PEOPLE + 1},
+                                    {"series": -1}, {"series": load_test.PAYEES + 1}])
+def test_people_and_series_outside_the_limits_are_refused(tmp_path: Path, kwargs: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        load_test.run(1, 10, tmp_path / "never", **kwargs)
+    assert not (tmp_path / "never").exists()
 
 
 def test_a_folder_that_exists_is_refused_so_nothing_is_overwritten(tmp_path: Path) -> None:

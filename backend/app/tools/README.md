@@ -15,7 +15,7 @@ none of them starts the server.
 | `review.py` | Parse one statement and write an HTML report to compare with the original; `--export-golden` writes a golden file |
 | `reimport.py` | Load every statement in a folder into a scratch database to check a parser change |
 | `measure.py` | Counts from a copy of the database (read-only) to judge the suggestions before and after a change; `pairs` counts the payees that may be one, per kind, and the time to compare them; `entities` lists the most frequent UPI IDs; `categories --rules FILE` runs a proposed categories file over the rows without writing and counts the rows per category and the Spends per month, before and after; `vocabulary [--min-rows N] [--min-share F]` lists words that could be new keywords (see Gotchas) |
-| `load_test.py` | Time the screens' reads on a large synthetic database (about 15 minutes at the default 500,000 rows) |
+| `load_test.py` | Time the screens' reads on a large synthetic database (about 15 minutes at the default 500,000 rows); `--people` and `--series` shape it, `--migration FILE` times a draft migration on a copy |
 
 ## Gotchas
 - **Counts only.** The tools that read real statements or a real database print aggregates, never file names,
@@ -42,4 +42,4 @@ none of them starts the server.
   out of shell history.
 - **`review` and `reimport`** write under `review/` and read `test-data/`; both are git-ignored. A statement that
   fails its balance check is still loaded by `reimport`, shown as "fail", which the import flow would block.
-- **`load_test` uses invented data only.**
+- **`load_test` uses invented data only.** Payee names are two letters-only words, because a digit is cleaned away and every payee would collapse into one name. Link and save times are the mean of the calls made. A migration's time is the best of three fresh copies, since copying varies with the disk; it includes the copy the app takes before migrating.
