@@ -61,7 +61,7 @@ describe('Change password popup', () => {
       expect(field(id).type).toBe('password');
     }
     expect(field('new-password').getAttribute('aria-describedby')).toBe('password-rule');
-    expect(root().querySelector('#password-rule')?.textContent).toContain('8 to 256 characters');
+    expect(root().querySelector('#password-rule')?.textContent).toContain('12 to 256 characters');
   });
 
   it('closes with Close and with the title bar button, sending nothing', () => {
@@ -79,7 +79,7 @@ describe('Change password popup', () => {
 
   it('refuses a short new password without asking the API', () => {
     submit('the old one', 'short');
-    expect(alert()).toBe('Use 8 to 256 characters.');
+    expect(alert()).toBe('Use 12 to 256 characters.');
     http.expectNone('/api/auth/password');
   });
 
@@ -154,7 +154,7 @@ describe('Change password popup', () => {
 
   it('refuses a new password that is too long without asking the API', () => {
     submit('the old one', 'x'.repeat(257));
-    expect(alert()).toBe('Use 8 to 256 characters.');
+    expect(alert()).toBe('Use 12 to 256 characters.');
     http.expectNone('/api/auth/password');
   });
 
@@ -172,7 +172,7 @@ describe('Change password popup', () => {
       submit('the old one', 'a new password');
       http.expectOne('/api/auth/password').flush({ detail: 'Log in first.' }, ended);
       fixture.detectChanges();
-      expect(alert()).toBe('Not saved · Retry');
+      expect(alert()).toBe('Not saved Â· Retry');
       expect(field('current-password').value).toBe('the old one');
       expect(field('new-password').value).toBe('a new password');
       expect(field('new-password-again').value).toBe('a new password');

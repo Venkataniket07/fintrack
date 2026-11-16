@@ -49,7 +49,7 @@ describe('Setup page', () => {
   it('explains the rule, the reset tool, and labels both fields', () => {
     const labels = [...root().querySelectorAll('label')].map((l) => l.textContent);
     expect(labels).toEqual(['Setup code', 'Password', 'Password again']);
-    expect(root().textContent).toContain('8 to 256 characters');
+    expect(root().textContent).toContain('12 to 256 characters');
     expect(root().textContent).toContain('reset tool');
   });
 
@@ -60,7 +60,7 @@ describe('Setup page', () => {
 
   it('refuses a short password without asking the API', () => {
     submit('short', 'short');
-    expect(alert()).toBe('Use 8 to 256 characters.');
+    expect(alert()).toBe('Use 12 to 256 characters.');
   });
 
   it('refuses two entries that differ', () => {

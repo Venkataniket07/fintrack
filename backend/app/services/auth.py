@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from app import config
+from app import config, password_strength
 from app.repo import auth, settings
 from app.repo.auth import Credential, NewHash
 from app.repo.db import Connection, transaction
@@ -21,7 +21,8 @@ log = logging.getLogger(__name__)  # the audit trail: what happened, never a pas
 
 # Stored with each hash, so a later cost change still verifies old hashes.
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**15, 8, 1
-MIN_LENGTH, MAX_LENGTH = 8, 256
+MIN_LENGTH, MAX_LENGTH = 12, 256
+WEAK_MESSAGE = "That password is too easy to guess. Choose a different one."
 _TOUCH_EVERY = timedelta(minutes=1)  # last_seen_at is written at most this often
 # What the Settings page accepts, in seconds. The idle floor leaves room for the warning and for the once-a-minute
 # write of last_seen_at; the idle ceiling is no more than the shortest absolute limit.
@@ -140,6 +141,8 @@ def _hash(secret: str) -> NewHash:
 def _new_hash(password: str) -> NewHash:
     if not MIN_LENGTH <= len(password) <= MAX_LENGTH:
         raise BadNewPassword(f"Use {MIN_LENGTH} to {MAX_LENGTH} characters.")
+    if password_strength.weak(password):
+        raise BadNewPassword(WEAK_MESSAGE)
     return _hash(password)
 
 

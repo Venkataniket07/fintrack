@@ -10,7 +10,7 @@ import {
 import { Router } from '@angular/router';
 import { AuthService, authFailure } from '../../auth.service';
 
-const MIN_LENGTH = 8;
+const MIN_LENGTH = 12;
 const MAX_LENGTH = 256;
 
 @Component({

@@ -70,6 +70,9 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **Setup code.** `open_setup` runs at startup: with no password set it makes a one-time code (80 bits, held in memory), which
   `announce_setup` prints to stderr and nowhere else. `setup` needs it (`BadSetupCode`, 403), compares it without regard to
   case or dashes, and forgets it once a password is set. `config.SETUP_CODE_REQUIRED` is not an environment setting; tests turn it off.
+- **New passwords.** `_new_hash` takes 12 to 256 characters and refuses a weak one (`password_strength.weak`: a short list of
+  well-known choices, or fewer than 5 different characters) with a message that does not say why. It runs for setup, a change,
+  a recovery-code reset and the reset tool. A password set under the old 8-character rule still logs in; only a new one is checked.
 - **Login lockout.** `_attempt` counts the attempt as a failure, and sets the wait, in one transaction before the password is
   checked, and clears the count if it was right; the slow scrypt check runs outside that transaction. Guesses that arrive
   together queue for the write lock and each sees the others' count, so at most `LOGIN_FAILURES_BEFORE_WAIT` + 1 are ever

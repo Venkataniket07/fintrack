@@ -106,12 +106,35 @@ def test_setup_works_only_once() -> None:
     assert login(other).status_code == 200
 
 
-@pytest.mark.parametrize("password", ["", "seven77", "x" * 257])
+@pytest.mark.parametrize("password", ["", "seven77", "eleven-1111", "x" * 257])
 def test_setup_refuses_a_bad_length(anon: TestClient, db: sqlite3.Connection, password: str) -> None:
     r = anon.post("/api/auth/setup", json={"password": password})
-    assert r.status_code == 400 and "8 to 256 characters" in r.json()["detail"]
+    assert r.status_code == 400 and "12 to 256 characters" in r.json()["detail"]
     assert status(anon)["password_set"] is False
     assert db.execute("SELECT count(*) FROM app_auth").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("password", ["password1234", "Correct Horse Battery Staple", "aaaaaaaaaaaaaaaa"])
+def test_setup_refuses_a_password_that_is_easy_to_guess(anon: TestClient, db: sqlite3.Connection,
+                                                        password: str) -> None:
+    r = anon.post("/api/auth/setup", json={"password": password})
+    assert r.status_code == 400 and r.json()["detail"] == auth.WEAK_MESSAGE
+    assert db.execute("SELECT count(*) FROM app_auth").fetchone()[0] == 0
+
+
+def test_a_change_to_a_weak_or_short_password_is_refused_and_the_old_one_still_works(client: TestClient) -> None:
+    for new in ("password1234", "short-1234"):
+        r = client.post("/api/auth/password", json={"current": PASSWORD, "new": new})
+        assert r.status_code == 400
+    assert login(new_client()).status_code == 200
+
+
+def test_a_password_set_under_the_old_eight_character_rule_still_logs_in(
+        anon: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    with monkeypatch.context() as old_rule:
+        old_rule.setattr(auth, "MIN_LENGTH", 8)
+        assert anon.post("/api/auth/setup", json={"password": "kestrel-9"}).status_code == 200
+    assert login(new_client(), "kestrel-9").status_code == 200
 
 
 @pytest.mark.usefixtures("client")

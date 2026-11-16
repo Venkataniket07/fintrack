@@ -13,7 +13,7 @@ import { AuthService, authFailure } from '../../auth.service';
 import { DialogFrame } from '../../shared/dialog-frame';
 import { Snackbar } from '../../shared/snackbar';
 
-const MIN_LENGTH = 8;
+const MIN_LENGTH = 12;
 const MAX_LENGTH = 256;
 
 // Opened from the Password row of Settings. Other logins end; this one stays. A change closes it with a note.

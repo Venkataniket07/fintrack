@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import config
+from app.services import auth
 from tests.api.conftest import PASSWORD
 from tests.api.test_auth_api import OTHER, Clock, clock, failures, new_client  # noqa: F401  (clock is a fixture)
 
@@ -183,7 +184,10 @@ def test_with_no_code_turned_on_every_try_is_wrong_and_counted(client: TestClien
 def test_a_bad_new_password_costs_no_attempt_and_leaves_the_code_unused(client: TestClient, code: str,
                                                                         db: sqlite3.Connection) -> None:
     r = use(new_client(), code, "short")
-    assert r.status_code == 400 and "8 to 256 characters" in r.json()["detail"]
+    assert r.status_code == 400 and "12 to 256 characters" in r.json()["detail"]
+    assert failures(db) == 0 and stored(db) is not None
+    weak = use(new_client(), code, "password1234")
+    assert weak.status_code == 400 and weak.json()["detail"] == auth.WEAK_MESSAGE
     assert failures(db) == 0 and stored(db) is not None
     assert use(new_client(), code).status_code == 204
 

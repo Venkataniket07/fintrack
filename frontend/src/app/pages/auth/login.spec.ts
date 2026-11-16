@@ -181,7 +181,7 @@ describe('Login page', () => {
     it('refuses a new password of the wrong length or one typed differently twice, without asking the API', async () => {
       await openForm();
       recover(CODE, 'short');
-      expect(alert()).toBe('Use 8 to 256 characters.');
+      expect(alert()).toBe('Use 12 to 256 characters.');
       recover(CODE, 'a new password', 'another one');
       expect(alert()).toBe('The two entries differ.');
       http.expectNone(url);
@@ -287,9 +287,9 @@ describe('Login page', () => {
     it("shows the API's reason for a refused new password, and keeps what was typed", async () => {
       await openForm();
       recover();
-      http.expectOne(url).flush({ detail: 'Use 8 to 256 characters.' }, { status: 400, statusText: 'Bad Request' });
+      http.expectOne(url).flush({ detail: 'Use 12 to 256 characters.' }, { status: 400, statusText: 'Bad Request' });
       harness.detectChanges();
-      expect(alert()).toBe('Use 8 to 256 characters.');
+      expect(alert()).toBe('Use 12 to 256 characters.');
       expect(field('recovery-code').value).toBe(CODE);
     });
 
