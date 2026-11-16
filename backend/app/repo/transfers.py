@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from app.repo.db import transaction, utc_now
+from app.transfer_match import MAX_DAYS
 from app.repo.transactions import _TXN, Transaction, _txn
 
 _LINK = ("l.id, l.amount_paise, l.debit_account_id, l.debit_txn_id, l.credit_account_id, l.credit_txn_id,"
@@ -64,6 +65,26 @@ def free_rows(conn: sqlite3.Connection) -> list[FreeRow]:
         f'SELECT {_T}, a.account_no_masked, a.kind FROM "transaction" t JOIN account a ON a.id = t.account_id'
         f" WHERE NOT EXISTS (SELECT 1 FROM transfer_link l WHERE l.{_LIVE} AND (l.debit_txn_id = t.id OR l.credit_txn_id = t.id))"
         " ORDER BY t.id")
+    return [FreeRow(_txn(r[:-2]), r[-2], r[-1]) for r in rows]
+
+
+def matchable_rows(conn: sqlite3.Connection, cash: bool) -> list[FreeRow]:
+    """The free rows the matcher can do anything with, so it does not read and parse a whole history for each import:
+    a row with an opposite-direction free row of the same amount in another account within `MAX_DAYS`, an SBI sweep
+    debit, and (`cash`, when there is one cash account to match to) a savings or current row that is or may be an
+    ATM or cash-deposit row. It only narrows: the matcher's own rules decide, and any other free row could not have
+    been used. A row with no stored channel is kept for cash because the matcher reads its channel from the text."""
+    live = f"EXISTS (SELECT 1 FROM transfer_link l WHERE l.{_LIVE} AND (l.debit_txn_id = {{0}}.id OR l.credit_txn_id = {{0}}.id))"
+    rows = conn.execute(
+        f'SELECT {_T}, a.account_no_masked, a.kind FROM "transaction" t JOIN account a ON a.id = t.account_id'
+        f" WHERE NOT {live.format('t')} AND ("
+        '   EXISTS (SELECT 1 FROM "transaction" o WHERE o.amount_paise = t.amount_paise AND o.direction <> t.direction'
+        "     AND o.account_id <> t.account_id"
+        f"     AND o.txn_date BETWEEN date(t.txn_date, '-{MAX_DAYS} days') AND date(t.txn_date, '+{MAX_DAYS} days')"
+        f"     AND NOT {live.format('o')})"
+        "   OR (t.direction = 'debit' AND upper(t.narration) LIKE '%SWEEP%')"
+        "   OR (? AND a.kind IN ('savings', 'current') AND (t.channel IS NULL OR t.channel IN ('ATM', 'CDM', 'CASH'))))"
+        " ORDER BY t.id", (cash,))
     return [FreeRow(_txn(r[:-2]), r[-2], r[-1]) for r in rows]
 
 

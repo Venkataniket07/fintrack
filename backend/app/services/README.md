@@ -34,6 +34,9 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   post-undo hooks are not wrapped: an exception from one does not reverse the undo). Each post-import hook returns
   whether it finished; when all did, `run_hooks` sets `import.hooks_done_at`. At startup `finish_pending` runs the hooks again
   for each active import where it is NULL (a crash between commit and hooks, or a hook that failed), so they must be safe to run twice.
+  The matcher hook reads `matchable_rows`, not every free row: on a scratch 100,000-row history a 300-row import's matcher step
+  went from 17 s (8 s for 1,500 rows) to under 1 s, mostly the cost of reading and parsing rows that had no partner.
+  It reads the same rows the full scan would have used, and `test_matcher_narrowing` holds the two to the same links.
   A stored file whose import never reached the database (a crash between the two) is still left on disk.
 - **Undo.** `undo()` removes the rows only that import carries and their transfer links. A confirmed transfer
   link refuses the undo unless the caller passes `unlink_transfers`. Rows the user edited by hand (category, note or

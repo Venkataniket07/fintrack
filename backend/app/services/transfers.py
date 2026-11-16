@@ -188,7 +188,7 @@ def _leg(t: Transaction, account_no: str | None) -> Leg:
 def run_matcher(conn: Connection) -> MatchResult:
     """Suggest links for rows that are in no live link. Safe to run again: a row already linked, and a pair or
     sweep the user rejected, are left out, so a re-run adds nothing it added before. Never confirms."""
-    free = repo.free_rows(conn)
+    free = repo.matchable_rows(conn, cash=len(repo.cash_accounts(conn)) == 1)  # what _cash_links needs a single account for
     legs = [_leg(f.txn, f.account_no) for f in free]
     cash_legs = [leg for leg, f in zip(legs, free) if f.account_kind in CASH_FROM_KINDS]
     sweeps = [leg for leg in legs if is_sweep(leg)]
@@ -218,7 +218,7 @@ def run_matcher(conn: Connection) -> MatchResult:
 def near_misses(conn: Connection) -> list[tuple[Transaction, Transaction]]:
     """Debit and credit rows in no live link that meet every matching rule but have no evidence of being the
     user's own money, by debit id then credit id. A pair already rejected is left out."""
-    free = repo.free_rows(conn)
+    free = repo.matchable_rows(conn, cash=False)
     rows = {f.txn.id: f.txn for f in free}
     legs = [_leg(f.txn, f.account_no) for f in free]
     swept = {leg.id for leg in legs if is_sweep(leg)}

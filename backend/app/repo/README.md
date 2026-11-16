@@ -11,7 +11,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 | `moves.py` | Data moves that run with a migration, in its transaction (`AFTER[7]`: the person field) |
 | `transactions.py` | Writing an import and its rows (deduplicated per account); filtered reads; category, note and party edits; the rows of chosen payees for the link screen (`link_rows`); the narrations of a person's rows and the rows nobody has been given that contain a word (`narrations_of_person`, `unassigned_rows_containing`, `person_narrations_containing`) |
 | `imports.py` | Import history, undo, and the opening and closing figures coverage is built from |
-| `transfers.py` | Transfer links: the rows a matcher may pair, writing links, deciding them |
+| `transfers.py` | Transfer links: the rows a matcher may pair, writing links, deciding them. `matchable_rows` reads only the free rows the matcher can use (a partner of the same amount in another account within 3 days, a sweep debit, and with one cash account the ATM and cash-deposit rows) through the `transaction_amount_date` index, so an import does not read a whole history; `free_rows` still reads them all |
 | `recurring.py` | Rows a detector may read, writing suggested series, deciding series |
 | `links.py` | The log of saves on the link screen (rows set, previous person, undone), who owns a UPI ID (`owned_vpas` lists an owner's, which is how the transfer matcher reads the user's own), and whether a payee is marked as yours (`party_stats` leaves such a payee out of a listing) |
 | `parties.py` | Parties (self, people, merchants, institutions) and their aliases; merging |
