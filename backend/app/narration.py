@@ -39,6 +39,7 @@ _MASK = re.compile(r"(?<![A-Z0-9])X{2,}(\d*)(?![A-Z0-9])")
 _DASH_LAYOUT = re.compile(r"^[A-Z][A-Z ]{1,11}-")  # HDFC: UPI-, IMPS-, NEFT CR-, ACHD-, ATW-
 _POS = re.compile(r"^POS[ -]\S{0,64}\d\S{0,64}[ -](.+)$")  # the terminal or card token; bounded against backtracking
 _BANK_CODE = re.compile(r"[A-Z]{4}")
+_NON_WORD = re.compile(r"[^A-Z0-9&]+")
 # Labels around a name ("DEP TFR", "NEFT CR", "TRANSFER TO"); trimmed from its ends only.
 _LABELS = {"UPI", "IMPS", "NEFT", "RTGS", "NACH", "ACH", "ACHDR", "ACHCR", "CR", "DR", "P2A", "P2M", "MMT",
            "DEP", "WDL", "TFR", "DEBIT", "CREDIT", "TRANSFER", "TO", "FROM", "BY"}
@@ -83,12 +84,12 @@ def _fields(u: str) -> list[str]:
 
 def _words(field: str) -> list[str]:
     f = _MASK.sub(" ", _IFSC.sub(" ", _VPA.sub(" ", field)))
-    words = re.sub(r"[^A-Z0-9&]+", " ", f).split()
-    return [w for w in words if not w.isdigit() and sum(c.isdigit() for c in w) < 4]  # refs, phones
+    words = _NON_WORD.sub(" ", f).split()
+    return [w for w in words if not w.isdigit() and sum(map(str.isdigit, w)) < 4]  # refs, phones
 
 
-def _clean_name(field: str) -> str:
-    words = _words(field)
+def _clean_name(words: list[str]) -> str:
+    words = list(words)
     while words and words[0] in _LABELS:
         words.pop(0)
     while words and words[-1] in _LABELS:
@@ -96,16 +97,16 @@ def _clean_name(field: str) -> str:
     return " ".join(w.capitalize() for w in words)
 
 
-def _name(fields: list[str], spans: bool) -> str | None:
+def _name(fields: list[str], field_words: list[list[str]], spans: bool) -> str | None:
     """The first name-like field, or in the `UPI-` layout the run of them (a name can span fields)."""
     parts: list[str] = []
     after_rail = False
-    for f in fields:
+    for f, words in zip(fields, field_words):
         if "@" in f or _MASK.search(f) or (parts and _CUT_VPA.match(f)):
             break
         bank_code = after_rail and _BANK_CODE.fullmatch(f)  # `/NEFT/<bank code>/` before the name
         after_rail = f in RAILS
-        cleaned = "" if bank_code else _clean_name(f)
+        cleaned = "" if bank_code else _clean_name(words)
         if cleaned:
             parts.append(cleaned)
             if not spans:
@@ -123,10 +124,11 @@ def parse(narration: str) -> Narration:
     vpa = next((m.group(0).lower() for f in fields if (m := _VPA.search(f))), None)
     account_no = next((m.group(0) for f in fields
                        if (m := _MASK.search(f)) and len(m.group(1)) >= _MIN_ACCOUNT_DIGITS), None)
+    field_words = [_words(f) for f in fields]  # once: the name and the text both read them
     name = None
     if channel in RAILS or channel == "NACH":
-        name = _name(fields, spans=u.startswith("UPI-"))
+        name = _name(fields, field_words, spans=u.startswith("UPI-"))
     elif channel == "POS" and (m := _POS.match(u)):
-        name = _clean_name(m.group(1)) or None
-    text = " ".join(w for f in fields for w in _words(f))
+        name = _clean_name(_words(m.group(1))) or None
+    text = " ".join(w for ws in field_words for w in ws)
     return Narration(channel, name, vpa, account_no, text)
