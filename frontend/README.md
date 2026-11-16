@@ -37,6 +37,7 @@ Run from the repository root; they pick a suitable Node for their own run.
 - `.\tasks.ps1 build-ui`: production build into `dist/frontend/browser`, which `run` serves.
 - `.\tasks.ps1 test-frontend [name]`: all specs, or `**/<name>*.spec.ts`.
 - Format with Prettier (`.prettierrc`); there is no lint target.
+- From `frontend/`, `npm run build` then `npm run test:e2e`: real-browser login/import/undo smoke test with synthetic data and an isolated server. Requires Node 24 and Chrome/Chromium/Edge; see [e2e/README.md](e2e/README.md) for executable overrides and failure artifacts.
 
 ## Conventions and gotchas
 - **Money is integer paise.** Show it with `formatInr` / the `inr` pipe (`shared/inr.ts`) or the `money` component (`shared/money.ts`); do not convert to floats for arithmetic.
@@ -50,3 +51,7 @@ Run from the repository root; they pick a suitable Node for their own run.
 - **Suggestions are not applied.** Transfers, categories, recurring series and people change nothing until the user confirms.
 - **Models and the API move together.** Change a type in `models/` in the same change that alters the response it mirrors, and update the module README of the backend router.
 - **Specs sit beside the code** and use `HttpTestingController`; an unexpected request fails the spec.
+
+## Stored statement controls
+
+Settings > Backup & data shows retained-file usage and the configured quota. Delete stored statements opens a confirmation dialog requiring `delete`; transactions, accounts, import history and saved backups remain. Partial failures stay open for retry, and closing the dialog refreshes usage. Import quota refusals show the server message and retain the preview for retry.
