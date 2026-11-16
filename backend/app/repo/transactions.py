@@ -232,7 +232,18 @@ _IN_LINK = ('EXISTS (SELECT 1 FROM transfer_link l WHERE l.status {status}'
             ' AND (l.debit_txn_id = "transaction".id OR l.credit_txn_id = "transaction".id))')
 
 
-def _where(f: TxnFilter) -> tuple[str, list[object]]:
+def _search_candidates(word: str) -> tuple[str, list[object]]:
+    pattern = '%' + _like(word) + '%'
+    # Names stay in party: a rename or merge need not rewrite every transaction's index.
+    return ('SELECT rowid FROM transaction_search WHERE transaction_search MATCH ?'
+            ' UNION ALL SELECT id FROM "transaction" WHERE party_id IN'
+            " (SELECT id FROM party WHERE name LIKE ? ESCAPE '\\')"
+            ' UNION ALL SELECT id FROM "transaction" WHERE person_id IN'
+            " (SELECT id FROM party WHERE name LIKE ? ESCAPE '\\')",
+            [_search_phrase(word), pattern, pattern])
+
+
+def _where(f: TxnFilter, scan_words: frozenset[str] = frozenset()) -> tuple[str, list[object]]:
     """Fixed SQL fragments only; every value is a bound parameter."""
     terms: list[str] = []
     params: list[object] = []
@@ -247,6 +258,11 @@ def _where(f: TxnFilter) -> tuple[str, list[object]]:
         params.extend([f.involving_id] * 2)
     for word in (f.text or "").split():
         pattern = "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        if word not in scan_words and _search_phrase(word) is not None:
+            candidates, args = _search_candidates(word)
+            terms.append(f'id IN ({candidates})')
+            params.extend(args)
+        # FTS folds Unicode case; LIKE retains the existing literal, ASCII-case-insensitive semantics.
         terms.append("(narration LIKE ? ESCAPE '\\' OR note LIKE ? ESCAPE '\\'"
                      " OR party_id IN (SELECT id FROM party WHERE name LIKE ? ESCAPE '\\')"
                      " OR person_id IN (SELECT id FROM party WHERE name LIKE ? ESCAPE '\\'))")
@@ -317,7 +333,16 @@ def _kind_term(f: TxnFilter) -> tuple[str, list[object]]:
 def query_transactions(conn: sqlite3.Connection, f: TxnFilter, limit: int, offset: int) -> tuple[list[Transaction], int, int]:
     """One page of the rows matching `f`, newest first, how many rows match in all, and their amounts added up
     (debits and credits alike, in paise). The count and the sum share one scan of the matching rows."""
-    where, params = _where(f)
+    # Large IN lists force a sort for the page; a date-index scan wins for broad matches.
+    # Bound the probe, including name matches, rather than counting the entire candidate set.
+    scan_words: set[str] = set()
+    for word in set((f.text or '').split()):
+        if _search_phrase(word) is not None:
+            candidates, args = _search_candidates(word)
+            count = conn.execute(f'SELECT count(*) FROM ({candidates} LIMIT 4097)', args).fetchone()[0]
+            if count > 4096:
+                scan_words.add(word)
+    where, params = _where(f, frozenset(scan_words))
     total, amount = conn.execute(
         f'SELECT count(*), COALESCE(SUM(amount_paise), 0) FROM "transaction"{where}', params).fetchone()
     rows = conn.execute(f'SELECT {_TXN} FROM "transaction"{where} ORDER BY txn_date DESC, id DESC LIMIT ? OFFSET ?',
@@ -620,6 +645,13 @@ def _like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _search_phrase(text: str) -> str | None:
+    """A literal trigram phrase, or None when the index cannot narrow this substring."""
+    if len(text) < 3 or "\x00" in text:
+        return None
+    return '"' + text.replace('"', '""') + '"'
+
+
 # What a row must not have been given by hand to be offered again: its category, or its person.
 _NOT_MANUAL = {"category": "category_source <> 'manual'",
                "person": "(person_source IS NULL OR person_source <> 'manual')"}
@@ -630,9 +662,14 @@ def narration_contains(conn: sqlite3.Connection, text: str, unset: str = "catego
                        include_manual: bool = False) -> list[Transaction]:
     """Rows whose `unset` (category or person) was not set by hand (or, with `include_manual`, any) and whose
     narration contains `text`, any case, newest first. A coarse filter: the caller checks each row's parsed narration."""
+    term, params = "", []
+    if (match := _search_phrase(text.upper())) is not None:
+        term = ' AND id IN (SELECT rowid FROM transaction_search WHERE transaction_search MATCH ?)'
+        params.append('narration : ' + match)
+    params.append(f"%{_like(text.upper())}%")
     rows = conn.execute(
         f'SELECT {_TXN} FROM "transaction" WHERE {"1" if include_manual else _NOT_MANUAL[unset]}'
-        " AND upper(narration) LIKE ? ESCAPE '\\' ORDER BY txn_date DESC, id DESC", (f"%{_like(text.upper())}%",))
+        + term + " AND upper(narration) LIKE ? ESCAPE '\\' ORDER BY txn_date DESC, id DESC", params)
     return [_txn(r) for r in rows]
 
 

@@ -25,7 +25,8 @@ def columns(conn: sqlite3.Connection, table: str) -> list[tuple[str, str]]:
 
 
 def test_all_tables_exist_and_every_migration_is_applied(db: sqlite3.Connection) -> None:
-    assert tables(db) == TABLES
+    assert tables(db) == TABLES | {"transaction_search", "transaction_search_data", "transaction_search_idx",
+                                  "transaction_search_docsize", "transaction_search_config"}
     assert db.execute("PRAGMA user_version").fetchone()[0] == latest_version()
 
 

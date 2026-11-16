@@ -77,7 +77,8 @@ Cell = int | str | None
 
 
 def table_names(conn: sqlite3.Connection) -> list[str]:
-    return [r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' "
+    """Application tables only; derived virtual indexes and their shadow tables maintain themselves."""
+    return [r[0] for r in conn.execute("SELECT name FROM pragma_table_list WHERE schema = 'main' AND type = 'table' "
                                        "AND name NOT LIKE 'sqlite_%' ORDER BY name")]
 
 
