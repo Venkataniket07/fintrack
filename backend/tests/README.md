@@ -8,6 +8,7 @@ account number or amount is committed (the tests in `real/` read files that stay
 |---|---|
 | `core/` | Pure rules in `app/`: money, narration, categories, chain and checks, transfer matching, recurring, coverage, storage |
 | `importers/` | Reading statements: bank profiles, spreadsheets, PDFs by column position, headers, edge layouts |
+| `fuzz/` | Deterministic mutations across CSV/XLS/XLSX/PDF, confined by size/time/memory budgets; [commands and replay](fuzz/README.md) |
 | `repo/` | `app/repo/` and the schema: constraints, migrations, queries |
 | `api/` | The routers and the services behind them, through `TestClient` and direct calls |
 | `tools/` | The command-line tools in `app/tools/` |
@@ -19,6 +20,7 @@ account number or amount is committed (the tests in `real/` read files that stay
 ## Running
 - Everything except `real/`: `.\tasks.ps1 test-backend` (`pytest.ini` adds `-m "not real"`).
 - One area: `.\tasks.ps1 test-backend core` (also `importers`, `repo`, `api`, `tools`).
+- Parser fuzz corpus: `.\tasks.ps1 test-backend fuzz`; also included in the default backend suite and CI.
 - Only what a change can affect: `.\tasks.ps1 test-impact app/sheets.py`.
 - Real statements: `.\tasks.ps1 test-real`. They need the files and golden JSON under `test-data/`.
 
