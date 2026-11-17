@@ -41,6 +41,18 @@
       />
     } @else {
       <div class="stack">
+        @if (svc.items().length < svc.total()) {
+          <div class="partial" role="status" data-testid="partial">
+            <span class="faint"
+              >Showing {{ svc.items().length }} of {{ svc.total() }}. Suggestions come first, then confirmed, then turned
+              down.</span
+            >
+            <button type="button" [disabled]="svc.loadingMore()" (click)="svc.more()">Show more</button>
+            @if (svc.moreFailed()) {
+              <span class="error" role="alert">Could not load more. Try again.</span>
+            }
+          </div>
+        }
         @if (confirmed().length) {
           <section class="card" aria-label="This month in figures">
             <div class="strip">

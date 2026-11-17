@@ -564,4 +564,38 @@ describe('Recurring page', () => {
       expect(flat(month())).toContain('Nothing is expected this month.');
     });
   });
+
+  describe('when there are more than one page', () => {
+    const partial = () => root().querySelector<HTMLElement>('[data-testid="partial"]');
+    const more = () => [...partial()!.querySelectorAll('button')].find((b) => flat(b) === 'Show more')!;
+
+    it('says how many are shown of all, and asks for the next page on a click', () => {
+      http.expectOne('/api/recurring').flush({ items: [series({ id: 1 }), series({ id: 2 })], total: 4 });
+      fixture.detectChanges();
+      expect(flat(partial())).toContain('Showing 2 of 4.');
+
+      more().click();
+      fixture.detectChanges();
+      expect(more().disabled).toBe(true);
+      http.expectOne('/api/recurring?offset=2').flush({ items: [series({ id: 3 }), series({ id: 4 })], total: 4 });
+      fixture.detectChanges();
+      expect(partial()).toBeNull();
+    });
+
+    it('says so when a page could not be fetched', () => {
+      http.expectOne('/api/recurring').flush({ items: [series({ id: 1 })], total: 2 });
+      fixture.detectChanges();
+      more().click();
+      http.expectOne('/api/recurring?offset=1').flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(flat(partial())).toContain('Could not load more. Try again.');
+      expect(more().disabled).toBe(false);
+    });
+
+    it('shows no bar when the one page holds them all', () => {
+      http.expectOne('/api/recurring').flush({ items: [series({ id: 1 })], total: 1 });
+      fixture.detectChanges();
+      expect(partial()).toBeNull();
+    });
+  });
 });

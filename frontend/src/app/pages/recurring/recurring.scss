@@ -53,6 +53,13 @@
 }
 
 .meta,
+.partial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
 .faint,
 .muted {
   color: var(--ft-muted);

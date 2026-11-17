@@ -48,6 +48,73 @@ describe('RecurringService', () => {
     expect(svc.items().map((s) => s.id)).toEqual([7]);
   });
 
+  it('keeps how many there are in all, and fetches the next page from where the list ends', () => {
+    svc.load();
+    http.expectOne('/api/recurring').flush({ items: [series({ id: 1 }), series({ id: 2 })], total: 5 });
+    expect(svc.total()).toBe(5);
+
+    svc.more();
+    expect(svc.loadingMore()).toBe(true);
+    http.expectOne('/api/recurring?offset=2').flush({ items: [series({ id: 3 }), series({ id: 4 })], total: 5 });
+    expect(svc.items().map((s) => s.id)).toEqual([1, 2, 3, 4]);
+    expect(svc.loadingMore()).toBe(false);
+  });
+
+  it('asks for nothing more when every series is on screen, or while a page is coming', () => {
+    svc.items.set([series({ id: 1 })]);
+    svc.total.set(1);
+    svc.more();
+    http.expectNone('/api/recurring?offset=1');
+
+    svc.total.set(3);
+    svc.more();
+    svc.more();
+    http.expectOne('/api/recurring?offset=1').flush({ items: [series({ id: 2 })], total: 3 });
+  });
+
+  it('steps back by the decisions made, so a series that moved up is not skipped, and drops what it has', () => {
+    svc.load();
+    http
+      .expectOne('/api/recurring')
+      .flush({ items: [series({ id: 1 }), series({ id: 2 }), series({ id: 3 })], total: 6 });
+    svc.confirm(1).subscribe();
+    http.expectOne('/api/recurring/1/confirm').flush(series({ id: 1, status: 'confirmed' }));
+
+    svc.more();
+    // Id 1 left the suggestions for the confirmed group, so the page now begins a place earlier.
+    http
+      .expectOne('/api/recurring?offset=2')
+      .flush({ items: [series({ id: 3 }), series({ id: 4 }), series({ id: 5 })], total: 6 });
+    expect(svc.items().map((s) => s.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(svc.items()[0].status).toBe('confirmed');
+  });
+
+  it('says so when a page cannot be fetched, keeps the list, and tries again on request', () => {
+    svc.items.set([series({ id: 1 })]);
+    svc.total.set(2);
+    svc.more();
+    http.expectOne('/api/recurring?offset=1').flush('down', { status: 500, statusText: 'Server Error' });
+    expect(svc.moreFailed()).toBe(true);
+    expect(svc.loadingMore()).toBe(false);
+    expect(svc.items().length).toBe(1);
+
+    svc.more();
+    expect(svc.moreFailed()).toBe(false);
+    http.expectOne('/api/recurring?offset=1').flush({ items: [series({ id: 2 })], total: 2 });
+    expect(svc.items().length).toBe(2);
+  });
+
+  it('a fresh load drops a page still on its way', () => {
+    svc.items.set([series({ id: 1 })]);
+    svc.total.set(2);
+    svc.more();
+    const page = http.expectOne('/api/recurring?offset=1');
+    svc.load(true);
+    expect(page.cancelled).toBe(true);
+    expect(svc.loadingMore()).toBe(false);
+    http.expectOne('/api/recurring').flush({ items: [series({ id: 9 })], total: 1 });
+  });
+
   it('asks the sidebar to count again after a decision', () => {
     TestBed.inject(WaitingService).start();
     svc.dismiss(2).subscribe();
