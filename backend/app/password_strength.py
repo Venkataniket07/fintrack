@@ -1,9 +1,22 @@
-"""A check for a new password that needs no network and no data file: a short list of the choices that every
-guessing run tries first, and two shape rules. It is not a breached-password database; the lockout is what limits
-guessing, and this only closes the cheapest guesses.
+"""A check for a new password that needs no network: a short list of the choices that every guessing run tries
+first, two shape rules, and a filter of passwords from public breaches (`data/weak_passwords.bloom`, built by
+`app.tools.build_password_filter`). The lockout is what limits guessing; this closes the cheap and the already
+leaked guesses.
 
 Only the new password is checked. A password already set stays valid, so nobody is locked out by a rule change."""
 
+import logging
+from functools import lru_cache
+from pathlib import Path
+
+from app.bloom import Bloom, BloomError
+
+log = logging.getLogger(__name__)
+
+FILTER_FILE = Path(__file__).resolve().parents[1] / "data" / "weak_passwords.bloom"
+# The filter holds no password shorter than this once normalised: the length rule refuses a shorter one first,
+# so the filter's room goes to the passwords that can get this far.
+COVERED_FROM = 12
 MIN_DISTINCT = 5  # "abababababab" and "111111111111" pass a length rule and fall to the first guess
 
 # Written the way `normalise` leaves a password: lower case, with no spaces, hyphens, underscores or dots.
@@ -30,7 +43,22 @@ def normalise(password: str) -> str:
     return "".join(c for c in password.casefold() if not c.isspace() and c not in "-_.")
 
 
+@lru_cache(maxsize=1)
+def breached() -> Bloom | None:
+    """The filter of leaked passwords, read once. A missing or damaged file is logged and the other rules still
+    run: setting a password must not stop because a data file is gone."""
+    try:
+        return Bloom.from_bytes(FILTER_FILE.read_bytes())
+    except (OSError, BloomError) as e:
+        log.warning("%s: %s. New passwords are not checked against leaked ones.", FILTER_FILE.name, e)
+        return None
+
+
 def weak(password: str) -> bool:
-    """True for a password that is on the short list or is built from too few different characters."""
+    """True for a password that is on the short list, is built from too few different characters, or is in the
+    filter of leaked passwords (which can, rarely, refuse a password that never leaked)."""
     plain = normalise(password)
-    return plain in COMMON or len(set(plain)) < MIN_DISTINCT
+    if plain in COMMON or len(set(plain)) < MIN_DISTINCT:
+        return True
+    leaked = breached()
+    return leaked is not None and len(plain) >= COVERED_FROM and plain in leaked

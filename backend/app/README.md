@@ -16,7 +16,8 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `categorize.py` | Loads `backend/categories.yaml` and assigns a category per row |
 | `entities.py` | Loads `backend/entities.yaml`, the hand-edited list of known businesses, and matches a narration to one (`match_entity`, `business_key`) |
 | `names.py` | How close two names are (`fit`): the same after cleaning, the same words reordered, initials or one typo, or only the first name; `suggest_pairs` lists payees of the same kind that may be one (level 1 and 2 only; the user's own party never pairs), comparing only names that share a block key (same words, same initials with a full word, one letter apart): 0.23 s at 3,000 payees, where every name against every other took 54 s; a block of more than `MAX_BLOCK` (50) payees, one name given to hundreds, is skipped, because its pairs grow with the square (3,000 same-name payees took over 100 s). A reason to ask the user, never a decision |
-| `password_strength.py` | `weak(password)`: a new password on a short built-in list of well-known choices (compared lower case, without spaces, hyphens, underscores or dots) or built from fewer than 5 different characters. It is not a breached-password database and needs no network |
+| `password_strength.py` | `weak(password)`: a new password on a short built-in list of well-known choices (compared lower case, without spaces, hyphens, underscores or dots) or built from fewer than 5 different characters, or in `data/weak_passwords.bloom`, a filter of 683,295 leaked passwords of 12 or more characters (2 MB, 5 ms to load, checked in 11 µs). No network. The filter can, about once in 100,000 passwords, refuse one that never leaked; a missing or damaged file is logged and the other rules still run |
+| `bloom.py` | A Bloom filter on the standard library (blake2b positions, so a file reads the same on any machine): `add`, `in`, `to_bytes`, `from_bytes`. It holds bits, not the text, so the leaked-password list ships without the list |
 | `rules_file.py` | The safe loader for hand-edited rules files: the parsed rules, or a `FileProblem` with the line and reason |
 | `dedupe.py` | File hash and the per-account row identity used to skip rows already imported |
 | `transfer_match.py` | Scores debit/credit pairs that may be the user's own transfer; `near_misses` finds pairs that fit every rule but have no evidence |
@@ -44,6 +45,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
    suggest transfers (`transfer_match`) and detect recurring series (`recurring`), in that order.
 
 ## Data dependencies
+- `backend/data/weak_passwords.bloom`: the leaked-password filter read by `password_strength`. Built from a list you download, not by the app; see `backend/data/README.md` and `python -m app.tools.build_password_filter`.
 - `backend/banks/*.yaml`: one profile per bank (`detect` patterns, columns, date format, PDF and header hints).
   Adding a bank means adding a profile. Three keys are for a layout that needs them: `pdf_branch` (a branch code is printed
   after the balance, so it is not an amount) and `footer_rows` (the statement ends with TRANSACTION TOTAL and CLOSING BALANCE

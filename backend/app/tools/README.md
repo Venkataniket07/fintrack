@@ -9,6 +9,7 @@ none of them starts the server.
 |---|---|
 | `load_export.py` | Fill an empty database from the JSON export (`GET /api/backup/export.json`) |
 | `open_backup.py` | Open a sealed backup (`.ftbackup`) into its zip; asks for the passphrase, never overwrites |
+| `build_password_filter.py` | Build `backend/data/weak_passwords.bloom` from a plain password list you downloaded; prints counts only and makes no network call |
 | `reset_password.py` | Set a new app password when the old one is forgotten |
 | `resolve_parties.py` | Give rows imported before counterparty resolution their party; `--dry-run` rolls back |
 | `repair_cut_upi_ids.py` | Split payees the old parser joined through a cut UPI ID (`2@axl`); resolves those rows again by the whole ID; `--dry-run` rolls back. Back the database up first |
