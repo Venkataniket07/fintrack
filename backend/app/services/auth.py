@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from app import config, password_strength
+from app import breach_online, config, password_strength
 from app.repo import auth, settings
 from app.repo.auth import Credential, NewHash
 from app.repo.db import Connection, transaction
@@ -143,6 +143,10 @@ def _new_hash(password: str) -> NewHash:
         raise BadNewPassword(f"Use {MIN_LENGTH} to {MAX_LENGTH} characters.")
     if password_strength.weak(password):
         raise BadNewPassword(WEAK_MESSAGE)
+    leaked = breach_online.seen(password)
+    if leaked:
+        times = "once" if leaked == 1 else f"{leaked:,} times"
+        raise BadNewPassword(f"That password has appeared {times} in known data breaches. Choose a different one.")
     return _hash(password)
 
 

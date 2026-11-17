@@ -74,7 +74,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   `announce_setup` prints to stderr and nowhere else. `setup` needs it (`BadSetupCode`, 403), compares it without regard to
   case or dashes, and forgets it once a password is set. `config.SETUP_CODE_REQUIRED` is not an environment setting; tests turn it off.
 - **New passwords.** `_new_hash` takes 12 to 256 characters and refuses a weak one (`password_strength.weak`: a short list of
-  well-known choices, fewer than 5 different characters, or a hit in the filter of leaked passwords) with a message that does not say why. It runs for setup, a change,
+  well-known choices, fewer than 5 different characters, or a hit in the filter of leaked passwords) with a message that does not say why. When those pass, `breach_online.seen` asks Have I Been Pwned (prefix only; see `app/breach_online.py`), and a hit is refused with the count ("appeared 4,821 times in known data breaches"). No answer is not a refusal. It runs for setup, a change,
   a recovery-code reset and the reset tool. A password set under the old 8-character rule still logs in; only a new one is checked.
 - **Login lockout.** `_attempt` counts the attempt as a failure, and sets the wait, in one transaction before the password is
   checked, and clears the count if it was right; the slow scrypt check runs outside that transaction. Guesses that arrive

@@ -32,6 +32,13 @@ LOGIN_FAILURES_BEFORE_WAIT = 5
 LOGIN_WAIT_FIRST_SECONDS = 30  # doubles with each further failure
 LOGIN_WAIT_MAX_SECONDS = 15 * 60
 
+# The one network call: a new password is also looked up on Have I Been Pwned by the first 5 characters of its SHA-1
+# (app/breach_online.py). "auto" tries it and falls back to the local list when it cannot; "off" never goes online.
+# Read at call time.
+BREACH_CHECK = os.environ.get("FINTRACK_BREACH_CHECK", "auto").strip().lower()
+if BREACH_CHECK not in ("auto", "off"):
+    raise ValueError("FINTRACK_BREACH_CHECK must be auto or off")
+
 # How long a connection waits for another's write lock before "database is locked". Read at call time.
 DB_BUSY_SECONDS = 10.0
 

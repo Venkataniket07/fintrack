@@ -68,6 +68,16 @@ def _setup_without_the_printed_code(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_network_password_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new password is also looked up online in production (app/breach_online.py). No test goes to the network:
+    tests/core/test_breach_online.py and tests/api/test_breach_check.py turn it on with the fetch replaced."""
+    from app import breach_online, config
+
+    monkeypatch.setattr(config, "BREACH_CHECK", "off")
+    monkeypatch.setattr(breach_online, "_down_until", 0.0)
+
+
+@pytest.fixture(autouse=True)
 def _stage_downloads_in_the_test_folder(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A download is built under config.STAGING_DIR, which the app empties at startup: never the real one."""
     from app import config
