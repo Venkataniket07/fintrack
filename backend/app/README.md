@@ -51,6 +51,9 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   The Axis PDF layout is confirmed against netbanking PDFs, where the branch code starts within a word space of the balance
   (`pdf_layout.candidate` takes it off before the cells are made). Its spreadsheet column names are not confirmed: no real
   spreadsheet export has been seen.
+  Union Bank's PDF names a row's side with a `(Dr)`/`(Cr)` suffix, and the two sides can print at different x positions, so
+  the suffix is read whether the layout has one amount column or three. Some Union statements wrap the date over two lines
+  (`dd-mm-` above the figures, `yyyy` below); `pdf_layout.join_split_dates` makes those three lines one before rows are read.
 - `backend/categories.yaml`: categories, tried top to bottom, first match wins. `fund_transfers` is last: it takes every NEFT, RTGS or IMPS debit that no keyword matched, until the user confirms it as a transfer. A file with a mistake does not stop
   the app: at startup it is set aside, logged, and no rules run (new rows stay untagged, manual categories are
   kept) until it is fixed and reloaded; `GET /api/categories/problem` says why and the shell shows it on every

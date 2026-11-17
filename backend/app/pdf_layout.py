@@ -29,6 +29,7 @@ STACK_REACH = 24.0   # a value printed under its label sits within this many poi
 WRAP_X = 3.0         # ... lined up with the value within this many points
 WRAP_TEXT = re.compile(r"[A-Za-z][A-Za-z .'-]*")  # and is plain words, like the rest of a name
 AMOUNT = re.compile(r"-?\d[\d,]*\.\d+(?:\((?:dr|cr)\))?", re.I)  # a (Dr)/(Cr) suffix may be stuck to it
+YEAR = re.compile(r"\d{4}")  # the year of a date that wrapped after its last dash
 SERIAL = re.compile(r"\d{1,5}")  # a serial number column before the date
 SIDE = re.compile(r"\((dr|cr)\)$", re.I)
 FILLER = {"inr", "rs", "rs.", "₹", "cr", "dr", "cr.", "dr."}
@@ -114,6 +115,40 @@ def lines_of(page: int, words: list[Word]) -> list[Line]:
     for ln in out:
         ln.words.sort(key=lambda w: w.x0)
     return out
+
+
+def join_split_dates(lines: list[Line]) -> list[Line]:
+    """Union Bank prints some dates over two lines: `dd-mm-` and the start of the narration, then the line of
+    figures, then the `yyyy` and the narration's end. The three become one line that starts with the whole date,
+    so the row is read like any other; a line that does not fit that shape is left alone."""
+    out: list[Line] = []
+    i = 0
+    while i < len(lines):
+        merged = _join_three(lines[i:i + 3])
+        if merged is not None:
+            out.append(merged)
+            i += 3
+        else:
+            out.append(lines[i])
+            i += 1
+    return out
+
+
+def _join_three(trio: list[Line]) -> Line | None:
+    if len(trio) < 3 or len({ln.page for ln in trio}) != 1:
+        return None
+    first, figures, last = trio
+    day, year = first.words[0], last.words[0]
+    if not (day.text.endswith("-") and YEAR.fullmatch(year.text) and abs(day.x0 - year.x0) <= WRAP_X):
+        return None
+    if split_date(figures.words) is not None or not _is_date(day.text + year.text):
+        return None
+    narration = first.words[1:] + last.words[1:]
+    start = narration[0].x0 if narration else math.inf
+    date = Word(day.text + year.text, day.x0, max(day.x1, year.x1), figures.top, day.size)
+    words = [date] + [w for w in figures.words if w.x0 < start] + narration + [w for w in figures.words if w.x0 >= start]
+    merged = Line(figures.page, figures.top, words)
+    return merged if candidate(merged) is not None else None
 
 
 def _is_date(text: str) -> bool:
@@ -303,7 +338,7 @@ def _branch_codes(lines: list[Line]) -> bool:
 
 def read_statement(pages: list[list[Word]]) -> sheets.Statement | None:
     """Rows, bank and checks of a PDF statement, or None when no transaction lines are found."""
-    all_lines = [ln for n, words in enumerate(pages) for ln in lines_of(n, words)]
+    all_lines = join_split_dates([ln for n, words in enumerate(pages) for ln in lines_of(n, words)])
     branch = _branch_codes(all_lines)
     cands = {id(ln): c for ln in all_lines if (c := candidate(ln, branch)) is not None}
     if not cands:
@@ -336,9 +371,9 @@ def read_statement(pages: list[list[Word]]) -> sheets.Statement | None:
         bal = vals[bal_col]
         debit = vals.get(debit_col) if by_position else None
         credit = vals.get(credit_col) if by_position else None
-        side = vals.get(bal_col - 1)
-        tag = SIDE.search(c.amounts[-2].text) if not by_position and len(c.amounts) > 1 else None
-        if tag and side is not None:  # one amount column whose suffix names the side
+        tag = SIDE.search(c.amounts[-2].text) if len(c.amounts) > 1 else None
+        side = vals[cols[-2]] if tag else vals.get(bal_col - 1)
+        if tag and side is not None:  # the suffix names the side, even when the sides print at different x positions
             debit, credit = (abs(side), None) if tag.group(1).lower() == "dr" else (None, abs(side))
             side = None
         if bal is None or any(v is not None and v < 0 for v in (debit, credit, side)):

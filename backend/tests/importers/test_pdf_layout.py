@@ -268,6 +268,41 @@ def test_label_above_the_first_row_of_a_page_is_not_page_furniture():
     assert [r["description"] for r in st.rows] == ["DEP TFR IMPS/42"] * 4
 
 
+def union_page(rows: list[tuple[str, str, str, float, str]], split_dates: bool) -> list[pdf_layout.Word]:
+    """Union Bank lines of (date, narration, amount, amount x1, balance). The sides print at different x positions."""
+    page = [word("Union", 30, 20), word("Bank", 60, 20)]
+    for k, (date, narration, amount, x1, balance) in enumerate(rows):
+        top = 100.0 + 26 * k
+        figures = [word(f"S{k}0000{k}", 84, top + 6), right_aligned(amount, x1, top + 6), right_aligned(balance, 560, top + 6)]
+        if split_dates:
+            day, year = date.rsplit("-", 1)
+            page += [word(day + "-", 35, top), word(narration, 158, top), word(year, 38, top + 12), word("/tail", 158, top + 12)] + figures
+        else:
+            page += [word(date, 35, top + 6), word(narration, 158, top + 6)] + figures
+    return page
+
+
+UNION_ROWS = [("03-01-2023", "UPI/1", "500.00(Dr)", 410.0, "503.30(Cr)"),
+              ("04-01-2023", "UPI/2", "500.00(Cr)", 486.0, "1003.30(Cr)"),
+              ("05-01-2023", "UPI/3", "37.00(Dr)", 410.0, "966.30(Cr)")]
+
+
+def test_union_amount_suffix_names_the_side_when_the_sides_print_apart():
+    st = pdf_layout.read_statement([union_page(UNION_ROWS, split_dates=False)])
+    assert st is not None
+    assert st.issues == []
+    assert [(r["debit_paise"], r["credit_paise"]) for r in st.rows] == [(50_000, 0), (0, 50_000), (3_700, 0)]
+
+
+def test_union_date_wrapped_over_two_lines_is_read_as_one_row():
+    st = pdf_layout.read_statement([union_page(UNION_ROWS, split_dates=True)])
+    assert st is not None
+    assert st.issues == []
+    assert [r["txn_date"] for r in st.rows] == ["2023-01-03", "2023-01-04", "2023-01-05"]
+    assert [r["description"] for r in st.rows] == ["UPI/1 /tail", "UPI/2 /tail", "UPI/3 /tail"]
+    assert [r["balance_paise"] for r in st.rows] == [50_330, 100_330, 96_630]
+
+
 @pytest.mark.parametrize("pw", [None, "wrong"])
 def test_locked_pdf_missing_or_wrong_password(fx, pw):
     """pdfplumber wraps the password error; the caller still gets PasswordRequired."""
