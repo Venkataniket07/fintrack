@@ -97,6 +97,24 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   Amount and date alone are not enough. Every matcher and detector only suggests; the user confirms.
 - `config` values marked "read at call time" are read on each use, so tests can lower them.
 
+## Environment settings
+All are optional and read in `config.py` (the log level in `logs.py`). The host is fixed at 127.0.0.1 and cannot be set.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `FINTRACK_PORT` | `8000` | Port of the API and the built UI |
+| `FINTRACK_DB_URL` | `sqlite:///<project>/fintrack_v2.db` | The database. The process lock is the file `<database>-lock` beside it |
+| `FINTRACK_UPLOADS_DIR` | `<project>/uploads` | Stored original statements |
+| `FINTRACK_UPLOAD_QUOTA_BYTES` | 1 GiB | Cap on retained originals; see "Stored statement quota" |
+| `FINTRACK_STAGING_DIR` | `<project>/staging` | Where backups and exports are built; emptied at startup |
+| `FINTRACK_LOG_DIR` | `<project>/logs` | Rotating `fintrack.log` (1 MB, 3 older files kept). An unwritable folder costs the file, not the start |
+| `FINTRACK_LOG_LEVEL` | `INFO` | Level of the `app` logger; an unknown name means INFO |
+| `FINTRACK_BREACH_CHECK` | `auto` | `off` never makes the online leaked-password lookup; anything but `auto` or `off` stops the start |
+| `FINTRACK_COOKIE_SECURE` | unset | `1` when served over https: the cookie becomes Secure with the `__Host-` prefix |
+| `FINTRACK_DEBUG` | unset | `1` serves the OpenAPI schema and Swagger page at `/api/docs` |
+| `FINTRACK_PARSE_ISOLATED` | `1` | `0` reads statements in the server process instead of a child, for a machine that cannot confine one |
+| `FINTRACK_UI_DIR` | `frontend/dist/frontend/browser` | The built UI to serve |
+
 ## Stored statement quota
 
 `FINTRACK_UPLOAD_QUOTA_BYTES` caps retained originals (default 1 GiB; non-negative integer bytes).

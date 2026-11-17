@@ -13,7 +13,7 @@ Needs Python 3.12+ and Node 20.19+ (24 works). Use PowerShell in this folder:
 ```
 It makes the `.venv`, installs the backend packages and runs `npm install` for the UI.
 
-`backend/requirements-lock.txt` pins every package, including the ones the direct requirements pull in, at the versions the tests last passed with. To install exactly those: `.venv\Scripts\python -m pip install -r backend/requirements-lock.txt`. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs both test suites on Windows and Linux from that file. The app's version (`backend/app/version.py`) is shown in Settings, under About.
+`backend/requirements-lock.txt` pins every package, including the ones the direct requirements pull in, at the versions the tests last passed with. To install exactly those: `.venv\Scripts\python -m pip install -r backend/requirements-lock.txt`. A GitHub Actions workflow (`.github/workflows/ci.yml`) runs both test suites on Windows and Linux from that file, and the browser smoke test on Linux; it has not run on a pushed commit yet. The app's version (`backend/app/version.py`) is shown in Settings, under About.
 
 `tasks.ps1` finds a Node 20+ on your PATH (for example one from nvm) and uses it for its own run only, then puts your PATH back. A system Node 16 kept for other projects is never changed. If you run `ng` or `npm` by hand in `frontend/`, they use whichever Node your shell has, so use `tasks.ps1` instead.
 
@@ -39,12 +39,16 @@ Supported banks: HDFC, Indian Bank, SBI, Union Bank, Bank of Baroda and Axis (pr
 |---|---|
 | `fintrack_v2.db` | Your database (SQLite). Made on first run. Ignored by git |
 | `uploads/` | A copy of each statement you imported, named by its hash. Ignored by git |
+| `backups/` | The copy the app saves before it changes your database's structure (see "Back up and move your data"). Ignored by git |
+| `logs/` | The rotating log file `fintrack.log` (see "Logs"). Ignored by git |
+| `staging/` | Where a backup or export is built before it is sent; emptied when the app starts. Ignored by git |
+| `fintrack_v2.db-lock` | The lock that lets one app process serve a database; it is left behind harmlessly after the app stops |
 | `backend/` | The API (`app/`), parsers, bank profiles, migrations, tests |
 | `frontend/` | The Angular app |
 | `test-data/` | Real statements for checking the parser. Ignored by git; never copied into tests or docs |
 | `review/` | Reports from the review tool. Ignored by git |
 
-`FINTRACK_DB_URL` and `FINTRACK_UPLOADS_DIR` point the app at another database or uploads folder. Database changes after the first release are small files in `backend/migrations/`, applied automatically the next time the app opens the database; they keep your data.
+`FINTRACK_DB_URL` and `FINTRACK_UPLOADS_DIR` point the app at another database or uploads folder. Only one app process can serve a database: a second one refuses to start and says so. The other settings (`FINTRACK_PORT`, `FINTRACK_LOG_LEVEL`, `FINTRACK_LOG_DIR`, `FINTRACK_STAGING_DIR`, `FINTRACK_UPLOAD_QUOTA_BYTES`, `FINTRACK_BREACH_CHECK`, `FINTRACK_COOKIE_SECURE`, `FINTRACK_DEBUG`, `FINTRACK_PARSE_ISOLATED`, `FINTRACK_UI_DIR`) are listed in [backend/app/README.md](backend/app/README.md). Database changes after the first release are small files in `backend/migrations/`, applied automatically the next time the app opens the database; they keep your data.
 
 ## Back up and move your data
 Open **Settings** in the top-right menu, then **Backup & data**. Nothing there changes your data.
@@ -73,6 +77,9 @@ The password cannot be recovered, but it can be replaced from the machine that h
 ```
 It asks twice for a new password (nothing is shown as you type), ends every login and clears any lockout. Accounts, imports and transactions are not touched. The password is never taken on the command line, so it does not end up in your shell history. The login page lists the same steps under "Forgot your password?".
 
+## Logs
+The app writes to its window and to `logs/fintrack.log` (1 MB a file, the last 3 older files kept). Each `/api` request is one line: method, path, status, time and a request id. The query string is never written, nor is the token in a preview path, so what you search for does not reach the log. The id is also sent as `X-Request-Id`, and an unexpected error (500) quotes it, so a failure on screen can be found in the file. Logins, failed logins and lockouts, password changes and resets, and the recovery code being turned on or off are logged without any password or code. Set `FINTRACK_LOG_LEVEL` (for example `DEBUG` or `WARNING`) to change the level. The file stays on your computer and is not part of a backup.
+
 ## Other tools (run from `backend/`, all print counts only)
 ```
 ..\.venv\Scripts\python -m app.tools.review "..\test-data\HDFC.pdf" [--password PW] [--export-golden]
@@ -80,12 +87,16 @@ It asks twice for a new password (nothing is shown as you type), ends every logi
 ..\.venv\Scripts\python -m app.tools.reimport [folder] [--db PATH]
 ..\.venv\Scripts\python -m app.tools.measure {transfers|recurring|entities|categories|vocabulary} --db COPY
 ..\.venv\Scripts\python -m app.tools.load_test [--accounts 10] [--rows 50000] [--people 30] [--series 300] [--migration FILE] [--export] [--load]
+..\.venv\Scripts\python -m app.tools.repair_cut_upi_ids [--db PATH] [--dry-run]
+..\.venv\Scripts\python -m app.tools.build_password_filter LIST [--out FILE] [--rate 1e-5]
 ```
 - **review:** reads a statement the way the importer does and writes `review/<name>.html` to compare with the original. It takes spreadsheets and PDFs; for a spreadsheet it also compares the footer totals the bank prints with the parsed rows. `--export-golden` writes a draft to `test-data/golden/`; correct it by hand, and `test-real` then holds the parser to it.
 - **resolve_parties:** gives rows imported before the People page their payee. `--dry-run` shows what it would change and writes nothing. Run it on a copy first; new imports do this themselves.
 - **reimport:** loads every statement in a folder into a scratch database under `review/`, to check a parser change. It refuses an existing file and never touches your database.
 - **measure:** counts how well the suggestions do on a **copy** of your database (`--db` is required). `transfers` gives the matcher's suggested, confirmed and rejected links, the share right (confirmed ÷ decided), the links you made by hand, the share found (the matcher's confirmed links over those plus every transfer it missed: your hand-made links and every "yes" in Possible misses, each counted once), confirmed pairs that carry the same reference number on both rows, and near-miss pairs (same amount, opposite sides, within 3 days, no evidence of being your own money). `recurring` gives the suggested, confirmed and dismissed series, the share wrong (dismissed ÷ decided), the series shown as missed, how many of those are only "missed" because no statement covers the date, the payees whose bill changes amount within 20% and that are in no series, the rows you gave a person by hand (and the rows you set to nobody), the series held under a person, and the groups of one payee's same-amount payments that a person you chose splits in two. It opens the file read-only, prints counts only and saves them to `review/measure-<date>.json`, so you can compare before and after a change. A database from an older app version is refused: open it in the app once first. `entities [--top N]` lists the most frequent UPI IDs (30 by default) with the number of rows each carries, to help pick businesses for the known-business list. It is the one report that prints names, so it goes to the screen only and is never saved; phone-number IDs are counted and not listed. It then shows, for every pattern, alias and keyword in `backend/entities.yaml`, how many rows it catches (a row counts once, for the term that decided it), so a pattern that is too wide or never fires shows up; a broken file is reported there instead. `categories --rules PROPOSED.yaml` runs a proposed categories file over every row of the copy, writes nothing, and counts the rows in each category and the Spends per month (in paise) before and after, how many rows would move from which category to which ("none" is a row with no category), and how many rows you set by hand, which never move; a confirmed transfer and a category left out of spends are in no Spends figure. `vocabulary` lists the words of the counterparty fields of the rows you categorised by hand (never a note, never a payee that is a person, never a word with a digit) that would be right as new keywords, the words your own categories disagree on, and the most common words of rows no rule tagged. Like `entities` it goes to the screen only and is never saved.
 - **load_test:** builds a scratch database of invented rows (default 500,000) in a temporary folder and times the import and the screens, including the sidebar's waiting counts and the link screen. Payees have distinct names; `--people` gives the busiest payees' rows to that many people and `--series` sets how many payees are paid monthly. `--migration FILE` times a draft SQL migration on a copy of the finished database. It never touches your database or uploads.
+- **repair_cut_upi_ids:** splits payees that an older parser joined through a UPI ID cut short (`2@axl` from `9000000001-2@axl`) and resolves those rows again by the whole ID. A payee or row you set is never changed. `--dry-run` shows the counts and writes nothing. Back the database up first.
+- **build_password_filter:** rebuilds the built-in leaked-password filter (`backend/data/weak_passwords.bloom`) from a password list you downloaded yourself (see [backend/data](backend/data/README.md)). It makes no network call and prints counts only. You need it only to refresh the list.
 
 ## Tests
 - Run only what you changed: `.\tasks.ps1 test-impact app/sheets.py` (the tests that import those files), `.\tasks.ps1 test-backend core` (one area folder: `core`, `importers`, `tools`, `api`, `repo`), `.\tasks.ps1 test-frontend dashboard`.
@@ -98,7 +109,7 @@ It asks twice for a new password (nothing is shown as you type), ends every logi
 ## For development
 `.\tasks.ps1 dev-api` serves the API on http://127.0.0.1:8000 and `.\tasks.ps1 dev-ui` serves the Angular dev server on http://localhost:4300 (set in `frontend/angular.json`), which proxies `/api` to the API. Check that ports 4300 and 8000 are free first, and do not run `run` and `dev-api` at once.
 
-Module notes for contributors: [backend/app](backend/app/README.md) (core parsing and rules), [backend/app/repo](backend/app/repo/README.md) (all SQL), [backend/app/services](backend/app/services/README.md) (business rules), [backend/app/api](backend/app/api/README.md) (HTTP routers), [backend/app/tools](backend/app/tools/README.md) (command-line tools), [backend/tests](backend/tests/README.md) (test suites), [frontend](frontend/README.md) (screens).
+Module notes for contributors: [backend/app](backend/app/README.md) (core parsing and rules), [backend/app/repo](backend/app/repo/README.md) (all SQL), [backend/app/services](backend/app/services/README.md) (business rules), [backend/app/api](backend/app/api/README.md) (HTTP routers), [backend/app/tools](backend/app/tools/README.md) (command-line tools), [backend/tests](backend/tests/README.md) (test suites), [backend/data](backend/data/README.md) (the leaked-password filter), [frontend](frontend/README.md) (screens), [frontend/e2e](frontend/e2e/README.md) (browser smoke test). What changed and when: [CHANGELOG.md](CHANGELOG.md).
 
 ### Stored statement space
 

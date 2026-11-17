@@ -20,6 +20,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 | `auth.py` | The one password row and login sessions (hashes only). The row also has six `recovery_*` columns for the optional recovery code: all NULL while it is off, all set while it is on |
 | `settings.py` | `app_setting`: numbers the person sets on the Settings page; a missing key means the default in `app.config` |
 | `erase.py` | Erase all data: every row of every table, the `self` party put back, freed pages zeroed and the file compacted |
+| `measure.py` | Read-only counts for `app.tools.measure` (numbers only, never names, amounts or narrations; the screen-only reports `upi_id_counts`, `payee_names` and `vocabulary_rows` are the exception, reduced by the tool) |
 | `backup.py` | Everything read for the CSV, full backup and JSON export; the load into an empty database |
 
 ## Key flows
@@ -47,6 +48,13 @@ take a connection and return dataclasses or plain values. They hold no business 
   either payee), read by `parties.apart_pairs` so the pair is not offered for a merge again.
   Migration 013 rebuilds `review_label` so an answer is either about a pair of rows or about a UPI ID (`alias_id`),
   never both; the answers already there are copied with their ids.
+  Migration 016 gives a row in a confirmed transfer the category Self transfer (a rule category other than Fund
+  transfers, and anything set by hand, stays); the rules and the Transfers page keep it so from then on.
+  Migration 017 adds `import.hooks_done_at`: NULL while the steps after an import (payees, transfer suggestions,
+  recurring, people) have not finished, so the app runs them at its next start. Earlier imports count as finished.
+  Migration 018 adds `transaction_search`, an FTS5 trigram index on narration and note (external content, so no
+  second copy of the text; triggers keep it current). See "Text search" below.
+  Migration 019 adds the index `transaction_amount_date` (amount, date) that `transfers.matchable_rows` reads through.
   `parties.move_party` writes those entries and `parties.mark_merged` hides the source; `restore_moved` and
   `finish_merge` undo it; `get_party`, `parties_by_id`,
   `party_stats`, `list_people` and the name lookups skip a merged party, and `resolve` follows the pointer.
@@ -56,6 +64,15 @@ take a connection and return dataclasses or plain values. They hold no business 
   `config.DB_BUSY_SECONDS` (10 s, also the connection's busy timeout). A deferred `BEGIN` that reads first and writes later
   can find the database changed under it and fail with `SQLITE_BUSY_SNAPSHOT` without waiting. A wait that runs out is
   `database is locked`, which `main.py` answers with 503 `database_busy`. A reader does not wait (WAL).
+- **Text search.** `transactions._where` turns each word of `q=` into a candidate set: the FTS match on narration and
+  note, plus rows whose payee or person name contains the word (names stay in `party`, so a rename or merge does not
+  rewrite an index). A word shorter than three characters has no trigram and is not narrowed. The candidate set only
+  narrows the scan: the `LIKE` test still decides every row, so a match is the same with or without the index (FTS
+  folds Unicode case, `LIKE` is ASCII-only, which is why the index must not decide). When a word has more than 4,096
+  candidates, `query_transactions` drops the narrowing for it and scans by date, which is faster for a broad match.
+  The count and the sum of a list page are one query. `narration_contains` narrows through the same index.
+  `backup.EXPORT_TABLES` names application tables only, so the index and its shadow tables are never exported; a
+  load into a new database fills the index through the triggers.
 - **Importing.** `insert_import()` records the import and its rows in one transaction. A row's identity is
   its dedupe key, with an occurrence counter, so a repeated payment is kept and a re-import maps onto the same
   keys. `import_transaction` says which imports carry which rows.
@@ -67,7 +84,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 ## Data dependencies
 Tables: `party`, `party_alias`, `account`, `import`, `transaction`, `import_transaction`, `transfer_link`,
 `recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `link_save`, `clue_owner`, `link_save_row`, `clue_owner_prev`, `party_merge`, `party_merge_item`, `party_apart`, `transfer_check` (unused), `app_auth`,
-`session`, `app_setting`.
+`session`, `app_setting`; the virtual table `transaction_search` (migration 018) is derived from `transaction`.
 `review_label` holds the user's yes/no answers on what the app asked about (an answer key for measuring): on a pair of
 rows, one per pair and kind, which goes with its rows when an import is undone (`transfers.labelled_pairs`,
 `label_count`); or on a UPI ID (`alias_id`, kind `own_vpa`), one per ID and kind, which goes with the alias and so

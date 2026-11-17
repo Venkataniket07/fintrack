@@ -20,6 +20,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `transactions.py` | Listing, category/note/person edits, rows that look like one |
 | `categories.py` | Re-runs the rules over stored rows; reloads `categories.yaml`; gives the rows of a confirmed transfer the Self transfer category and takes it back when the transfer is unlinked (see below) |
 | `waiting.py` | Counts the suggestions that wait for a decision (suggested recurring series, suggested transfers); counts only, nothing is applied |
+| `erase.py` | Erase all data: checks the password, empties the tables (`repo/erase.py`), then removes stored statements, before-migration copies and staging, and opens a new setup code (the typed `erase` is checked in the UI) |
 | `accounts.py`, `reports.py`, `backup.py`, `auth.py` | Accounts (and what their statements say together: dates covered, balance check, behind; a failed check the user has not accepted wins, then one not run, then accepted breaks); the period summary (its money put in is also grouped by payee) and `monthly()`, the same totals for each month of a range, sharing the summary's rule for which total a row is in (each line of the summary also says how much of it is the legs of a suggested transfer that still waits, counted in the line); CSV, zip and JSON export and load; the password and sessions |
 
 ## Key flows
@@ -145,7 +146,8 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   person's rows with it.
 - **Text search.** `GET /api/transactions?q=` keeps the rows where every word typed is in the payee name, the
   person name, the note or the narration, in any case; `%` and `_` are plain characters. Words may match in
-  different fields.
+  different fields. The trigram index in `repo/` only narrows which rows are tested, so the result is the same as a
+  plain substring test; a word of fewer than three characters is tested row by row.
 
 ## Retained originals
 

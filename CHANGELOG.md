@@ -1,0 +1,70 @@
+# Changelog
+
+What changed for someone who uses or develops FinTrack, newest first. Detail is in `git log` and in each module's
+README. The version is `backend/app/version.py` (shown in Settings, About). Nothing is released yet, so everything
+sits under 0.1.0.
+
+## 0.1.0 (not released)
+
+### Passwords and sign-in
+- New passwords need 12 to 256 characters and may not be a well-known one or have fewer than 5 different characters. Passwords already set still log in.
+- New passwords are checked against an offline filter of 683,295 leaked passwords built into the app (`backend/data/weak_passwords.bloom`, rebuilt with `app.tools.build_password_filter`).
+- When the computer is online, a new password is also looked up on Have I Been Pwned by the first 5 characters of its SHA-1 only. This is the app's one network call; `FINTRACK_BREACH_CHECK=off` never makes it, and the offline filter decides alone when the service cannot be reached. The reasoning is in the local decision note `docs/adr/0001-online-password-check.md`.
+- First setup needs a one-time code printed where the app was started, so another user of the same computer cannot take the app over. The trust boundary is written in the README.
+- The login lockout counts an attempt before it checks the password, so parallel guesses cannot beat the limit.
+- Recovery code, idle and absolute session limits (Settings), and a login box over the page when a read is refused.
+
+### Data safety
+- A backup sealed with a passphrase (`.ftbackup`, AES-256-GCM), `app.tools.open_backup` to open it, and **Erase all data**.
+- Backups and exports are built in a `staging/` folder that is emptied at start, not the shared temp folder.
+- Retained statements have a quota (1 GiB, `FINTRACK_UPLOAD_QUOTA_BYTES`), with usage and **Delete stored statements** in Settings.
+- One process serves a database: a lock file makes a second one refuse to start.
+- A write transaction takes the write lock at its start and waits up to 10 seconds; a longer wait answers 503 `database_busy`.
+- Before a migration runs, the database is copied to `backups/` (the last 3 are kept). Migrations 016 to 019 are new (see "Database").
+- A preview token buys one commit. The steps after an import are recorded as finished (`import.hooks_done_at`) and run at the next start for an import they were cut short on.
+
+### Importing statements
+- A statement is read in a child process with time and memory limits; oversized sheets, zip members and PDF streams are refused.
+- A client timeout, Stop reading, and focus handling in the Import popup.
+- A PDF with no text is reported as looking scanned (`no_text`).
+- Union Bank PDFs read when debits and credits print apart, with the `(Dr)`/`(Cr)` suffix, or when a date wraps over two lines.
+- Narrations over 1,000 characters are stored cut and flagged; amounts go through exact money with a ceiling; rows dated before 1990 or more than a year ahead make a file unreadable.
+- Axis Bank profile (ruled-table PDF and spreadsheet).
+
+### Speed
+- Transaction text search and narration lookups use a trigram full-text index; a list page's count and sum are one query.
+- The transfer matcher reads only the rows it can use, through a new amount-and-date index (a 100,000-row history went from 17 s to under 1 s for that step).
+- A category reload is 45% faster, the recurring detector 50% faster, and `narration.parse` 18% faster.
+- The Recurring list is paged: the API takes `limit`/`offset` and returns `total`, and the page says how many are shown of all and has **Show more**.
+- Payee blocks over 50 are skipped in name suggestions, and the sidebar counts are read one request at a time.
+
+### Operations
+- Logging: a level from `FINTRACK_LOG_LEVEL`, a rotating file in `logs/`, one access line per `/api` request with no query string and a request id (also `X-Request-Id`, quoted by a 500), and lines for logins and password changes.
+- Security headers on every response; the API docs are served only with `FINTRACK_DEBUG=1`; `/api/health` checks the database and reports the version; the cookie is Secure behind https (`FINTRACK_COOKIE_SECURE=1`).
+- Request fields have size limits, and every `/api` route has a body-size cap.
+- `backend/requirements-lock.txt` pins every package; a GitHub Actions workflow runs the backend and frontend suites on Windows and Linux and a browser smoke test on Linux. It has not run on a pushed commit yet.
+- `make` finds the venv Python on Linux and has `run` and `build-ui`.
+
+### Interface
+- Accessibility: heading levels, a legend role, names that start with their visible text, quick ranges as a toolbar, popups marked modal.
+- The session warning says the time really left, and that the session may have ended at zero.
+- Settings is a popup with Backup & data and About; the sidebar shows how many suggestions wait.
+- Pages follow the mockup: Dashboard, Transactions, People & payees, Accounts, Transfers, Recurring, Import.
+
+### Tests
+- A deterministic fuzz suite for CSV, XLS, XLSX and PDF input (`backend/tests/fuzz`, included in `test-backend`).
+- A browser smoke test (`npm run test:e2e` in `frontend/`): login, import and undo in a real browser against a scratch server.
+- `app.tools.load_test` has distinct payee names, `--people`, `--series` and `--migration`, and times the waiting counts and link screens.
+
+### Database
+- 016: a row in a confirmed transfer is categorised Self transfer.
+- 017: `import.hooks_done_at`.
+- 018: `transaction_search`, an FTS5 trigram index on narration and note, kept by triggers.
+- 019: index `transaction_amount_date`.
+
+### Earlier work (October to early November 2026)
+- Statement import with a balance check against the running balance, for HDFC, Indian Bank, SBI, Union Bank and Bank of Baroda, with one YAML profile per bank.
+- Payees, people and UPI IDs: merges with Undo, name suggestions with a score and reasons, and link-rows saves with Undo.
+- Transfer suggestions between your own accounts with evidence, Possible misses, and recurring-payment series with a monthly calendar. Nothing is applied until you confirm it.
+- Categories from `backend/categories.yaml`, with hand-set choices never overwritten.
+- Dashboard totals by month and year, backup, CSV and JSON export, and `app.tools.measure` to judge the suggestions on a copy of the database.
