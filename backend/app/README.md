@@ -54,7 +54,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
   Union Bank's PDF names a row's side with a `(Dr)`/`(Cr)` suffix, and the two sides can print at different x positions, so
   the suffix is read whether the layout has one amount column or three. Some Union statements wrap the date over two lines
   (`dd-mm-` above the figures, `yyyy` below); `pdf_layout.join_split_dates` makes those three lines one before rows are read.
-- `backend/categories.yaml`: categories, tried top to bottom, first match wins. `fund_transfers` is last: it takes every NEFT, RTGS or IMPS debit that no keyword matched, until the user confirms it as a transfer. A file with a mistake does not stop
+- `backend/categories.yaml`: categories, tried top to bottom, first match wins. `fund_transfers` is last: it takes every NEFT, RTGS or IMPS debit that no keyword matched, until the user confirms it as a transfer. A one-word keyword is looked up among the row's words and a phrase is searched for in its text (`Categories.rules`), so a reload of 100,000 rows no longer scans every keyword per row. A file with a mistake does not stop
   the app: at startup it is set aside, logged, and no rules run (new rows stay untagged, manual categories are
   kept) until it is fixed and reloaded; `GET /api/categories/problem` says why and the shell shows it on every
   page. `POST /api/categories/reload` replaces the rules only when the new file is valid.

@@ -9,7 +9,9 @@ them out of a re-run, and the repo refuses to overwrite them.
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 import yaml
@@ -44,12 +46,32 @@ class Category:
 
 
 @dataclass(frozen=True)
+class Rule:
+    """A category with its keywords split for matching: a one-word keyword is looked up among the row's words,
+    a phrase is searched for in the row's text."""
+    category: Category
+    singles: frozenset[str]
+    phrases: tuple[str, ...]  # each with a space either side, as the row's text has
+
+
+@dataclass(frozen=True)
 class Categories:
     items: tuple[Category, ...]
     refund_key: str | None = None  # a credit from a counterparty that matches an expense category
 
     def get(self, key: str) -> Category | None:
         return next((c for c in self.items if c.key == key), None)
+
+    @cached_property
+    def rules(self) -> tuple[Rule, ...]:
+        return tuple(Rule(c, frozenset(k for k in c.keywords if k and " " not in k),
+                          tuple(f" {k} " for k in c.keywords if not k or " " in k)) for c in self.items)
+
+    @cached_property
+    def phrase_search(self) -> Callable[[str], object] | None:
+        """One search for any phrase of any category: a row it does not match needs no per-category phrase scan."""
+        every = sorted({p for r in self.rules for p in r.phrases}, key=len, reverse=True)
+        return re.compile("|".join(map(re.escape, every))).search if every else None
 
 
 def words(text: str) -> str:
@@ -209,8 +231,9 @@ def subject_words(n: Narration) -> set[str]:
     return set(_subject(n).split())
 
 
-def _matches(c: Category, channel: str | None, subject: str) -> bool:
-    return (channel is not None and channel in c.channels) or any(f" {k} " in subject for k in c.keywords)
+def _matches(r: Rule, channel: str | None, subject: str, tokens: frozenset[str], phrased: bool) -> bool:
+    return ((channel is not None and channel in r.category.channels)
+            or not r.singles.isdisjoint(tokens) or (phrased and any(p in subject for p in r.phrases)))
 
 
 SELF_TRANSFER = "self_transfer"
@@ -228,12 +251,15 @@ def confirmed_transfer_category(key: str | None, cats: Categories) -> str | None
 def categorize(n: Narration, direction: str, cats: Categories) -> tuple[str | None, str]:
     """(category key, 'rule') for a debit or credit row, or (None, 'none') when no rule matches."""
     subject = _subject(n)
-    for c in cats.items:
-        if direction in _SIDES[c.kind] and _matches(c, n.channel, subject):
-            return c.key, "rule"
+    tokens = frozenset(subject.split())
+    search = cats.phrase_search
+    phrased = search is not None and search(subject) is not None
+    for r in cats.rules:
+        if direction in _SIDES[r.category.kind] and _matches(r, n.channel, subject, tokens, phrased):
+            return r.category.key, "rule"
     # Money back from a merchant: its name is in an expense category. A category that takes a whole channel says
     # nothing about the merchant, so a bank-transfer credit is not a refund.
     if direction == "credit" and cats.refund_key is not None and any(
-            c.kind == "expense" and _matches(c, None, subject) for c in cats.items):
+            r.category.kind == "expense" and _matches(r, None, subject, tokens, phrased) for r in cats.rules):
         return cats.refund_key, "rule"
     return None, "none"

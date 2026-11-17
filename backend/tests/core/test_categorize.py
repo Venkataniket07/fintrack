@@ -1,9 +1,11 @@
 """The rule engine against the shipped categories.yaml. Narrations are the synthetic fixture
 rows (tests/fixtures/README.md) plus invented cases."""
 
+import random
+
 import pytest
 
-from app.categorize import Categories, categorize, load_categories, parse_categories
+from app.categorize import Categories, Category, _subject, categorize, load_categories, parse_categories
 from app.narration import parse
 
 
@@ -179,3 +181,34 @@ def test_fund_transfers_is_for_bank_transfer_debits_only(cats: Categories) -> No
 
 def test_fund_transfers_is_the_last_category(cats: Categories) -> None:
     assert cats.items[-1].key == "fund_transfers"
+
+
+def literal_categorize(text: str, direction: str, cats: Categories) -> str | None:
+    """The rule as first written: every keyword searched for as ` keyword ` in the row's text."""
+    n = parse(text)
+    subject = _subject(n)
+    sides = {"income": ("credit",), "expense": ("debit",), "transfer": ("debit", "credit"),
+             "investment": ("debit", "credit")}
+
+    def hit(c: Category, channel: str | None) -> bool:
+        return (channel is not None and channel in c.channels) or any(f" {k} " in subject for k in c.keywords)
+
+    for c in cats.items:
+        if direction in sides[c.kind] and hit(c, n.channel):
+            return c.key
+    if direction == "credit" and cats.refund_key is not None and any(c.kind == "expense" and hit(c, None) for c in cats.items):
+        return cats.refund_key
+    return None
+
+
+def test_looking_words_up_by_set_gives_the_same_category_as_scanning_each_keyword(cats: Categories) -> None:
+    """Seeded mixes of the shipped keywords, phrases and filler, in every channel layout, on both sides."""
+    rng = random.Random(7)
+    vocab = [k for c in cats.items for k in c.keywords] + ["ravi", "kumar", "order", "payment", "int", "pd", "x1"]
+    layouts = ["UPI-{}-{}@ybl-YESB0YBLUPI-428157026989-{}", "NEFT CR-ACME0000001-{}-{}-{}", "{} {} {}",
+               "ATM WDL {} {} {}", "IMPS-428200000001-{}-INDB-XXXXXXX1234-{}-{}"]
+    for _ in range(3000):
+        pick = lambda: " ".join(rng.choice(vocab) for _ in range(rng.randint(1, 3))).upper()  # noqa: E731
+        text = rng.choice(layouts).format(pick(), pick().replace(" ", ""), pick())
+        direction = rng.choice(["debit", "credit"])
+        assert categorize(parse(text), direction, cats)[0] == literal_categorize(text, direction, cats), (text, direction)
