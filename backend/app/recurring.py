@@ -123,12 +123,15 @@ def _due_day(days: list[date]) -> int | None:
     day most rows are on wins, the later one on a tie. None when the day varies."""
     best: tuple[int, int] | None = None  # (rows on the day itself, day)
     for day in range(1, 32):
-        late = [_late_by(d, day) for d in days]
-        if None in late:
-            continue
-        exact = late.count(0)
-        if exact * 2 > len(days) and (best is None or exact >= best[0]):
-            best = exact, day
+        exact = 0
+        for d in days:
+            late = _late_by(d, day)
+            if late is None:
+                break
+            exact += late == 0
+        else:
+            if exact * 2 > len(days) and (best is None or exact >= best[0]):
+                best = exact, day
     return best[1] if best else None
 
 

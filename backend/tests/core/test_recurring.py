@@ -1,8 +1,9 @@
 """Recurring-series detection: cadence, expected amount and due day from rows. Invented data."""
 
+import random
 from datetime import date, timedelta
 
-from app.recurring import Row, Series, changing_amount_groups, detect, missed_windows
+from app.recurring import Row, Series, _due_day, _late_by, changing_amount_groups, detect, missed_windows
 
 
 def row(i: int, day: str, amount: int = 1_500_000, party: int = 7, direction: str = "debit", account: int = 1) -> Row:
@@ -255,3 +256,30 @@ def test_nothing_missed_gives_no_window() -> None:
 
 def test_a_date_that_is_not_real_gives_no_window() -> None:
     assert missed_windows("2026-02-31", "monthly", 5, date(2026, 11, 1)) == []
+
+
+def test_the_due_day_stops_at_the_first_row_that_does_not_fit_and_gives_the_same_day_as_testing_every_row() -> None:
+    def literal(days: list[date]) -> int | None:
+        best: tuple[int, int] | None = None
+        for day in range(1, 32):
+            late = [_late_by(d, day) for d in days]
+            if None in late:
+                continue
+            exact = late.count(0)
+            if exact * 2 > len(days) and (best is None or exact >= best[0]):
+                best = exact, day
+        return best[1] if best else None
+
+    rng = random.Random(7)
+    found = set()
+    for _ in range(3000):
+        base, n = rng.randint(1, 31), rng.randint(1, 8)
+        days = []
+        for i in range(n):
+            month = date(2024, 1, 1) + timedelta(days=31 * i)
+            due = date(month.year, month.month, min(base, 28))
+            days.append(due + timedelta(days=rng.choice((0, 0, 0, 1, 2, 3, 5, -1))))
+        got = _due_day(days)
+        assert got == literal(days)
+        found.add(got is None)
+    assert found == {True, False}
