@@ -14,7 +14,8 @@ account number or amount is committed (the tests in `real/` read files that stay
 | `tools/` | The command-line tools in `app/tools/` |
 | `real/` | Golden-file checks on real statements in `../test-data/` (git-ignored); skipped by default |
 | `fixtures/` | Synthetic statement files built by `make.py` from `statements.py`; see [fixtures/README.md](fixtures/README.md) (generated, with `fixtures/out/`) |
-| `conftest.py` | `fx` (the synthetic files, written once per run) and the expected rows per bank |
+| `conftest.py` | `fx` (the synthetic files, written once per run), the expected rows per bank, and the autouse fixtures that keep every test off the real database, originals, logs and staging folder |
+| `test_isolation.py` | Fails if a test can still see the real data paths |
 | `impact.py` | Picks the test files that import a changed file |
 
 ## Running
@@ -31,6 +32,7 @@ account number or amount is committed (the tests in `real/` read files that stay
 - Change a fixture in `statements.py`; `python -m tests.fixtures.make` (from `backend/`) rewrites `fixtures/out/` and `fixtures/README.md`. Do not edit those by hand.
 
 ## Gotchas
+- Every test starts with `config.DB_URL`, `UPLOADS_DIR`, `LOG_DIR` and `STAGING_DIR` inside its own `tmp_path`. A test that needs a specific path patches it again; a test of the default location asserts `config.DEFAULT_DB`, which is a constant and unaffected.
 - `conftest.py` counts as imported by every test, so `impact.py` picks the whole suite when it changes.
 - `tests/real/` is never picked by `impact.py`.
 - The `api/` files named `*_service.py` call the services directly, not through HTTP.

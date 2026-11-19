@@ -78,6 +78,18 @@ def _no_network_password_check(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _keep_off_the_real_data(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The defaults in app/config.py are the real database, stored originals and logs. A test that builds a client or
+    calls connect() without patching them would open and migrate the real file. Tests that want their own paths patch
+    them again; tests/test_isolation.py fails if this stops working."""
+    from app import config
+
+    monkeypatch.setattr(config, "DB_URL", f"sqlite:///{(tmp_path / 'guard.db').as_posix()}")
+    monkeypatch.setattr(config, "UPLOADS_DIR", tmp_path / "guard-uploads")
+    monkeypatch.setattr(config, "LOG_DIR", tmp_path / "guard-logs")
+
+
+@pytest.fixture(autouse=True)
 def _stage_downloads_in_the_test_folder(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A download is built under config.STAGING_DIR, which the app empties at startup: never the real one."""
     from app import config
