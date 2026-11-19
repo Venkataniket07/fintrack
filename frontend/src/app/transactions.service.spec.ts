@@ -297,6 +297,54 @@ describe('TransactionsService', () => {
         .flush(page([txn({ id: 2 }), txn({ id: 3 })], { total: 121, offset: 2 }));
       expect(service.items().map((t) => t.id)).toEqual([1, 2, 3]);
     });
+
+    // A saved row stays on screen even when it no longer matches the filter, so the server's list is shorter than the
+    // screen's by up to one row per edited row: asking from the screen's length would step over rows.
+    describe('after rows on screen were edited in place', () => {
+      it('starts earlier by one row per edited row, and asks for as many more, so no row is stepped over', () => {
+        first();
+        service.replace(txn({ id: 1, category_key: 'food' }));
+        service.loadMore(NO_FILTER);
+        http
+          .expectOne('/api/transactions?limit=51&offset=1')
+          .flush(page([txn({ id: 2 }), txn({ id: 3 })], { total: 119, offset: 1 }));
+        expect(service.items().map((t) => t.id)).toEqual([1, 2, 3]);
+        expect(service.remaining()).toBe(116);
+      });
+
+      it('counts a row once however often it is saved, and a transfer mark change like a save', () => {
+        first();
+        service.replace(txn({ id: 1, note: 'a' }));
+        service.replace(txn({ id: 1, note: 'b' }));
+        service.setTransfer(2, 7, 'confirmed');
+        service.loadMore(NO_FILTER);
+        http.expectOne('/api/transactions?limit=52&offset=0').flush(page([txn({ id: 3 })], { total: 118 }));
+      });
+
+      it('ignores a row that is not on screen', () => {
+        first();
+        service.replace(txn({ id: 99 }));
+        service.loadMore(NO_FILTER);
+        http.expectOne('/api/transactions?limit=50&offset=2').flush(page([], { total: 120, offset: 2 }));
+      });
+
+      it('never starts before the first row', () => {
+        first();
+        service.replace(txn({ id: 1 }));
+        service.replace(txn({ id: 2 }));
+        service.setTransfer(1, null, null);
+        service.loadMore(NO_FILTER);
+        http.expectOne('/api/transactions?limit=52&offset=0').flush(page([], { total: 120 }));
+      });
+
+      it('forgets the edits when the list is loaded again', () => {
+        first();
+        service.replace(txn({ id: 1 }));
+        first();
+        service.loadMore(NO_FILTER);
+        http.expectOne('/api/transactions?limit=50&offset=2').flush(page([], { total: 120, offset: 2 }));
+      });
+    });
   });
 
   it('sends the rows set by hand apart, and only when there are some', () => {

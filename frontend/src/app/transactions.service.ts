@@ -69,6 +69,9 @@ export class TransactionsService {
   readonly problem = signal('');
   private inflight: Subscription | null = null;
   private moreInflight: Subscription | null = null;
+  // Rows on screen that were edited in place since the list was loaded. An edited row stays shown even if it no
+  // longer matches the filter, so the server's list can be shorter than the screen's by that many rows.
+  private readonly edited = new Set<number>();
 
   // The first `size` rows, newest first. `quiet` keeps what is on screen while they load. A newer call cancels an
   // older one still in flight, so a slow answer never overwrites a fresher one.
@@ -82,6 +85,7 @@ export class TransactionsService {
       .subscribe({
         next: (page) => {
           this.items.set(page.items);
+          this.edited.clear();
           this.total.set(page.total);
           this.problem.set('');
           this.state.set('ready');
@@ -95,14 +99,16 @@ export class TransactionsService {
       });
   }
 
-  // The next rows after those on screen, added below them. A row that moved into the rows already shown while the
-  // list was open is not added twice.
+  // The next rows after those on screen, added below them. It starts one row early for each row edited on screen and
+  // asks for as many more, so an edited row that left the filter does not make it step over a row; a row that is
+  // asked for again, or that moved into the rows already shown while the list was open, is not added twice.
   loadMore(filter: TransactionFilter) {
     if (this.moreState() === 'loading') return;
     this.moreState.set('loading');
+    const back = Math.min(this.edited.size, this.items().length);
     this.moreInflight = this.http
       .get<TransactionPage>('/api/transactions', {
-        params: filterParams(filter, this.items().length, DEFAULT_PAGE_SIZE),
+        params: filterParams(filter, this.items().length - back, DEFAULT_PAGE_SIZE + this.edited.size),
       })
       .subscribe({
         next: (page) => {
@@ -142,8 +148,13 @@ export class TransactionsService {
 
   // A saved row replaces its old self in the list without reloading it.
   replace(row: Transaction) {
+    this.markEdited(row.id);
     this.items.update((list) => list.map((t) => (t.id === row.id ? row : t)));
     this.saved.update((m) => new Map(m).set(row.id, row));
+  }
+
+  private markEdited(id: number) {
+    if (this.items().some((t) => t.id === id)) this.edited.add(id);
   }
 
   // The row as last saved here, or as given when it has not been saved.
@@ -153,6 +164,7 @@ export class TransactionsService {
 
   // A row's transfer mark changes (a link made or undone) without reloading the page.
   setTransfer(id: number, linkId: number | null, status: TransferMark | null) {
+    this.markEdited(id);
     this.items.update((list) =>
       list.map((t) => (t.id === id ? { ...t, transfer_link_id: linkId, transfer_status: status } : t)),
     );
