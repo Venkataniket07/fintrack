@@ -39,13 +39,16 @@ def online(monkeypatch: pytest.MonkeyPatch):
     now = [1000.0]
     monkeypatch.setattr(breach_online, "_clock", lambda: now[0])
 
-    def use(reply: str | Exception) -> Network:
-        net = Network(reply)
-        monkeypatch.setattr(breach_online, "_fetch", net)
-        return net
+    class Online:
+        def __init__(self) -> None:
+            self.now = now
 
-    use.now = now
-    return use
+        def __call__(self, reply: str | Exception) -> Network:
+            net = Network(reply)
+            monkeypatch.setattr(breach_online, "_fetch", net)
+            return net
+
+    return Online()
 
 
 def test_the_count_of_a_listed_password_is_returned(online) -> None:
@@ -130,7 +133,7 @@ class Service(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *args) -> None:  # noqa: ANN002
+    def log_message(self, format: str, *args: object) -> None:
         pass
 
 
