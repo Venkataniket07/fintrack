@@ -151,9 +151,28 @@ describe('TxDetail', () => {
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
       open(txn({ narration: 'UPI-TEST NARRATION' }));
       d().querySelector<HTMLButtonElement>('button[aria-label^="Copy narration"]')!.click();
+      await Promise.resolve();
       tick();
       expect(writeText).toHaveBeenCalledWith('UPI-TEST NARRATION');
       expect(notice()).toBe('Narration copied.');
+    });
+
+    it('does not say the narration was copied when the clipboard refuses it', async () => {
+      const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      open(txn({ narration: 'UPI-TEST NARRATION' }));
+      d().querySelector<HTMLButtonElement>('button[aria-label^="Copy narration"]')!.click();
+      await Promise.resolve();
+      tick();
+      expect(notice()).toBe('Could not copy. Select the narration and copy it yourself.');
+    });
+
+    it('says so when the browser has no clipboard to write to', () => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+      open(txn({ narration: 'UPI-TEST NARRATION' }));
+      d().querySelector<HTMLButtonElement>('button[aria-label^="Copy narration"]')!.click();
+      tick();
+      expect(notice()).toBe('Could not copy. Select the narration and copy it yourself.');
     });
 
     it('says each flag in words', () => {

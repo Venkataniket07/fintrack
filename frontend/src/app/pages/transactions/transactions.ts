@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { distinctUntilChanged, map } from 'rxjs';
+import { Subscription, distinctUntilChanged, map } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
 import { KindFilter, TransactionFilter } from '../../models/transaction';
@@ -76,6 +76,7 @@ export class Transactions {
   private readonly pill = viewChild<ElementRef<HTMLButtonElement>>('pillRemove');
   private readonly categoryList = viewChild<ElementRef<HTMLSelectElement>>('categoryList');
   private pause: ReturnType<typeof setTimeout> | undefined;
+  private counting: Subscription | null = null;
   private readonly route = inject(ActivatedRoute);
   // The words the top bar's search put in the address; the address is where they live.
   private readonly searched = toSignal(
@@ -211,8 +212,10 @@ export class Transactions {
     return { date_from: p.from, date_to: p.to };
   }
 
+  // A newer count cancels an older one still out, so a slow answer for a filter that was left cannot replace the count.
   protected countReview(f = this.reviewFilter()) {
-    this.counts
+    this.counting?.unsubscribe();
+    this.counting = this.counts
       .count(f)
       .subscribe({ next: (n) => this.reviewCount.set(n), error: () => undefined });
   }

@@ -7,6 +7,7 @@ import { STEPS_UNFINISHED, importSummary } from '../pages/imports/import-summary
 import { NO_FILTER, TransactionsService } from '../transactions.service';
 import { WaitingService } from '../waiting.service';
 import { FRAME_CONFIG } from './dialog-frame';
+import { loadOrTell } from './lazy-load';
 import { ResultService } from './result-dialog';
 import { Snackbar } from './snackbar';
 
@@ -22,7 +23,9 @@ export class ImportLauncher {
     const back =
       opener ??
       (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
-    const { ImportDialog } = await import('../pages/imports/import-dialog');
+    const loaded = await loadOrTell(() => import('../pages/imports/import-dialog'), this.injector.get(Snackbar));
+    if (!loaded) return;
+    const { ImportDialog } = loaded;
     const data: ImportData = { account, done: [], saving: 0 };
     // Closing the popup does not stop a file that is being saved, so the page and the summary wait for it.
     data.late = (problem) => {

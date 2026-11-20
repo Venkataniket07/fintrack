@@ -78,7 +78,11 @@ export class TxDetail {
   }
 
   protected copy() {
-    void navigator.clipboard?.writeText(this.row().narration).catch(() => undefined);
-    this.notice.set('Narration copied.');
+    const failed = () => this.notice.set('Could not copy. Select the narration and copy it yourself.');
+    if (!navigator.clipboard) {
+      failed();
+      return;
+    }
+    navigator.clipboard.writeText(this.row().narration).then(() => this.notice.set('Narration copied.'), failed);
   }
 }

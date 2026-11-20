@@ -367,6 +367,19 @@ describe('Transfers page', () => {
       expect(cards().length).toBe(1);
     });
 
+    it('can still be undone from the small note after the page is gone', async () => {
+      show([link()]);
+      button('Confirm transfer')!.click();
+      http.expectOne('/api/transfers/1/confirm').flush(link({ status: 'confirmed' }));
+      reload([]);
+      fixture.destroy();
+      TestBed.inject(Snackbar).undo();
+      http.expectOne('/api/transfers/1/unlink').flush({ link: link() });
+      http.expectOne(url('suggested')).flush(transferPage([link()]));
+      await new Promise((r) => setTimeout(r));
+      expect(note()).toContain('Back to suggestions.');
+    });
+
     it('reject posts, says it will not come back, and undo restores it', () => {
       show([link()]);
       button('Not a transfer')!.click();

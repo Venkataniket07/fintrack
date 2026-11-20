@@ -284,6 +284,18 @@ describe('Transactions page', () => {
       http.expectOne(`/api/transactions?limit=1&offset=0&account_id=2&kind=review`).flush(page([]));
     });
 
+    it('keeps the review count of the account chosen last when the earlier answer comes after it', () => {
+      choose('Account', '2');
+      choose('Account', '1');
+      const counts = http.match((r) => r.params.get('kind') === 'review');
+      expect(counts.length).toBe(2);
+      expect(counts[0].cancelled).toBe(true);
+      counts[1].flush(page([], { total: 3 }));
+      http.match((r) => r.params.get('kind') !== 'review').forEach((r) => !r.cancelled && r.flush(page([txn()])));
+      fixture.detectChanges();
+      expect(root().querySelector('.cnt')?.textContent?.trim()).toBe('3');
+    });
+
     it('leaves the account column out of the rows once an account is chosen', () => {
       expect(rows()[0].textContent).toContain('Test Savings');
       choose('Account', '1');

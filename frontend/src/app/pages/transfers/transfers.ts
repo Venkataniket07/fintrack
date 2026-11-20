@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   OnInit,
@@ -71,6 +72,8 @@ export class Transfers implements OnInit {
   protected readonly accounts = inject(AccountsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private gone = false;
+  private readonly leaving = inject(DestroyRef).onDestroy(() => (this.gone = true));
   private readonly route = inject(ActivatedRoute);
   private readonly bar = inject(Snackbar);
   private readonly results = inject(ResultService);
@@ -311,6 +314,7 @@ export class Transfers implements OnInit {
 
   // The button that was pressed is gone with its card, so the list's heading takes the focus.
   private refocus() {
+    if (this.gone) return; // an Undo from the small note can answer after the page was left
     afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('[data-list-heading]')?.focus(), {
       injector: this.injector,
     });

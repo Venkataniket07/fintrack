@@ -22,6 +22,7 @@ sits under 0.1.0.
 - A write transaction takes the write lock at its start and waits up to 10 seconds; a longer wait answers 503 `database_busy`.
 - Before a migration runs, the database is copied to `backups/` (the last 3 are kept). Migrations 016 to 019 are new (see "Database").
 - The steps after an import (payees, transfer and recurring suggestions) run in the background, one import at a time, so the commit answers as soon as the rows are in instead of after the matcher and the detector. The result says `steps: running`, `GET /api/imports/{id}/steps` says when they are `done` or `failed`, and the popup says the suggestions are still being worked out; the pages read again when they are ready, and a note says if a step did not finish and that it runs again at the next start.
+- Small fixes: "Narration copied." is only said when the clipboard took it; a window that cannot be fetched (the app was rebuilt) says so instead of the button doing nothing; an Undo pressed from the small note after leaving the Transfers page no longer raises an error; and the review count on Transactions can no longer be overwritten by a slow answer for a filter that was left.
 - Held previews are capped by an estimate of their memory (file plus a cost per parsed row), not by file size alone, so a few very long statements cannot hold gigabytes while waiting to be imported.
 - A preview token buys one commit. The steps after an import are recorded as finished (`import.hooks_done_at`) and run at the next start for an import they were cut short on.
 

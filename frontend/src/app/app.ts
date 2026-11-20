@@ -26,7 +26,7 @@ import { ApiStatus } from './shared/api-status';
 import { Icon } from './shared/icon';
 import { NavLinks } from './shared/nav-links';
 import { openSettings } from './shared/open-settings';
-import { SnackbarHost } from './shared/snackbar';
+import { Snackbar, SnackbarHost } from './shared/snackbar';
 import { WaitingService } from './waiting.service';
 import { ImportsService } from './imports.service';
 
@@ -52,6 +52,7 @@ export class App implements OnInit {
   private readonly relogin = inject(ReloginService);
   private readonly waiting = inject(WaitingService);
   private readonly dialog = inject(Dialog);
+  private readonly bar = inject(Snackbar);
   private readonly doc = inject(DOCUMENT);
   private readonly profile = viewChild<ElementRef<HTMLElement>>('profile');
   private readonly profileButton = viewChild<ElementRef<HTMLButtonElement>>('profileButton');
@@ -162,7 +163,7 @@ export class App implements OnInit {
   protected async openSettings() {
     const button = this.profileButton()?.nativeElement;
     this.profileOpen.set(false);
-    await openSettings(this.dialog, 'security', button);
+    await openSettings(this.dialog, this.bar, 'security', button);
   }
 
   protected closeProfile() {
