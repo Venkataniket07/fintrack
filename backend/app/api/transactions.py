@@ -228,6 +228,16 @@ def edit(txn_id: int, body: EditIn, conn: Conn) -> TransactionOut:
         raise _http(err) from None
 
 
+@router.post("/{txn_id}/category/automatic", response_model=TransactionOut)
+def automatic_category(txn_id: int, conn: Conn) -> TransactionOut:
+    """Give a row whose category the user chose back to the rules: it gets what they say now. A row that was not
+    chosen by hand is returned unchanged."""
+    try:
+        return _outs(conn, [service.automatic_category(conn, txn_id)])[0]
+    except TransactionError as err:
+        raise _http(err) from None
+
+
 @router.get("/{txn_id}/similar", response_model=SimilarOut)
 def get_similar(txn_id: int, conn: Conn,
                 for_: Annotated[Literal["category", "person"], Query(alias="for")] = "category",

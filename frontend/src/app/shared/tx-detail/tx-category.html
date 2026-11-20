@@ -15,7 +15,7 @@
         (change)="choose($event)"
       >
         @if (!row().category_key) {
-          <option value="" selected disabled>Untagged</option>
+          <option value="" [selected]="true" disabled>Untagged</option>
         }
         @for (c of options(); track c.key) {
           <option [value]="c.key" [selected]="c.key === shown()">{{ c.label }}</option>
@@ -23,6 +23,9 @@
       </select>
       @if (row().category_source === 'manual') {
         <span class="sub lock"><app-icon name="lock" /> Set by you</span>
+        <button type="button" class="link" [disabled]="saving()" (click)="automatic()">
+          Back to automatic
+        </button>
       }
     </div>
     @if (problem()) {

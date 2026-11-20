@@ -12,6 +12,7 @@ from app.repo import transactions as repo
 from app.repo import transfers
 from app.repo.db import Connection, transaction
 from app.repo.transactions import Earlier, StaleRows, Transaction, TxnFilter
+from app.services import categories as category_service
 from app.services import counterparties, people
 
 _STALE = "The similar rows changed since you looked. Check the list again."
@@ -117,6 +118,15 @@ def list_page(conn: Connection, f: TxnFilter, limit: int, offset: int) -> Page:
 def set_category(conn: Connection, txn_id: int, category_key: str) -> Transaction:
     """The user's choice for one row; a rules reload never replaces it."""
     return edit(conn, txn_id, Edit(category_key=category_key))
+
+
+def automatic_category(conn: Connection, txn_id: int) -> Transaction:
+    """Give the row back to the rules: a category the user chose is replaced by what the rules say now, and a later
+    rules run treats the row like any other. A row whose category was not the user's is returned as it is."""
+    t = _get(conn, txn_id)
+    with transaction(conn):
+        category_service.back_to_rules(conn, t, active_categories())
+    return _get(conn, txn_id)
 
 
 def _clean_note(note: str | None) -> str | None:

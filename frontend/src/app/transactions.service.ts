@@ -175,6 +175,11 @@ export class TransactionsService {
     return this.http.patch<Transaction>(`/api/transactions/${id}`, { category_key: categoryKey });
   }
 
+  // Gives a row whose category the user chose back to the rules: the answer is the row with what they say now.
+  automaticCategory(id: number): Observable<Transaction> {
+    return this.http.post<Transaction>(`/api/transactions/${id}/category/automatic`, null);
+  }
+
   // Rows the user could link this one to by hand. Reading them links nothing.
   linkCandidates(id: number): Observable<LinkCandidates> {
     return this.http.get<LinkCandidates>(`/api/transactions/${id}/link-candidates`);

@@ -68,6 +68,32 @@ export class TxCategory {
     if (this.list) this.list.value = this.row().category_key ?? '';
   }
 
+  // The rules' category replaces the user's choice. Unlike a pick, nothing is offered to the rows that look like this one.
+  protected automatic() {
+    if (this.saving()) return;
+    const { svc, row, unsaved } = this.session;
+    this.saving.set(true);
+    this.problem.set('');
+    unsaved.set(null);
+    this.session.notice.set('Saving…');
+    svc.automaticCategory(row().id).subscribe({
+      next: (done) => {
+        this.saving.set(false);
+        this.session.put(done);
+        this.offers.current.set(null);
+        this.session.clearMessages();
+        this.session.notice.set(
+          `Back to automatic · ${done.category_key ? `category ${this.cats.label(done.category_key)}` : 'no category'}`,
+        );
+        this.session.refocus(this.host.nativeElement, 'category-select');
+      },
+      error: (err: HttpErrorResponse) => {
+        this.saving.set(false);
+        this.session.failed('category', err, this.problem, () => this.automatic());
+      },
+    });
+  }
+
   private save(key: string) {
     if (this.saving()) return;
     const { svc, row, unsaved } = this.session;

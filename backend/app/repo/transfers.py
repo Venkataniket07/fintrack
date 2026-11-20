@@ -263,6 +263,13 @@ def self_transfer_ids_outside_confirmed(conn: sqlite3.Connection, key: str) -> l
         " ORDER BY id", (key,))]
 
 
+def is_confirmed_leg(conn: sqlite3.Connection, txn_id: int) -> bool:
+    """Whether this row is a leg of a confirmed link."""
+    return conn.execute(
+        "SELECT 1 FROM transfer_link WHERE status = 'confirmed' AND ? IN (debit_txn_id, credit_txn_id)",
+        (txn_id,)).fetchone() is not None
+
+
 def alias_answers(conn: sqlite3.Connection, kind: str) -> dict[int, str]:
     """The user's answer on each UPI ID (alias id) asked about with this kind."""
     return {a: answer for a, answer in conn.execute(

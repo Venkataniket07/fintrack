@@ -8,8 +8,9 @@ from app import categorize
 from app.categorize import Categories
 from app.narration import parse
 from app.repo.db import Connection
-from app.repo.transactions import CategoryUpdate, get_transactions, list_transactions, set_categories
-from app.repo.transfers import confirmed_leg_ids, self_transfer_ids_outside_confirmed
+from app.repo.transactions import (
+    CategoryUpdate, Transaction, get_transactions, list_transactions, set_categories, set_rule_category)
+from app.repo.transfers import confirmed_leg_ids, is_confirmed_leg, self_transfer_ids_outside_confirmed
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,18 @@ def recategorize(conn: Connection, cats: Categories) -> Recategorized:
             updates.append(CategoryUpdate(t.id, n.channel, key, source))
     set_categories(conn, updates)
     return Recategorized(len(txns), len(updates), manual, unknown_key)
+
+
+def back_to_rules(conn: Connection, t: Transaction, cats: Categories) -> bool:
+    """Take back the user's category on one row: it gets what the rules say now, as a rules run would give it. False when
+    the category was not the user's."""
+    if t.category_source != "manual":
+        return False
+    n = parse(t.narration)
+    key, source = categorize.categorize(n, t.direction, cats)
+    if is_confirmed_leg(conn, t.id) and (own := categorize.confirmed_transfer_category(key, cats)) != key:
+        key, source = own, "rule"
+    return set_rule_category(conn, t.id, n.channel, key, source)
 
 
 def mark_confirmed_transfer(conn: Connection, txn_ids: Sequence[int], cats: Categories) -> None:

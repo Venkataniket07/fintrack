@@ -384,6 +384,18 @@ def set_manual_category(conn: sqlite3.Connection, txn_id: int, category_key: str
                             (category_key, txn_id)).rowcount == 1
 
 
+def set_rule_category(conn: sqlite3.Connection, txn_id: int, channel: str | None, category_key: str | None,
+                      category_source: str) -> bool:
+    """Give a row the category the rules say, in place of the user's choice. False when the row is gone or was not chosen
+    by hand, which is then left as it was."""
+    if category_source == "manual":
+        raise ValueError("set_rule_category writes rule results only")
+    with transaction(conn):
+        return conn.execute(
+            'UPDATE "transaction" SET channel = ?, category_key = ?, category_source = ?'
+            " WHERE id = ? AND category_source = 'manual'", (channel, category_key, category_source, txn_id)).rowcount == 1
+
+
 class StaleRows(Exception):
     """Some rows to categorise were gone or had been categorised by hand meanwhile."""
 

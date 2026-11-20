@@ -241,6 +241,68 @@ describe('TxDetail', () => {
       expect(categoryList().value).toBe('gone');
     });
 
+    describe('back to automatic', () => {
+      const AUTOMATIC = '/api/transactions/1/category/automatic';
+
+      it('is offered on a category the user chose, and not on one the rules gave', () => {
+        open(txn({ category_key: 'food', category_source: 'manual' }));
+        expect(button('Back to automatic')).toBeDefined();
+        TestBed.inject(Dialog).closeAll();
+        open(txn({ category_key: 'food', category_source: 'rule' }));
+        expect(button('Back to automatic')).toBeUndefined();
+      });
+
+      it('is not offered on a row with no category', () => {
+        open();
+        expect(button('Back to automatic')).toBeUndefined();
+      });
+
+      it('asks for the rules’ category, shows it without the lock and says so', () => {
+        open(txn({ category_key: 'refund', category_source: 'manual' }));
+        button('Back to automatic')!.click();
+        const req = http.expectOne(AUTOMATIC);
+        expect(req.request.method).toBe('POST');
+        req.flush(txn({ id: 1, category_key: 'food', category_source: 'rule' }));
+        tick();
+        expect(categoryList().value).toBe('food');
+        expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).not.toContain('Set by you');
+        expect(button('Back to automatic')).toBeUndefined();
+        expect(notice()).toContain('Back to automatic · category Food & Dining');
+        expect(changed).toHaveBeenCalled();
+      });
+
+      it('says there is no category when the rules have none', () => {
+        open(txn({ category_key: 'food', category_source: 'manual' }));
+        button('Back to automatic')!.click();
+        http.expectOne(AUTOMATIC).flush(txn({ id: 1, category_key: null, category_source: 'none' }));
+        tick();
+        expect(notice()).toContain('Back to automatic · no category');
+        expect(categoryList().value).toBe('');
+      });
+
+      it('shows the reason and keeps the choice when it is refused', () => {
+        open(txn({ category_key: 'food', category_source: 'manual' }));
+        button('Back to automatic')!.click();
+        http
+          .expectOne(AUTOMATIC)
+          .flush(
+            { detail: { code: 'transaction_not_found', message: 'That transaction no longer exists.' } },
+            { status: 404, statusText: 'Not Found' },
+          );
+        tick();
+        expect(alert()).toContain('That transaction no longer exists.');
+        expect(flat(d().querySelector('[aria-labelledby="d-category"]'))).toContain('Set by you');
+      });
+
+      it('closes an open offer for similar rows', () => {
+        open(txn({ category_key: 'food', category_source: 'manual' }));
+        button('Back to automatic')!.click();
+        http.expectOne(AUTOMATIC).flush(txn({ id: 1, category_key: 'food', category_source: 'rule' }));
+        tick();
+        expect(panel()).toBeNull();
+      });
+    });
+
     function save(key: string) {
       choose(categoryList(), key);
     }
