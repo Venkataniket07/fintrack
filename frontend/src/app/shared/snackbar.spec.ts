@@ -62,6 +62,17 @@ describe('Snackbar', () => {
     expect(text()).toBe('');
   });
 
+  it('puts the words on the page again when the same message comes while it is still up', () => {
+    bar.show('Account saved');
+    show();
+    const first = root.querySelector('[role="status"] span');
+    bar.show('Account saved');
+    show();
+    const second = root.querySelector('[role="status"] span');
+    expect(text()).toBe('Account saved');
+    expect(second).not.toBe(first);
+  });
+
   it('a newer message replaces the older and starts the six seconds again', () => {
     bar.show('First');
     vi.advanceTimersByTime(4_000);

@@ -5,6 +5,7 @@ import { vi } from 'vitest';
 import { Party } from './models/party';
 import { PartiesService, partyReason } from './parties.service';
 import { PeopleService } from './people.service';
+import { Snackbar } from './shared/snackbar';
 import { party } from './testing/party-fixture';
 import { WaitingService } from './waiting.service';
 
@@ -50,7 +51,7 @@ describe('PartiesService', () => {
     expect(req.request.body).toEqual({ name: 'Alpha Shop' });
     req.flush({ ...two()[0], name: 'Alpha Shop' });
     expect(service.parties().map((p) => p.name)).toEqual(['Alpha Shop', 'Test Person']);
-    expect(service.notice()).toBe('Renamed to Alpha Shop.');
+    expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('Renamed to Alpha Shop.');
   });
 
   it('merges: the source goes, the target is replaced by its new totals', () => {
@@ -61,10 +62,10 @@ describe('PartiesService', () => {
     expect(req.request.body).toEqual({ into: 2 });
     req.flush({ ...two()[1], count: 3, debit_paise: 350, aliases: 3 });
     expect(service.parties().map((p) => [p.id, p.count, p.debit_paise, p.credit_paise])).toEqual([[2, 3, 350, 70]]);
-    expect(service.notice()).toBe('Merged Test Shop into Test Person.');
+    expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('Merged Test Shop into Test Person.');
   });
 
-  it('leaves the list and the notice alone when a change is refused', () => {
+  it('leaves the list and the small note alone when a change is refused', () => {
     service.parties.set(two());
     let reason = '';
     service.rename(1, ' ').subscribe({ error: (e: HttpErrorResponse) => (reason = partyReason(e)) });
@@ -73,7 +74,7 @@ describe('PartiesService', () => {
       .flush({ detail: { code: 'bad_name', message: 'Type a name.' } }, { status: 400, statusText: 'Bad Request' });
     expect(reason).toBe('Type a name.');
     expect(service.parties()).toEqual(two());
-    expect(service.notice()).toBe('');
+    expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('');
   });
 
   it('gives a general reason when the server sent none', () => {
@@ -225,7 +226,7 @@ describe('PartiesService', () => {
       req.flush({ id: 7, name: 'Alpha Person', count: 0 }, { status: 201, statusText: 'Created' });
       expect(got).toMatchObject({ created: true, party: { id: 7, kind: 'person', name: 'Alpha Person' } });
       expect(service.parties().map((p) => p.name)).toEqual(['Alpha Person', 'Test Person', 'Test Shop']);
-      expect(service.notice()).toBe('Added Alpha Person.');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('Added Alpha Person.');
     });
 
     it('does not list a name that was already there twice, and says so', () => {
@@ -235,7 +236,7 @@ describe('PartiesService', () => {
       http.expectOne('/api/people').flush({ id: 2, name: 'Test Person', count: 1 }, { status: 200, statusText: 'OK' });
       expect(created).toBe(false);
       expect(service.parties().length).toBe(2);
-      expect(service.notice()).toBe('Test Person is already in your people.');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('Test Person is already in your people.');
     });
 
     it('reloads the people a row can be given once they were loaded', () => {
@@ -245,14 +246,14 @@ describe('PartiesService', () => {
       http.expectOne('/api/people').flush({ items: [] });
     });
 
-    it('leaves the list and the notice alone when it is refused', () => {
+    it('leaves the list and the small note alone when it is refused', () => {
       service.parties.set(two());
       service.addPerson(' ').subscribe({ error: () => undefined });
       http
         .expectOne('/api/people')
         .flush({ detail: { code: 'bad_name', message: 'Type the person’s name.' } }, { status: 400, statusText: 'Bad Request' });
       expect(service.parties()).toEqual(two());
-      expect(service.notice()).toBe('');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('');
     });
   });
 

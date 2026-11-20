@@ -133,7 +133,7 @@ describe('Add person', () => {
       expect(add().disabled).toBe(false);
     });
 
-    it('adds a person with the payees step skipped: one request, closed, and the page notice says so', () => {
+    it('adds a person with the payees step skipped: one request, closed, and the small note says so', () => {
       open();
       type(input('new-person-name'), '  Test New Person ');
       dlg().querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
@@ -146,7 +146,7 @@ describe('Add person', () => {
       );
       tick();
       expect(document.querySelector('app-add-person')).toBeNull();
-      expect(svc.notice()).toBe('Added Test New Person.');
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Added Test New Person.');
     });
 
     it('submits with Enter', () => {

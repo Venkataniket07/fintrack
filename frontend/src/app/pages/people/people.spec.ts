@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { Party } from '../../models/party';
+import { PartiesService } from '../../parties.service';
 import { formatInr } from '../../shared/inr';
 import { Snackbar } from '../../shared/snackbar';
 import { buttonIn, choose, flat, tick, type } from '../../testing/dialog-helpers';
@@ -960,7 +961,7 @@ describe('People page', () => {
   });
 
   describe('rename', () => {
-    it('renames in a dialog and the row and a notice show it', () => {
+    it('renames in a dialog and the row and the small note show it', () => {
       show([amy(), shop()]);
       open('Test Shop', 'Rename');
       const d = dialog('app-rename-party')!;
@@ -976,7 +977,28 @@ describe('People page', () => {
       fixture.detectChanges();
       expect(dialog('app-rename-party')).toBeNull();
       expect(payees()).toEqual(['Alpha Shop']);
-      expect(text()).toContain('Renamed to Alpha Shop.');
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Renamed to Alpha Shop.');
+    });
+
+    it('says a rename again when the same words come twice, and not again when the page is opened later', () => {
+      show([amy(), shop()]);
+      const bar = TestBed.inject(Snackbar);
+      for (let i = 0; i < 2; i++) {
+        bar.current.set(null);
+        TestBed.inject(PartiesService).rename(1, 'Alpha Shop').subscribe();
+        http.expectOne('/api/parties/1').flush({ ...shop(), name: 'Alpha Shop' });
+        TestBed.tick();
+        expect(bar.current()?.text).toBe('Renamed to Alpha Shop.');
+      }
+      bar.current.set(null);
+      fixture.destroy();
+      fixture = TestBed.createComponent(People);
+      fixture.detectChanges();
+      TestBed.tick();
+      http.expectOne('/api/parties').flush({ items: [] });
+      fixture.detectChanges();
+      expect(bar.current()).toBeNull();
+      expect(text()).not.toContain('Renamed to');
     });
 
     it('renames a person', () => {
@@ -1083,7 +1105,7 @@ describe('People page', () => {
         formatInr(250000, { signed: true }),
         '6',
       ]);
-      expect(text()).toContain('Merged Test Shop into Amy Test.');
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Merged Test Shop into Amy Test.');
     });
   });
 

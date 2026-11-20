@@ -21,6 +21,7 @@ import {
 } from './models/party';
 import { LinkRow, LinkRowList, LinkSaved, LinkUndone, NameSuggestionPage, Person } from './models/person';
 import { PeopleService } from './people.service';
+import { Snackbar } from './shared/snackbar';
 import { WaitingService } from './waiting.service';
 
 // Every party (person, payee, institution) with its rows and raw totals, for the People page: rename and merge.
@@ -29,10 +30,10 @@ export class PartiesService {
   private readonly http = inject(HttpClient);
   private readonly people = inject(PeopleService);
   private readonly waiting = inject(WaitingService);
+  private readonly bar = inject(Snackbar);
 
   readonly parties = signal<Party[]>([]);
   readonly state = signal<LoadState>('loading');
-  readonly notice = signal('');
   // Payees of one known business that were made apart, and payees whose names fit, each offered for a merge. 'idle'
   // until the page asks.
   readonly offers = signal<Offer[]>([]);
@@ -81,12 +82,12 @@ export class PartiesService {
     );
   }
 
-  // The caller shows a refusal (see partyReason); the list and the notice change only on success.
+  // The caller shows a refusal (see partyReason); the list and the small note change only on success.
   rename(id: number, name: string): Observable<Party> {
     return this.http.patch<Party>(`/api/parties/${id}`, { name }).pipe(
       tap((p) => {
         this.parties.update((list) => byName(list.map((x) => (x.id === p.id ? p : x))));
-        this.notice.set(`Renamed to ${p.name}.`);
+        this.bar.show(`Renamed to ${p.name}.`);
         this.refreshPeople();
       }),
     );
@@ -108,7 +109,7 @@ export class PartiesService {
       }),
       tap(({ party, created }) => {
         if (created) this.parties.update((list) => byName([...list, party]));
-        this.notice.set(created ? `Added ${party.name}.` : `${party.name} is already in your people.`);
+        this.bar.show(created ? `Added ${party.name}.` : `${party.name} is already in your people.`);
         this.refreshPeople();
       }),
     );
@@ -220,7 +221,7 @@ export class PartiesService {
       tap((target) => {
         this.parties.update((list) => list.filter((x) => x.id !== id).map((x) => (x.id === target.id ? target : x)));
         this.offers.update((list) => list.filter((o) => o.source.id !== id && o.target.id !== id));
-        this.notice.set(`Merged ${source?.name ?? 'the party'} into ${target.name}.`);
+        this.bar.show(`Merged ${source?.name ?? 'the party'} into ${target.name}.`);
         this.refreshPeople();
         this.refreshRecent();
         this.refreshOffers();

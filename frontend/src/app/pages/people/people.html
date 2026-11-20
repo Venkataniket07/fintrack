@@ -23,8 +23,6 @@
   </div>
 </header>
 
-<p class="notice" aria-live="polite">{{ svc.notice() }}</p>
-
 @switch (svc.state()) {
   @case ('loading') {
     <div class="state" role="status">

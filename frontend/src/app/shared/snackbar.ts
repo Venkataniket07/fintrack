@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, Injectable, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  Injectable,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 
 const SHOWN_MS = 6_000;
 
@@ -65,7 +72,7 @@ export class Snackbar {
   `,
   template: `
     <div class="snack" role="status">
-      @if (bar.current(); as m) {
+      @for (m of shown(); track m) {
         <span>{{ m.text }}</span>
         @if (m.undo) {
           <button type="button" (click)="bar.undo()">Undo</button>
@@ -76,4 +83,9 @@ export class Snackbar {
 })
 export class SnackbarHost {
   protected readonly bar = inject(Snackbar);
+  // Each message is its own object, tracked by identity, so the same words twice are a new node and are read again.
+  protected readonly shown = computed(() => {
+    const m = this.bar.current();
+    return m ? [m] : [];
+  });
 }
