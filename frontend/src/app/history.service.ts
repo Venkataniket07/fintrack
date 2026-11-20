@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, forkJoin, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
 import {
   AccountCoverage,
@@ -9,10 +9,12 @@ import {
   UndoPreview,
   UndoResult,
 } from './models/history';
+import { WaitingService } from './waiting.service';
 
 @Injectable({ providedIn: 'root' })
 export class HistoryService {
   private readonly http = inject(HttpClient);
+  private readonly waiting = inject(WaitingService);
 
   readonly items = signal<HistoryItem[]>([]);
   readonly coverage = signal<AccountCoverage[]>([]);
@@ -59,6 +61,8 @@ export class HistoryService {
     let params = new HttpParams();
     if (unlink) params = params.set('unlink_transfers', 'true');
     if (confirmEdits) params = params.set('confirm_edits', 'true');
-    return this.http.post<UndoResult>(`/api/imports/${id}/undo`, null, { params });
+    return this.http
+      .post<UndoResult>(`/api/imports/${id}/undo`, null, { params })
+      .pipe(tap(() => this.waiting.load())); // the undo runs the matcher and the series again
   }
 }

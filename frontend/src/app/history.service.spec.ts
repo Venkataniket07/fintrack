@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { HistoryService } from './history.service';
+import { WaitingService } from './waiting.service';
 import { coverage, item, undoPreview, undoResult } from './testing/history-fixture';
 
 describe('HistoryService', () => {
@@ -72,6 +73,20 @@ describe('HistoryService', () => {
     const req = http.expectOne((r) => r.url === '/api/imports/4/undo');
     expect(req.request.params.get('unlink_transfers')).toBe('true');
     req.flush(undoResult({ confirmed_links_removed: 2 }));
+  });
+
+  it('asks the sidebar to count again after an undo, because the matcher and the series run again', () => {
+    TestBed.inject(WaitingService).start();
+    service.undo(4, false).subscribe();
+    http.expectOne('/api/imports/4/undo').flush(undoResult());
+    http.expectOne('/api/waiting').flush({ recurring: 1, transfers: 2, people: 3 });
+    expect(TestBed.inject(WaitingService).counts()).toEqual({ recurring: 1, transfers: 2, people: 3 });
+  });
+
+  it('does not ask the sidebar when the undo is refused', () => {
+    TestBed.inject(WaitingService).start();
+    service.undo(4, false).subscribe({ error: () => undefined });
+    http.expectOne('/api/imports/4/undo').flush({ detail: { code: 'confirmed_links', message: 'x' } }, { status: 409, statusText: 'Conflict' });
   });
 
   it('asks what an undo would drop of the user own choices', () => {

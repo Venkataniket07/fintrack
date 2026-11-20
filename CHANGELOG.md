@@ -53,6 +53,7 @@ sits under 0.1.0.
 - Pages follow the mockup: Dashboard, Transactions, People & payees, Accounts, Transfers, Recurring, Import.
 - A row whose category is no longer in `categories.yaml` (renamed, removed, or the file failed to load) is no longer counted as spend or income. The Dashboard lists it as "Unknown category: key", waiting and opening its rows, and a rules reload says how many hand-set rows are in that state (`unknown_key`).
 - Show more on the Transactions page no longer skips a row after a row on screen was edited and left the filter.
+- Undoing an import refreshes the sidebar counts for Transfers, Recurring and People.
 - Account, people and sign-in errors show the API's own sentence for a busy database (503) or a fault with its reference (500).
 
 ### Tests
