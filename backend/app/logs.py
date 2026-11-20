@@ -3,7 +3,8 @@
 uvicorn's own access log prints the whole request target, query string included, and a search is typed text from
 the user's statements (`?q=...`). So it is switched off (`app/__main__.py`) and this middleware writes the line
 instead: method, path, status, time and a request id, never the query. The id goes back in `X-Request-Id`, and a
-500 quotes the same id, so a fault the user reports can be found in the file.
+500 quotes the same id, so a fault the user reports can be found in the file. Every line the request causes, from a
+service or a repo, carries the id too (`request_id_var`), so a failed step can be tied to the request that started it.
 """
 
 import logging
@@ -11,6 +12,7 @@ import os
 import re
 import secrets
 import time
+from contextvars import ContextVar
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -19,12 +21,21 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app import config
 
-FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+FORMAT = "%(asctime)s %(levelname)s %(name)s [%(request_id)s] %(message)s"
 FILE_NAME = "fintrack.log"
 _MAX_BYTES, _KEPT = 1024 * 1024, 3  # 4 MB at most, so a log never grows without bound
 _OURS = "_fintrack_handler"
 access = logging.getLogger("app.access")
 _TOKEN_SEGMENT = re.compile(r"(/preview/)[^/]+")  # a preview token buys a commit: it is not written down
+# The id of the request being served; "-" outside one. A route that runs in the thread pool sees it too, because the
+# pool is handed a copy of the context; a thread a request starts for itself does not.
+request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
+
+
+class _AddRequestId(logging.Filter):
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = request_id_var.get()
+        return True
 
 
 def level_from(text: str | None) -> int:
@@ -48,6 +59,7 @@ def configure(directory: Path | None = None, level: str | None = None) -> None:
         logging.getLogger(__name__).warning("no log file in %s: %s", folder, e)
     for h in handlers:
         h.setFormatter(logging.Formatter(FORMAT))
+        h.addFilter(_AddRequestId())
         setattr(h, _OURS, True)
         root.addHandler(h)
 
@@ -64,6 +76,7 @@ class AccessLogMiddleware:
             await self.app(scope, receive, send)  # the UI's files are not worth a line each
             return
         request_id = scope["request_id"] = secrets.token_hex(6)
+        bound = request_id_var.set(request_id)
         status = 500  # what the client gets if the app raises before it answers
         started = time.perf_counter()
 
@@ -80,3 +93,4 @@ class AccessLogMiddleware:
             level = logging.DEBUG if path == "/api/health" else logging.INFO  # the UI polls it
             access.log(level, "%s %s %d %dms %s", scope["method"], _TOKEN_SEGMENT.sub(r"\1{token}", path), status,
                        (time.perf_counter() - started) * 1000, request_id)
+            request_id_var.reset(bound)

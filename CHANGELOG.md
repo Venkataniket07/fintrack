@@ -45,6 +45,7 @@ sits under 0.1.0.
 - Payee blocks over 50 are skipped in name suggestions, and the sidebar counts are read one request at a time.
 
 ### Operations
+- Every log line a request causes, not only its access line, carries the request's id in square brackets (`-` outside a request), so a failed step can be tied to the request that started it.
 - Logging: a level from `FINTRACK_LOG_LEVEL`, a rotating file in `logs/`, one access line per `/api` request with no query string and a request id (also `X-Request-Id`, quoted by a 500), and lines for logins and password changes.
 - Security headers on every response; the API docs are served only with `FINTRACK_DEBUG=1`; `/api/health` checks the database and reports the version; the cookie is Secure behind https (`FINTRACK_COOKIE_SECURE=1`).
 - Request fields have size limits, and every `/api` route has a body-size cap.

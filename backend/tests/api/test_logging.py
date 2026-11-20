@@ -130,3 +130,48 @@ def test_an_unwritable_log_folder_does_not_stop_the_app(tmp_path: Path) -> None:
     blocker.write_text("x")
     logs.configure(blocker / "logs", level="INFO")  # a folder cannot be made under a file
     logging.getLogger("app.test").info("still fine")
+
+
+def _service_logs_during(client: TestClient, monkeypatch: pytest.MonkeyPatch, message: str) -> None:
+    from app.api import accounts
+
+    real = accounts.service.list_accounts
+
+    def noisy(conn: object) -> object:
+        logging.getLogger("app.services.test").warning(message)
+        return real(conn)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(accounts.service, "list_accounts", noisy)
+    assert client.get("/api/accounts").status_code == 200
+
+
+def _written(tmp_path: Path, clean_app_logger: logging.Logger) -> str:
+    for h in clean_app_logger.handlers:
+        h.flush()
+    return (tmp_path / "logs" / "fintrack.log").read_text(encoding="utf-8")
+
+
+def test_a_line_a_service_writes_during_a_request_names_that_request(
+        client: TestClient, tmp_path: Path, clean_app_logger: logging.Logger, monkeypatch: pytest.MonkeyPatch) -> None:
+    logs.configure(tmp_path / "logs", level="INFO")
+    _service_logs_during(client, monkeypatch, "service line one")
+    first = client.get("/api/accounts").headers["x-request-id"]
+    text = _written(tmp_path, clean_app_logger)
+    line = next(ln for ln in text.splitlines() if "service line one" in ln)
+    assert re.search(r"\[[0-9a-f]{12}\] service line one", line)
+    assert first not in line  # the id belongs to the request that wrote it, not to a later one
+
+
+def test_each_request_keeps_its_own_id_in_the_lines_it_causes(
+        client: TestClient, tmp_path: Path, clean_app_logger: logging.Logger, monkeypatch: pytest.MonkeyPatch) -> None:
+    logs.configure(tmp_path / "logs", level="INFO")
+    _service_logs_during(client, monkeypatch, "again")
+    client.get("/api/accounts")
+    ids = re.findall(r"\[([0-9a-f]{12})\] again", _written(tmp_path, clean_app_logger))
+    assert len(ids) == 2 and ids[0] != ids[1]
+
+
+def test_a_line_written_outside_a_request_has_a_dash(tmp_path: Path, clean_app_logger: logging.Logger) -> None:
+    logs.configure(tmp_path / "logs", level="INFO")
+    logging.getLogger("app.test").info("at startup")
+    assert "[-] at startup" in _written(tmp_path, clean_app_logger)
