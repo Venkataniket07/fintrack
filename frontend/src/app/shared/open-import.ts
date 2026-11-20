@@ -8,6 +8,7 @@ import { NO_FILTER, TransactionsService } from '../transactions.service';
 import { WaitingService } from '../waiting.service';
 import { FRAME_CONFIG } from './dialog-frame';
 import { ResultService } from './result-dialog';
+import { Snackbar } from './snackbar';
 
 // The Import a statement popup, from wherever the button is. It loads when first wanted. When statements went in, the
 // page behind reads again and a popup says what was added and what needs a look.
@@ -20,9 +21,16 @@ export class ImportLauncher {
   async open(opener?: HTMLElement | null, account: number | null = null) {
     const back = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
     const { ImportDialog } = await import('../pages/imports/import-dialog');
-    const data: ImportData = { account, done: [] };
+    const data: ImportData = { account, done: [], saving: 0 };
+    // Closing the popup does not stop a file that is being saved, so the page and the summary wait for it.
+    data.late = (problem) => {
+      if (problem) this.injector.get(Snackbar).show(problem);
+      if (data.saving === 0) this.after(data);
+    };
     const ref = this.injector.get(Dialog).open(ImportDialog, { ...FRAME_CONFIG, data, restoreFocus: back ?? true });
-    ref.closed.subscribe(() => this.after(data));
+    ref.closed.subscribe(() => {
+      if (data.saving === 0) this.after(data);
+    });
   }
 
   private after(data: ImportData) {

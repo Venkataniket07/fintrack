@@ -29,6 +29,10 @@ const MAX_FILES = 20;
 export interface ImportData {
   account: number | null; // the account the popup was opened from
   done: Imported[]; // filled as statements are imported; the opener says what happened when the popup closes
+  // Commits sent and not yet answered. A popup closed before they are leaves them running, so the opener waits.
+  saving: number;
+  // Set by the opener; called when a commit answers after the popup is gone, with why it was refused if it was.
+  late?: (problem?: string) => void;
 }
 
 // Reading a file saves nothing, so a refused read says what happened rather than "Not saved".
@@ -55,6 +59,7 @@ export class ImportDialog implements OnInit {
   private readonly api = inject(ImportsService);
   protected readonly accounts = inject(AccountsService);
   private readonly destroyRef = inject(DestroyRef);
+  private gone = false;
   private readonly injector = inject(Injector);
   private readonly cards = viewChild<ElementRef<HTMLElement>>('cards');
 
@@ -78,7 +83,10 @@ export class ImportDialog implements OnInit {
 
   ngOnInit() {
     this.accounts.load();
-    this.destroyRef.onDestroy(() => this.reads.forEach((read) => read.unsubscribe()));
+    this.destroyRef.onDestroy(() => {
+      this.gone = true;
+      this.reads.forEach((read) => read.unsubscribe());
+    });
   }
 
   protected pick(event: Event) {
@@ -180,6 +188,7 @@ export class ImportDialog implements OnInit {
     const preview = entry?.preview;
     if (!entry || !preview || entry.status !== 'ready') return;
     this.patch(id, { status: 'saving', message: '', notSaved: null });
+    this.data.saving++;
     this.api.commit({ token: preview.token, bank: preview.bank ?? undefined, ...choice }).subscribe({
       next: (result) => {
         this.patch(id, { status: 'done', result });
@@ -192,11 +201,18 @@ export class ImportDialog implements OnInit {
           to: preview.period_to,
           result,
         });
-        this.finishIfAllIn();
+        this.data.saving--;
+        if (this.gone) this.data.late?.();
+        else this.finishIfAllIn();
       },
       error: (e: HttpErrorResponse) => {
         this.byItself.delete(id);
         const failure = importFailure(e);
+        this.data.saving--;
+        if (this.gone) {
+          this.data.late?.(`${entry.file.name} was not saved. ${failure.message}`);
+          return;
+        }
         if (failure.code === 'preview_expired') {
           this.patch(id, { status: 'failed', message: failure.message });
         } else if (failure.code === 'not_signed_in') {

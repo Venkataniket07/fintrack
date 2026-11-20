@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { ImportsService } from '../imports.service';
+import { Snackbar } from './snackbar';
 import { account } from '../testing/account-fixture';
 import { commitResult, preview } from '../testing/import-fixture';
 import { page } from '../testing/transaction-fixture';
@@ -38,7 +39,8 @@ describe('ImportLauncher (the Import a statement popup, and what it says afterwa
     await settle();
   }
 
-  async function importOne() {
+  // Up to the commit being sent; its answer is the caller's to give.
+  function startOne() {
     const input = document.querySelector<HTMLInputElement>('app-import-dialog input[type="file"]')!;
     Object.defineProperty(input, 'files', { value: [new File(['x'], 'one.xlsx')], configurable: true });
     input.dispatchEvent(new Event('change'));
@@ -47,7 +49,11 @@ describe('ImportLauncher (the Import a statement popup, and what it says afterwa
     TestBed.tick();
     http.expectOne('/api/imports/preview').flush(preview({ token: 'tok' }));
     TestBed.tick();
-    http.expectOne('/api/imports/commit').flush(commitResult());
+    return http.expectOne('/api/imports/commit');
+  }
+
+  async function importOne() {
+    startOne().flush(commitResult());
     http.expectOne('/api/accounts').flush([account({ id: 1, name: 'Test Savings' })]);
     await settle();
   }
@@ -89,6 +95,31 @@ describe('ImportLauncher (the Import a statement popup, and what it says afterwa
     await settle();
     expect(body()).toContain('10 new rows were added to Test Savings.');
     expect(body()).not.toContain('need a look');
+  });
+
+  it('still says what was added when the popup is closed while the file is being saved', async () => {
+    const imports = TestBed.inject(ImportsService);
+    await open();
+    const commit = startOne();
+    TestBed.inject(Dialog).closeAll();
+    await settle();
+    expect(body()).not.toContain('Statement imported');
+    commit.flush(commitResult());
+    http.expectOne('/api/accounts').flush([account({ id: 1, name: 'Test Savings' })]);
+    http.expectOne((r) => r.params.get('kind') === 'review').flush(page([], { total: 0 }));
+    await settle();
+    expect(imports.version()).toBe(1);
+    expect(body()).toContain('10 new rows were added to Test Savings.');
+  });
+
+  it('says so when a file that was being saved is refused after the popup was closed', async () => {
+    await open();
+    const commit = startOne();
+    TestBed.inject(Dialog).closeAll();
+    await settle();
+    commit.flush({ detail: { code: 'failed', message: 'The balance check failed.' } }, { status: 422, statusText: 'Unprocessable' });
+    TestBed.tick();
+    expect(TestBed.inject(Snackbar).current()?.text).toContain('The balance check failed.');
   });
 
   it('says nothing and changes nothing when the popup is closed without an import', async () => {

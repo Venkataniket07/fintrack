@@ -31,7 +31,7 @@ describe('Import a statement popup', () => {
   let close: ReturnType<typeof vi.fn>;
 
   async function open(from: number | null = null) {
-    data = { account: from, done: [] };
+    data = { account: from, done: [], saving: 0 };
     close = vi.fn();
     await TestBed.configureTestingModule({
       imports: [ImportDialog],
