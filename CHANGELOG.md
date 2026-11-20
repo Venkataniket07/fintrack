@@ -30,6 +30,7 @@ sits under 0.1.0.
 - Union Bank PDFs read when debits and credits print apart, with the `(Dr)`/`(Cr)` suffix, or when a date wraps over two lines.
 - Narrations over 1,000 characters are stored cut and flagged; amounts go through exact money with a ceiling; rows dated before 1990 or more than a year ahead make a file unreadable.
 - Axis Bank profile (ruled-table PDF and spreadsheet).
+- The balance check finds a 1-paisa break in files read without exact money (a ruled-table PDF, a bank with no profile); it used to miss about half of them.
 
 ### Speed
 - Transaction text search and narration lookups use a trigram full-text index; a list page's count and sum are one query.

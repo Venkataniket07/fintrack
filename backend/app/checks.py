@@ -10,12 +10,17 @@ LONG_NARRATION = 150
 HEADER_JUNK = re.compile(r"page\s?no|date\s+transaction|tran\s+date|txn amt|statement\s?of|account\s?(no|branch)|custid", re.I)
 
 
-def balance_breaks(df, tol=0.01):
+def _paise(rupees) -> int:
+    """A rupee float a reader took from the page, as the paise it holds: two decimals, so rounding is exact."""
+    return 0 if pd.isna(rupees) else round(rupees * 100)
+
+
+def balance_breaks(df):
     """Indexes where previous balance + credit - debit != balance (file order, either direction).
 
     Frames from the spreadsheet importer carry integer paise and are compared exactly, in the order the
-    balance gives (a newest-first file, or rows of one day listed the other way); others use the rupee
-    floats with a tolerance and the direction of the dates.
+    balance gives (a newest-first file, or rows of one day listed the other way). Others carry rupee floats, which
+    are turned into paise first so a 1-paisa difference is a break too, and use the direction of the dates.
     """
     if df.empty or df["balance"].isna().all():
         return []
@@ -25,16 +30,18 @@ def balance_breaks(df, tol=0.01):
         deltas = (df["credit_paise"] - df["debit_paise"]).astype(int).tolist()
         order = chain.chronological(df["txn_date"].tolist(), deltas, bals)
         return [df.index[i] for i in chain.breaks(order, deltas, bals)]
-    dr, cr, bal = "debit", "credit", "balance"
     desc = df["txn_date"].iloc[0] > df["txn_date"].iloc[-1]
     idx = list(df.index[::-1] if desc else df.index)
-    out, prev = [], None
+    out: list = []
+    prev: int | None = None
     for i in idx:
         r = df.loc[i]
-        if prev is not None and pd.notna(r[bal]) and abs(prev + r[cr] - r[dr] - r[bal]) > tol:
+        if pd.isna(r["balance"]):
+            continue
+        bal = _paise(r["balance"])
+        if prev is not None and prev + _paise(r["credit"]) - _paise(r["debit"]) != bal:
             out.append(i)
-        if pd.notna(r[bal]):
-            prev = r[bal]
+        prev = bal
     return out
 
 

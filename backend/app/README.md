@@ -10,7 +10,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `sheets.py` | Spreadsheets read with a bank profile (`backend/banks/*.yaml`): rows, footer controls, checks |
 | `pdf_layout.py` | PDFs read by column position from pdfplumber word boxes |
 | `header.py` | Holder name, masked account number, period, SBI MOD balance from the header block |
-| `chain.py`, `checks.py` | Row order from the running balance; balance breaks and row flags |
+| `chain.py`, `checks.py` | Row order from the running balance; balance breaks and row flags. Every path compares to the paisa: frames without integer paise (a ruled-table PDF, a bank with no profile) have their rupee floats turned into paise first, so a 1-paisa break is found there too |
 | `money.py` | Cell text to integer paise via `Decimal`, refusing an amount above `MAX_PAISE` (10^13); Indian and plain formatting |
 | `narration.py` | Channel, cleaned counterparty name, VPA and account number from a narration. In the `UPI-` layout a name can span fields, but stops at a UPI ID the bank cut short before the "@" (`HANDLE.TEXT`), so a changed statement format does not make a second payee |
 | `categorize.py` | Loads `backend/categories.yaml` and assigns a category per row |
