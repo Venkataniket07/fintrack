@@ -67,9 +67,9 @@ def test_a_wrong_balance_in_one_day_does_not_make_the_other_days_break():
 
 def test_rows_that_agree_on_date_amount_and_balance_are_all_read(fx):
     df, _ = parsers.parse_file("hdfc_same_day.xlsx", fx["hdfc_same_day.xlsx"])
-    key = [(r.txn_date, r.debit_paise, r.credit_paise, r.balance_paise) for r in df.itertuples()]
+    key = list(zip(df["txn_date"], df["debit_paise"], df["credit_paise"], df["balance_paise"]))
     assert len(key) == 7 and len(set(key)) == 6  # the two payments taken from the same balance are two rows, one key
-    assert [r.description for r in df.itertuples()].count("UPI-TEST CAFE ONE-PAYMENT") == 2
+    assert list(df["description"]).count("UPI-TEST CAFE ONE-PAYMENT") == 2
 
 
 def test_rows_without_any_balance_are_read_and_the_check_does_not_run():

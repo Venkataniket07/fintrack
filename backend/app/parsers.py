@@ -3,7 +3,7 @@ import re
 import zlib
 from collections.abc import Callable
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pandas as pd
 
@@ -334,15 +334,17 @@ def paise_rows(df):
         else:  # a ruled-table PDF or an unknown bank: rupee floats
             dr, cr, bal = (None if pd.isna(x) else to_paise(x) for x in (r.debit, r.credit, r.balance))
         out.append({"txn_date": r.txn_date, "description": r.description, "ref_no": None if pd.isna(r.ref_no) else r.ref_no,
-                    "debit_paise": int(dr or 0), "credit_paise": int(cr or 0), "balance_paise": None if pd.isna(bal) else int(bal)})
+                    "debit_paise": int(dr or 0), "credit_paise": int(cr or 0),
+                    "balance_paise": None if bal is None or bool(pd.isna(bal)) else int(bal)})
     return out
 
 
 def parse_file(name: str, data: bytes, password: str | None = None, max_pages: int | None = None,
-               progress: Callable[[int, int], None] | None = None):
+               progress: Callable[[int, int], None] | None = None) -> tuple[pd.DataFrame, str | None]:
     low = name.lower()
+    # pandas' own type hints make what the two readers return a wide union, so the pair is stated once here.
     if low.endswith(".pdf"):
-        return parse_pdf(data, password, max_pages, progress)
+        return cast("tuple[pd.DataFrame, str | None]", parse_pdf(data, password, max_pages, progress))
     if low.endswith((".xlsx", ".xlsm", ".xls", ".csv")):
-        return parse_excel(data, name)
+        return cast("tuple[pd.DataFrame, str | None]", parse_excel(data, name))
     raise ValueError(f"Unsupported file type: {name}")

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from app import config
-from tests.api.test_auth_api import Clock, clock, login, new_client, status  # noqa: F401  (clock is a fixture)
+from tests.api.test_auth_api import Clock, clock, login, new_client, status  # noqa: F401  # pyright: ignore[reportUnusedImport]  (clock is a fixture)
 
 MINUTE, HOUR = 60, 3600
 URL = "/api/settings/session"

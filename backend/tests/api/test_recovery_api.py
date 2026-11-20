@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from app import config
 from app.services import auth
 from tests.api.conftest import PASSWORD
-from tests.api.test_auth_api import OTHER, Clock, clock, failures, new_client  # noqa: F401  (clock is a fixture)
+from tests.api.test_auth_api import OTHER, Clock, clock, failures, new_client  # noqa: F401  # pyright: ignore[reportUnusedImport]  (clock is a fixture)
 
 URL = "/api/settings/recovery"
 SHAPE = re.compile(r"^[A-HJ-NP-Z2-9]{5}(-[A-HJ-NP-Z2-9]{5}){4}$")  # 5 groups of 5, without I, O, 0 and 1

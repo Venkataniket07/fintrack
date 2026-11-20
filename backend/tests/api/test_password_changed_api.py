@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 import pytest
 
 from tests.api.conftest import PASSWORD
-from tests.api.test_auth_api import Clock, clock  # noqa: F401  (clock is a fixture)
+from tests.api.test_auth_api import Clock, clock  # noqa: F401  # pyright: ignore[reportUnusedImport]  (clock is a fixture)
 
 URL = "/api/settings/password"
 
