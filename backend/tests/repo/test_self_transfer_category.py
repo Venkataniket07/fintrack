@@ -6,10 +6,15 @@ from pathlib import Path
 
 import pytest
 
+from app import categorize
 from app.categorize import Categories, parse_categories
 from app.repo.db import MIGRATIONS, connect
+from app.repo import transactions
 from app.repo.transactions import get_transaction, set_manual_category
-from app.services.categories import mark_confirmed_transfer, recategorize, release_confirmed_transfer
+from app.repo.transfers import self_transfer_ids_outside_confirmed
+from app.services import categories
+from app.services.categories import (
+    mark_confirmed_transfer, recategorize, release_confirmed_transfer, release_unlinked_transfers)
 from tests.repo.conftest import add_account, add_link, add_txn
 
 CATS = """
@@ -92,6 +97,56 @@ def test_releasing_keeps_a_self_transfer_the_user_chose(db: sqlite3.Connection, 
     set_manual_category(db, p.debit, "self_transfer")
     release_confirmed_transfer(db, [p.debit, p.credit], cats)
     assert state(db, p.debit) == ("self_transfer", "manual")
+
+
+def set_state(db: sqlite3.Connection, txn_id: int, key: str | None, source: str) -> None:
+    db.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', (key, source, txn_id))
+
+
+def test_releasing_unlinked_rows_frees_only_a_rule_made_self_transfer_in_no_confirmed_transfer(
+        db: sqlite3.Connection, cats: Categories) -> None:
+    still = Pair(db, "confirmed")
+    gone = Pair(db, "suggested")
+    chosen = Pair(db, "rejected")
+    for txn in (still.debit, still.credit, gone.debit, gone.credit):
+        set_state(db, txn, "self_transfer", "rule")
+    set_state(db, chosen.debit, "self_transfer", "manual")
+    release_unlinked_transfers(db, cats)
+    assert state(db, still.debit) == state(db, still.credit) == ("self_transfer", "rule")
+    assert state(db, gone.debit) == ("fund_transfers", "rule")
+    assert state(db, chosen.debit) == ("self_transfer", "manual")
+
+
+def test_the_rows_to_release_are_chosen_in_the_database_not_by_reading_every_row(
+        db: sqlite3.Connection, cats: Categories, monkeypatch: pytest.MonkeyPatch) -> None:
+    gone = Pair(db, "suggested")
+    set_state(db, gone.debit, "self_transfer", "rule")
+
+    def refuse(*_: object, **__: object) -> None:
+        raise AssertionError("every row was read")
+
+    monkeypatch.setattr(categories, "list_transactions", refuse)
+    release_unlinked_transfers(db, cats)
+    assert state(db, gone.debit) == ("fund_transfers", "rule")
+
+
+def test_the_selection_equals_reading_every_row_on_a_mixed_table(db: sqlite3.Connection) -> None:
+    states = [(src, key) for src in ("rule", "manual") for key in ("self_transfer", "fund_transfers")] + [("none", None)]
+    for status in ("confirmed", "suggested", "rejected", None):
+        for source, key in states:
+            if status is None:
+                txn = add_txn(db, add_account(db), "debit")
+            else:
+                txn = Pair(db, status).debit
+            set_state(db, txn, key, source)
+    legs = {r[0] for r in db.execute(
+        "SELECT debit_txn_id FROM transfer_link WHERE status = 'confirmed' UNION"
+        " SELECT credit_txn_id FROM transfer_link WHERE status = 'confirmed'")}
+    every_row = sorted(
+        t.id for t in transactions.list_transactions(db)
+        if t.category_key == categorize.SELF_TRANSFER and t.category_source == "rule" and t.id not in legs)
+    assert every_row  # the table has rows of every kind
+    assert self_transfer_ids_outside_confirmed(db, categorize.SELF_TRANSFER) == every_row
 
 
 def test_migration_016_categorises_the_rows_already_in_a_confirmed_transfer(tmp_path: Path) -> None:

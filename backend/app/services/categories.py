@@ -9,7 +9,7 @@ from app.categorize import Categories
 from app.narration import parse
 from app.repo.db import Connection
 from app.repo.transactions import CategoryUpdate, get_transactions, list_transactions, set_categories
-from app.repo.transfers import confirmed_leg_ids
+from app.repo.transfers import confirmed_leg_ids, self_transfer_ids_outside_confirmed
 
 
 @dataclass(frozen=True)
@@ -66,10 +66,7 @@ def release_confirmed_transfer(conn: Connection, txn_ids: Sequence[int], cats: C
 def release_unlinked_transfers(conn: Connection, cats: Categories) -> None:
     """Rows a confirmed transfer made Self transfer that are in no confirmed transfer any more, because an undo removed
     the link with the other row."""
-    legs = confirmed_leg_ids(conn)
-    release_confirmed_transfer(
-        conn, [t.id for t in list_transactions(conn)
-               if t.category_key == categorize.SELF_TRANSFER and t.category_source == "rule" and t.id not in legs], cats)
+    release_confirmed_transfer(conn, self_transfer_ids_outside_confirmed(conn, categorize.SELF_TRANSFER), cats)
 
 
 def reload_categories(conn: Connection, path: Path | None = None) -> tuple[Categories, Recategorized]:

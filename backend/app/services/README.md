@@ -126,7 +126,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **A confirmed transfer is Self transfer.** Confirming a link, making one by hand, and a rules run give both rows
   `self_transfer` (source `rule`), so the list and the Untagged filter agree with the popup. Only a row the rules left
   without a category or gave Fund transfers changes: a category chosen by hand, or a more specific rule such as Auto
-  sweep, stays. Unlinking, and an undo that removes the link, hand the row back to the rules; a Self transfer the user
+  sweep, stays. Unlinking, and an undo that removes the link, hand the row back to the rules (the undo picks those rows in SQL, `repo.transfers.self_transfer_ids_outside_confirmed`, not by reading every row while it holds the write lock); a Self transfer the user
   chose stays. A file with no `self_transfer` category changes nothing. Migration 016 did the same for the rows already
   confirmed.
 - **Totals.** Rows in a confirmed transfer or in a category marked `exclude_from_spend` are shown as excluded

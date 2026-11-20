@@ -36,6 +36,7 @@ sits under 0.1.0.
 ### Speed
 - Transaction text search and narration lookups use a trigram full-text index; a list page's count and sum are one query.
 - The transfer matcher reads only the rows it can use, through a new amount-and-date index (a 100,000-row history went from 17 s to under 1 s for that step).
+- An undo no longer reads every transaction while it holds the write lock: the rows a removed transfer leaves as Self transfer are picked in SQL (that read took about 2.3 s of the lock on a 100,000-row scratch history; the new query is not timed).
 - A category reload is 45% faster, the recurring detector 50% faster, and `narration.parse` 18% faster.
 - The Recurring list is paged: the API takes `limit`/`offset` and returns `total`, and the page says how many are shown of all and has **Show more**.
 - Payee blocks over 50 are skipped in name suggestions, and the sidebar counts are read one request at a time.

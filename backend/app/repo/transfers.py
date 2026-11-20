@@ -253,6 +253,16 @@ def confirmed_leg_ids(conn: sqlite3.Connection) -> set[int]:
         " UNION SELECT credit_txn_id FROM transfer_link WHERE status = 'confirmed' AND credit_txn_id IS NOT NULL")}
 
 
+def self_transfer_ids_outside_confirmed(conn: sqlite3.Connection, key: str) -> list[int]:
+    """Rows a rule put in category `key` that are a leg of no confirmed link, in id order. Chosen in SQL so an undo does
+    not read every row while it holds the write lock."""
+    return [r[0] for r in conn.execute(
+        'SELECT id FROM "transaction" WHERE category_key = ? AND category_source = \'rule\''
+        " AND id NOT IN (SELECT debit_txn_id FROM transfer_link WHERE status = 'confirmed' AND debit_txn_id IS NOT NULL"
+        " UNION SELECT credit_txn_id FROM transfer_link WHERE status = 'confirmed' AND credit_txn_id IS NOT NULL)"
+        " ORDER BY id", (key,))]
+
+
 def alias_answers(conn: sqlite3.Connection, kind: str) -> dict[int, str]:
     """The user's answer on each UPI ID (alias id) asked about with this kind."""
     return {a: answer for a, answer in conn.execute(
