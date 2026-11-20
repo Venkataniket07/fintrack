@@ -73,13 +73,19 @@
               }
             </div>
             @if (svc.offers().length === 0) {
-              <p class="none">
-                {{
-                  svc.offersState() === 'error'
-                    ? 'Could not read the pairs. Find matches tries again.'
-                    : 'No pairs may be one. Find matches looks again; pairs you kept apart are not offered.'
-                }}
-              </p>
+              @switch (svc.offersState()) {
+                @case ('error') {
+                  <p class="none">Could not read the pairs. Find matches tries again.</p>
+                }
+                @case ('ready') {
+                  <p class="none">
+                    No pairs may be one. Find matches looks again; pairs you kept apart are not offered.
+                  </p>
+                }
+                @default {
+                  <p class="none" role="status">Looking for pairs…</p>
+                }
+              }
             }
             <p class="offers-note">
               Each pair may be one business, payee or person: the payees of one known business, the
@@ -149,7 +155,20 @@
               <h2 id="recent-title">Recent links · can be undone</h2>
             </div>
             @if (svc.recent().length === 0) {
-              <p class="none">Nothing to undo. A link or a merge you confirm is listed here.</p>
+              @switch (svc.recentState()) {
+                @case ('error') {
+                  <div class="none" role="alert">
+                    <p>Could not load the recent links. Check that the local API is running, then try again.</p>
+                    <button type="button" (click)="svc.loadRecent()">Retry</button>
+                  </div>
+                }
+                @case ('ready') {
+                  <p class="none">Nothing to undo. A link or a merge you confirm is listed here.</p>
+                }
+                @default {
+                  <p class="none" role="status">Loading…</p>
+                }
+              }
             }
             <ul class="offer-list">
               @for (c of shownRecent(); track recentKey(c)) {

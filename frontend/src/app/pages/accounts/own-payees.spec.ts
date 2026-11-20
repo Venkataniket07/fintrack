@@ -102,6 +102,17 @@ describe('Own payees on the Accounts page', () => {
       ).not.toBeNull();
     });
 
+    it('says it is loading, not that nothing is waiting, until both lists arrive', () => {
+      expect(cards()[0].textContent).toContain('Loading');
+      expect(cards()[0].textContent).not.toContain('No suggestions');
+      expect(cards()[1].textContent).toContain('Loading');
+      expect(cards()[1].textContent).not.toContain('No confirmed payees');
+      show([], []);
+      expect(cards()[0].textContent).toContain('No suggestions');
+      expect(cards()[1].textContent).toContain('No confirmed payees');
+      expect(root().querySelector('[role="status"]')).toBeNull();
+    });
+
     it('shows a plain error with a working retry', () => {
       http.expectOne(OFFERS).flush('down', { status: 500, statusText: 'Server Error' });
       http.expectOne(MINE).flush({ items: [] });

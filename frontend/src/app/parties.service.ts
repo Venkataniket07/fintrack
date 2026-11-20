@@ -153,6 +153,8 @@ export class PartiesService {
   }
 
   loadRecent() {
+    // A quiet refresh of a list on screen keeps showing it; only a list that is not there yet is loading.
+    if (this.recentState() !== 'ready') this.recentState.set('loading');
     this.http.get<RecentChangeList>('/api/people/recent').subscribe({
       next: (list) => {
         this.recent.set(list.items);

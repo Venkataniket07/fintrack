@@ -464,6 +464,29 @@ describe('People page', () => {
       fixture.detectChanges();
     }
 
+    it('says it is loading, not that there is nothing to undo, until the list arrives', () => {
+      show([amy()]);
+      expect(flat(card())).toContain('Loading');
+      expect(flat(card())).not.toContain('Nothing to undo');
+      http.expectOne('/api/people/recent').flush({ items: [] });
+      fixture.detectChanges();
+      expect(flat(card())).toContain('Nothing to undo');
+      expect(flat(card())).not.toContain('Loading');
+    });
+
+    it('says the list could not be read, with a Retry, instead of saying there is nothing to undo', () => {
+      show([amy()]);
+      http.expectOne('/api/people/recent').flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      expect(flat(card())).toContain('Could not load the recent links');
+      expect(flat(card())).not.toContain('Nothing to undo');
+      buttonIn(card()!, 'Retry')!.click();
+      http.expectOne('/api/people/recent').flush({ items: [link()] });
+      fixture.detectChanges();
+      expect(lines().length).toBe(1);
+      expect(flat(card())).not.toContain('Could not load');
+    });
+
     it('says there is nothing to undo when nothing was linked or merged', () => {
       showRecent([]);
       expect(lines()).toEqual([]);
@@ -1129,6 +1152,18 @@ describe('People page', () => {
       http.expectOne('/api/parties/similar-names').flush({ items: names });
       fixture.detectChanges();
     }
+
+    it('says it is looking, not that no pair may be one, until the pairs arrive', () => {
+      http.expectOne('/api/parties').flush({ items: [shop(), amy()] });
+      fixture.detectChanges();
+      expect(flat(card())).toContain('Looking for pairs');
+      expect(flat(card())).not.toContain('No pairs may be one');
+      http.expectOne('/api/parties/same-business').flush({ items: [] });
+      http.expectOne('/api/parties/similar-names').flush({ items: [] });
+      fixture.detectChanges();
+      expect(flat(card())).toContain('No pairs may be one');
+      expect(flat(card())).not.toContain('Looking for pairs');
+    });
 
     it('says no pair may be one when there are none', () => {
       showWith([]);

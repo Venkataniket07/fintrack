@@ -45,7 +45,11 @@
         }
       </div>
     } @empty {
-      <p class="empty">No suggestions</p>
+      @if (transfers.ownPayeeState() === 'loading') {
+        <p class="empty" role="status">Loading…</p>
+      } @else {
+        <p class="empty">No suggestions</p>
+      }
     }
     <div class="pick">
       <select
@@ -110,7 +114,11 @@
         }
       </div>
     } @empty {
-      <p class="empty">No confirmed payees</p>
+      @if (parties.mineState() === 'loading') {
+        <p class="empty" role="status">Loading…</p>
+      } @else {
+        <p class="empty">No confirmed payees</p>
+      }
     }
   }
 </section>

@@ -58,6 +58,7 @@ sits under 0.1.0.
 - The Accounts and People pages no longer repeat an old "Saved ...", "Renamed ..." or "Merged ..." note when they are opened again, and say it again when the same words come twice. The People page's fixed note line is gone; the small note at the bottom says it, as on the other pages.
 - The small note puts its words on the page afresh when the same message comes while it is up, so a screen reader reads it again.
 - Closing the Import popup while a file is being saved no longer loses the refresh and the summary: they come when the file is saved, and a refusal then is said in the small note.
+- People (May be one, Recent links) and Accounts (Is this payee you?, Your payees) say they are loading instead of "nothing here" while a list is on its way, and a Recent links list that could not be read says so with a Retry.
 - Account, people and sign-in errors show the API's own sentence for a busy database (503) or a fault with its reference (500).
 
 ### Tests
