@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
 import { AccountsService } from '../../accounts.service';
 import { Account, AccountValues } from '../../models/account';
 import { IsoDatePipe, formatIsoDate } from '../../shared/date';
@@ -8,7 +8,6 @@ import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { InfoButton } from '../../shared/info';
 import { Money } from '../../shared/money';
 import { initials } from '../../shared/row-text';
-import { Snackbar } from '../../shared/snackbar';
 import { AccountDialog, AccountDialogData } from './account-dialog';
 import { KIND_LABEL } from './account-form';
 import { OwnPayees } from './own-payees';
@@ -25,7 +24,6 @@ export class Accounts implements OnInit {
   protected readonly svc = inject(AccountsService);
   protected readonly importer = inject(ImportLauncher);
   private readonly dialogs = inject(Dialog);
-  private readonly bar = inject(Snackbar);
   private readonly names = computed(() => new Map(this.svc.accounts().map((a) => [a.id, a.name])));
 
   // Cash rows are suggested only against exactly one cash account: offer one when there is none, and say so when
@@ -40,14 +38,6 @@ export class Accounts implements OnInit {
     return n ? `${n} to answer` : 'None to answer';
   });
   protected readonly initials = initials;
-
-  constructor() {
-    // What the service says about a save or an answer is also said in the small note, as on the other pages.
-    effect(() => {
-      const note = this.svc.notice();
-      if (note) untracked(() => this.bar.show(note));
-    });
-  }
 
   ngOnInit() {
     this.svc.load();

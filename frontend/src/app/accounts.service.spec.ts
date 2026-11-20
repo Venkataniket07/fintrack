@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { AccountsService, apiReason } from './accounts.service';
 import { UNREACHABLE } from './api-error';
+import { Snackbar } from './shared/snackbar';
 import { account } from './testing/account-fixture';
 
 describe('AccountsService', () => {
@@ -70,7 +71,7 @@ describe('AccountsService', () => {
       req.flush(account({ id: 2, name: 'Test Savings Two' }), { status: 201, statusText: 'Created' });
       expect(saved).toBe(2);
       expect(service.accounts().map((a) => a.id)).toEqual([1, 2]);
-      expect(service.notice()).toBe('Added Test Savings Two.');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('Added Test Savings Two.');
     });
 
     it('patches only name, number and parent, and replaces that account', () => {
@@ -80,7 +81,7 @@ describe('AccountsService', () => {
       expect(req.request.body).toEqual({ name: 'Test Renamed', account_no_masked: 'XXXX0002', parent_account_id: null });
       req.flush(account({ id: 1, name: 'Test Renamed', account_no_masked: 'XXXX0002' }));
       expect(service.accounts().map((a) => a.name)).toEqual(['Test Renamed']);
-      expect(service.notice()).toBe('Saved Test Renamed.');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('Saved Test Renamed.');
     });
 
     it('leaves the list and the notice alone when the save fails', () => {
@@ -89,7 +90,7 @@ describe('AccountsService', () => {
       http.expectOne('/api/accounts').flush({ detail: 'parent account not found' }, { status: 400, statusText: 'Bad Request' });
       expect(failure).toBe('parent account not found');
       expect(service.accounts().length).toBe(1);
-      expect(service.notice()).toBe('');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('');
     });
 
     it('gives a plain reason when the server sent none', () => {
@@ -122,7 +123,7 @@ describe('AccountsService', () => {
       expect(service.busyId()).toBeNull();
       expect(service.accounts().map((a) => a.holder_name_status)).toEqual(['confirmed', null]);
       expect(service.pendingNames()).toEqual([]);
-      expect(service.notice()).toBe('Saved “Test User One” as your own name.');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('Saved “Test User One” as your own name.');
       expect(service.actionError()).toBeNull();
     });
 
@@ -132,7 +133,7 @@ describe('AccountsService', () => {
       expect(req.request.method).toBe('POST');
       req.flush({ ...suggested, holder_name_status: 'rejected' });
       expect(service.accounts()[0].holder_name_status).toBe('rejected');
-      expect(service.notice()).toBe('Not saved. “Test User One” will not be offered again.');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('Not saved. “Test User One” will not be offered again.');
     });
 
     it('shows the server reason when the name cannot be saved, and keeps the suggestion', () => {
@@ -143,7 +144,7 @@ describe('AccountsService', () => {
       expect(service.actionError()).toEqual({ id: 1, message: 'name alias already belongs to another party' });
       expect(service.pendingNames().map((a) => a.id)).toEqual([1]);
       expect(service.busyId()).toBeNull();
-      expect(service.notice()).toBe('');
+      expect(TestBed.inject(Snackbar).current()?.text ?? '').toBe('');
     });
 
     it('falls back to a plain message when the server gives no reason', () => {

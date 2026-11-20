@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { AccountsService } from '../../accounts.service';
 import { Account } from '../../models/account';
 import { OwnPayee } from '../../models/transfer';
 import { Snackbar } from '../../shared/snackbar';
@@ -333,6 +334,34 @@ describe('Accounts page', () => {
       expect(popup()).toBeNull();
       expect(text()).toContain('Test Renamed');
       expect(bar().current()?.text).toBe('Saved Test Renamed.');
+    });
+
+    it('says a save again when the same words come twice', () => {
+      show([account({ id: 1, name: 'Test Savings' })]);
+      const values = { kind: 'savings', name: 'Test Savings', bank: 'HDFC', account_no_masked: null, parent_account_id: null } as const;
+      for (let i = 0; i < 2; i++) {
+        bar().current.set(null);
+        TestBed.inject(AccountsService).update(1, values).subscribe();
+        http.expectOne('/api/accounts/1').flush(account({ id: 1, name: 'Test Savings' }));
+        TestBed.tick();
+        expect(bar().current()?.text).toBe('Saved Test Savings.');
+      }
+    });
+
+    it('does not say an old save again when the page is opened later', () => {
+      show([account({ id: 1, name: 'Test Savings' })]);
+      const values = { kind: 'savings', name: 'Test Savings', bank: 'HDFC', account_no_masked: null, parent_account_id: null } as const;
+      TestBed.inject(AccountsService).update(1, values).subscribe();
+      http.expectOne('/api/accounts/1').flush(account({ id: 1, name: 'Test Savings' }));
+      TestBed.tick();
+      bar().current.set(null);
+      fixture.destroy();
+
+      fixture = TestBed.createComponent(Accounts);
+      fixture.detectChanges();
+      TestBed.tick();
+      http.expectOne('/api/accounts').flush([account()]);
+      expect(bar().current()).toBeNull();
     });
   });
 

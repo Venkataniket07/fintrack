@@ -55,6 +55,7 @@ sits under 0.1.0.
 - Show more on the Transactions page no longer skips a row after a row on screen was edited and left the filter.
 - Dates taken from a timestamp (import history, transfers, accounts, settings) are the viewer's own day, not the UTC day: an event at 01:00 in India no longer shows the day before.
 - Undoing an import refreshes the sidebar counts for Transfers, Recurring and People.
+- The Accounts page no longer repeats an old "Saved ..." note when it is opened again, and says a save again when the same words come twice.
 - Account, people and sign-in errors show the API's own sentence for a busy database (503) or a fault with its reference (500).
 
 ### Tests

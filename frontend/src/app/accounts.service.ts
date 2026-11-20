@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { refusalOr } from './api-error';
 import { Account, AccountValues } from './models/account';
+import { Snackbar } from './shared/snackbar';
 
 export type LoadState = 'loading' | 'error' | 'ready';
 
@@ -15,14 +16,13 @@ export interface ActionError {
 @Injectable({ providedIn: 'root' })
 export class AccountsService {
   private readonly http = inject(HttpClient);
+  private readonly bar = inject(Snackbar);
 
   readonly accounts = signal<Account[]>([]);
   readonly state = signal<LoadState>('loading');
   // The account whose decision is in flight; its buttons stay disabled.
   readonly busyId = signal<number | null>(null);
   readonly actionError = signal<ActionError | null>(null);
-  // Result of the last decision, for the polite live region.
-  readonly notice = signal('');
   readonly pendingNames = computed(() =>
     this.accounts().filter((a) => a.holder_name_status === 'suggested'),
   );
@@ -38,12 +38,12 @@ export class AccountsService {
     });
   }
 
-  // The caller shows a failure (see apiReason); the list and the notice change only on success.
+  // The caller shows a failure (see apiReason); the list and the snackbar change only on success.
   create(values: AccountValues): Observable<Account> {
     return this.http.post<Account>('/api/accounts', values).pipe(
       tap((created) => {
         this.accounts.update((list) => [...list, created]);
-        this.notice.set(`Added ${created.name}.`);
+        this.bar.show(`Added ${created.name}.`);
       }),
     );
   }
@@ -58,7 +58,7 @@ export class AccountsService {
     return this.http.patch<Account>(`/api/accounts/${id}`, body).pipe(
       tap((saved) => {
         this.accounts.update((list) => list.map((a) => (a.id === id ? saved : a)));
-        this.notice.set(`Saved ${saved.name}.`);
+        this.bar.show(`Saved ${saved.name}.`);
       }),
     );
   }
@@ -76,12 +76,11 @@ export class AccountsService {
     if (this.busyId() !== null) return;
     this.busyId.set(id);
     this.actionError.set(null);
-    this.notice.set('');
     this.http.post<Account>(`/api/accounts/${id}/own-name/${action}`, null).subscribe({
       next: (updated) => {
         this.accounts.update((list) => list.map((a) => (a.id === id ? updated : a)));
         this.busyId.set(null);
-        this.notice.set(message(updated));
+        this.bar.show(message(updated));
       },
       error: (e: HttpErrorResponse) => {
         this.busyId.set(null);
