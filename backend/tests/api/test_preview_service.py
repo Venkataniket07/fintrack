@@ -402,11 +402,34 @@ def test_the_oldest_preview_is_dropped_past_the_limit(db: sqlite3.Connection, fx
 def test_held_files_are_capped_in_total_size(db: sqlite3.Connection, fx: dict[str, bytes],
                                             monkeypatch: pytest.MonkeyPatch) -> None:
     size = len(fx["hdfc_statement.xlsx"])
+    monkeypatch.setattr(config, "PREVIEW_ROW_BYTES", 0)
     monkeypatch.setattr(config, "PREVIEW_MAX_HELD_BYTES", size * 2 + 1)
     first, second, third = (run(db, fx, "hdfc_statement.xlsx") for _ in range(3))
     with pytest.raises(preview.PreviewExpired):
         preview.held(first.token)
     assert preview.held(second.token) and preview.held(third.token)
+
+
+def test_held_previews_are_capped_by_their_parsed_rows_too(db: sqlite3.Connection, fx: dict[str, bytes],
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    size = len(fx["hdfc_statement.xlsx"])
+    monkeypatch.setattr(config, "PREVIEW_ROW_BYTES", 1_000_000)
+    rows = run(db, fx, "hdfc_statement.xlsx").rows
+    preview.forget_all()
+    monkeypatch.setattr(config, "PREVIEW_MAX_HELD_BYTES", 2 * (size + rows * 1_000_000) + 1)
+    first, second, third = (run(db, fx, "hdfc_statement.xlsx") for _ in range(3))
+    with pytest.raises(preview.PreviewExpired):
+        preview.held(first.token)  # the files alone would all fit; their rows do not
+    assert preview.held(second.token) and preview.held(third.token)
+
+
+def test_a_row_costs_nothing_when_the_estimate_is_zero(db: sqlite3.Connection, fx: dict[str, bytes],
+                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    size = len(fx["hdfc_statement.xlsx"])
+    monkeypatch.setattr(config, "PREVIEW_ROW_BYTES", 0)
+    monkeypatch.setattr(config, "PREVIEW_MAX_HELD_BYTES", 3 * size + 1)
+    kept = [run(db, fx, "hdfc_statement.xlsx") for _ in range(3)]
+    assert all(preview.held(p.token) for p in kept)
 
 
 def test_a_file_alone_over_the_total_cap_is_still_held(db: sqlite3.Connection, fx: dict[str, bytes],

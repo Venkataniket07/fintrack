@@ -224,11 +224,16 @@ def _drop_expired() -> None:
         del _held[token]
 
 
+def _weight(h: Held) -> int:
+    """What a held preview costs in memory: its file and its parsed rows, which for a long statement are the larger part."""
+    return h.file_size + len(h.txns) * config.PREVIEW_ROW_BYTES
+
+
 def _keep(entry: Held) -> None:
     with _lock:
         _drop_expired()
         while _held and (len(_held) >= config.PREVIEW_MAX_HELD
-                         or sum(h.file_size for h in _held.values()) + entry.file_size > config.PREVIEW_MAX_HELD_BYTES):
+                         or sum(_weight(h) for h in _held.values()) + _weight(entry) > config.PREVIEW_MAX_HELD_BYTES):
             _held.popitem(last=False)
         _held[entry.token] = entry
 

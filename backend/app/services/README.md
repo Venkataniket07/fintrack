@@ -51,8 +51,8 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 - **Errors.** Each module raises its own `*Error` subclasses. Where the UI must react, the exception has a
   `code` that the router maps to an HTTP status. The message is shown to the user, so write it for them and
   keep library text and file content out of it.
-- **Held previews live in memory.** They expire after `PREVIEW_TTL_SECONDS`, are capped by count and total
-  bytes (`app.config`), and are gone after a restart. Each preview and job belongs to the session that made it
+- **Held previews live in memory.** They expire after `PREVIEW_TTL_SECONDS`, are capped by count and by total
+  memory, estimated as each one's file plus `PREVIEW_ROW_BYTES` per parsed row (`app.config`), and are gone after a restart. Each preview and job belongs to the session that made it
   (its token hash): only that session can read or commit it, another session's token is refused like an unknown
   one, and a logout forgets only its own. A password change forgets those of every session it ends (all but the one that changed it). The PDF password is used for the parse and never kept, on the preview
   or on a job. A token buys one commit: `commit()` claims it (`preview.claim`) so a second commit of it, even at the same
