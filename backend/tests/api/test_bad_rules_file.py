@@ -81,7 +81,7 @@ def test_reload_with_a_bad_file_keeps_today_behaviour(rules: Path, client: TestC
     assert [c["key"] for c in client.get("/api/categories").json()] == ["food"]
     rules.write_text(BAD, encoding="utf-8")
     r = client.post("/api/categories/reload")
-    assert r.status_code == 400 and "The previous categories are still in use." in r.json()["detail"]
+    assert r.status_code == 400 and "The previous categories are still in use." in r.json()["detail"]["message"]
     assert [c["key"] for c in client.get("/api/categories").json()] == ["food"]
     assert categorize.categories_problem() is None  # these are still the good rules
 

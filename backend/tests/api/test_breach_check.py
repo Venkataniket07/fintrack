@@ -37,14 +37,14 @@ def test_setup_refuses_a_password_found_online_and_says_how_often(anon: TestClie
     service.listed[GOOD] = 4821
     r = anon.post("/api/auth/setup", json={"password": GOOD})
     assert r.status_code == 400
-    assert r.json()["detail"] == "That password has appeared 4,821 times in known data breaches. Choose a different one."
+    assert r.json()["detail"]["message"] == "That password has appeared 4,821 times in known data breaches. Choose a different one."
     assert db.execute("SELECT count(*) FROM app_auth").fetchone()[0] == 0
 
 
 def test_a_single_sighting_reads_naturally(anon: TestClient, service) -> None:
     service.listed[GOOD] = 1
     r = anon.post("/api/auth/setup", json={"password": GOOD})
-    assert "appeared once in known" in r.json()["detail"]
+    assert "appeared once in known" in r.json()["detail"]["message"]
 
 
 def test_a_password_not_found_online_is_accepted(anon: TestClient, service) -> None:
@@ -54,7 +54,7 @@ def test_a_password_not_found_online_is_accepted(anon: TestClient, service) -> N
 
 def test_a_password_the_local_list_refuses_never_goes_online(anon: TestClient, service) -> None:
     r = anon.post("/api/auth/setup", json={"password": "password1234"})
-    assert r.status_code == 400 and "too easy to guess" in r.json()["detail"]
+    assert r.status_code == 400 and "too easy to guess" in r.json()["detail"]["message"]
     r = anon.post("/api/auth/setup", json={"password": "short"})
     assert r.status_code == 400
     assert service.asked == []
@@ -73,7 +73,7 @@ def test_a_change_to_a_password_found_online_is_refused_and_the_old_one_still_wo
                                                                                     service) -> None:
     service.listed[GOOD] = 12
     r = client.post("/api/auth/password", json={"current": PASSWORD, "new": GOOD})
-    assert r.status_code == 400 and "12 times" in r.json()["detail"]
+    assert r.status_code == 400 and "12 times" in r.json()["detail"]["message"]
     assert client.post("/api/auth/login", json={"password": PASSWORD}).status_code == 200
 
 

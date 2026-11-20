@@ -42,7 +42,7 @@ def test_create_returns_the_account_and_lists_it(client: TestClient) -> None:
 def test_cash_has_no_bank(client: TestClient) -> None:
     assert create(client, kind="cash", name="Test Wallet", bank=None)["bank"] is None
     r = client.post("/api/accounts", json={"kind": "cash", "name": "Test Wallet Two", "bank": "hdfc"})
-    assert r.status_code == 400 and "bank" in r.json()["detail"]
+    assert r.status_code == 400 and "bank" in r.json()["detail"]["message"]
 
 
 @pytest.mark.parametrize("body", [
@@ -70,12 +70,12 @@ def test_parent_rules(client: TestClient) -> None:
     def refused(**fields: Any) -> str:
         r = client.post("/api/accounts", json={"kind": "deposit", "name": "Test Other", "bank": "sbi"} | fields)
         assert r.status_code == 400, r.text
-        return r.json()["detail"]
+        return r.json()["detail"]["message"]
 
     assert "not found" in refused(parent_account_id=9999)
     assert "savings or current" in refused(parent_account_id=mod["id"])  # chains and cycles cannot form
     r = client.post("/api/accounts", json={"kind": "current", "name": "Test Current", "parent_account_id": sav["id"]})
-    assert r.status_code == 400 and "deposit" in r.json()["detail"]
+    assert r.status_code == 400 and "deposit" in r.json()["detail"]["message"]
     assert len(client.get("/api/accounts").json()) == 2
 
 
@@ -163,7 +163,7 @@ def test_decisions_need_a_pending_suggestion(client: TestClient, db: sqlite3.Con
     a = create(client)
     for action in ("confirm", "reject"):
         r = client.post(f"/api/accounts/{a['id']}/own-name/{action}")
-        assert r.status_code == 409 and "suggestion" in r.json()["detail"]
+        assert r.status_code == 409 and "suggestion" in r.json()["detail"]["message"]
         assert client.post(f"/api/accounts/9999/own-name/{action}").status_code == 404
     suggest(db, a["id"])
     client.post(f"/api/accounts/{a['id']}/own-name/confirm")
@@ -177,6 +177,6 @@ def test_alias_that_belongs_to_someone_else_is_a_conflict(client: TestClient, db
     a = create(client)
     suggest(db, a["id"])
     r = client.post(f"/api/accounts/{a['id']}/own-name/confirm")
-    assert r.status_code == 409 and "another party" in r.json()["detail"]
+    assert r.status_code == 409 and "another party" in r.json()["detail"]["message"]
     assert client.get("/api/accounts").json()[0]["holder_name_status"] == "suggested"
     assert client.post(f"/api/accounts/{a['id']}/own-name/reject").status_code == 200  # the way out

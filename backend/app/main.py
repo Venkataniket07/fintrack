@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app import config, process_lock, storage
@@ -93,11 +94,34 @@ app.include_router(auth.recovery, dependencies=_guarded)
 app.include_router(auth.data, dependencies=_guarded)
 
 
+_CODE_BY_STATUS = {
+    400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 405: "method_not_allowed",
+    409: "conflict", 410: "gone", 413: "too_large", 422: "invalid_request", 429: "too_many_attempts",
+}
+
+
+def _field_errors(errors: list[dict[str, object]]) -> dict[str, object]:
+    return {"code": "invalid_request", "message": "The request was not valid.", "errors": errors}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(_: Request, e: StarletteHTTPException) -> JSONResponse:
+    """Every refusal has `detail` = {"code", "message"}. A router that gave a code keeps it; a plain sentence is wrapped
+    under a code for its status, and the headers it set (Retry-After on a lockout) go with it."""
+    detail = e.detail
+    if isinstance(detail, str):
+        detail = {"code": _CODE_BY_STATUS.get(e.status_code, "server_error" if e.status_code >= 500 else "failed"),
+                  "message": detail}
+    elif isinstance(detail, list):
+        detail = _field_errors(detail)
+    return JSONResponse(status_code=e.status_code, headers=getattr(e, "headers", None), content={"detail": detail})
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(_: Request, e: RequestValidationError) -> JSONResponse:
     """FastAPI's own 422 echoes the request body ("input"), which can hold the password."""
     errors = [{"loc": list(err["loc"]), "msg": err["msg"], "type": err["type"]} for err in e.errors()]
-    return JSONResponse(status_code=422, content={"detail": errors})
+    return JSONResponse(status_code=422, content={"detail": _field_errors(errors)})
 
 
 @app.exception_handler(OverflowError)

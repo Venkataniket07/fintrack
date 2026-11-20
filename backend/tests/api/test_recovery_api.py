@@ -78,7 +78,7 @@ def test_without_the_password_nothing_is_made_and_the_wrong_one_counts_as_a_fail
 ) -> None:
     r = turn_on(client, OTHER)
     assert r.status_code == 403  # not 401: the page sends a 401 to the login screen
-    assert r.json()["detail"] == "Wrong password."
+    assert r.json()["detail"]["message"] == "Wrong password."
     assert failures(db) == 1 and stored(db) is None
     assert client.post(URL, json={}).status_code == 422
     assert stored(db) is None
@@ -153,7 +153,7 @@ def test_a_code_works_once_only(client: TestClient, code: str, db: sqlite3.Conne
     assert use(new_client(), code).status_code == 204
     assert stored(db) is None
     again = use(new_client(), code, "yet-another-pass-phrase")
-    assert again.status_code == 401 and again.json()["detail"].startswith("Wrong recovery code")
+    assert again.status_code == 401 and again.json()["detail"]["message"].startswith("Wrong recovery code")
     assert not password_works("yet-another-pass-phrase") and password_works(NEW)
 
 
@@ -167,7 +167,7 @@ def test_a_wrong_code_counts_as_a_failed_login_and_changes_nothing(client: TestC
                                                                    db: sqlite3.Connection) -> None:
     r = use(new_client(), "AAAAA-AAAAA-AAAAA-AAAAA-AAAAA")
     assert r.status_code == 401  # on the login side of the app, a 401 is a wrong secret
-    assert r.json()["detail"] == "Wrong recovery code, or none is turned on."
+    assert r.json()["detail"]["message"] == "Wrong recovery code, or none is turned on."
     assert failures(db) == 1 and stored(db) is not None
     assert password_works(PASSWORD)
     assert use(new_client(), "short").status_code == 401
@@ -177,17 +177,17 @@ def test_a_wrong_code_counts_as_a_failed_login_and_changes_nothing(client: TestC
 
 def test_with_no_code_turned_on_every_try_is_wrong_and_counted(client: TestClient, db: sqlite3.Connection) -> None:
     r = use(new_client(), "ABCDE-FGHJK-LMNPQ-RSTUV-WXYZ2")
-    assert (r.status_code, r.json()["detail"]) == (401, "Wrong recovery code, or none is turned on.")
+    assert (r.status_code, r.json()["detail"]["message"]) == (401, "Wrong recovery code, or none is turned on.")
     assert failures(db) == 1 and password_works(PASSWORD)
 
 
 def test_a_bad_new_password_costs_no_attempt_and_leaves_the_code_unused(client: TestClient, code: str,
                                                                         db: sqlite3.Connection) -> None:
     r = use(new_client(), code, "short")
-    assert r.status_code == 400 and "12 to 256 characters" in r.json()["detail"]
+    assert r.status_code == 400 and "12 to 256 characters" in r.json()["detail"]["message"]
     assert failures(db) == 0 and stored(db) is not None
     weak = use(new_client(), code, "password1234")
-    assert weak.status_code == 400 and weak.json()["detail"] == auth.WEAK_MESSAGE
+    assert weak.status_code == 400 and weak.json()["detail"]["message"] == auth.WEAK_MESSAGE
     assert failures(db) == 0 and stored(db) is not None
     assert use(new_client(), code).status_code == 204
 

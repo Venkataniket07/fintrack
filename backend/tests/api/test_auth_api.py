@@ -109,7 +109,7 @@ def test_setup_works_only_once() -> None:
 @pytest.mark.parametrize("password", ["", "seven77", "eleven-1111", "x" * 257])
 def test_setup_refuses_a_bad_length(anon: TestClient, db: sqlite3.Connection, password: str) -> None:
     r = anon.post("/api/auth/setup", json={"password": password})
-    assert r.status_code == 400 and "12 to 256 characters" in r.json()["detail"]
+    assert r.status_code == 400 and "12 to 256 characters" in r.json()["detail"]["message"]
     assert status(anon)["password_set"] is False
     assert db.execute("SELECT count(*) FROM app_auth").fetchone()[0] == 0
 
@@ -118,7 +118,7 @@ def test_setup_refuses_a_bad_length(anon: TestClient, db: sqlite3.Connection, pa
 def test_setup_refuses_a_password_that_is_easy_to_guess(anon: TestClient, db: sqlite3.Connection,
                                                         password: str) -> None:
     r = anon.post("/api/auth/setup", json={"password": password})
-    assert r.status_code == 400 and r.json()["detail"] == auth.WEAK_MESSAGE
+    assert r.status_code == 400 and r.json()["detail"]["message"] == auth.WEAK_MESSAGE
     assert db.execute("SELECT count(*) FROM app_auth").fetchone()[0] == 0
 
 
@@ -141,7 +141,7 @@ def test_a_password_set_under_the_old_eight_character_rule_still_logs_in(
 def test_login_right_and_wrong() -> None:
     other = new_client()
     r = login(other, OTHER)
-    assert r.status_code == 401 and r.json()["detail"] == "Wrong password."
+    assert r.status_code == 401 and r.json()["detail"]["message"] == "Wrong password."
     assert status(other) == {"password_set": True, "logged_in": False}
     assert login(other).status_code == 200
     assert status(other)["logged_in"] is True
@@ -199,7 +199,7 @@ def test_failed_logins_lock_with_a_doubling_wait(clock: Clock) -> None:
         assert r.status_code == 401 and "retry-after" not in r.headers
     r = login(other, OTHER)
     assert (r.status_code, r.headers["retry-after"]) == (401, "30")
-    assert "30 seconds" in r.json()["detail"]
+    assert "30 seconds" in r.json()["detail"]["message"]
     r = login(other)  # even the right password waits
     assert (r.status_code, r.headers["retry-after"]) == (429, "30")
     clock.advance(29)

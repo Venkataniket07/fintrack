@@ -25,10 +25,14 @@ them.
   login unless it is `/api/health` or an auth route. A test walks the routes to check this.
 - **Errors.** A service raises its own `*Error`. The router turns it into an `HTTPException`. Where the UI must
   react, `detail` is `{"code", "message"}` with the status picked from a `_STATUS` table (`imports`, `history`,
-  `transactions`, `transfers`) or from the exception's `status` (`parties`, `recurring`). Other routers
-  (`auth`, `accounts`, `categories`) send the message as a plain string.
+  `transactions`, `transfers`) or from the exception's `status` (`parties`, `recurring`). Every other
+  `HTTPException` (`auth`, `accounts`, `categories`, `settings`, an unknown path) may still carry a plain string:
+  the handler in `main.py` wraps it as `{"code", "message"}` with a code for its status (`bad_request`,
+  `unauthorized`, `forbidden`, `not_found`, `method_not_allowed`, `conflict`, `too_many_attempts`, ...), keeps the
+  sentence and the headers (Retry-After on a lockout). A router that wants its own code passes a dict, as the
+  routers above do. So a client can always read `detail.code` and `detail.message`.
 - **Validation errors.** `main.py` replaces FastAPI's 422 body so the request body, which can hold a password, is
-  not echoed back. Page offsets are bounded (`deps.MAX_OFFSET`); any other number too large for SQLite (an id in a
+  not echoed back: `{"code": "invalid_request", "message", "errors": [{loc, msg, type}]}`. Page offsets are bounded (`deps.MAX_OFFSET`); any other number too large for SQLite (an id in a
   path, query or body) raises `OverflowError`, which `main.py` answers with 422 `out_of_range`.
 - **Unexpected errors.** `main.py` answers an unhandled exception with 500 `internal_error` and a `request_id`; the
   traceback is in the log under that id and nothing about the fault goes to the client.

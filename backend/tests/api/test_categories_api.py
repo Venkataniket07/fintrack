@@ -72,7 +72,7 @@ def test_bad_file_is_reported_and_the_old_categories_stay(env: tuple[Path, sqlit
     cat_file.write_text(CATS.replace("kind: expense", "kind: spend"), encoding="utf-8")
     r = client.post("/api/categories/reload")
     assert r.status_code == 400
-    assert "unknown kind 'spend'" in r.json()["detail"]
+    assert "unknown kind 'spend'" in r.json()["detail"]["message"]
     assert client.get("/api/categories").json()[0]["kind"] == "expense"
     assert conn.execute('SELECT category_key FROM "transaction"').fetchone()[0] == "food"
 

@@ -88,7 +88,7 @@ def test_a_value_out_of_range_is_refused_and_nothing_is_saved(
     client: TestClient, db: sqlite3.Connection, idle: int, limit: int, word: str
 ) -> None:
     r = put(client, idle, limit)
-    assert r.status_code == 400 and word in r.json()["detail"]
+    assert r.status_code == 400 and word in r.json()["detail"]["message"]
     assert db.execute("SELECT count(*) FROM app_setting").fetchone()[0] == 0
     assert client.get(URL).json()["idle_seconds"] == config.SESSION_IDLE_SECONDS
 

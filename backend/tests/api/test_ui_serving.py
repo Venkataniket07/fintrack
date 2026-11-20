@@ -65,7 +65,7 @@ def test_the_api_still_answers_and_stays_guarded(ui: Path, web: TestClient) -> N
 def test_an_unknown_api_path_is_json_404_not_the_page(ui: Path, web: TestClient) -> None:
     r = web.get("/api/nope")
     assert r.status_code == 404
-    assert r.json() == {"detail": "Not found"}
+    assert r.json() == {"detail": {"code": "not_found", "message": "Not found"}}
     assert web.get("/api").status_code == 404
 
 
@@ -85,7 +85,7 @@ def test_without_a_build_it_says_how_to_make_one(tmp_path: Path, monkeypatch: py
     monkeypatch.setattr(config, "UI_DIR", tmp_path / "missing")
     r = web.get("/")
     assert r.status_code == 404
-    assert "tasks.ps1 run" in r.json()["detail"]
+    assert "tasks.ps1 run" in r.json()["detail"]["message"]
     assert web.get("/api/health").status_code == 200  # the API does not depend on the build
 
 
