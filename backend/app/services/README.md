@@ -9,7 +9,8 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 |---|---|
 | `preview.py` | Parse one file (in a child process, `app/isolated.py`), run the checks, match an account. Writes nothing; holds the parsed rows under a token. A read that is too slow, too big, cancelled or refused for `busy` is a `PreviewError` with its own code |
 | `preview_jobs.py` | Reads a long PDF in a background thread; the caller polls for progress |
-| `imports.py` | `commit()` a held preview in one transaction; runs the post-import hooks |
+| `imports.py` | `commit()` a held preview in one transaction; runs the post-import hooks, or leaves them to the caller with `defer_steps` |
+| `after_import.py` | The steps after an import, in the background: `commit()` for the API (imports, then queues the steps and answers `running`), one worker thread that runs them one import at a time on its own connection, and `steps()` for the status route |
 | `hooks.py` | `install()` sets `imports.POST_IMPORT_HOOKS` and `POST_UNDO_HOOKS`: the one list that says which steps run after an import or an undo, and in what order |
 | `undo.py` | Undo an import: its rows, unless another import carries them, and its snapshots |
 | `history.py` | Import history, statement coverage, the stored original files |
@@ -35,7 +36,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   `install()` to run the steps. The counterparty step has to be first, because a series needs each row's party and a UPI ID
   is found through its payee's alias; no other step reads another's result. A hook that fails is logged and never hides the import that triggered it (the
   post-undo hooks are not wrapped: an exception from one does not reverse the undo). Each post-import hook returns
-  whether it finished; when all did, `run_hooks` sets `import.hooks_done_at`, and `commit()` returns whether they all did (`CommitResult.hooks_done`). At startup `finish_pending` runs the hooks again
+  whether it finished; when all did, `run_hooks` sets `import.hooks_done_at`, and `commit()` says whether they all did (`CommitResult.steps`: `done` or `failed`; `running` when the caller deferred them). The API defers them to `after_import`: the queue is in memory, the state is `hooks_done_at`, and a step that failed or a restart leaves the import for the next start. At startup `finish_pending` runs the hooks again
   for each active import where it is NULL (a crash between commit and hooks, or a hook that failed), so they must be safe to run twice.
   The matcher hook reads `matchable_rows`, not every free row: on a scratch 100,000-row history a 300-row import's matcher step
   went from 17 s (8 s for 1,500 rows) to under 1 s, mostly the cost of reading and parsing rows that had no partner.

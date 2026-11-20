@@ -126,7 +126,14 @@ export interface CommitResult {
   file_stored: boolean;
   holder_name_suggested: boolean;
   account_number_saved: boolean;
-  hooks_done: boolean; // false: a step after the import (payees, suggestions) did not finish and runs again at the next start
+  // The steps after the import (payees, suggestions): running in the background, finished, or failed and left for the next start.
+  steps: StepsStatus;
+}
+
+export type StepsStatus = 'running' | 'done' | 'failed';
+
+export interface ImportSteps {
+  status: StepsStatus;
 }
 
 // {"code", "message"} as the API sends a refusal in `detail`.

@@ -11,7 +11,7 @@ from app import config
 from app.api.deps import MAX_OFFSET, Conn, Session
 from app.repo.db import Connection
 from app.parsers import PasswordRequired
-from app.services import imports as commit_service
+from app.services import after_import
 from app.services import preview as service
 from app.services import preview_jobs as jobs
 from app.services.imports import CommitRequest, CommitResult, NewAccountRequest
@@ -26,7 +26,7 @@ _STATUS = {
     "unknown_bank": 400, "preview_expired": 410, "one_file": 400, "busy": 429, "job_not_found": 404,
     "cancelled": 499, "bank_required": 400, "account_required": 400, "invalid_account": 400, "wrong_account_kind": 400,
     "account_not_found": 404, "bank_mismatch": 409, "account_number_mismatch": 409, "account_exists": 409,
-    "balance_check_failed": 409, "storage_failed": 500, "upload_quota_exceeded": 409,
+    "balance_check_failed": 409, "storage_failed": 500, "upload_quota_exceeded": 409, "import_not_found": 404,
 }
 
 
@@ -144,11 +144,21 @@ class CommitBody(BaseModel):
 def commit_preview(body: CommitBody, conn: Conn, session: Session) -> CommitResult:
     """Import a held preview into an account. Refuses a failed balance check unless `accept_breaks`, and
     an account whose number is not the statement's. `expected_rows_new` is the count the user saw: the
-    result says `counts_changed` when the real count differs."""
+    result says `counts_changed` when the real count differs. The steps after the import (payees, suggestions)
+    run in the background; the result says `steps: running` and `/{import_id}/steps` tells when they are done."""
     new = NewAccountRequest(body.new_account.kind, body.new_account.name) if body.new_account else None
     try:
-        return commit_service.commit(conn, CommitRequest(
+        return after_import.commit(conn, CommitRequest(
             body.token, body.account_id, new, body.bank, body.accept_breaks, body.expected_rows_new,
             body.skip_deposit), session)
+    except PreviewError as e:
+        raise _http(e.code, str(e)) from None
+
+
+@router.get("/{import_id}/steps", response_model=after_import.Steps)
+def get_steps(import_id: int, conn: Conn) -> after_import.Steps:
+    """Whether the steps after an import have finished: running, done, or failed (they run again at the next start)."""
+    try:
+        return after_import.steps(conn, import_id)
     except PreviewError as e:
         raise _http(e.code, str(e)) from None

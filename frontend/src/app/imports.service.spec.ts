@@ -10,7 +10,9 @@ describe('ImportsService', () => {
   let service: ImportsService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     http = TestBed.inject(HttpTestingController);
     service = TestBed.inject(ImportsService);
   });
@@ -29,6 +31,66 @@ describe('ImportsService', () => {
     expect(body.has('bank')).toBe(false);
     req.flush(preview({ token: 'abc' }));
     expect(got).toBe('abc');
+  });
+
+  describe('afterSteps (the steps after an import)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    const ask = (id = 7) => http.expectOne(`/api/imports/${id}/steps`);
+
+    it('asks until they stop running, then says how they ended', () => {
+      let ended: string | undefined;
+      service.afterSteps(7).subscribe((s) => (ended = s));
+      http.expectNone('/api/imports/7/steps');
+      vi.advanceTimersByTime(1000);
+      ask().flush({ status: 'running' });
+      expect(ended).toBeUndefined();
+      vi.advanceTimersByTime(1500);
+      ask().flush({ status: 'done' });
+      expect(ended).toBe('done');
+      vi.advanceTimersByTime(10_000);
+      http.expectNone('/api/imports/7/steps');
+    });
+
+    it('passes on that a step failed', () => {
+      let ended: string | undefined;
+      service.afterSteps(7).subscribe((s) => (ended = s));
+      vi.advanceTimersByTime(1000);
+      ask().flush({ status: 'failed' });
+      expect(ended).toBe('failed');
+    });
+
+    it('ends as done when the server cannot be asked, so the page still reads again', () => {
+      let ended: string | undefined;
+      service.afterSteps(7).subscribe((s) => (ended = s));
+      vi.advanceTimersByTime(1000);
+      ask().flush('gone', { status: 404, statusText: 'Not Found' });
+      expect(ended).toBe('done');
+    });
+
+    it('does not ask again while an answer is still awaited', () => {
+      service.afterSteps(7).subscribe();
+      vi.advanceTimersByTime(1000);
+      const first = ask();
+      vi.advanceTimersByTime(4500);
+      http.expectNone('/api/imports/7/steps');
+      first.flush({ status: 'running' });
+      vi.advanceTimersByTime(1500);
+      ask().flush({ status: 'done' });
+    });
+
+    it('stops asking after about ten minutes and ends as done', () => {
+      let ended: string | undefined;
+      service.afterSteps(7).subscribe((s) => (ended = s));
+      vi.advanceTimersByTime(1000);
+      for (let i = 0; i < 400; i++) {
+        ask().flush({ status: 'running' });
+        vi.advanceTimersByTime(1500);
+      }
+      expect(ended).toBe('done');
+      http.expectNone('/api/imports/7/steps');
+    });
   });
 
   it('sends the password and the bank only when given', () => {
@@ -50,7 +112,9 @@ describe('ImportsService', () => {
 
   it('commits with the body as given', () => {
     let result: number | undefined;
-    service.commit({ token: 'abc', account_id: 4, accept_breaks: false }).subscribe((r) => (result = r.rows_new));
+    service
+      .commit({ token: 'abc', account_id: 4, accept_breaks: false })
+      .subscribe((r) => (result = r.rows_new));
     const req = http.expectOne('/api/imports/commit');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ token: 'abc', account_id: 4, accept_breaks: false });
@@ -76,12 +140,16 @@ describe('ImportsService', () => {
 
   it('lets the next preview run after one fails', () => {
     let failed = '';
-    service.preview(new File(['1'], 'one.pdf')).subscribe({ error: (e: HttpErrorResponse) => (failed = importFailure(e).code) });
+    service
+      .preview(new File(['1'], 'one.pdf'))
+      .subscribe({ error: (e: HttpErrorResponse) => (failed = importFailure(e).code) });
     service.preview(new File(['2'], 'two.pdf')).subscribe();
-    http.match('/api/imports/preview')[0].flush(
-      { detail: { code: 'password_required', message: 'needs a password' } },
-      { status: 422, statusText: 'Unprocessable' },
-    );
+    http
+      .match('/api/imports/preview')[0]
+      .flush(
+        { detail: { code: 'password_required', message: 'needs a password' } },
+        { status: 422, statusText: 'Unprocessable' },
+      );
     expect(failed).toBe('password_required');
     http.expectOne('/api/imports/preview').flush(preview());
   });
@@ -109,7 +177,9 @@ describe('ImportsService', () => {
     vi.useFakeTimers();
     try {
       let failed: unknown;
-      service.preview(new File(['1'], 'one.pdf')).subscribe({ error: (e: unknown) => (failed = e) });
+      service
+        .preview(new File(['1'], 'one.pdf'))
+        .subscribe({ error: (e: unknown) => (failed = e) });
       service.preview(new File(['2'], 'two.pdf')).subscribe();
       const stuck = http.expectOne('/api/imports/preview');
       vi.advanceTimersByTime(149_000);
@@ -128,7 +198,9 @@ describe('ImportsService', () => {
     try {
       service.preview(new File(['1'], 'one.pdf')).subscribe();
       let failed: unknown;
-      service.preview(new File(['2'], 'two.pdf')).subscribe({ error: (e: unknown) => (failed = e) });
+      service
+        .preview(new File(['2'], 'two.pdf'))
+        .subscribe({ error: (e: unknown) => (failed = e) });
       vi.advanceTimersByTime(100_000);
       http.expectOne('/api/imports/preview').flush(preview());
       vi.advanceTimersByTime(100_000);
@@ -150,7 +222,9 @@ describe('ImportsService', () => {
       new HttpErrorResponse({ error: body, status, statusText: 'x' });
 
     it('reads the code and message the API sends', () => {
-      expect(importFailure(fail({ detail: { code: 'bank_mismatch', message: 'Wrong bank.' } }, 409))).toEqual({
+      expect(
+        importFailure(fail({ detail: { code: 'bank_mismatch', message: 'Wrong bank.' } }, 409)),
+      ).toEqual({
         code: 'bank_mismatch',
         message: 'Wrong bank.',
       });
@@ -169,7 +243,9 @@ describe('ImportsService', () => {
     });
 
     it('falls back to a plain message for anything else', () => {
-      expect(importFailure(fail({ detail: [{ msg: 'bad' }] }, 422)).message).toBe('That did not work. Try again.');
+      expect(importFailure(fail({ detail: [{ msg: 'bad' }] }, 422)).message).toBe(
+        'That did not work. Try again.',
+      );
       expect(importFailure(fail('boom', 500)).code).toBe('failed');
     });
   });

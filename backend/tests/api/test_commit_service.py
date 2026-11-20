@@ -398,7 +398,7 @@ def test_post_import_hooks_run_after_the_commit(db: sqlite3.Connection, fx: dict
 def test_the_result_says_every_step_after_the_import_finished(db: sqlite3.Connection, fx: dict[str, bytes],
                                                               monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(imports, "POST_IMPORT_HOOKS", [lambda conn, import_id: True, lambda conn, import_id: True])
-    assert go(db, run(db, fx, "hdfc_statement.xlsx").token, account_id=make_account(db)).hooks_done is True
+    assert go(db, run(db, fx, "hdfc_statement.xlsx").token, account_id=make_account(db)).steps == "done"
 
 
 def test_the_result_says_so_when_a_step_after_the_import_failed(db: sqlite3.Connection, fx: dict[str, bytes],
@@ -411,7 +411,7 @@ def test_the_result_says_so_when_a_step_after_the_import_failed(db: sqlite3.Conn
 
     monkeypatch.setattr(imports, "POST_IMPORT_HOOKS", [lambda conn, import_id: False, later])
     r = go(db, run(db, fx, "hdfc_statement.xlsx").token, account_id=make_account(db))
-    assert r.hooks_done is False and ran == [r.import_id]  # the import stands and the later step still ran
+    assert r.steps == "failed" and ran == [r.import_id]  # the import stands and the later step still ran
     assert imports_repo.awaiting_hooks(db) == [r.import_id]
 
 

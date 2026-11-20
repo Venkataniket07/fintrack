@@ -1,11 +1,36 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, Subject, TimeoutError, concatMap, timeout } from 'rxjs';
-import { CommitBody, CommitResult, ImportFailure, Preview } from './models/import';
+import {
+  Observable,
+  Subject,
+  TimeoutError,
+  catchError,
+  concatMap,
+  exhaustMap,
+  first,
+  map,
+  of,
+  take,
+  timeout,
+  timer,
+} from 'rxjs';
+import {
+  CommitBody,
+  CommitResult,
+  ImportFailure,
+  ImportSteps,
+  Preview,
+  StepsStatus,
+} from './models/import';
 
 // The server gives a read up after 120 seconds and says why; this is a little longer, so that answer arrives first and
 // only a server that has stopped answering is cut off here.
 const PREVIEW_TIMEOUT_MS = 150_000;
+
+// How often the steps after an import are asked about, and for how long (400 asks is about ten minutes).
+const STEPS_FIRST_MS = 1000;
+const STEPS_EVERY_MS = 1500;
+const STEPS_MAX_ASKS = 400;
 
 @Injectable({ providedIn: 'root' })
 export class ImportsService {
@@ -26,7 +51,9 @@ export class ImportsService {
     form.append('file', file);
     if (password) form.append('password', password);
     if (bank) form.append('bank', bank);
-    return this.inTurn(this.http.post<Preview>('/api/imports/preview', form).pipe(timeout(PREVIEW_TIMEOUT_MS)));
+    return this.inTurn(
+      this.http.post<Preview>('/api/imports/preview', form).pipe(timeout(PREVIEW_TIMEOUT_MS)),
+    );
   }
 
   // The held preview again, matched against the accounts as they are now, optionally for another bank.
@@ -41,6 +68,18 @@ export class ImportsService {
 
   commit(body: CommitBody): Observable<CommitResult> {
     return this.http.post<CommitResult>('/api/imports/commit', body);
+  }
+
+  // Waits for the steps after an import (payees, suggestions) to stop running and says how they ended. A server that cannot
+  // be asked, or an import that is gone, ends it as done: the page reads again either way.
+  afterSteps(importId: number): Observable<StepsStatus> {
+    return timer(STEPS_FIRST_MS, STEPS_EVERY_MS).pipe(
+      take(STEPS_MAX_ASKS),
+      exhaustMap(() => this.http.get<ImportSteps>(`/api/imports/${importId}/steps`)),
+      first((s) => s.status !== 'running', { status: 'done' as StepsStatus }),
+      map((s) => s.status),
+      catchError(() => of<StepsStatus>('done')),
+    );
   }
 
   // Run `request` after the ones asked before it have finished, whether they worked or not. One that is
@@ -85,12 +124,19 @@ export class ImportsService {
 // The API's refusal as {code, message}, or a plain one when it sent none.
 export function importFailure(e: HttpErrorResponse | TimeoutError): ImportFailure {
   if (e instanceof TimeoutError) {
-    return { code: 'too_slow', message: 'The local API did not answer in time. Remove this file and try it again.' };
+    return {
+      code: 'too_slow',
+      message: 'The local API did not answer in time. Remove this file and try it again.',
+    };
   }
   if (e.status === 0) {
-    return { code: 'unreachable', message: 'Could not reach the local API. Check that it is running, then try again.' };
+    return {
+      code: 'unreachable',
+      message: 'Could not reach the local API. Check that it is running, then try again.',
+    };
   }
-  if (e.status === 401) return { code: 'not_signed_in', message: 'Not saved. Log in, then try again.' };
+  if (e.status === 401)
+    return { code: 'not_signed_in', message: 'Not saved. Log in, then try again.' };
   const detail = (e.error as { detail?: unknown } | null)?.detail;
   if (detail && typeof detail === 'object' && 'code' in detail && 'message' in detail) {
     const { code, message } = detail as ImportFailure;

@@ -72,7 +72,7 @@ class CommitResult:
     file_stored: bool  # False when the same file was already in the store
     holder_name_suggested: bool
     account_number_saved: bool  # the statement's number was added to an account that had none
-    hooks_done: bool = True  # every step after the import finished; False: they run again at the next start
+    steps: str = "done"  # the steps after the import: done | running (in the background) | failed (they run again at the next start)
 
 
 def _check_existing(conn: Connection, h: Held, bank: str, account_id: int) -> Account:
@@ -142,7 +142,9 @@ def _deposit(conn: Connection, account: Account, bank: str, header: Header, impo
     return deposit.id, created
 
 
-def commit(conn: Connection, req: CommitRequest, owner: str | None = None) -> CommitResult:
+def commit(conn: Connection, req: CommitRequest, owner: str | None = None, defer_steps: bool = False) -> CommitResult:
+    """Import a held preview. The steps after it run here, unless `defer_steps`: then the caller runs them (see
+    app.services.after_import) and the result says they are running."""
     h = preview.claim(req.token, owner)
     try:
         result = _commit(conn, h, req)
@@ -150,7 +152,9 @@ def commit(conn: Connection, req: CommitRequest, owner: str | None = None) -> Co
         preview.release(req.token)  # a refusal or a failed write: the user may choose again
         raise
     preview.discard(req.token)
-    return replace(result, hooks_done=run_hooks(conn, result.import_id))
+    if defer_steps:
+        return replace(result, steps="running")
+    return replace(result, steps="done" if run_hooks(conn, result.import_id) else "failed")
 
 
 def run_hooks(conn: Connection, import_id: int) -> bool:

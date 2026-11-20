@@ -53,7 +53,7 @@ export function commitResult(over: Partial<CommitResult> = {}): CommitResult {
     file_stored: true,
     holder_name_suggested: false,
     account_number_saved: false,
-    hooks_done: true,
+    steps: 'done',
     ...over,
   };
 }

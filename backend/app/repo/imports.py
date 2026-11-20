@@ -57,6 +57,12 @@ def mark_hooks_done(conn: sqlite3.Connection, import_id: int) -> None:
     conn.execute('UPDATE "import" SET hooks_done_at = ? WHERE id = ? AND hooks_done_at IS NULL', (utc_now(), import_id))
 
 
+def hooks_state(conn: sqlite3.Connection, import_id: int) -> tuple[str, bool] | None:
+    """(status, whether the after-import steps finished) for an import; None when there is no such import."""
+    row = conn.execute('SELECT status, hooks_done_at IS NOT NULL FROM "import" WHERE id = ?', (import_id,)).fetchone()
+    return None if row is None else (row[0], bool(row[1]))
+
+
 def awaiting_hooks(conn: sqlite3.Connection) -> list[int]:
     """Ids of active imports whose after-import steps have not finished, oldest first."""
     return [r[0] for r in conn.execute("SELECT id FROM \"import\" WHERE status = 'active' AND hooks_done_at IS NULL ORDER BY id")]

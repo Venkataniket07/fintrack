@@ -10,14 +10,23 @@ export interface Imported {
   result: CommitResult;
 }
 
-const STEPS_UNFINISHED =
+export const STEPS_UNFINISHED =
   'Some steps after the import did not finish (payees and suggestions may be missing). They run again the next time FinTrack starts.';
+const STEPS_RUNNING =
+  'Payees and suggestions are still being worked out and will show up in a moment.';
+
+// What to say about the steps after the import, when there is something to say.
+function stepsSentence(results: CommitResult[]): string | null {
+  if (results.some((r) => r.steps === 'failed')) return STEPS_UNFINISHED;
+  return results.some((r) => r.steps === 'running') ? STEPS_RUNNING : null;
+}
 
 const rows = (n: number) => `${n} new ${n === 1 ? 'row' : 'rows'}`;
 
 function balanceSentence(r: CommitResult): string {
   if (r.balance_check === 'pass') return 'The balance check passed.';
-  if (r.breaks_accepted) return 'The balance check failed and the rows were kept, marked as imported with breaks.';
+  if (r.breaks_accepted)
+    return 'The balance check failed and the rows were kept, marked as imported with breaks.';
   return 'The statement has no balance column, so its balance could not be checked.';
 }
 
@@ -29,7 +38,8 @@ export function importSummary(list: Imported[], review: number): Result {
     .map((d) => d.to)
     .sort()
     .reverse()[0];
-  const look = review > 0 ? `${review} ${review === 1 ? 'row needs' : 'rows need'} a look under Review.` : '';
+  const look =
+    review > 0 ? `${review} ${review === 1 ? 'row needs' : 'rows need'} a look under Review.` : '';
   const goTo = {
     label: 'Open Transactions',
     path: `/transactions?from=${from}&to=${to}${review > 0 ? '&kind=review' : ''}`,
@@ -49,17 +59,24 @@ export function importSummary(list: Imported[], review: number): Result {
     }
     if (r.counts_changed) parts.push('The count changed since you looked at it.');
     parts.push(balanceSentence(r));
-    if (!r.hooks_done) parts.push(STEPS_UNFINISHED);
+    const steps = stepsSentence([r]);
+    if (steps) parts.push(steps);
     if (look) parts.push(look);
     return { found: true, title: 'Statement imported', body: parts.join(' '), goTo };
   }
   const added = list.reduce((n, d) => n + d.result.rows_new, 0);
   const names = [...new Set(list.map((d) => d.account))];
-  const joined = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const joined =
+    names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
   const unchecked = list.filter((d) => d.result.balance_check !== 'pass').length;
   const parts = [`${list.length} statements were imported: ${rows(added)} in ${joined}.`];
-  parts.push(unchecked === 0 ? 'Every balance check passed.' : `${unchecked} of them did not pass the balance check.`);
-  if (list.some((d) => !d.result.hooks_done)) parts.push(STEPS_UNFINISHED);
+  parts.push(
+    unchecked === 0
+      ? 'Every balance check passed.'
+      : `${unchecked} of them did not pass the balance check.`,
+  );
+  const steps = stepsSentence(list.map((d) => d.result));
+  if (steps) parts.push(steps);
   if (look) parts.push(look);
   return { found: true, title: 'Statements imported', body: parts.join(' '), goTo };
 }

@@ -10,9 +10,16 @@ from fastapi.testclient import TestClient
 from app import config
 from app.main import app
 from app.repo.db import connect
+from app.services import after_import
 
 BASE = "http://127.0.0.1"  # the Host check refuses TestClient's default "testserver"
 PASSWORD = "test-pass-phrase-1"
+
+
+@pytest.fixture(autouse=True)
+def steps_in_the_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test reads what a commit leaves behind straight after it; test_after_import_job.py runs the real thread."""
+    monkeypatch.setattr(after_import, "INLINE", True)
 
 
 @pytest.fixture
