@@ -9,16 +9,20 @@ function Run([string]$dir, [scriptblock]$cmd) {
     try { & $cmd; if ($LASTEXITCODE) { exit $LASTEXITCODE } } finally { Pop-Location }
 }
 
-# Angular 22 needs Node 20+. Use the first node on PATH that qualifies, for this script only;
-# the system Node (e.g. 16 for other projects) is never changed.
+# Angular 22.2 needs Node 22.22.3+, 24.15+ or 26+ (its `engines` range). Use the first node on PATH that qualifies,
+# for this script only; the system Node (e.g. 16 for other projects) is never changed.
+function NodeOk([version]$v) {
+    ($v.Major -eq 22 -and $v -ge [version]"22.22.3") -or ($v.Major -eq 24 -and $v -ge [version]"24.15.0") -or $v.Major -ge 26
+}
+
 function NeedNode {
     foreach ($c in Get-Command node -All) {
-        if ([int]((& $c.Source --version) -replace "^v", "").Split(".")[0] -ge 20) {
+        if (NodeOk ([version]((& $c.Source --version) -replace "^v", ""))) {
             $env:Path = (Split-Path $c.Source) + ";" + $env:Path
             return
         }
     }
-    Write-Error "No Node 20+ found on PATH. Install one with nvm (nvm install 24); your current Node is left alone."
+    Write-Error "No Node 22.22.3+, 24.15+ or 26+ found on PATH. Install one with nvm (nvm install 24); your current Node is left alone."
     exit 1
 }
 

@@ -1,4 +1,4 @@
-# Same targets as tasks.ps1 (Windows without make: .\tasks.ps1 <target>). The UI targets need Node 20+ on PATH.
+# Same targets as tasks.ps1 (Windows without make: .\tasks.ps1 <target>). The UI targets need Node 22.22.3+, 24.15+ or 26+ on PATH.
 # The venv's python is in Scripts/ on Windows and in bin/ elsewhere.
 PY = $(or $(firstword $(wildcard .venv/bin/python .venv/Scripts/python)),.venv/bin/python)
 SYSTEM_PYTHON = $(shell command -v python3 || command -v python)
