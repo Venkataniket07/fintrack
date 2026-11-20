@@ -47,14 +47,18 @@ export class PartiesService {
   readonly mine = signal<MarkedPayee[]>([]);
   readonly mineState = signal<LoadState>('loading');
 
-  load() {
-    this.state.set('loading');
+  // `quiet` keeps what is on screen while it loads, and keeps it if the read fails: the page swaps its whole body
+  // for a skeleton while the state is 'loading'.
+  load(quiet = false) {
+    if (!quiet) this.state.set('loading');
     this.http.get<PartyList>('/api/parties').subscribe({
       next: (list) => {
         this.parties.set(list.items);
         this.state.set('ready');
       },
-      error: () => this.state.set('error'),
+      error: () => {
+        if (!quiet) this.state.set('error');
+      },
     });
   }
 
@@ -77,7 +81,7 @@ export class PartiesService {
     return this.http.post<PayeeMarked>('/api/people/mine', { payee_id: payeeId }).pipe(
       tap(() => {
         this.loadMine(true);
-        this.load();
+        this.load(true);
       }),
     );
   }
@@ -143,7 +147,7 @@ export class PartiesService {
 
   // The people's row counts and totals moved, and a row's person may have too.
   private afterLinkChange() {
-    this.load();
+    this.load(true);
     this.refreshPeople();
     this.refreshRecent();
   }
@@ -261,7 +265,7 @@ export class PartiesService {
   undoMerge(mergeId: number): Observable<Unmerged> {
     return this.http.post<Unmerged>(`/api/parties/merges/${mergeId}/undo`, {}).pipe(
       tap(() => {
-        this.load();
+        this.load(true);
         this.refreshOffers();
         this.refreshPeople();
         this.refreshRecent();

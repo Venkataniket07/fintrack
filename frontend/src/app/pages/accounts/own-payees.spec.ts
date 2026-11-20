@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MarkedPayee, Party } from '../../models/party';
 import { OwnPayee } from '../../models/transfer';
+import { PartiesService } from '../../parties.service';
 import { Snackbar } from '../../shared/snackbar';
 import { party } from '../../testing/party-fixture';
 import { ownPayee } from '../../testing/transfer-fixture';
@@ -139,6 +140,16 @@ describe('Own payees on the Accounts page', () => {
   });
 
   describe('yes', () => {
+    it('reads the payee list again without showing it as loading', () => {
+      const parties = TestBed.inject(PartiesService);
+      show([ownPayee()]);
+      button('Yes, it’s me').click();
+      http.expectOne(ANSWER).flush({ save_id: 9 });
+      http.expectOne(MINE).flush({ items: [marked()] });
+      expect(parties.state()).toBe('ready');
+      http.expectOne('/api/parties').flush({ items: [] });
+    });
+
     it('sends the payee, takes it off the list, lists it under Your payees and says so with an Undo', () => {
       show([ownPayee(), ownPayee({ payee_id: 8, payee_name: 'Test Wallet' })]);
       button('Yes, it’s me').click();

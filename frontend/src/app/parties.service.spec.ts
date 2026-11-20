@@ -336,6 +336,61 @@ describe('PartiesService', () => {
     });
   });
 
+  // The People page shows a skeleton for 'loading', so a change made on the page must not set it.
+  describe('reading the list again after a change on the page', () => {
+    beforeEach(() => {
+      service.parties.set(two());
+      service.state.set('ready');
+    });
+
+    const readsQuietly = () => {
+      const req = http.expectOne('/api/parties');
+      expect(service.state()).toBe('ready');
+      expect(service.parties()).toHaveLength(2);
+      return req;
+    };
+
+    it('keeps the list on screen while a saved link is read back', () => {
+      service.saveLink(2, [1]).subscribe();
+      http.expectOne('/api/people/links').flush({ save_id: 1, linked: 1, owners_added: 0, skipped: 0 });
+      readsQuietly().flush({ items: [party({ id: 2, kind: 'person', name: 'Test Person', count: 5 })] });
+      expect(service.parties().map((p) => p.count)).toEqual([5]);
+    });
+
+    it('keeps it while an undone link is read back', () => {
+      service.undoLink(3).subscribe();
+      http.expectOne('/api/people/links/3/undo').flush({ restored: 2, kept: 0, owners_removed: 1 });
+      readsQuietly().flush({ items: two() });
+    });
+
+    it('keeps it while an undone merge is read back', () => {
+      service.undoMerge(4).subscribe();
+      http.expectOne('/api/parties/merges/4/undo').flush({ source_id: 5, restored: 7, kept: [] });
+      readsQuietly().flush({ items: two() });
+    });
+
+    it('keeps it while a payee marked as yours is read back', () => {
+      service.markMine(7).subscribe();
+      http.expectOne({ method: 'POST', url: '/api/people/mine' }).flush({ save_id: 3 });
+      http.expectOne('/api/people/mine').flush({ items: [] });
+      readsQuietly().flush({ items: two() });
+    });
+
+    it('keeps the list, not an error page, when the quiet read fails', () => {
+      service.undoLink(3).subscribe();
+      http.expectOne('/api/people/links/3/undo').flush({ restored: 0, kept: 0, owners_removed: 0 });
+      readsQuietly().flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.state()).toBe('ready');
+      expect(service.parties()).toHaveLength(2);
+    });
+
+    it('still shows the page loading when the page itself asks', () => {
+      service.load();
+      expect(service.state()).toBe('loading');
+      http.expectOne('/api/parties').flush({ items: two() });
+    });
+  });
+
   describe('payees marked as yours', () => {
     const mine = (over = {}) => ({ payee_id: 7, payee_name: 'Test Shop One', save_id: 3, saved_at: '2026-10-22T08:00:00+00:00', ...over });
 

@@ -81,7 +81,7 @@ export class OwnPayees implements OnInit {
         }
         // A payee marked as yours leaves the list the picker draws from.
         this.parties.loadMine(true);
-        this.parties.load();
+        this.parties.load(true);
         this.marked([o.payee_name], [done.save_id]);
       },
       error: (e: HttpErrorResponse) => {
