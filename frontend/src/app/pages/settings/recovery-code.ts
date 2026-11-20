@@ -11,7 +11,7 @@ import {
 import { authFailure } from '../../auth.service';
 import { RecoveryState } from '../../models/settings';
 import { SettingsService } from '../../settings.service';
-import { formatIsoDate } from '../../shared/date';
+import { formatIsoDate, localDay } from '../../shared/date';
 
 // The optional recovery code. Turning it on shows the code once; it is held here only until it is
 // stored and is never kept anywhere else.
@@ -50,7 +50,7 @@ export class RecoveryCodeForm {
   }
 
   protected madeOn(created: string | null): string {
-    return formatIsoDate(created?.slice(0, 10));
+    return formatIsoDate(created ? localDay(created) : created);
   }
 
   protected submit(event: Event) {

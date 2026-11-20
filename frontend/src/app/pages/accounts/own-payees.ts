@@ -11,7 +11,7 @@ import { catchError, concatMap, from, map, of, toArray } from 'rxjs';
 import { MarkedPayee } from '../../models/party';
 import { OwnPayee } from '../../models/transfer';
 import { PartiesService, partyReason } from '../../parties.service';
-import { IsoDatePipe } from '../../shared/date';
+import { IsoDatePipe, localDay } from '../../shared/date';
 import { Dropdown } from '../../shared/dropdown';
 import { InfoButton } from '../../shared/info';
 import { Snackbar } from '../../shared/snackbar';
@@ -152,9 +152,9 @@ export class OwnPayees implements OnInit {
     return `${o.transfers} ${o.transfers === 1 ? 'transfer' : 'transfers'}`;
   }
 
-  // `saved_at` is a timestamp; the day is its first ten characters.
+  // `saved_at` is a UTC timestamp; the day is the viewer's.
   protected day(m: MarkedPayee): string {
-    return m.saved_at.slice(0, 10);
+    return localDay(m.saved_at);
   }
 
   private marked(names: string[], saveIds: number[]) {

@@ -1,4 +1,4 @@
-import { dayLabel, formatIsoDate, IsoDatePipe } from './date';
+import { dayLabel, formatIsoDate, IsoDatePipe, localDay } from './date';
 
 describe('formatIsoDate', () => {
   it('formats an ISO date as dd MMM yyyy without touching the time zone', () => {
@@ -30,5 +30,37 @@ describe('dayLabel', () => {
 
   it('says so for a bad date', () => {
     expect(dayLabel('31/03/2026')).toBe('Invalid date');
+  });
+});
+
+describe('localDay', () => {
+  const IST = 'Asia/Kolkata';
+
+  it('gives the viewer day of a UTC instant: 20:00 UTC is already the next day in India', () => {
+    expect(localDay('2026-10-20T20:00:00+00:00', IST)).toBe('2026-10-21');
+    expect(localDay('2026-10-20T20:00:00Z', IST)).toBe('2026-10-21');
+  });
+
+  it('keeps the day when the instant is the same day there, and moves it back west of Greenwich', () => {
+    expect(localDay('2026-10-20T08:15:00Z', IST)).toBe('2026-10-20');
+    expect(localDay('2026-10-20T02:00:00Z', 'America/Los_Angeles')).toBe('2026-10-19');
+  });
+
+  it('turns over at 18:30 UTC, which is midnight in India', () => {
+    expect(localDay('2026-10-20T18:29:59Z', IST)).toBe('2026-10-20');
+    expect(localDay('2026-10-20T18:30:00Z', IST)).toBe('2026-10-21');
+  });
+
+  it('crosses a month and a year end', () => {
+    expect(localDay('2026-12-31T19:00:00Z', IST)).toBe('2027-01-01');
+  });
+
+  it('leaves a plain date alone, as it is no instant, and gives a bad value back cut to ten characters', () => {
+    expect(localDay('2026-10-20', 'America/Los_Angeles')).toBe('2026-10-20');
+    expect(localDay('not a date at all')).toBe('not a date');
+  });
+
+  it('feeds formatIsoDate', () => {
+    expect(formatIsoDate(localDay('2026-10-20T20:00:00+00:00', IST))).toBe('21 Oct 2026');
   });
 });

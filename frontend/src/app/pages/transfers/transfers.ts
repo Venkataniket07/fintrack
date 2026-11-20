@@ -19,7 +19,7 @@ import { Account } from '../../models/account';
 import { Transaction } from '../../models/transaction';
 import { TransferLink, TransferSide, TransferStatus } from '../../models/transfer';
 import { Badge } from '../../shared/badge';
-import { IsoDatePipe, checkedDay, dayLabel, formatIsoDate } from '../../shared/date';
+import { IsoDatePipe, checkedDay, dayLabel, formatIsoDate, localDay } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { formatInr } from '../../shared/inr';
 import { InfoButton } from '../../shared/info';
@@ -144,7 +144,7 @@ export class Transfers implements OnInit {
   }
 
   protected day(iso: string): string {
-    return iso.slice(0, 10);
+    return localDay(iso);
   }
 
   // The deposit's balance is the statement's own figure on a date, never a computed one.

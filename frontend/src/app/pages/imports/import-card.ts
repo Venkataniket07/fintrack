@@ -12,7 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { Account, AccountKind, AccountValues } from '../../models/account';
 import { FooterCheck } from '../../models/import';
-import { IsoDatePipe } from '../../shared/date';
+import { IsoDatePipe, localDay } from '../../shared/date';
 import { Dropdown } from '../../shared/dropdown';
 import { Money } from '../../shared/money';
 import { AccountForm } from '../accounts/account-form';
@@ -54,6 +54,7 @@ export class ImportCard {
   readonly dismiss = output<void>();
 
   protected readonly kinds = STATEMENT_KINDS;
+  protected readonly day = localDay;
   protected readonly picked = signal<number | 'new' | null>(null);
   private readonly edited = signal<NewAccount | null>(null); // the proposal as the user changed it
   protected readonly editingNew = signal(false);

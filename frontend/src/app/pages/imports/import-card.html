@@ -93,7 +93,7 @@
 
         @if (p.already_imported; as again) {
           <p class="warn" role="status">
-            This exact file was already imported on {{ again.created_at.slice(0, 10) | isoDate }}.
+            This exact file was already imported on {{ day(again.created_at) | isoDate }}.
             Importing it again adds no rows that are already there.
           </p>
         }

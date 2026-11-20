@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { PasswordInfo, RecoveryState, SessionLimits } from '../../models/settings';
 import { HealthService } from '../../health.service';
 import { SettingsService, StorageUsage } from '../../settings.service';
-import { formatIsoDate } from '../../shared/date';
+import { formatIsoDate, localDay } from '../../shared/date';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
 import { InfoButton } from '../../shared/info';
 import { EraseAll } from './erase-all';
@@ -115,7 +115,7 @@ export class SettingsDialog {
   private readonly password = signal<PasswordInfo | null>(null);
   protected readonly passwordDate = computed(() => {
     const at = this.password()?.changed_at;
-    return at ? formatIsoDate(at.slice(0, 10)) : '';
+    return at ? formatIsoDate(localDay(at)) : '';
   });
   private readonly limits = signal<SessionLimits | null>(null);
   protected readonly idleText = computed(() => this.text(this.limits()?.idle_seconds));
@@ -161,7 +161,7 @@ export class SettingsDialog {
   }
 
   protected madeOn(created: string): string {
-    return formatIsoDate(created.slice(0, 10));
+    return formatIsoDate(localDay(created));
   }
 
   protected changePassword(e: Event) {

@@ -2,7 +2,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { HistoryItem } from '../../models/history';
 import { Badge } from '../../shared/badge';
-import { IsoDatePipe } from '../../shared/date';
+import { IsoDatePipe, localDay } from '../../shared/date';
 
 // What the history page hands the dialog: the import and where its stored file can be downloaded from.
 export interface HistoryDetailData {
@@ -97,7 +97,7 @@ export class HistoryDetail {
   protected readonly item = this.data.item;
 
   protected day(iso: string): string {
-    return iso.slice(0, 10);
+    return localDay(iso);
   }
 
   // " (12 kB)" for a stored file whose size is known.

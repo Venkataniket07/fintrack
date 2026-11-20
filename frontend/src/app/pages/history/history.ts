@@ -14,7 +14,7 @@ import { HistoryService } from '../../history.service';
 import { importFailure } from '../../imports.service';
 import { AccountCoverage, CoverageGap, HistoryItem, UndoPreview, UndoResult } from '../../models/history';
 import { Badge } from '../../shared/badge';
-import { IsoDatePipe, formatIsoDate } from '../../shared/date';
+import { IsoDatePipe, formatIsoDate, localDay } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
 import { HistoryAction, HistoryDetail, HistoryDetailData } from './history-detail';
@@ -66,7 +66,7 @@ export class ImportHistory implements OnInit {
   }
 
   protected day(iso: string): string {
-    return iso.slice(0, 10);
+    return localDay(iso);
   }
 
   protected plural(n: number, one: string, many: string): string {
