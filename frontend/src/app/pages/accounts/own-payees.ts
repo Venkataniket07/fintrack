@@ -76,7 +76,9 @@ export class OwnPayees implements OnInit {
       next: (done) => {
         this.busyId.set(null);
         if (answer === 'no' || done.save_id === null) {
-          this.bar.show(`Kept. ${o.payee_name} will not be asked about again.`);
+          this.bar.show(`Kept. ${o.payee_name} will not be asked about again.`, {
+            run: () => this.takeBackNo(o.payee_name, done.alias_ids),
+          });
           return;
         }
         // A payee marked as yours leaves the list the picker draws from.
@@ -179,6 +181,17 @@ export class OwnPayees implements OnInit {
         next: () => this.afterUndo(names),
         error: (e: HttpErrorResponse) => this.bar.show(partyReason(e)),
       });
+  }
+
+  // A No is kept against the payee's UPI IDs; sending them back makes it offered again.
+  private takeBackNo(name: string, aliasIds: number[]) {
+    this.transfers.undoOwnPayeeNo(aliasIds).subscribe({
+      next: () => {
+        this.transfers.loadOwnPayees(true);
+        this.bar.show(`Put back. ${name} can be asked about again.`);
+      },
+      error: (e: HttpErrorResponse) => this.bar.show(partyReason(e)),
+    });
   }
 
   private afterUndo(names: string[]) {

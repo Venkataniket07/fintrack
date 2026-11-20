@@ -6,6 +6,7 @@ import {
   ManualLinkBody,
   MatchResult,
   MissedAnswerBody,
+  MissedUndoBody,
   MissedAnswerResult,
   MissedPage,
   OwnPayee,
@@ -83,9 +84,14 @@ export class TransfersService {
     });
   }
 
-  // "yes" links the pair by hand and confirms it; "no" hides it for good. Both are final.
+  // "yes" links the pair by hand and confirms it (undo it from Confirmed); "no" hides the pair until `undoMiss`.
   answerMiss(body: MissedAnswerBody): Observable<MissedAnswerResult> {
     return this.http.post<MissedAnswerResult>('/api/transfers/possible-misses/answer', body);
+  }
+
+  // Takes a "no" back: the pair can be asked about again. The caller reads the list again.
+  undoMiss(body: MissedUndoBody): Observable<{ answered: number }> {
+    return this.http.post<{ answered: number }>('/api/transfers/possible-misses/answer/undo', body);
   }
 
   // `quiet` keeps what is on screen while it loads, like `load`.
@@ -103,12 +109,17 @@ export class TransfersService {
     });
   }
 
-  // "yes" marks the payee as the user's own (the answer carries what undoes it); "no" is kept for good. The payee
+  // "yes" marks the payee as the user's own and "no" is kept (the answer carries what undoes either). The payee
   // leaves the list only once the answer is saved; the caller shows a refusal.
   answerOwnPayee(payeeId: number, answer: 'yes' | 'no'): Observable<OwnPayeeAnswered> {
     return this.http
       .post<OwnPayeeAnswered>('/api/transfers/own-payees/answer', { payee_id: payeeId, answer })
       .pipe(tap(() => this.ownPayees.update((list) => list.filter((o) => o.payee_id !== payeeId))));
+  }
+
+  // Takes a payee's "no" back by the UPI IDs it was kept for. The caller reads the list again.
+  undoOwnPayeeNo(aliasIds: number[]): Observable<{ restored: number }> {
+    return this.http.post<{ restored: number }>('/api/transfers/own-payees/answer/undo', { alias_ids: aliasIds });
   }
 
   // Look for new suggestions. Nothing is confirmed.

@@ -82,6 +82,11 @@ export interface MissedAnswerBody {
   answer: MissAnswer;
 }
 
+export interface MissedUndoBody {
+  debit_transaction_id: number;
+  credit_transaction_id: number;
+}
+
 export interface MissedAnswerResult {
   link: TransferLink | null; // the link a "yes" made; null for "no"
   answered: number;
@@ -101,5 +106,6 @@ export interface OwnPayeeList {
 
 // `save_id` is what undoes a "yes"; a "no" has none.
 export interface OwnPayeeAnswered {
-  save_id: number | null;
+  save_id: number | null; // what undoes a "yes"
+  alias_ids: number[]; // the UPI IDs a "no" was kept for, which undo it; empty for a "yes"
 }

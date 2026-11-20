@@ -4,7 +4,8 @@ can be undone: unlink returns a matcher link to its suggestion, restore returns 
 
 import hashlib
 import logging
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import date
 
 from app import categorize
@@ -93,6 +94,14 @@ class InvalidAnswer(TransferError):
     code = "invalid_answer"
 
 
+class NotAnswered(TransferError):
+    code = "not_answered"
+
+
+class NotANo(TransferError):
+    code = "not_a_no"
+
+
 class NotOffered(TransferError):
     code = "not_offered"
 
@@ -157,6 +166,7 @@ class OwnPayeeOffer:
 @dataclass(frozen=True)
 class OwnVpaAnswer:
     save_id: int | None  # a yes: the save to undo; a no: None
+    alias_ids: list[int] = field(default_factory=list)  # a payee's no: the UPI IDs it was kept for, which undo it
 
 
 @dataclass(frozen=True)
@@ -264,9 +274,9 @@ def missed_page(conn: Connection) -> MissedPage:
 
 def answer_missed(conn: Connection, debit_id: int, credit_id: int, answer: str) -> LinkView | None:
     """The user's answer on a near-miss pair. "yes": the two rows are one transfer, linked by hand and confirmed
-    at once, and the answer is kept; "no": only the answer is kept, so the pair is never asked about again.
-    Skipping is not an answer and is not stored. One answer per pair, for good: unlinking later does not reopen
-    the question. Nothing else changes."""
+    at once, and the answer is kept; "no": only the answer is kept, so the pair is not asked about again unless the user
+    takes the no back (`undo_missed_no`). Skipping is not an answer and is not stored. A yes is for good: unlinking later
+    does not reopen the question. Nothing else changes."""
     if answer not in ("yes", "no"):
         raise InvalidAnswer('The answer must be "yes" or "no".')
     if (debit_id, credit_id) in repo.labelled_pairs(conn, repo.MISSED_TRANSFER):
@@ -278,6 +288,17 @@ def answer_missed(conn: Connection, debit_id: int, credit_id: int, answer: str) 
         if not repo.insert_label(conn, repo.MISSED_TRANSFER, debit_id, credit_id, answer):
             raise AlreadyAnswered("You have already answered for this pair.")  # rolls the link back too
     return view
+
+
+def undo_missed_no(conn: Connection, debit_id: int, credit_id: int) -> None:
+    """Take back a "no" on a pair: it is asked about again if it is still a near miss. A yes has its own undo (unlink)."""
+    with transaction(conn):
+        answer = repo.pair_answer(conn, repo.MISSED_TRANSFER, debit_id, credit_id)
+        if answer is None:
+            raise NotAnswered("That pair has no answer to take back.")
+        if answer != "no":
+            raise NotANo("Only a No can be taken back here. Unlink a Yes from the Confirmed tab.")
+        repo.delete_pair_label(conn, repo.MISSED_TRANSFER, debit_id, credit_id)
 
 
 def _vpas_on_confirmed(conn: Connection) -> dict[str, tuple[set[int], str]]:
@@ -356,7 +377,8 @@ def own_payee_offers(conn: Connection) -> list[OwnPayeeOffer]:
 def answer_own_payee(conn: Connection, payee_id: int, answer: str) -> OwnVpaAnswer:
     """The user's answer on an offered payee. "yes": the payee is marked as the user's own, as in People, and the
     answer can be undone with the save it returns. "no": every UPI ID of the payee is kept as not the user's, so it is
-    never offered again, even for an ID it gains later. Skipping is not an answer and is not stored."""
+    not offered again, even for an ID it gains later, until `undo_own_payee_no` is given the IDs this returns.
+    Skipping is not an answer and is not stored."""
     if answer not in ("yes", "no"):
         raise InvalidAnswer('The answer must be "yes" or "no".')
     with transaction(conn):
@@ -367,7 +389,14 @@ def answer_own_payee(conn: Connection, payee_id: int, answer: str) -> OwnVpaAnsw
             return OwnVpaAnswer(link_service.mark_mine(conn, payee_id).save_id)
         for alias_id in found[0]:
             repo.set_alias_answer(conn, repo.OWN_VPA, alias_id, "no")
-    return OwnVpaAnswer(None)
+    return OwnVpaAnswer(None, sorted(found[0]))
+
+
+def undo_own_payee_no(conn: Connection, alias_ids: Sequence[int]) -> int:
+    """Take back the no on these UPI IDs, so their payee is offered again. An ID without a no is left alone. Returns
+    how many were put back."""
+    with transaction(conn):
+        return repo.delete_alias_no(conn, repo.OWN_VPA, alias_ids)
 
 
 def answer_own_vpa(conn: Connection, alias_id: int, answer: str) -> OwnVpaAnswer:

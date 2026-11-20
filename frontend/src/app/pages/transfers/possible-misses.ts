@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { importFailure } from '../../imports.service';
 import { MissAnswer, MissedPair } from '../../models/transfer';
+import { Snackbar } from '../../shared/snackbar';
 import { EmptyState } from '../../shared/empty-state';
 import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { Icon } from '../../shared/icon';
@@ -26,7 +27,7 @@ import { LoadFailure } from '../../shared/load-failure';
 const STALE = ['already_answered', 'not_a_near_miss', 'transaction_not_found', 'already_linked'];
 
 // Pairs of rows with the same amount and the same day but no sign they are the user's own money. The user
-// answers each once: Yes links them, No hides the pair for good, Skip asks again next time. The answers are
+// answers each once: Yes links them, No hides the pair (Undo in the small note brings it back), Skip asks again next time. The answers are
 // also the key the matcher is measured against.
 @Component({
   selector: 'app-possible-misses',
@@ -39,6 +40,7 @@ export class PossibleMisses implements OnInit {
   protected readonly svc = inject(TransfersService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly bar = inject(Snackbar);
 
   // A Yes changes what the other tabs count, so the page refreshes them.
   readonly decided = output<void>();
@@ -93,6 +95,18 @@ export class PossibleMisses implements OnInit {
     return `${lead} the transfer of ${formatInr(p.debit.transaction?.amount_paise)} from ${p.debit.account_name} to ${p.credit.account_name}`;
   }
 
+  // The snackbar's Undo for a No: the pair is asked about again, so the list and the other tabs' counts are read again.
+  private takeBack(debitId: number, creditId: number) {
+    this.svc.undoMiss({ debit_transaction_id: debitId, credit_transaction_id: creditId }).subscribe({
+      next: () => {
+        this.bar.show('Put back. This pair can be asked about again.');
+        this.svc.loadMisses(true);
+        this.decided.emit();
+      },
+      error: (e: HttpErrorResponse) => this.bar.show(`Not undone. ${importFailure(e).message}`),
+    });
+  }
+
   protected answer(p: MissedPair, how: MissAnswer) {
     const debit = p.debit.transaction;
     const credit = p.credit.transaction;
@@ -105,11 +119,15 @@ export class PossibleMisses implements OnInit {
       .subscribe({
         next: () => {
           this.busy.set(false);
-          this.notice.set(
-            how === 'yes'
-              ? 'Linked. It is now left out of spending and income totals; undo it from the Confirmed tab.'
-              : 'Noted. This pair will not be asked again.',
-          );
+          if (how === 'yes') {
+            this.notice.set(
+              'Linked. It is now left out of spending and income totals; undo it from the Confirmed tab.',
+            );
+          } else {
+            this.bar.show('Noted. This pair will not be asked again.', {
+              run: () => this.takeBack(debit.id, credit.id),
+            });
+          }
           this.svc.loadMisses(true);
           this.decided.emit();
           this.refocus();

@@ -157,6 +157,16 @@ describe('TransfersService', () => {
       expect(req.request.body).toEqual({ debit_transaction_id: 4, credit_transaction_id: 5, answer: 'no' });
       req.flush({ link: null, answered: 1 });
     });
+
+    it('takes a No back by posting the same two row ids', () => {
+      let answered = -1;
+      service.undoMiss({ debit_transaction_id: 4, credit_transaction_id: 5 }).subscribe((r) => (answered = r.answered));
+      const req = http.expectOne(`${LIST}/answer/undo`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ debit_transaction_id: 4, credit_transaction_id: 5 });
+      req.flush({ answered: 0 });
+      expect(answered).toBe(0);
+    });
   });
 
   describe('own payees', () => {
@@ -192,6 +202,16 @@ describe('TransfersService', () => {
       expect(service.ownPayees().length).toBe(2);
       req.flush({ save_id: 4 });
       expect(service.ownPayees().map((o) => o.payee_id)).toEqual([8]);
+    });
+
+    it('takes a No back by posting the UPI IDs it was kept for', () => {
+      let restored = -1;
+      service.undoOwnPayeeNo([3, 4]).subscribe((r) => (restored = r.restored));
+      const req = http.expectOne(`${LIST}/answer/undo`);
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual({ alias_ids: [3, 4] });
+      req.flush({ restored: 2 });
+      expect(restored).toBe(2);
     });
 
     it('leaves the list alone when the answer is refused', () => {

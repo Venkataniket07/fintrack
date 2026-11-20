@@ -51,6 +51,7 @@ sits under 0.1.0.
 ### Interface
 - Accessibility: heading levels, a legend role, names that start with their visible text, quick ranges as a toolbar, popups marked modal.
 - People & payees no longer flashes to a loading skeleton after a link, an undone link or merge, or marking a payee as yours: the list is read again behind what is on screen.
+- **Undo for a No.** A No on a possible miss, and a No on an own-payee offer, now has Undo in the small note: the pair or payee is asked about again. New routes `POST /api/transfers/possible-misses/answer/undo` and `POST /api/transfers/own-payees/answer/undo`; the own-payee answer now also returns the `alias_ids` its No was kept for. A Yes is undone as before (unlink, or Undo for a marked payee).
 - A bulk apply of a person to similar rows, or its Undo, refreshes the open row's Past payments, and deleting stored statements refreshes History, so neither keeps showing what it showed before.
 - The session warning says the time really left, and that the session may have ended at zero.
 - Settings is a popup with Backup & data and About; the sidebar shows how many suggestions wait.

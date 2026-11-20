@@ -277,6 +277,32 @@ def set_alias_answer(conn: sqlite3.Connection, kind: str, alias_id: int, answer:
         " DO UPDATE SET answer = excluded.answer, created_at = excluded.created_at", (kind, alias_id, answer, utc_now()))
 
 
+def pair_answer(conn: sqlite3.Connection, kind: str, debit_txn_id: int, credit_txn_id: int) -> str | None:
+    """The user's answer on this pair, or None when it has none."""
+    row = conn.execute("SELECT answer FROM review_label WHERE kind = ? AND debit_txn_id = ? AND credit_txn_id = ?",
+                       (kind, debit_txn_id, credit_txn_id)).fetchone()
+    return None if row is None else row[0]
+
+
+def delete_pair_label(conn: sqlite3.Connection, kind: str, debit_txn_id: int, credit_txn_id: int) -> None:
+    conn.execute("DELETE FROM review_label WHERE kind = ? AND debit_txn_id = ? AND credit_txn_id = ?",
+                 (kind, debit_txn_id, credit_txn_id))
+
+
+def delete_alias_no(conn: sqlite3.Connection, kind: str, alias_ids: Sequence[int]) -> int:
+    """Remove the "no" kept on each of these UPI IDs (alias ids); an ID with no answer or another answer is left.
+    Returns how many were removed."""
+    ids = sorted(set(alias_ids))
+    removed = 0
+    for i in range(0, len(ids), _CHUNK):
+        part = ids[i:i + _CHUNK]
+        marks = ", ".join("?" * len(part))
+        removed += conn.execute(
+            f"DELETE FROM review_label WHERE kind = ? AND answer = 'no' AND alias_id IN ({marks})",
+            [kind, *part]).rowcount
+    return removed
+
+
 def insert_label(conn: sqlite3.Connection, kind: str, debit_txn_id: int, credit_txn_id: int, answer: str) -> bool:
     """Keep the user's answer on a pair. False when the pair already has one, which is then left as it was."""
     try:

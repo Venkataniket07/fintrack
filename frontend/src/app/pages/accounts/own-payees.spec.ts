@@ -213,17 +213,45 @@ describe('Own payees on the Accounts page', () => {
   });
 
   describe('no', () => {
-    it('sends the answer, takes the payee away and promises not to ask again, with no Undo', () => {
+    it('sends the answer, takes the payee away and promises not to ask again, with an Undo', () => {
       show();
       button('No').click();
       const req = http.expectOne(ANSWER);
       expect(req.request.body).toEqual({ payee_id: 7, answer: 'no' });
-      req.flush({ save_id: null });
+      req.flush({ save_id: null, alias_ids: [3, 4] });
       fixture.detectChanges();
       expect(rows(0).length).toBe(0);
       expect(rows(1).length).toBe(0);
       expect(bar().current()?.text).toBe('Kept. Test User will not be asked about again.');
-      expect(bar().current()?.undo).toBeUndefined();
+      expect(bar().current()?.undo).toBeDefined();
+    });
+
+    it('Undo sends the UPI IDs the No was kept for, then offers the payee again', () => {
+      show();
+      button('No').click();
+      http.expectOne(ANSWER).flush({ save_id: null, alias_ids: [3, 4] });
+      bar().undo();
+      const req = http.expectOne(`${ANSWER}/undo`);
+      expect(req.request.body).toEqual({ alias_ids: [3, 4] });
+      req.flush({ restored: 2 });
+      http.expectOne(OFFERS).flush({ items: [ownPayee()] });
+      fixture.detectChanges();
+      expect(bar().current()?.text).toBe('Put back. Test User can be asked about again.');
+      expect(rows(0).length).toBe(1);
+    });
+
+    it('says why when the No could not be taken back', () => {
+      show();
+      button('No').click();
+      http.expectOne(ANSWER).flush({ save_id: null, alias_ids: [3] });
+      bar().undo();
+      http
+        .expectOne(`${ANSWER}/undo`)
+        .flush(
+          { detail: { code: 'x', message: 'Could not do that.' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+      expect(bar().current()?.text).toBe('Could not do that.');
     });
   });
 

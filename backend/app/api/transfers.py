@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.api.deps import MAX_OFFSET, Conn
 from app.api.transactions import TransactionOut, row_out
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/api/transfers", tags=["transfers"])
 _STATUS = {"transfer_not_found": 404, "transaction_not_found": 404, "account_not_found": 404, "not_suggested": 409,
            "not_confirmed": 409, "not_rejected": 409, "already_linked": 409, "invalid_link": 400, "same_account": 400,
            "wrong_direction": 400, "amount_mismatch": 400, "not_a_near_miss": 404, "already_answered": 409,
-           "invalid_answer": 400, "not_offered": 404}
+           "invalid_answer": 400, "not_offered": 404, "not_answered": 404, "not_a_no": 409}
 MAX_PAGE = 500
 
 
@@ -118,8 +118,28 @@ class OwnPayeeAnswerIn(BaseModel):
     answer: Literal["yes", "no"]
 
 
+class MissUndoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    debit_transaction_id: int
+    credit_transaction_id: int
+
+
+class MissUndoOut(BaseModel):
+    answered: int
+
+
 class OwnPayeeAnswerOut(BaseModel):
     save_id: int | None  # a yes: undo it with POST /api/people/links/{save_id}/undo; a no: null
+    alias_ids: list[int]  # a no: the UPI IDs it was kept for, which POST /own-payees/answer/undo takes back; a yes: empty
+
+
+class OwnPayeeUndoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    alias_ids: list[int] = Field(max_length=500)
+
+
+class OwnPayeeUndoOut(BaseModel):
+    restored: int
 
 
 Marks = dict[int, tuple[int, str]]  # row id -> (link id, status) for rows in a suggested or confirmed link
@@ -182,12 +202,23 @@ def possible_misses(conn: Conn) -> MissedPageOut:
 
 @router.post("/possible-misses/answer", response_model=AnswerOut)
 def answer_miss(body: AnswerIn, conn: Conn) -> AnswerOut:
-    """"yes" links the pair by hand and confirms it; "no" hides it for good. Either answer is final."""
+    """"yes" links the pair by hand and confirms it (unlink it to take it back); "no" hides the pair until its
+    answer is taken back with POST /possible-misses/answer/undo."""
     try:
         view = service.answer_missed(conn, body.debit_transaction_id, body.credit_transaction_id, body.answer)
     except TransferError as e:
         raise _http(e) from None
     return AnswerOut(link=None if view is None else _one(conn, view), answered=service.answered_count(conn))
+
+
+@router.post("/possible-misses/answer/undo", response_model=MissUndoOut)
+def undo_miss(body: MissUndoIn, conn: Conn) -> MissUndoOut:
+    """Take back a "no": the pair is asked about again. A "yes" is undone by unlinking it."""
+    try:
+        service.undo_missed_no(conn, body.debit_transaction_id, body.credit_transaction_id)
+    except TransferError as e:
+        raise _http(e) from None
+    return MissUndoOut(answered=service.answered_count(conn))
 
 
 @router.get("/own-payees", response_model=OwnPayeeListOut)
@@ -198,13 +229,21 @@ def own_payees(conn: Conn) -> OwnPayeeListOut:
 
 @router.post("/own-payees/answer", response_model=OwnPayeeAnswerOut)
 def answer_own_payee(body: OwnPayeeAnswerIn, conn: Conn) -> OwnPayeeAnswerOut:
-    """"yes" marks the payee as yours (undo it like any save); "no" is kept and the payee is never offered again."""
+    """"yes" marks the payee as yours (undo it like any save); "no" is kept, with the UPI IDs it covers, and the payee
+    is not offered again unless those are sent to POST /own-payees/answer/undo."""
     try:
-        return OwnPayeeAnswerOut(save_id=service.answer_own_payee(conn, body.payee_id, body.answer).save_id)
+        done = service.answer_own_payee(conn, body.payee_id, body.answer)
+        return OwnPayeeAnswerOut(save_id=done.save_id, alias_ids=done.alias_ids)
     except TransferError as e:
         raise _http(e) from None
     except PersonError as e:
         raise HTTPException(status_code=e.status, detail={"code": e.code, "message": str(e)}) from None
+
+
+@router.post("/own-payees/answer/undo", response_model=OwnPayeeUndoOut)
+def undo_own_payee_no(body: OwnPayeeUndoIn, conn: Conn) -> OwnPayeeUndoOut:
+    """Take back a payee's "no" by the UPI IDs the answer named: the payee is offered again."""
+    return OwnPayeeUndoOut(restored=service.undo_own_payee_no(conn, body.alias_ids))
 
 
 @router.post("/match", response_model=MatchOut)

@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MissedPage, MissedPair } from '../../models/transfer';
 import { txn } from '../../testing/transaction-fixture';
 import { link, missedPage, missedPair } from '../../testing/transfer-fixture';
+import { Snackbar } from '../../shared/snackbar';
 import { PossibleMisses } from './possible-misses';
 
 const LIST = '/api/transfers/possible-misses';
@@ -164,6 +165,59 @@ describe('PossibleMisses', () => {
     expect(decided).toBe(1);
   });
 
+  describe('taking a No back', () => {
+    const bar = () => TestBed.inject(Snackbar);
+    const answerNo = () => {
+      open([missedPair()]);
+      buttonIn(rows()[0], 'No').click();
+      http.expectOne(ANSWER).flush({ link: null, answered: 1 });
+      http.expectOne(LIST).flush(missedPage([], { answered: 1 }));
+      fixture.detectChanges();
+    };
+
+    it('offers Undo in the small note, not only a promise', () => {
+      answerNo();
+      expect(bar().current()?.text).toContain('will not be asked again');
+      expect(bar().current()?.undo).toBeDefined();
+    });
+
+    it('Undo posts the pair, reads the list again and says the pair is back', () => {
+      answerNo();
+      const decidedBefore = decided;
+      bar().undo();
+      const req = http.expectOne(`${ANSWER}/undo`);
+      expect(req.request.body).toEqual({ debit_transaction_id: 40, credit_transaction_id: 41 });
+      req.flush({ answered: 0 });
+      http.expectOne(LIST).flush(missedPage([missedPair()], { answered: 0 }));
+      fixture.detectChanges();
+      expect(bar().current()?.text).toContain('can be asked about again');
+      expect(rows().length).toBe(1);
+      expect(decided).toBe(decidedBefore + 1);
+    });
+
+    it('says why when it could not be taken back', () => {
+      answerNo();
+      bar().undo();
+      http
+        .expectOne(`${ANSWER}/undo`)
+        .flush(
+          { detail: { code: 'not_answered', message: 'That pair has no answer to take back.' } },
+          { status: 404, statusText: 'Not Found' },
+        );
+      expect(bar().current()?.text).toBe('Not undone. That pair has no answer to take back.');
+    });
+
+    it('a Yes keeps its inline note and has no Undo', () => {
+      open([missedPair()]);
+      buttonIn(rows()[0], 'Yes, link').click();
+      http.expectOne(ANSWER).flush({ link: link(), answered: 1 });
+      http.expectOne(LIST).flush(missedPage([], { answered: 1 }));
+      fixture.detectChanges();
+      expect(root().querySelector('.notice')?.textContent).toContain('Linked');
+      expect(bar().current()).toBeNull();
+    });
+  });
+
   it('No posts the answer and says the pair will not be asked again', () => {
     open([missedPair()]);
     buttonIn(rows()[0], 'No').click();
@@ -176,7 +230,7 @@ describe('PossibleMisses', () => {
     r.flush({ link: null, answered: 1 });
     http.expectOne(LIST).flush(missedPage([], { answered: 1 }));
     fixture.detectChanges();
-    expect(root().querySelector('.notice')?.textContent).toContain('will not be asked again');
+    expect(TestBed.inject(Snackbar).current()?.text).toContain('will not be asked again');
     expect(decided).toBe(1);
   });
 
