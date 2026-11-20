@@ -21,6 +21,7 @@ sits under 0.1.0.
 - One process serves a database: a lock file makes a second one refuse to start.
 - A write transaction takes the write lock at its start and waits up to 10 seconds; a longer wait answers 503 `database_busy`.
 - Before a migration runs, the database is copied to `backups/` (the last 3 are kept). Migrations 016 to 019 are new (see "Database").
+- The import result says when a step after the import (payees, transfer and recurring suggestions) did not finish (`hooks_done` in the commit result), and the popup tells the user it runs again at the next start.
 - A preview token buys one commit. The steps after an import are recorded as finished (`import.hooks_done_at`) and run at the next start for an import they were cut short on.
 
 ### Importing statements

@@ -72,6 +72,7 @@ class CommitResult:
     file_stored: bool  # False when the same file was already in the store
     holder_name_suggested: bool
     account_number_saved: bool  # the statement's number was added to an account that had none
+    hooks_done: bool = True  # every step after the import finished; False: they run again at the next start
 
 
 def _check_existing(conn: Connection, h: Held, bank: str, account_id: int) -> Account:
@@ -149,8 +150,7 @@ def commit(conn: Connection, req: CommitRequest, owner: str | None = None) -> Co
         preview.release(req.token)  # a refusal or a failed write: the user may choose again
         raise
     preview.discard(req.token)
-    run_hooks(conn, result.import_id)
-    return result
+    return replace(result, hooks_done=run_hooks(conn, result.import_id))
 
 
 def run_hooks(conn: Connection, import_id: int) -> bool:

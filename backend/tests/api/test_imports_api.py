@@ -257,6 +257,7 @@ def test_commit_returns_the_real_counts(client: TestClient, db: sqlite3.Connecti
     assert (body["account_id"], body["account_created"], body["rows_new"], body["rows_duplicate"],
             body["counts_changed"]) == (acc, False, p["rows"], 0, False)
     assert all(isinstance(body[k], int) for k in ("import_id", "rows", "rows_new", "rows_duplicate"))
+    assert isinstance(body["hooks_done"], bool)
     assert [f.name for f in uploads.iterdir()] == [p["file_hash"]]
     second = upload(client, fx).json()
     again = commit(client, second["token"], account_id=acc, expected_rows_new=p["rows_new"]).json()

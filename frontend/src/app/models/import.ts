@@ -126,6 +126,7 @@ export interface CommitResult {
   file_stored: boolean;
   holder_name_suggested: boolean;
   account_number_saved: boolean;
+  hooks_done: boolean; // false: a step after the import (payees, suggestions) did not finish and runs again at the next start
 }
 
 // {"code", "message"} as the API sends a refusal in `detail`.

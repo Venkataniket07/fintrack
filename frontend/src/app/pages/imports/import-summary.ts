@@ -10,6 +10,9 @@ export interface Imported {
   result: CommitResult;
 }
 
+const STEPS_UNFINISHED =
+  'Some steps after the import did not finish (payees and suggestions may be missing). They run again the next time FinTrack starts.';
+
 const rows = (n: number) => `${n} new ${n === 1 ? 'row' : 'rows'}`;
 
 function balanceSentence(r: CommitResult): string {
@@ -46,6 +49,7 @@ export function importSummary(list: Imported[], review: number): Result {
     }
     if (r.counts_changed) parts.push('The count changed since you looked at it.');
     parts.push(balanceSentence(r));
+    if (!r.hooks_done) parts.push(STEPS_UNFINISHED);
     if (look) parts.push(look);
     return { found: true, title: 'Statement imported', body: parts.join(' '), goTo };
   }
@@ -55,6 +59,7 @@ export function importSummary(list: Imported[], review: number): Result {
   const unchecked = list.filter((d) => d.result.balance_check !== 'pass').length;
   const parts = [`${list.length} statements were imported: ${rows(added)} in ${joined}.`];
   parts.push(unchecked === 0 ? 'Every balance check passed.' : `${unchecked} of them did not pass the balance check.`);
+  if (list.some((d) => !d.result.hooks_done)) parts.push(STEPS_UNFINISHED);
   if (look) parts.push(look);
   return { found: true, title: 'Statements imported', body: parts.join(' '), goTo };
 }

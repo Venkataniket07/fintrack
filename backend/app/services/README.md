@@ -35,7 +35,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   `install()` to run the steps. The counterparty step has to be first, because a series needs each row's party and a UPI ID
   is found through its payee's alias; no other step reads another's result. A hook that fails is logged and never hides the import that triggered it (the
   post-undo hooks are not wrapped: an exception from one does not reverse the undo). Each post-import hook returns
-  whether it finished; when all did, `run_hooks` sets `import.hooks_done_at`. At startup `finish_pending` runs the hooks again
+  whether it finished; when all did, `run_hooks` sets `import.hooks_done_at`, and `commit()` returns whether they all did (`CommitResult.hooks_done`). At startup `finish_pending` runs the hooks again
   for each active import where it is NULL (a crash between commit and hooks, or a hook that failed), so they must be safe to run twice.
   The matcher hook reads `matchable_rows`, not every free row: on a scratch 100,000-row history a 300-row import's matcher step
   went from 17 s (8 s for 1,500 rows) to under 1 s, mostly the cost of reading and parsing rows that had no partner.

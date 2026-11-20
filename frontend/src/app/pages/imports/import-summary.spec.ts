@@ -76,6 +76,22 @@ describe('importSummary (what the popup says after statements are imported)', ()
     expect(r.goTo?.path).toBe('/transactions?from=2026-02-01&to=2026-03-31&kind=review');
   });
 
+  it('says so when a step after the import did not finish, and that it runs again', () => {
+    const r = importSummary([done({ result: commitResult({ hooks_done: false }) })], 0);
+    expect(r.body).toContain(
+      'Some steps after the import did not finish (payees and suggestions may be missing). They run again the next time FinTrack starts.',
+    );
+  });
+
+  it('says nothing about the steps when they all finished', () => {
+    expect(importSummary([done()], 0).body).not.toContain('did not finish');
+  });
+
+  it('says it once for several statements when any of them had a step that did not finish', () => {
+    const r = importSummary([done(), done({ result: commitResult({ hooks_done: false }) })], 0);
+    expect(r.body.match(/did not finish/g)).toHaveLength(1);
+  });
+
   it('counts the statements whose balance check did not pass', () => {
     const r = importSummary([done(), done({ result: commitResult({ balance_check: 'not_run' }) })], 0);
     expect(r.body).toContain('1 of them did not pass the balance check.');
