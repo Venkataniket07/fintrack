@@ -15,13 +15,14 @@ import { SimilarPanel } from '../similar-panel/similar-panel';
 import { Dropdown } from '../dropdown';
 import { TxDetailOffers } from './tx-detail-offers';
 import { TxDetailSession } from './tx-detail-session';
+import { LoadFailure } from '../load-failure';
 
 // Who the money went to or came from. It changes no total. The list is always shown: a person, None, or New
 // person… to add one by name. Choosing saves at once, and the rows that look like this one are offered the same.
 // The suggestion from the row's name is its own block under the fields (`TxPersonSuggestion`), which uses this one.
 @Component({
   selector: 'app-tx-person',
-  imports: [Dropdown, SimilarPanel],
+  imports: [LoadFailure, Dropdown, SimilarPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-person.scss',
   templateUrl: './tx-person.html',

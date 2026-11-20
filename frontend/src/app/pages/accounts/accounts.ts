@@ -12,10 +12,11 @@ import { AccountDialog, AccountDialogData } from './account-dialog';
 import { KIND_LABEL } from './account-form';
 import { OwnPayees } from './own-payees';
 import { ImportLauncher } from '../../shared/open-import';
+import { LoadFailure } from '../../shared/load-failure';
 
 @Component({
   selector: 'app-accounts',
-  imports: [EmptyState, InfoButton, IsoDatePipe, Money, OwnPayees],
+  imports: [LoadFailure, EmptyState, InfoButton, IsoDatePipe, Money, OwnPayees],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './accounts.scss',
   templateUrl: './accounts.html',

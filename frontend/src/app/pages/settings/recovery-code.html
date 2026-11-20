@@ -53,7 +53,7 @@
   }
 } @else if (loadFailed()) {
   <p class="error" role="alert">
-    Could not read the recovery code setting. Check that the local API is running. ·
+    <app-load-failure lead="Could not read the recovery code setting." [retry]="false" /> ·
     <button type="button" class="link" (click)="load()">Retry</button>
   </p>
 } @else {

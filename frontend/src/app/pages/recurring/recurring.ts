@@ -27,6 +27,7 @@ import { ResultService } from '../../shared/result-dialog';
 import { Snackbar } from '../../shared/snackbar';
 import { MonthItem, Tally, monthFigures, monthItems, monthName } from './month-timeline';
 import { ImportLauncher } from '../../shared/open-import';
+import { LoadFailure } from '../../shared/load-failure';
 
 // What the chips keep: everything, money out (apart from investments), money in, investments (a SIP: rows in an
 // investment category), or only the payments that wait for an answer.
@@ -64,7 +65,7 @@ const STALE = ['unknown_series'];
 // suggests; confirming and dismissing are the user's clicks. Nothing here changes a total.
 @Component({
   selector: 'app-recurring',
-  imports: [Badge, EmptyState, Icon, InfoButton, IsoDatePipe, Money, ScoreFill],
+  imports: [LoadFailure, Badge, EmptyState, Icon, InfoButton, IsoDatePipe, Money, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './recurring.scss',
   templateUrl: './recurring.html',

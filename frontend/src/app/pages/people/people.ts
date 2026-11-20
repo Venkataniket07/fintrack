@@ -32,6 +32,8 @@ import { MergeReview, MergeReviewData } from './merge-review';
 import { PartyAction, PartyPopup, PartyPopupData } from './party-popup';
 import { RenameParty, RenamePartyData } from './rename-party';
 import { ImportLauncher } from '../../shared/open-import';
+import { ApiFault } from '../../api-fault';
+import { LoadFailure } from '../../shared/load-failure';
 
 const KIND_LABEL: Record<PartyKind, string> = {
   self: 'You',
@@ -97,7 +99,7 @@ const KEEPS: Record<PayeeFilter, (p: Party) => boolean> = {
 // person or Link payees; a payee that is really another payee is merged. Your own party is not listed.
 @Component({
   selector: 'app-people',
-  imports: [Badge, EmptyState, Icon, InfoButton, Money, ScoreFill],
+  imports: [LoadFailure, Badge, EmptyState, Icon, InfoButton, Money, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './people.scss',
   templateUrl: './people.html',
@@ -109,6 +111,7 @@ export class People implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly bar = inject(Snackbar);
+  private readonly fault = inject(ApiFault);
   private readonly results = inject(ResultService);
 
   protected readonly filters = FILTERS;
@@ -352,7 +355,7 @@ export class People implements OnInit {
           ? {
               found: false,
               title: 'Could not look for matches',
-              body: 'Check that the local API is running, then try again.',
+              body: this.fault.hint(),
             }
           : n === 0
             ? {

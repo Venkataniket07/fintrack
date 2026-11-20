@@ -17,6 +17,7 @@ import { IsoDatePipe } from '../../shared/date';
 import { DialogFrame } from '../../shared/dialog-frame';
 import { Money } from '../../shared/money';
 import { Snackbar } from '../../shared/snackbar';
+import { LoadFailure } from '../../shared/load-failure';
 
 export interface NameMatchesData {
   person: Party;
@@ -28,7 +29,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 // nothing changes until the user links the rows ticked; one Undo takes the link back.
 @Component({
   selector: 'app-name-matches',
-  imports: [DialogFrame, IsoDatePipe, Money],
+  imports: [LoadFailure, DialogFrame, IsoDatePipe, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './name-matches.scss',
   templateUrl: './name-matches.html',

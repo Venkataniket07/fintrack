@@ -73,7 +73,7 @@
   }
   @case ('error') {
     <div class="state" role="alert">
-      <p>Could not load the transfers. Check that the local API is running, then try again.</p>
+      <p><app-load-failure lead="Could not load the transfers." /></p>
       <button type="button" (click)="reload()">Retry</button>
     </div>
   }

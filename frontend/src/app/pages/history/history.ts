@@ -19,6 +19,7 @@ import { EmptyState } from '../../shared/empty-state';
 import { Money } from '../../shared/money';
 import { HistoryAction, HistoryDetail, HistoryDetailData } from './history-detail';
 import { ImportLauncher } from '../../shared/open-import';
+import { LoadFailure } from '../../shared/load-failure';
 
 interface Ask {
   kind: 'delete' | 'undo';
@@ -34,7 +35,7 @@ const CHECK = { pass: 'Passed', fail: 'Failed', not_run: 'Not run' } as const;
 // undoing an import are confirmed in a panel first; neither runs on the first click.
 @Component({
   selector: 'app-import-history',
-  imports: [Badge, EmptyState, IsoDatePipe, Money],
+  imports: [LoadFailure, Badge, EmptyState, IsoDatePipe, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './history.scss',
   templateUrl: './history.html',

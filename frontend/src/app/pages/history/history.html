@@ -97,7 +97,7 @@
 }
 @case ('error') {
 <div class="state" role="alert">
-  <p>Could not load the import history. Check that the local API is running, then try again.</p>
+  <p><app-load-failure lead="Could not load the import history." /></p>
   <button type="button" (click)="svc.load()">Retry</button>
 </div>
 }

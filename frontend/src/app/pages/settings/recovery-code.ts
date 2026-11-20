@@ -12,10 +12,12 @@ import { authFailure } from '../../auth.service';
 import { RecoveryState } from '../../models/settings';
 import { SettingsService } from '../../settings.service';
 import { formatIsoDate, localDay } from '../../shared/date';
+import { LoadFailure } from '../../shared/load-failure';
 
 // The optional recovery code. Turning it on shows the code once; it is held here only until it is
 // stored and is never kept anywhere else.
 @Component({
+  imports: [LoadFailure],
   selector: 'app-recovery-code',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './recovery-code.scss',

@@ -8,7 +8,7 @@
   </header>
   @if (transfers.ownPayeeState() === 'error') {
     <p class="error" role="alert">
-      Could not load the payees. Check that the local API is running, then try again.
+      <app-load-failure lead="Could not load the payees." />
     </p>
     <div class="actions">
       <button type="button" (click)="reload()">Retry</button>
@@ -87,7 +87,7 @@
   </header>
   @if (parties.mineState() === 'error') {
     <p class="error" role="alert">
-      Could not load your payees. Check that the local API is running, then try again.
+      <app-load-failure lead="Could not load your payees." />
     </p>
     <div class="actions">
       <button type="button" (click)="reload()">Retry</button>

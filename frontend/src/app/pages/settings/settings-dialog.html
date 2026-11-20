@@ -49,7 +49,7 @@
                   your data, so it is off unless you turn it on.
                 }
               } @else if (recoveryFailed()) {
-                Could not read this setting. Check that the local API is running.
+                <app-load-failure lead="Could not read this setting." [retry]="false" />
               } @else {
                 Loading…
               }

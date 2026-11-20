@@ -12,7 +12,7 @@
   }
   @case ('error') {
     <div class="state" role="alert">
-      <p>Could not load the months. Check that the local API is running, then try again.</p>
+      <p><app-load-failure lead="Could not load the months." /></p>
       <button type="button" (click)="retry.emit()">Retry</button>
     </div>
   }

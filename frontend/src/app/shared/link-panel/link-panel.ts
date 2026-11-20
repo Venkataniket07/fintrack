@@ -21,6 +21,7 @@ import { TransfersService } from '../../transfers.service';
 import { IsoDatePipe } from '../date';
 import { Money } from '../money';
 import { Dropdown } from '../dropdown';
+import { LoadFailure } from '../load-failure';
 
 // A refusal that means the rows on screen are out of date: nothing was linked, so show them as they are now.
 const STALE = ['already_linked', 'transaction_not_found'];
@@ -36,7 +37,7 @@ export interface LinkedEvent {
 // matching row of another account. Nothing is linked until they choose Link.
 @Component({
   selector: 'app-link-panel',
-  imports: [AccountForm, Dropdown, IsoDatePipe, Money],
+  imports: [LoadFailure, AccountForm, Dropdown, IsoDatePipe, Money],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './link-panel.scss',
   templateUrl: './link-panel.html',

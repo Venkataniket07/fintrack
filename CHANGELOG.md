@@ -59,6 +59,7 @@ sits under 0.1.0.
 - The small note puts its words on the page afresh when the same message comes while it is up, so a screen reader reads it again.
 - Closing the Import popup while a file is being saved no longer loses the refresh and the summary: they come when the file is saved, and a refusal then is said in the small note.
 - People (May be one, Recent links) and Accounts (Is this payee you?, Your payees) say they are loading instead of "nothing here" while a list is on its way, and a Recent links list that could not be read says so with a Retry.
+- A list that could not load (totals, transactions, people, accounts, transfers, recurring, history, settings and others) says why when the API said: "busy, try again" or the fault's reference. It no longer always says to check that the API is running.
 - Account, people and sign-in errors show the API's own sentence for a busy database (503) or a fault with its reference (500).
 
 ### Tests

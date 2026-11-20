@@ -16,6 +16,7 @@ import { Dropdown } from '../../shared/dropdown';
 import { InfoButton } from '../../shared/info';
 import { Snackbar } from '../../shared/snackbar';
 import { TransfersService } from '../../transfers.service';
+import { LoadFailure } from '../../shared/load-failure';
 
 interface Problem {
   id: number;
@@ -28,7 +29,7 @@ interface Problem {
 // for you.
 @Component({
   selector: 'app-own-payees',
-  imports: [Dropdown, InfoButton, IsoDatePipe],
+  imports: [LoadFailure, Dropdown, InfoButton, IsoDatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './own-payees.scss',
   templateUrl: './own-payees.html',

@@ -28,7 +28,7 @@
   }
   @case ('error') {
     <div class="state" role="alert">
-      <p>Could not load the totals. Check that the local API is running, then try again.</p>
+      <p><app-load-failure lead="Could not load the totals." /></p>
       <button type="button" (click)="retry()">Retry</button>
     </div>
   }

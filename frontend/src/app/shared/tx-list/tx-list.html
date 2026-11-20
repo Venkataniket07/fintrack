@@ -9,10 +9,11 @@
 @case ('error') {
 <div class="state" role="alert">
   <p>
-    {{
-    svc.problem() ||
-    'Could not load the transactions. Check that the local API is running, then try again.'
-    }}
+    @if (svc.problem()) {
+      {{ svc.problem() }}
+    } @else {
+      <app-load-failure lead="Could not load the transactions." />
+    }
   </p>
   <button type="button" (click)="reload()">Retry</button>
 </div>

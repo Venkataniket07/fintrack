@@ -33,7 +33,7 @@
   }
   @case ('error') {
     <div class="state" role="alert">
-      <p>Could not load people. Check that the local API is running, then try again.</p>
+      <p><app-load-failure lead="Could not load people." /></p>
       <button type="button" (click)="svc.load()">Retry</button>
     </div>
   }
@@ -158,7 +158,7 @@
               @switch (svc.recentState()) {
                 @case ('error') {
                   <div class="none" role="alert">
-                    <p>Could not load the recent links. Check that the local API is running, then try again.</p>
+                    <p><app-load-failure lead="Could not load the recent links." /></p>
                     <button type="button" (click)="svc.loadRecent()">Retry</button>
                   </div>
                 }

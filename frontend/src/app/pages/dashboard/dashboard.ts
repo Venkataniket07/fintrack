@@ -22,6 +22,7 @@ import { Dropdown } from '../../shared/dropdown';
 import { excludedLineFilter } from './line-filter';
 import { LineRows, LineRowsData } from './line-rows';
 import { ImportLauncher } from '../../shared/open-import';
+import { LoadFailure } from '../../shared/load-failure';
 
 // The range, as figures that choose what the cards below show: where the money went by category, by month, what the
 // totals leave out or are waiting for, and which statements are imported. One range and one chosen figure drive
@@ -29,6 +30,7 @@ import { ImportLauncher } from '../../shared/open-import';
 @Component({
   selector: 'app-dashboard',
   imports: [
+    LoadFailure,
     DashCategories,
     DashCoverage,
     DashKpis,

@@ -29,6 +29,7 @@ import { ResultService } from '../../shared/result-dialog';
 import { Snackbar } from '../../shared/snackbar';
 import { TRANSFER_PAGE_SIZE, TransfersService } from '../../transfers.service';
 import { PossibleMisses } from './possible-misses';
+import { LoadFailure } from '../../shared/load-failure';
 
 interface Undo {
   run: () => Observable<unknown>;
@@ -60,7 +61,7 @@ const STALE = ['not_suggested', 'not_confirmed', 'not_rejected', 'transfer_not_f
 // for the pairing. The matcher only suggests: confirming and rejecting are the user's clicks, each undoable.
 @Component({
   selector: 'app-transfers',
-  imports: [Badge, EmptyState, InfoButton, IsoDatePipe, Money, NgTemplateOutlet, PossibleMisses, ScoreFill],
+  imports: [LoadFailure, Badge, EmptyState, InfoButton, IsoDatePipe, Money, NgTemplateOutlet, PossibleMisses, ScoreFill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './transfers.scss',
   templateUrl: './transfers.html',

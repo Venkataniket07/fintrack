@@ -18,7 +18,7 @@
   </div>
   <p class="hint">Who the money went to or came from. It does not change any total.</p>
   @if (people.state() === 'error') {
-    <p class="error" role="alert">Could not load the people. Check that the local API is running.</p>
+    <p class="error" role="alert"><app-load-failure lead="Could not load the people." [retry]="false" /></p>
     <div><button type="button" class="small" (click)="people.load()">Retry</button></div>
   }
   @if (adding()) {

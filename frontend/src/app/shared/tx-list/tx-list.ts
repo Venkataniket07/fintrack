@@ -24,6 +24,7 @@ import { FLAG_TEXT, hueOf, initials, markText } from '../row-text';
 import { FRAME_CONFIG } from '../dialog-frame';
 import { TxDetail, TxDetailData } from '../tx-detail/tx-detail';
 import { ImportLauncher } from '../open-import';
+import { LoadFailure } from '../load-failure';
 
 // Rows with the essentials only: a circle, the description, category, account and one signed amount, under a
 // heading for each day. A row says in words when the totals leave its amount out. A row opens its full
@@ -31,7 +32,7 @@ import { ImportLauncher } from '../open-import';
 // dashboard dialog keep their own page. Filters are the caller's; the list sends them to the API.
 @Component({
   selector: 'app-tx-list',
-  imports: [EmptyState, Icon, Money],
+  imports: [LoadFailure, EmptyState, Icon, Money],
   providers: [TransactionsService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './tx-list.scss',

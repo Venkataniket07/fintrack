@@ -15,6 +15,7 @@ import { RestoreDialog } from './restore-dialog';
 import { SealedBackup } from './sealed-backup';
 import { StoredStatements } from './stored-statements';
 import { ImportLauncher } from '../../shared/open-import';
+import { LoadFailure } from '../../shared/load-failure';
 
 export type SettingsArea = 'security' | 'sessions' | 'data' | 'about';
 
@@ -72,7 +73,7 @@ function duration(seconds: number): string {
 // a button on the row opens a small popup of its own where the change is made.
 @Component({
   selector: 'app-settings-dialog',
-  imports: [DialogFrame, InfoButton],
+  imports: [LoadFailure, DialogFrame, InfoButton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './settings-dialog.scss',
   templateUrl: './settings-dialog.html',

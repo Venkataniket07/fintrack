@@ -15,6 +15,7 @@ import { MonthTotals } from '../../models/report';
 import { formatInr } from '../../shared/inr';
 import { TrendMonth, trendMonths } from './dash-math';
 import { Kind } from './dash-kpis';
+import { LoadFailure } from '../../shared/load-failure';
 
 const TITLES: Record<Kind, { title: string; name: string; verb: string; hue: string }> = {
   spend: { title: 'Spends history', name: 'Spends', verb: 'were', hue: 'var(--ft-kind-spend)' },
@@ -41,6 +42,7 @@ export interface OpenMonth {
 // cuts short lighter), a dotted line at the average of the whole months, then a sentence and a table with the same
 // numbers. A month is chosen by pressing its column, and its transactions are one link away.
 @Component({
+  imports: [LoadFailure],
   selector: 'app-dash-trend',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.data-kind]': 'kind()' },

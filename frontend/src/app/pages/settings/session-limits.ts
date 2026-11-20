@@ -10,12 +10,14 @@ import {
 import { AuthService, authFailure } from '../../auth.service';
 import { SessionLimits } from '../../models/settings';
 import { SettingsService } from '../../settings.service';
+import { LoadFailure } from '../../shared/load-failure';
 
 const MINUTE = 60;
 const HOUR = 3600;
 
 // The idle and absolute session limits, in the units a person thinks in. The ranges are the API's.
 @Component({
+  imports: [LoadFailure],
   selector: 'app-session-limits',
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './session-limits.scss',
