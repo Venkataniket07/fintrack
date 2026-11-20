@@ -53,6 +53,7 @@ export function summary(over: Partial<ReportSummary> = {}): ReportSummary {
     },
     pending: { count: 0, amount_paise: 0 },
     coverage: [{ account_id: 1, account_name: 'Test Savings', last_covered: '2026-10-26', missing: [] }],
+    unknown_category: [],
     ...over,
   };
 }

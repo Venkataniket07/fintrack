@@ -33,6 +33,7 @@ class ReloadOut(BaseModel):
     rows: int  # rows looked at
     changed: int  # rows whose channel or category changed
     manual: int  # rows categorised by hand, kept as they were
+    unknown_key: int  # of those, rows whose category is no longer in the file: kept, but in no total
 
 
 @router.get("", response_model=list[CategoryOut])
@@ -55,4 +56,5 @@ def reload(conn: Conn) -> ReloadOut:
         cats, res = reload_categories(conn)
     except CategoryFileError as e:
         raise HTTPException(status_code=400, detail=f"{e}. The previous categories are still in use.") from e
-    return ReloadOut(categories=len(cats.items), rows=res.rows, changed=res.changed, manual=res.manual)
+    return ReloadOut(categories=len(cats.items), rows=res.rows, changed=res.changed, manual=res.manual,
+                     unknown_key=res.unknown_key)

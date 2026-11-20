@@ -128,7 +128,10 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   chose stays. A file with no `self_transfer` category changes nothing. Migration 016 did the same for the rows already
   confirmed.
 - **Totals.** Rows in a confirmed transfer or in a category marked `exclude_from_spend` are shown as excluded
-  and are in no total. Investment is its own total and never counts as income or expense.
+  and are in no total. Investment is its own total and never counts as income or expense. A row whose category key is not
+  in the categories in force (renamed or removed in `categories.yaml`, or the file did not load) is in no total either:
+  `summary` lists it by key in `unknown_category` and `monthly` leaves it out, so it is never guessed to be spend or income.
+  A reload keeps such a hand-set row as it is and counts it in `Recategorized.unknown_key`.
 - **Similar rows and rows set by hand.** `similar` lists the rows with the same VPA (else cleaned name) whose
   category (or person) was not set by hand; with `include_manual` it lists the hand-set ones too, and the UI shows
   them apart, unticked. Applying names them apart (`hand_set_ids`), so an ordinary list can never change one: the

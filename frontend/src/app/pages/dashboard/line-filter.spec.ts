@@ -23,6 +23,13 @@ describe('the rows behind a dashboard line', () => {
     );
   });
 
+  it('asks for the rows of a category no longer in the file by its key, not in a confirmed transfer', () => {
+    const f = excludedLineFilter(excluded('unknown_category', 'old_cash'), FROM, TO);
+    expect(query(f)).toBe(
+      'limit=50&offset=0&date_from=2026-10-01&date_to=2026-10-26&category=old_cash&transfer=not_confirmed',
+    );
+  });
+
   it('asks only for confirmed transfers on the confirmed-transfer line, whatever their category', () => {
     const f = excludedLineFilter(excluded('confirmed_transfer', null), FROM, TO);
     expect(query(f)).toBe('limit=50&offset=0&date_from=2026-10-01&date_to=2026-10-26&transfer=confirmed');

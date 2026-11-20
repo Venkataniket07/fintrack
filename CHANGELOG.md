@@ -50,8 +50,12 @@ sits under 0.1.0.
 - The session warning says the time really left, and that the session may have ended at zero.
 - Settings is a popup with Backup & data and About; the sidebar shows how many suggestions wait.
 - Pages follow the mockup: Dashboard, Transactions, People & payees, Accounts, Transfers, Recurring, Import.
+- A row whose category is no longer in `categories.yaml` (renamed, removed, or the file failed to load) is no longer counted as spend or income. The Dashboard lists it as "Unknown category: key", waiting and opening its rows, and a rules reload says how many hand-set rows are in that state (`unknown_key`).
+- Show more on the Transactions page no longer skips a row after a row on screen was edited and left the filter.
+- Account, people and sign-in errors show the API's own sentence for a busy database (503) or a fault with its reference (500).
 
 ### Tests
+- Every test starts with the database, stored originals, logs and staging folder inside its own temporary folder; `tests/test_isolation.py` fails if that stops holding.
 - A deterministic fuzz suite for CSV, XLS, XLSX and PDF input (`backend/tests/fuzz`, included in `test-backend`).
 - A browser smoke test (`npm run test:e2e` in `frontend/`): login, import and undo in a real browser against a scratch server.
 - `app.tools.load_test` has distinct payee names, `--people`, `--series` and `--migration`, and times the waiting counts and link screens.

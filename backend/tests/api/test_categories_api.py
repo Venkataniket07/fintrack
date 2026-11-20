@@ -53,10 +53,10 @@ def test_reload_recategorizes_non_manual_rows(env: tuple[Path, sqlite3.Connectio
 
     r = client.post("/api/categories/reload")
     assert r.status_code == 200
-    assert r.json() == {"categories": 3, "rows": 3, "changed": 3, "manual": 1}  # the manual row gets its channel
+    assert r.json() == {"categories": 3, "rows": 3, "changed": 3, "manual": 1, "unknown_key": 0}  # the manual row gets its channel
 
     cat_file.write_text(CATS.replace("[swiggy]", "[zomato]"), encoding="utf-8")
-    assert client.post("/api/categories/reload").json() == {"categories": 3, "rows": 3, "changed": 1, "manual": 1}
+    assert client.post("/api/categories/reload").json() == {"categories": 3, "rows": 3, "changed": 1, "manual": 1, "unknown_key": 0}
     got = dict(conn.execute('SELECT id, category_key FROM "transaction"').fetchall())
     assert got == {swiggy: None, atm: "cash_withdrawal", manual: "refund"}
     assert client.get("/api/categories").json()[0]["keywords"] == ["zomato"]
@@ -75,3 +75,15 @@ def test_bad_file_is_reported_and_the_old_categories_stay(env: tuple[Path, sqlit
     assert "unknown kind 'spend'" in r.json()["detail"]
     assert client.get("/api/categories").json()[0]["kind"] == "expense"
     assert conn.execute('SELECT category_key FROM "transaction"').fetchone()[0] == "food"
+
+
+def test_reload_counts_the_hand_set_rows_whose_key_is_no_longer_in_the_file(env: tuple[Path, sqlite3.Connection],
+                                                                           client: TestClient) -> None:
+    _, conn = env
+    acc = add_account(conn)
+    kept = add_txn(conn, acc, narration="UPI-ONE-ONE@YBL-YESB0YBLUPI-428157026989-X", date="2026-01-05")
+    gone = add_txn(conn, acc, narration="UPI-TWO-TWO@YBL-YESB0YBLUPI-428157026990-X", date="2026-01-06")
+    for t, key in ((kept, "food"), (gone, "old_key")):
+        conn.execute("UPDATE \"transaction\" SET category_key = ?, category_source = 'manual' WHERE id = ?", (key, t))
+    assert client.post("/api/categories/reload").json()["unknown_key"] == 1
+    assert conn.execute('SELECT category_key FROM "transaction" WHERE id = ?', (gone,)).fetchone()[0] == "old_key"

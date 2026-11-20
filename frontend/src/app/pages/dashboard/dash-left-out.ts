@@ -15,7 +15,8 @@ interface Item {
 const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`;
 
 // What the totals leave out, and what waits for the user's say-so: transfers between their own accounts, suggested
-// transfers (still counted until decided), spends with no category, and any category marked as not spending.
+// transfers (still counted until decided), spends with no category, any category marked as not spending, and rows whose
+// category is no longer in the category file (in no total until the user picks another).
 @Component({
   selector: 'app-dash-left-out',
   imports: [Badge, RouterLink],
@@ -78,6 +79,16 @@ export class DashLeftOut {
         amount: Math.max(l.debit_paise, l.credit_paise),
         note: `${rows(l.count)}${both ? ` · debit ${formatInr(l.debit_paise)} · credit ${formatInr(l.credit_paise)}` : ''}. Left out of spends and income.`,
         waiting: false,
+        line: l,
+      });
+    }
+    for (const l of s.unknown_category) {
+      const both = l.debit_paise > 0 && l.credit_paise > 0;
+      out.push({
+        label: `Unknown category: ${l.label}`,
+        amount: Math.max(l.debit_paise, l.credit_paise),
+        note: `${rows(l.count)}${both ? ` · debit ${formatInr(l.debit_paise)} · credit ${formatInr(l.credit_paise)}` : ''}. In no total: this category is not in the category file.`,
+        waiting: true,
         line: l,
       });
     }

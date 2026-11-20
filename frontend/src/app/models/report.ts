@@ -34,7 +34,7 @@ export interface ReportInvestment {
 }
 
 export interface ExcludedLine {
-  reason: 'confirmed_transfer' | 'category';
+  reason: 'confirmed_transfer' | 'category' | 'unknown_category';
   key: string | null;
   label: string;
   count: number;
@@ -78,6 +78,8 @@ export interface ReportSummary {
   excluded: ReportExcluded;
   pending: ReportPending;
   coverage: AccountCover[];
+  // Rows whose category key is not in the category file (renamed or removed): in no total, listed by key.
+  unknown_category: ExcludedLine[];
 }
 
 // Mirrors GET /api/reports/monthly: one calendar month of a range. A month the range cuts short holds only its days

@@ -145,6 +145,39 @@ describe('DashLeftOut (what is left out, and what waits for you)', () => {
     });
   });
 
+  describe('a category that is no longer in the category file', () => {
+    const gone = (over: Partial<ExcludedLine> = {}): ExcludedLine => ({
+      reason: 'unknown_category',
+      key: 'old_cash',
+      label: 'old_cash',
+      count: 2,
+      debit_paise: 150_000,
+      credit_paise: 0,
+      ...over,
+    });
+
+    it('is flagged as waiting, by its key, and says it is in no total', () => {
+      show(summary({ unknown_category: [gone()] }));
+      expect(items()[3]).toBe('Unknown category: old_cash waiting₹1,500.002 rows. In no total: this category is not in the category file.');
+    });
+
+    it('opens the rows behind it', () => {
+      show(summary({ unknown_category: [gone()] }));
+      button('Unknown category: old_cash')!.click();
+      expect(excluded).toEqual([gone()]);
+    });
+
+    it('says both sides when it has debits and credits', () => {
+      show(summary({ unknown_category: [gone({ credit_paise: 40_000 })] }));
+      expect(items()[3]).toContain('2 rows · debit ₹1,500.00 · credit ₹400.00. In no total');
+    });
+
+    it('is not listed when every category is known', () => {
+      show();
+      expect(items().some((i) => i.startsWith('Unknown category'))).toBe(false);
+    });
+  });
+
   describe('money taken out of investments', () => {
     it('is a line of its own that says it is not income, after the others', () => {
       show();

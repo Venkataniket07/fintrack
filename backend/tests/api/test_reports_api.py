@@ -156,11 +156,14 @@ def test_an_empty_period_has_zero_totals_and_no_lines(client: TestClient, db: sq
     assert body["pending"] == {"count": 0, "amount_paise": 0}
 
 
-def test_a_category_no_longer_in_the_file_is_still_counted(client: TestClient, db: sqlite3.Connection) -> None:
+def test_a_category_no_longer_in_the_file_is_listed_apart_under_its_key(client: TestClient,
+                                                                        db: sqlite3.Connection) -> None:
     acc = add_account(db)
     row(db, acc, "debit", 700, category="retired_key")
-    ln = summary(client)["expense"]["lines"][0]
-    assert (ln["key"], ln["label"], ln["amount_paise"]) == ("retired_key", "retired_key", 700)
+    body = summary(client)
+    assert body["expense"]["lines"] == []
+    ln = body["unknown_category"][0]
+    assert (ln["key"], ln["label"], ln["debit_paise"]) == ("retired_key", "retired_key", 700)
 
 
 def test_every_row_of_the_period_is_in_exactly_one_line(client: TestClient, db: sqlite3.Connection) -> None:
@@ -468,3 +471,76 @@ def test_payee_lines_hold_only_money_put_in_and_not_rows_left_out(client: TestCl
     assert [(p["name"], p["amount_paise"]) for p in body["invested"]["payees"]] == [("Test Fund One", 10000)]
     assert body["invested"]["total_paise"] == 10000
     assert "payees" not in body["redeemed"]
+
+
+# A key that categories.yaml no longer holds (renamed, removed, or the file failed to load) is not guessed at.
+def test_a_row_whose_category_key_is_not_in_the_file_is_flagged_and_in_no_total(client: TestClient,
+                                                                             db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    row(db, acc, "debit", 1000, category="groceries")
+    row(db, acc, "debit", 40000, category="renamed_cash_withdrawal")
+    row(db, acc, "credit", 9000, category="renamed_cash_deposit")
+    body = summary(client)
+    assert lines(body["expense"]) == {"groceries": (1, 1000)} and body["expense"]["total_paise"] == 1000
+    assert body["income"]["count"] == 0 and body["excluded"]["count"] == 0
+    assert body["unknown_category"] == [
+        {"reason": "unknown_category", "key": "renamed_cash_withdrawal", "label": "renamed_cash_withdrawal",
+         "count": 1, "debit_paise": 40000, "credit_paise": 0},
+        {"reason": "unknown_category", "key": "renamed_cash_deposit", "label": "renamed_cash_deposit",
+         "count": 1, "debit_paise": 0, "credit_paise": 9000},
+    ]
+
+
+def test_with_every_key_known_nothing_is_flagged(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    row(db, acc, "debit", 1000, category="groceries")
+    row(db, acc, "debit", 500)  # no category is Untagged, not unknown
+    body = summary(client)
+    assert body["unknown_category"] == []
+    assert lines(body["expense"]) == {"groceries": (1, 1000), None: (1, 500)}
+
+
+def test_a_confirmed_transfer_row_with_an_unknown_key_is_counted_once_as_a_transfer(client: TestClient,
+                                                                                 db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")
+    d = row(db, a, "debit", 5000, category="renamed_key", note="out")
+    c = row(db, b, "credit", 5000, note="in")
+    add_link(db, a, b, 5000, d, c, "confirmed")
+    body = summary(client)
+    assert [ln["reason"] for ln in body["excluded"]["lines"]] == ["confirmed_transfer"]
+    assert body["unknown_category"] == []
+
+
+def test_a_suggested_transfer_row_with_an_unknown_key_is_not_on_a_total_line(client: TestClient,
+                                                                          db: sqlite3.Connection) -> None:
+    a, b = add_account(db), add_account(db, "current", "Test Current", "indian_bank")
+    d = row(db, a, "debit", 5000, category="renamed_key", note="out")
+    c = row(db, b, "credit", 5000, note="in")
+    add_link(db, a, b, 5000, d, c, "suggested")
+    body = summary(client)
+    assert body["expense"]["count"] == 0
+    assert [(ln["key"], ln["count"]) for ln in body["unknown_category"]] == [("renamed_key", 1)]
+
+
+def test_every_row_is_in_exactly_one_place_with_an_unknown_key(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    row(db, acc, "debit", 1000, category="groceries")
+    row(db, acc, "credit", 2000, category="salary")
+    row(db, acc, "debit", 300, category="cash_withdrawal")
+    row(db, acc, "debit", 400, category="gone_a")
+    row(db, acc, "debit", 500, category="gone_a")
+    row(db, acc, "debit", 600, category="gone_b")
+    body = summary(client)
+    placed = (sum(ln["count"] for g in (body["income"], body["expense"]) for ln in g["lines"])
+              + body["excluded"]["count"] + sum(ln["count"] for ln in body["unknown_category"]))
+    assert placed == 6
+    assert [(ln["key"], ln["count"], ln["debit_paise"]) for ln in body["unknown_category"]] == [
+        ("gone_a", 2, 900), ("gone_b", 1, 600)]  # the larger amount first
+
+
+def test_the_months_leave_an_unknown_key_out_as_the_summary_does(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    row(db, acc, "debit", 1000, category="groceries")
+    row(db, acc, "debit", 40000, category="renamed_cash_withdrawal")
+    months = client.get("/api/reports/monthly", params={"date_from": "2026-10-01", "date_to": "2026-10-26"}).json()["months"]
+    assert (months[0]["spend_paise"], months[0]["spend_count"]) == (1000, 1)

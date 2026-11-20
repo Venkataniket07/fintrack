@@ -17,6 +17,7 @@ class Recategorized:
     rows: int  # rows looked at
     changed: int  # rows whose channel or category changed
     manual: int  # rows categorised by hand, whose category was kept
+    unknown_key: int  # of those, rows whose category is not in the categories: kept, but in no total
 
 
 def recategorize(conn: Connection, cats: Categories) -> Recategorized:
@@ -24,11 +25,12 @@ def recategorize(conn: Connection, cats: Categories) -> Recategorized:
     txns = list_transactions(conn)
     legs = confirmed_leg_ids(conn)
     updates: list[CategoryUpdate] = []
-    manual = 0
+    manual = unknown_key = 0
     for t in txns:
         n = parse(t.narration)
         if t.category_source == "manual":
             manual += 1
+            unknown_key += t.category_key is not None and cats.get(t.category_key) is None
             if n.channel != t.channel:  # set_categories keeps the manual category, only the channel changes
                 updates.append(CategoryUpdate(t.id, n.channel, None, "none"))
             continue
@@ -38,7 +40,7 @@ def recategorize(conn: Connection, cats: Categories) -> Recategorized:
         if (n.channel, key, source) != (t.channel, t.category_key, t.category_source):
             updates.append(CategoryUpdate(t.id, n.channel, key, source))
     set_categories(conn, updates)
-    return Recategorized(len(txns), len(updates), manual)
+    return Recategorized(len(txns), len(updates), manual, unknown_key)
 
 
 def mark_confirmed_transfer(conn: Connection, txn_ids: Sequence[int], cats: Categories) -> None:

@@ -42,7 +42,7 @@ class InvestmentOut(BaseModel):
 
 
 class ExcludedLineOut(BaseModel):
-    reason: str  # confirmed_transfer | category
+    reason: str  # confirmed_transfer | category | unknown_category
     key: str | None
     label: str
     count: int
@@ -109,6 +109,7 @@ class SummaryOut(BaseModel):
     excluded: ExcludedOut
     pending: PendingOut
     coverage: list[AccountCoverageOut]
+    unknown_category: list[ExcludedLineOut]  # rows whose category key is not in categories.yaml; in no total
 
 
 def _group(g: Group) -> GroupOut:
@@ -148,7 +149,10 @@ def summary(conn: Conn, date_from: date | None = None, date_to: date | None = No
                                      last_covered=a.last_covered,
                                      missing=[MissingOut(date_from=r.period_from, date_to=r.period_to)
                                               for r in a.missing])
-                  for a in s.coverage])
+                  for a in s.coverage],
+        unknown_category=[ExcludedLineOut(reason=ln.reason, key=ln.key, label=ln.label, count=ln.count,
+                                          debit_paise=ln.debit_paise, credit_paise=ln.credit_paise)
+                          for ln in s.unknown_category])
 
 
 @router.get("/monthly", response_model=MonthlyOut)

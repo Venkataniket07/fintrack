@@ -5,7 +5,9 @@ Rules: a row belongs to the period by its transaction date. A row in a confirmed
 transfer link, or in a category marked exclude_from_spend, is shown as excluded and is in no total. Investment is
 its own total, split into money put in (debits) and taken out (credits), and never counts as income or expense.
 Other credits are income, other debits expense; a refund is a credit in the refund category, so it is an income
-line of its own and is not netted against spend. A row with no category is an "Untagged" line on its side.
+line of its own and is not netted against spend. A row with no category is an "Untagged" line on its side. A row whose
+category key is not in the categories in force (renamed or removed in categories.yaml, or the file did not load) is
+in no total: it is listed apart as an unknown category, so it is not guessed to be spend or income.
 Every row of the period is in exactly one line.
 """
 
@@ -81,7 +83,7 @@ class Investment:
 
 @dataclass(frozen=True)
 class ExcludedLine:
-    reason: str  # confirmed_transfer | category
+    reason: str  # confirmed_transfer | category | unknown_category
     key: str | None
     label: str
     count: int
@@ -139,6 +141,7 @@ class Summary:
     excluded: Excluded
     pending: Pending
     coverage: tuple[AccountGap, ...]
+    unknown_category: tuple[ExcludedLine, ...] = ()  # rows whose key is not in the categories; in no total
 
 
 def today() -> date:
@@ -172,10 +175,12 @@ def _payees(groups: list[PayeeGroup]) -> tuple[PayeeLine, ...]:
 
 
 def _side(g: RowGroup, cats: Categories) -> str:
-    """Which total a group of rows is in: left_out, invested, redeemed, expense or income."""
+    """Which total a group of rows is in: left_out, unknown, invested, redeemed, expense or income."""
     cat = None if g.category_key is None else cats.get(g.category_key)
     if g.confirmed_link or (cat is not None and cat.exclude_from_spend):
         return "left_out"
+    if g.category_key is not None and cat is None:
+        return "unknown"
     if cat is not None and cat.kind == "investment":
         return "invested" if g.direction == "debit" else "redeemed"
     return "expense" if g.direction == "debit" else "income"
@@ -219,6 +224,17 @@ def _excluded(groups: list[RowGroup], cats: Categories) -> Excluded:
                     sum(ln.credit_paise for ln in lines), tuple(lines))
 
 
+def _unknown(groups: list[RowGroup]) -> tuple[ExcludedLine, ...]:
+    by_key: dict[str, list[int]] = {}  # key -> count, debit, credit
+    for g in groups:
+        assert g.category_key is not None
+        t = by_key.setdefault(g.category_key, [0, 0, 0])
+        t[0] += g.count
+        t[1 if g.direction == "debit" else 2] += g.amount_paise
+    lines = [ExcludedLine("unknown_category", k, k, count, debit, credit) for k, (count, debit, credit) in by_key.items()]
+    return tuple(sorted(lines, key=lambda ln: (-(ln.debit_paise + ln.credit_paise), ln.label)))
+
+
 def _coverage(conn: Connection, date_from: str, date_to: str, account_id: int | None) -> tuple[AccountGap, ...]:
     covered = {c.account_id: c for c in history.account_coverage(conn)}
     out: list[AccountGap] = []
@@ -246,10 +262,13 @@ def summary(conn: Connection, date_from: date | None = None, date_to: date | Non
     invested: dict[str | None, list[int]] = {}
     redeemed: dict[str | None, list[int]] = {}
     left_out: list[RowGroup] = []
+    unknown: list[RowGroup] = []
     for g in groups:
         side = _side(g, cats)
         if side == "left_out":
             left_out.append(g)
+        elif side == "unknown":
+            unknown.append(g)
         else:
             _add({"invested": invested, "redeemed": redeemed, "expense": expense, "income": income}[side], g)
 
@@ -258,7 +277,7 @@ def summary(conn: Connection, date_from: date | None = None, date_to: date | Non
     sides = {"invested": invested, "redeemed": redeemed, "expense": expense, "income": income}
     for g in reports.suggested_row_groups(conn, first, last, account_id):
         side = _side(g, cats)
-        if side != "left_out":
+        if side not in ("left_out", "unknown"):
             t = sides[side].setdefault(g.category_key, [0, 0, 0, 0])
             t[2] += g.count
             t[3] += g.amount_paise
@@ -268,7 +287,8 @@ def summary(conn: Connection, date_from: date | None = None, date_to: date | Non
 
     return Summary(first, last, reports.has_active_imports(conn), _group(income, cats), _group(expense, cats),
                    Investment(put_in, _group(redeemed, cats)), _excluded(left_out, cats),
-                   reports.pending_links(conn, first, last, account_id), _coverage(conn, first, last, account_id))
+                   reports.pending_links(conn, first, last, account_id), _coverage(conn, first, last, account_id),
+                   _unknown(unknown))
 
 
 _MAX_MONTHS = 24
