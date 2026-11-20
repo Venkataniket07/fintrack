@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 import { LoadState } from './accounts.service';
+import { refusalOr } from './api-error';
 import {
   KeptApart,
   MarkedPayee,
@@ -282,6 +283,5 @@ function byName(list: Party[]): Party[] {
 
 // The server's plain reason for a refusal, or a general one.
 export function partyReason(e: HttpErrorResponse): string {
-  const detail = (e.error as { detail?: { message?: unknown } } | null)?.detail;
-  return typeof detail?.message === 'string' ? detail.message : 'Could not save that. Try again.';
+  return refusalOr(e, 'Could not save that. Try again.');
 }

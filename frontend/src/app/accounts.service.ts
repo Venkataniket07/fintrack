@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
+import { refusalOr } from './api-error';
 import { Account, AccountValues } from './models/account';
 
 export type LoadState = 'loading' | 'error' | 'ready';
@@ -92,6 +93,5 @@ export class AccountsService {
 
 // The server's plain reason for a refusal, or a general one.
 export function apiReason(e: HttpErrorResponse): string {
-  const detail = (e.error as { detail?: unknown } | null)?.detail;
-  return typeof detail === 'string' ? detail : 'Could not save that. Try again.';
+  return refusalOr(e, 'Could not save that. Try again.');
 }

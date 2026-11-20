@@ -2,6 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AccountsService, apiReason } from './accounts.service';
+import { UNREACHABLE } from './api-error';
 import { account } from './testing/account-fixture';
 
 describe('AccountsService', () => {
@@ -147,8 +148,14 @@ describe('AccountsService', () => {
 
     it('falls back to a plain message when the server gives no reason', () => {
       service.rejectOwnName(1);
-      http.expectOne('/api/accounts/1/own-name/reject').error(new ProgressEvent('error'));
+      http.expectOne('/api/accounts/1/own-name/reject').flush('down', { status: 500, statusText: 'Server Error' });
       expect(service.actionError()).toEqual({ id: 1, message: 'Could not save that. Try again.' });
+    });
+
+    it('says the API could not be reached when nothing answered', () => {
+      service.rejectOwnName(1);
+      http.expectOne('/api/accounts/1/own-name/reject').error(new ProgressEvent('error'));
+      expect(service.actionError()).toEqual({ id: 1, message: UNREACHABLE });
     });
 
     it('ignores a second click while one decision is in flight', () => {

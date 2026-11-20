@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
+import { refusalMessage } from './api-error';
 import { SessionClock } from './session-clock';
 import { SessionSync } from './session-sync';
 
@@ -121,13 +122,8 @@ export interface AuthFailure {
 // The API's own wording is plain, so it is shown as is.
 export function authFailure(e: unknown, fallback: string): AuthFailure {
   if (!(e instanceof HttpErrorResponse)) return { message: fallback, wait: 0 };
-  const detail = (e.error as { detail?: unknown } | null)?.detail;
   const wait = Number(e.headers?.get('Retry-After'));
   const message =
-    e.status === 0
-      ? 'Could not reach the local API. Check that it is running.'
-      : typeof detail === 'string'
-        ? detail
-        : fallback;
+    e.status === 0 ? 'Could not reach the local API. Check that it is running.' : (refusalMessage(e) ?? fallback);
   return { message, wait: Number.isFinite(wait) && wait > 0 ? wait : 0 };
 }
