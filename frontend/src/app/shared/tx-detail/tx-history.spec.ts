@@ -9,9 +9,9 @@ import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
 import { Transaction } from '../../models/transaction';
 import { account } from '../../testing/account-fixture';
-import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
+import { buttonIn, choose, flat, tick } from '../../testing/dialog-helpers';
 import { FRAME_CONFIG } from '../dialog-frame';
-import { txn } from '../../testing/transaction-fixture';
+import { person, similarRows, txn } from '../../testing/transaction-fixture';
 import { TransactionsService } from '../../transactions.service';
 import { TxDetail } from './tx-detail';
 
@@ -44,7 +44,7 @@ describe('TxDetail past payments', () => {
   const all = () => document.querySelector('app-tx-history-all') as HTMLElement | null;
   const rows = (scope: ParentNode) => [...scope.querySelectorAll('.past-row')].map((r) => flat(r));
 
-  function open(row: Transaction = HERE) {
+  function open(row: Transaction = HERE, people = [] as ReturnType<typeof person>[]) {
     TestBed.inject(TransactionsService).items.set([row]);
     TestBed.inject(AccountsService).accounts.set([
       account(),
@@ -56,7 +56,7 @@ describe('TxDetail past payments', () => {
       injector: TestBed.inject(Injector),
       ...FRAME_CONFIG,
     });
-    http.expectOne('/api/people').flush({ items: [] });
+    http.expectOne('/api/people').flush({ items: people });
     http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
     tick();
   }
@@ -158,6 +158,59 @@ describe('TxDetail past payments', () => {
     tick();
     answer([HERE, past(1)], 2);
     expect(rows(section()!)).toHaveLength(1);
+  });
+
+  // A bulk apply or its undo changes the payee's other rows, which this list shows.
+  describe('after a bulk apply to similar rows', () => {
+    const PERSON = person({ id: 1, name: 'Test Person One' });
+    const given = (id: number) => past(id, { person_id: 1, person_name: 'Test Person One', person_source: 'manual' });
+
+    function applyToSimilar() {
+      open(HERE, [PERSON]);
+      answer([HERE, past(1), past(2)], 3);
+      choose(document.querySelector<HTMLSelectElement>('#d-person-pick')!, '1');
+      http.expectOne('/api/transactions/10').flush({ ...HERE, person_id: 1, person_name: 'Test Person One' });
+      http
+        .expectOne('/api/transactions/10/similar?for=person&include_manual=true')
+        .flush(similarRows([past(1), past(2)]));
+      tick();
+      document.querySelector<HTMLButtonElement>('app-similar-panel button.apply')!.click();
+      const previous = [
+        { id: 1, value: null, source: null },
+        { id: 2, value: null, source: null },
+      ];
+      http.expectOne('/api/transactions/10/similar/apply').flush({ changed: 2, previous });
+      tick();
+    }
+
+    it('asks for the payee rows again and shows who they now have', () => {
+      applyToSimilar();
+      answer([HERE, given(1), given(2)], 3);
+      expect(rows(section()!)[0]).toContain('Test Person One · set by you');
+      expect(rows(section()!)[1]).toContain('Test Person One · set by you');
+    });
+
+    it('keeps the rows on screen while it asks again', () => {
+      applyToSimilar();
+      expect(rows(section()!)).toHaveLength(2);
+      answer([HERE, given(1), given(2)], 3);
+    });
+
+    it('asks again after Undo, and shows the rows without the person', () => {
+      applyToSimilar();
+      answer([HERE, given(1), given(2)], 3);
+      buttonIn(document.querySelector('app-tx-detail')!, 'Undo')!.click();
+      http.expectOne('/api/transactions/similar/undo').flush({ restored: 2 });
+      tick();
+      answer([HERE, past(1), past(2)], 3);
+      expect(rows(section()!)[0]).toContain('No person');
+    });
+
+    it('does not ask again when the dialog only opens', () => {
+      open(HERE, [PERSON]);
+      answer([HERE, past(1)], 2);
+      http.expectNone((r) => r.url === '/api/transactions');
+    });
   });
 
   describe('Show all', () => {

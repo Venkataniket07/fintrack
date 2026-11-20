@@ -41,13 +41,16 @@ import { DialogFrame } from '../../shared/dialog-frame';
 })
 export class StoredStatements {
   private readonly svc = inject(SettingsService);
-  private readonly ref = inject<DialogRef<void>>(DialogRef);
+  private readonly ref = inject<DialogRef<boolean>>(DialogRef);
   protected readonly word = new FormControl('', { nonNullable: true });
   protected readonly error = signal('');
   protected readonly busy = signal(false);
+  // Told to the opener on close, so a page that lists the stored files can read them again. A retry after a partial
+  // failure counts what the first try removed too.
+  private removed = 0;
 
   protected cancel() {
-    this.ref.close();
+    this.ref.close(this.removed > 0);
   }
 
   protected submit(event: Event) {
@@ -64,13 +67,14 @@ export class StoredStatements {
       next: (result) => {
         this.busy.set(false);
         this.ref.disableClose = false;
+        this.removed += result.files_removed;
         if (result.failed_files) {
           const n = result.failed_files;
           this.error.set(
             `${n} ${n === 1 ? 'file could' : 'files could'} not be deleted. Close any apps using the files and try again.`,
           );
         } else {
-          this.ref.close();
+          this.ref.close(this.removed > 0);
         }
       },
       error: () => {

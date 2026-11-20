@@ -45,7 +45,19 @@ describe('Stored statements', () => {
     const req = http.expectOne('/api/settings/storage?confirm=true');
     expect(req.request.method).toBe('DELETE');
     req.flush({ files_removed: 2, failed_files: 0 });
-    expect(close).toHaveBeenCalled();
+    expect(close).toHaveBeenCalledWith(true);
+  });
+  it('closes saying nothing was removed when there was nothing stored', () => {
+    submit('delete');
+    http.expectOne('/api/settings/storage?confirm=true').flush({ files_removed: 0, failed_files: 0 });
+    expect(close).toHaveBeenCalledWith(false);
+  });
+  it('still says files went when it is closed after a partial failure', () => {
+    submit('delete');
+    http.expectOne('/api/settings/storage?confirm=true').flush({ files_removed: 2, failed_files: 1 });
+    fixture.detectChanges();
+    [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Keep statements')!.click();
+    expect(close).toHaveBeenCalledWith(true);
   });
   it('keeps partial failures open for a retry', () => {
     submit('delete');

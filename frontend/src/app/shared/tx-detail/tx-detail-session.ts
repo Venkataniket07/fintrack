@@ -51,6 +51,8 @@ export class TxDetailSession {
   readonly undoLink = signal<number | null>(null); // the link just made, which Undo removes
   readonly undoProblem = signal('');
   readonly undoApply = signal<UndoApply | null>(null); // the rows just changed by "apply to similar rows"
+  // Counts the bulk applies and their undos; a list of the payee's other rows is out of date after each.
+  readonly otherRowsChanged = signal(0);
   // The part whose save the ended session refused, and how to send it once more. Nothing sends it by itself.
   readonly unsaved = signal<Part | null>(null);
   private again: (() => void) | null = null;

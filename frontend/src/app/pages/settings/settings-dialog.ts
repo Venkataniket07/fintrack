@@ -3,6 +3,7 @@ import { ComponentType } from '@angular/cdk/overlay';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { PasswordInfo, RecoveryState, SessionLimits } from '../../models/settings';
 import { HealthService } from '../../health.service';
+import { HistoryService } from '../../history.service';
 import { SettingsService, StorageUsage } from '../../settings.service';
 import { formatIsoDate, localDay } from '../../shared/date';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
@@ -92,6 +93,7 @@ export class SettingsDialog {
   private readonly dialog = inject(Dialog);
   private readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly svc = inject(SettingsService);
+  private readonly history = inject(HistoryService);
   protected readonly importer = inject(ImportLauncher);
   private readonly start = inject<SettingsData | null>(DIALOG_DATA, { optional: true });
 
@@ -146,7 +148,10 @@ export class SettingsDialog {
   }
 
   protected deleteStatements(e: Event) {
-    this.open(StoredStatements, e, () => this.loadStorage());
+    this.open(StoredStatements, e, (removed) => {
+      this.loadStorage();
+      if (removed) this.history.load(true);
+    });
   }
 
   private loadPassword() {
@@ -190,7 +195,7 @@ export class SettingsDialog {
   }
 
   // The popup the row opens sits over this one; focus goes back to the row's button when it closes.
-  private open<T>(component: ComponentType<T>, e: Event, after?: () => void) {
+  private open<T>(component: ComponentType<T>, e: Event, after?: (result: unknown) => void) {
     const opener = e.currentTarget as HTMLElement;
     const ref = this.dialog.open(component, { ...FRAME_CONFIG, restoreFocus: opener });
     if (after) ref.closed.subscribe(after);

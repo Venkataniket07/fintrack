@@ -85,6 +85,7 @@ export class TxDetailOffers {
           const applied = o.kind === 'category' ? { category_key: o.key } : { person_id: o.id };
           this.session.undoApply.set({ applied, rows: r.previous });
         }
+        this.session.otherRowsChanged.update((n) => n + 1);
         data.reload();
         data.changed();
       },
@@ -109,6 +110,7 @@ export class TxDetailOffers {
           `Put ${restored} ${this.session.plural(restored)} back` +
             (left > 0 ? `; ${left} changed since and stayed as they are.` : '.'),
         );
+        this.session.otherRowsChanged.update((n) => n + 1);
         data.reload();
         data.changed();
       },

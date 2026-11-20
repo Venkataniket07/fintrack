@@ -5,8 +5,10 @@ import {
   DestroyRef,
   Injector,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Transaction } from '../../models/transaction';
@@ -46,6 +48,13 @@ export class TxHistory {
 
   constructor() {
     this.load();
+    let seen = 0;
+    effect(() => {
+      const n = this.session.otherRowsChanged();
+      if (n === seen) return;
+      seen = n;
+      untracked(() => this.load());
+    });
   }
 
   protected load() {

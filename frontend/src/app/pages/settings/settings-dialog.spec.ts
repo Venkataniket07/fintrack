@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 import { vi } from 'vitest';
+import { HistoryService } from '../../history.service';
 import { InfoDialog } from '../../shared/info';
 import { LimitsDialog } from './limits-dialog';
 import { PasswordDialog } from './password-dialog';
@@ -20,7 +21,7 @@ import { ImportLauncher } from '../../shared/open-import';
 describe('Settings popup', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<SettingsDialog>;
-  let opened: Subject<void>;
+  let opened: Subject<boolean | undefined>;
   let open: ReturnType<typeof vi.spyOn>;
   const close = vi.fn();
 
@@ -45,7 +46,7 @@ describe('Settings popup', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
-    opened = new Subject<void>();
+    opened = new Subject<boolean | undefined>();
     open = vi.spyOn(TestBed.inject(Dialog), 'open').mockReturnValue({ closed: opened } as never);
     fixture = TestBed.createComponent(SettingsDialog);
     fixture.detectChanges();
@@ -80,10 +81,34 @@ describe('Settings popup', () => {
     expect(flat(row('Stored statements'))).toContain('1.0 KiB of 1.0 GiB used');
     press('Delete stored statements…');
     expect(open.mock.calls[0][0]).toBe(StoredStatements);
-    opened.next();
+    opened.next(false);
     reload('/api/settings/storage').flush({ used_bytes: 0, limit_bytes: 1073741824, files: 0 });
     fixture.detectChanges();
     expect(row('Stored statements').querySelector('button')?.disabled).toBe(true);
+  });
+
+  describe('History behind the popup', () => {
+    const asked = () => http.match((r) => r.url.startsWith('/api/imports'));
+
+    it('is read again, quietly, once stored statements were deleted', () => {
+      const history = TestBed.inject(HistoryService);
+      history.state.set('ready');
+      show(2);
+      press('Delete stored statements…');
+      opened.next(true);
+      reload('/api/settings/storage').flush({ used_bytes: 0, limit_bytes: 1073741824, files: 0 });
+      const urls = asked().map((r) => r.request.url);
+      expect(urls.sort()).toEqual(['/api/imports', '/api/imports/coverage']);
+      expect(history.state()).toBe('ready');
+    });
+
+    it('is left alone when nothing was deleted', () => {
+      show(2);
+      press('Delete stored statements…');
+      opened.next(false);
+      reload('/api/settings/storage').flush({ used_bytes: 1024, limit_bytes: 1073741824, files: 1 });
+      expect(asked()).toHaveLength(0);
+    });
   });
 
   it('is a popup titled Settings with a Close button, and no page heading', () => {
@@ -158,7 +183,7 @@ describe('Settings popup', () => {
 
     it('reads the date again when the password popup closes', () => {
       press('Change password');
-      opened.next();
+      opened.next(undefined);
       reload('/api/settings/password').flush({ changed_at: '2026-11-04T09:30:00+00:00' });
       fixture.detectChanges();
       expect(flat(row('Password').querySelector('.d'))).toContain('Last changed 04 Nov 2026.');
@@ -185,7 +210,7 @@ describe('Settings popup', () => {
 
     it('reads the state again when the recovery popup closes', () => {
       press('Turn on');
-      opened.next();
+      opened.next(undefined);
       reload('/api/settings/recovery').flush({ on: true, created_at: '2026-10-03T10:00:00+00:00' });
       fixture.detectChanges();
       expect(flat(row('Recovery code').querySelector('.t'))).toBe('Recovery code On');
@@ -224,7 +249,7 @@ describe('Settings popup', () => {
     it('opens the limits popup from its own row, and reads the values again when it closes', () => {
       press('Change limits');
       expect((open.mock.calls[0] as unknown[])[0]).toBe(LimitsDialog);
-      opened.next();
+      opened.next(undefined);
       reload('/api/settings/session').flush({ ...LIMITS, idle_seconds: 1800, max_seconds: 7200 });
       fixture.detectChanges();
       expect(flat(row('Idle time').querySelector('.v'))).toBe('30 minutes');

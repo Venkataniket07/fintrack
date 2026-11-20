@@ -49,6 +49,7 @@ sits under 0.1.0.
 
 ### Interface
 - Accessibility: heading levels, a legend role, names that start with their visible text, quick ranges as a toolbar, popups marked modal.
+- A bulk apply of a person to similar rows, or its Undo, refreshes the open row's Past payments, and deleting stored statements refreshes History, so neither keeps showing what it showed before.
 - The session warning says the time really left, and that the session may have ended at zero.
 - Settings is a popup with Backup & data and About; the sidebar shows how many suggestions wait.
 - Pages follow the mockup: Dashboard, Transactions, People & payees, Accounts, Transfers, Recurring, Import.
