@@ -7,7 +7,6 @@ import sqlite3
 import pytest
 
 from app.repo import recurring as repo
-from app.services import counterparties, imports
 from app.services import recurring as service
 from tests.repo.conftest import NOW, add_account, add_link, add_party, add_txn, count, self_id
 
@@ -146,12 +145,6 @@ def test_a_decision_is_not_touched_while_suggestions_refresh(db: sqlite3.Connect
     emi(db, acct, other, DAYS, 70_000)
     service.run_detector(db)
     assert [s[0] for s in series(db)] == ["confirmed", "suggested"]
-
-
-def test_the_detector_hooks_run_after_the_counterparty_hook() -> None:
-    hooks = imports.POST_IMPORT_HOOKS
-    assert hooks.index(counterparties.after_import) < hooks.index(service.after_import)
-    assert service.after_undo in imports.POST_UNDO_HOOKS
 
 
 def test_a_failure_in_the_hook_is_logged_and_does_not_raise(db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch,

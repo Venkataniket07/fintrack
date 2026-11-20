@@ -163,10 +163,6 @@ def test_resolving_an_import_touches_only_its_rows(db: sqlite3.Connection) -> No
     assert party_of(db, elsewhere[0]) == (None, None)
 
 
-def test_the_hook_is_registered() -> None:
-    assert counterparties.after_import in imports.POST_IMPORT_HOOKS
-
-
 @pytest.fixture
 def hooked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     preview.forget_all()

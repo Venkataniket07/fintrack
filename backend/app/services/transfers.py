@@ -18,7 +18,6 @@ from app.repo.db import Connection, transaction
 from app.repo.transactions import Transaction
 from app.repo.transfers import Link, LinkConflict, NewLink
 from app.services import categories as category_service
-from app.services import imports
 from app.services import links as link_service
 from app.transfer_match import (
     Identity, Leg, Reason, cash_reason, find_pairs, is_cash_in, is_cash_out, is_sweep, near_misses as _near_misses,
@@ -425,11 +424,6 @@ def _quietly(conn: Connection, after: str) -> bool:
         log.exception("transfer matcher failed after an %s", after)
         return False
     return True
-
-
-for _hooks, _hook in ((imports.POST_IMPORT_HOOKS, after_import), (imports.POST_UNDO_HOOKS, after_undo)):
-    if _hook not in _hooks:
-        _hooks.append(_hook)
 
 
 def _side(conn: Connection, names: dict[int, Account], account_id: int, txn_id: int | None) -> Side:

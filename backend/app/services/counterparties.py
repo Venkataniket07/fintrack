@@ -31,7 +31,6 @@ from app.repo import transactions as repo
 from app.repo.db import Connection, transaction
 from app.repo.parties import Party
 from app.repo.transactions import Transaction
-from app.services import imports
 from app.services.people import NAME_MAX
 
 log = logging.getLogger(__name__)
@@ -159,7 +158,3 @@ def after_import(conn: Connection, import_id: int) -> bool:
         log.exception("counterparty resolver failed after an import")
         return False
     return True
-
-
-if after_import not in imports.POST_IMPORT_HOOKS:
-    imports.POST_IMPORT_HOOKS.append(after_import)

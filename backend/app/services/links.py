@@ -10,7 +10,7 @@ from app.narration import parse
 from app.repo import links, parties, transactions
 from app.repo.db import Connection, transaction
 from app.repo.transactions import Transaction
-from app.services import counterparties, imports, people
+from app.services import people
 from app.services.people import PersonError, UnknownPayee
 
 log = logging.getLogger(__name__)
@@ -298,9 +298,3 @@ def after_import(conn: Connection, import_id: int) -> bool:
         log.exception("linking new rows to people failed after an import")
         return False
     return True
-
-
-# A row's UPI ID is found through its payee's alias, so the counterparty hook must run first.
-assert counterparties.after_import in imports.POST_IMPORT_HOOKS
-if after_import not in imports.POST_IMPORT_HOOKS:
-    imports.POST_IMPORT_HOOKS.append(after_import)

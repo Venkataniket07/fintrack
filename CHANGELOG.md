@@ -31,6 +31,7 @@ sits under 0.1.0.
 - Narrations over 1,000 characters are stored cut and flagged; amounts go through exact money with a ceiling; rows dated before 1990 or more than a year ahead make a file unreadable.
 - Axis Bank profile (ruled-table PDF and spreadsheet).
 - The balance check finds a 1-paisa break in files read without exact money (a ruled-table PDF, a bank with no profile); it used to miss about half of them.
+- The after-import and after-undo steps are listed in one place, `services/hooks.py`, in the order they run (payees, people, transfers, recurring). Before, each service added itself when it was imported, so a tool that imported only some of them ran fewer steps and the README named a different order.
 
 ### Speed
 - Transaction text search and narration lookups use a trigram full-text index; a list page's count and sum are one query.

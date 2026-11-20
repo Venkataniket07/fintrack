@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from app.api.deps import MAX_OFFSET, Conn
 from app.recurring import State
-from app.services import recurring as service  # importing it registers the detector's import and undo hooks
+from app.services import recurring as service
 from app.services.recurring import SeriesError, SeriesView
 
 router = APIRouter(prefix="/api/recurring", tags=["recurring"])

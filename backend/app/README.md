@@ -42,8 +42,8 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 2. `chain` puts the rows oldest first: newest-first files are reversed, and the rows within a day are
    reordered until the balances chain. `checks` flags any row that still breaks.
 3. `parsers.paise_rows()` gives the exact rows that the services preview, dedupe (`dedupe_key`) and commit.
-4. The commit categorizes each row (`narration` → `categorize`). Post-import hooks then resolve counterparties,
-   suggest transfers (`transfer_match`) and detect recurring series (`recurring`), in that order.
+4. The commit categorizes each row (`narration` → `categorize`). Post-import hooks (`services/hooks.py`) then resolve counterparties,
+   link people, suggest transfers (`transfer_match`) and detect recurring series (`recurring`), in that order.
 
 ## Data dependencies
 - `backend/data/weak_passwords.bloom`: the leaked-password filter read by `password_strength`; it is the offline backup of the online check and stays a snapshot of its source list. Built from a list you download, not by the app; see `backend/data/README.md` and `python -m app.tools.build_password_filter`.

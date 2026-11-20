@@ -1,7 +1,6 @@
 """GET /api/recurring and the confirm and dismiss actions: series states, due dates, missed payments,
 drift, and new rows joining a confirmed series. All data is invented."""
 
-import importlib
 import sqlite3
 from datetime import date
 from typing import Any
@@ -9,7 +8,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.services import imports
 from app.services import recurring as service
 from tests.repo.conftest import NOW, add_account, add_link, add_party, add_txn, count, insert
 
@@ -400,11 +398,6 @@ def test_a_row_that_two_confirmed_series_could_take_joins_neither(client: TestCl
     (new,) = pay(db, acct, loan, ("2026-04-05",))
     service.run_detector(db)
     assert new not in occurrences(db, first) and new not in occurrences(db, second)
-
-
-def test_the_api_makes_the_detector_hooks_live() -> None:
-    importlib.import_module("app.main")
-    assert service.after_import in imports.POST_IMPORT_HOOKS and service.after_undo in imports.POST_UNDO_HOOKS
 
 
 def three(client: TestClient, db: sqlite3.Connection) -> tuple[int, int, int]:

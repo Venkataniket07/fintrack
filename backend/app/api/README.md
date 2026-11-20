@@ -63,7 +63,7 @@ them.
   It reads one byte past `MAX_UPLOAD_BYTES` and refuses the file; exactly one file is accepted per request. The read
   runs in a child process; `until_done_or_gone` polls `request.is_disconnected()` while it runs and, when the client has
   gone, sets the `cancel` event, which kills the child. A read that finds `PARSE_MAX_CONCURRENT` children alive is `busy` (429).
-- **Importing a service module registers its hooks.** `recurring.py` imports its service for that reason.
+- **Hooks are installed by `app.main`.** It calls `services.hooks.install()` when it loads; importing a router or a service registers no after-import step.
 - **Headers.** `security_headers.py` (pure ASGI, outermost, so a refused host or a 413 has them too) adds `nosniff`,
   `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY` and a Content-Security-Policy to every answer, and
   `Cache-Control: no-store` to `/api`; a header a route sets itself is kept. `/api` answers carry `default-src 'none'`.

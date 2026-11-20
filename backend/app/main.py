@@ -36,12 +36,14 @@ from app.entities import active_entities
 from app.repo.db import connect, db_path, latest_version
 from app.services import backup as backup_service
 from app.services import auth as auth_service
+from app.services import hooks
 from app.services import imports as import_service
 from app.security_headers import SecurityHeadersMiddleware
 from app.version import VERSION
 
 
 log = logging.getLogger(__name__)
+hooks.install()
 
 
 @asynccontextmanager

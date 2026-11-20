@@ -301,10 +301,6 @@ def hooked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(imports, "POST_UNDO_HOOKS", [service.after_undo])
 
 
-def test_the_matcher_registers_itself_for_both_hooks() -> None:
-    assert service.after_import in imports.POST_IMPORT_HOOKS and service.after_undo in imports.POST_UNDO_HOOKS
-
-
 def test_an_import_runs_the_matcher_and_suggests_the_sweep(db: sqlite3.Connection, fx: dict[str, bytes], hooked: None) -> None:
     savings = make_account(db, bank="SBI", number="XXXXXXX0001")
     r = go(db, run(db, fx, "sbi_statement.xlsx").token, account_id=savings)

@@ -36,7 +36,7 @@ from ..repo import backup as backup_repo
 from ..repo import parties as party_repo
 from ..repo.db import MIGRATIONS, Connection, connect, latest_version, migrations
 from ..repo.transactions import TxnFilter
-from ..services import (accounts, backup, counterparties, imports, links, parties, people, preview, recurring, reports,
+from ..services import (accounts, backup, counterparties, hooks, imports, links, parties, people, preview, recurring, reports,
                         transactions, transfers, waiting)
 
 HEAD = ["Date", "Narration", "Chq./Ref.No.", "Value Dt", "Withdrawal Amt.", "Deposit Amt.", "Closing Balance"]
@@ -183,6 +183,7 @@ def _import_all(conn: Connection, data: list[list[Line]], log: Callable[[str], N
             return done
         return run
 
+    hooks.install()
     saved = list(imports.POST_IMPORT_HOOKS)
     names = {h: n for n, h in HOOKS.items()}
     imports.POST_IMPORT_HOOKS[:] = [timed(names.get(h, h.__name__), h) for h in saved]  # the app's own order

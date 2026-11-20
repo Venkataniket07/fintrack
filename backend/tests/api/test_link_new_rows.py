@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from app.repo import links, transactions
-from app.services import counterparties, imports
+from app.services import counterparties
 from app.services import links as link_service
 from tests.repo.conftest import add_account, add_import, add_party, add_txn, attach, self_id
 
@@ -102,11 +102,6 @@ def test_it_writes_no_log_entry_and_no_owner(db: sqlite3.Connection) -> None:
     before = [db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("link_save", "clue_owner", "link_save_row")]
     link_service.link_new_rows(db, imp)
     assert [db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("link_save", "clue_owner", "link_save_row")] == before
-
-
-def test_the_hook_runs_after_the_one_that_gives_rows_their_payee() -> None:
-    hooks = imports.POST_IMPORT_HOOKS
-    assert hooks.index(counterparties.after_import) < hooks.index(link_service.after_import)
 
 
 def test_a_failure_is_logged_and_does_not_reach_the_import(db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch,

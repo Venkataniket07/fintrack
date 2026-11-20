@@ -14,7 +14,7 @@ from app.recurring import (MISSED, AmountGroup, Occurrence, Reason, Row, changin
 from app.repo import recurring as repo
 from app.repo.db import Connection, transaction
 from app.repo.recurring import Saved, SeriesRow
-from app.services import counterparties, history, imports
+from app.services import history
 
 log = logging.getLogger(__name__)
 
@@ -129,13 +129,6 @@ def _quietly(conn: Connection, after: str) -> bool:
         log.exception("recurring detector failed after an %s", after)
         return False
     return True
-
-
-# A series needs each row's party, so the counterparty hook must run first; importing it registered that hook.
-assert counterparties.after_import in imports.POST_IMPORT_HOOKS
-for _hooks, _hook in ((imports.POST_IMPORT_HOOKS, after_import), (imports.POST_UNDO_HOOKS, after_undo)):
-    if _hook not in _hooks:
-        _hooks.append(_hook)
 
 
 @dataclass(frozen=True)

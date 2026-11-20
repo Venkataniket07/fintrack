@@ -10,6 +10,7 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
 | `preview.py` | Parse one file (in a child process, `app/isolated.py`), run the checks, match an account. Writes nothing; holds the parsed rows under a token. A read that is too slow, too big, cancelled or refused for `busy` is a `PreviewError` with its own code |
 | `preview_jobs.py` | Reads a long PDF in a background thread; the caller polls for progress |
 | `imports.py` | `commit()` a held preview in one transaction; runs the post-import hooks |
+| `hooks.py` | `install()` sets `imports.POST_IMPORT_HOOKS` and `POST_UNDO_HOOKS`: the one list that says which steps run after an import or an undo, and in what order |
 | `undo.py` | Undo an import: its rows, unless another import carries them, and its snapshots |
 | `history.py` | Import history, statement coverage, the stored original files |
 | `counterparties.py` | Finds or makes the party each row's money went to, by alias; one payee per known business |
@@ -28,10 +29,11 @@ routers in `api/` call it, and it calls `repo/`. Several repo writes that must s
   in memory under a random token. `imports.commit()` stores exactly those rows, so what is saved is what the
   user saw. It stores the file, writes the import, rows, snapshots and account in one transaction, then runs
   `POST_IMPORT_HOOKS`.
-- **Hooks.** Counterparty resolution, the transfer matcher, the recurring detector and the person link (`links`) register
-  themselves on `imports.POST_IMPORT_HOOKS` (and the transfer matcher and recurring detector on `POST_UNDO_HOOKS`) when their module is imported. The order
-  is the import order, and `recurring` and `links` assert that the counterparty hook is already there, because a series
-  needs each row's party and a UPI ID is found through its payee's alias. A hook that fails is logged and never hides the import that triggered it (the
+- **Hooks.** `hooks.install()` (called when `app.main` loads, and by the load-test tool) fills `imports.POST_IMPORT_HOOKS`
+  with counterparty resolution, the person link (`links`), the transfer matcher and the recurring detector, in that order,
+  and `POST_UNDO_HOOKS` with the matcher and the detector. Importing a service module registers nothing, so a tool must call
+  `install()` to run the steps. The counterparty step has to be first, because a series needs each row's party and a UPI ID
+  is found through its payee's alias; no other step reads another's result. A hook that fails is logged and never hides the import that triggered it (the
   post-undo hooks are not wrapped: an exception from one does not reverse the undo). Each post-import hook returns
   whether it finished; when all did, `run_hooks` sets `import.hooks_done_at`. At startup `finish_pending` runs the hooks again
   for each active import where it is NULL (a crash between commit and hooks, or a hook that failed), so they must be safe to run twice.

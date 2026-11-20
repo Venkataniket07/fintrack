@@ -8,9 +8,10 @@ import pytest
 
 from app import config, narration
 from app.repo import db, parties as party_repo
-from app.services import imports
+from app.services import hooks, imports
 from app.tools import load_test
 
+hooks.install()
 HOOKS_BEFORE = list(imports.POST_IMPORT_HOOKS)
 
 
