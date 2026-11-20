@@ -1,8 +1,8 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, Subscription, map } from 'rxjs';
-import { LoadState } from './accounts.service';
-import { importFailure } from './imports.service';
+import { LoadState } from './load-state';
+import { importFailure } from './api-error';
 import {
   Applied,
   Earlier,

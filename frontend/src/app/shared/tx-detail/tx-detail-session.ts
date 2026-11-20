@@ -10,7 +10,7 @@ import {
   signal,
   type WritableSignal,
 } from '@angular/core';
-import { importFailure } from '../../imports.service';
+import { importFailure } from '../../api-error';
 import { Earlier, Transaction } from '../../models/transaction';
 import { TransactionsService } from '../../transactions.service';
 import { formatIsoDate } from '../date';

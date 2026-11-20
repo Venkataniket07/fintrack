@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { importFailure } from '../../imports.service';
+import { importFailure } from '../../api-error';
 import { SimilarRows, Transaction } from '../../models/transaction';
 import { TxDetailSession } from './tx-detail-session';
 

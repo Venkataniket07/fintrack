@@ -10,7 +10,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { LoadState } from '../../accounts.service';
+import { LoadState } from '../../load-state';
 import { MonthTotals } from '../../models/report';
 import { formatInr } from '../../shared/inr';
 import { TrendMonth, trendMonths } from './dash-math';

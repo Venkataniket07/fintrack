@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { Snackbar } from '../snackbar';
-import { importFailure } from '../../imports.service';
+import { importFailure } from '../../api-error';
 import { TxDetailSession } from './tx-detail-session';
 
 export const NOTE_MAX = 500;

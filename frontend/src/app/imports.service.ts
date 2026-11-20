@@ -1,9 +1,8 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import {
   Observable,
   Subject,
-  TimeoutError,
   catchError,
   concatMap,
   exhaustMap,
@@ -17,7 +16,6 @@ import {
 import {
   CommitBody,
   CommitResult,
-  ImportFailure,
   ImportSteps,
   Preview,
   StepsStatus,
@@ -119,28 +117,4 @@ export class ImportsService {
       };
     });
   }
-}
-
-// The API's refusal as {code, message}, or a plain one when it sent none.
-export function importFailure(e: HttpErrorResponse | TimeoutError): ImportFailure {
-  if (e instanceof TimeoutError) {
-    return {
-      code: 'too_slow',
-      message: 'The local API did not answer in time. Remove this file and try it again.',
-    };
-  }
-  if (e.status === 0) {
-    return {
-      code: 'unreachable',
-      message: 'Could not reach the local API. Check that it is running, then try again.',
-    };
-  }
-  if (e.status === 401)
-    return { code: 'not_signed_in', message: 'Not saved. Log in, then try again.' };
-  const detail = (e.error as { detail?: unknown } | null)?.detail;
-  if (detail && typeof detail === 'object' && 'code' in detail && 'message' in detail) {
-    const { code, message } = detail as ImportFailure;
-    if (typeof code === 'string' && typeof message === 'string') return { code, message };
-  }
-  return { code: 'failed', message: 'That did not work. Try again.' };
 }

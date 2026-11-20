@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, map, tap } from 'rxjs';
-import { LoadState } from './accounts.service';
+import { LoadState } from './load-state';
 import { PeopleList, Person, PersonFit, PersonFitList } from './models/person';
 
 // The persons a row can be given. A person is a field on the row, not a category: totals stay by category.

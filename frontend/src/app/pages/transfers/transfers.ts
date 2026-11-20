@@ -14,7 +14,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
-import { importFailure } from '../../imports.service';
+import { importFailure } from '../../api-error';
 import { Account } from '../../models/account';
 import { Transaction } from '../../models/transaction';
 import { TransferLink, TransferSide, TransferStatus } from '../../models/transfer';

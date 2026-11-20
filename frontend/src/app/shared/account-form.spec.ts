@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Account, AccountKind, AccountValues } from '../../models/account';
-import { account } from '../../testing/account-fixture';
+import { Account, AccountKind, AccountValues } from '../models/account';
+import { account } from '../testing/account-fixture';
 import { AccountForm } from './account-form';
 
 describe('AccountForm', () => {

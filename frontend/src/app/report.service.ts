@@ -1,8 +1,8 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Subscription, forkJoin, of } from 'rxjs';
-import { LoadState } from './accounts.service';
-import { importFailure } from './imports.service';
+import { LoadState } from './load-state';
+import { importFailure } from './api-error';
 import { MonthTotals, MonthlyReport, ReportSummary } from './models/report';
 import { Period } from './shared/period';
 

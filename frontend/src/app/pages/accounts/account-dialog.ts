@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { AccountsService, apiReason } from '../../accounts.service';
 import { Account, AccountValues } from '../../models/account';
 import { DialogFrame } from '../../shared/dialog-frame';
-import { AccountForm } from './account-form';
+import { AccountForm } from '../../shared/account-form';
 
 // Suggested in the bank field; the banks with a statement profile.
 const REFERENCE_BANKS = ['HDFC', 'Indian Bank', 'SBI'];

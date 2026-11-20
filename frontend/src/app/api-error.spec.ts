@@ -1,7 +1,8 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { TimeoutError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 import { apiReason } from './accounts.service';
-import { UNREACHABLE, refusalMessage, refusalOr } from './api-error';
+import { UNREACHABLE, importFailure, refusalMessage, refusalOr } from './api-error';
 import { authFailure } from './auth.service';
 import { partyReason } from './parties.service';
 
@@ -61,5 +62,44 @@ describe('the three callers show the API\'s own sentence for a busy database and
     expect(authFailure(busy, 'Try again.')).toEqual({ message: BUSY.message, wait: 2 });
     expect(authFailure(failed(500, FAULT), 'Try again.')).toEqual({ message: FAULT.message, wait: 0 });
     expect(authFailure(failed(500), 'Try again.')).toEqual({ message: 'Try again.', wait: 0 });
+  });
+});
+
+describe('importFailure', () => {
+  it('says the API did not answer in time for a client timeout', () => {
+    const f = importFailure(new TimeoutError());
+    expect(f.code).toBe('too_slow');
+    expect(f.message).toContain('did not answer in time');
+  });
+
+  const fail = (body: unknown, status: number) =>
+    new HttpErrorResponse({ error: body, status, statusText: 'x' });
+
+  it('reads the code and message the API sends', () => {
+    expect(
+      importFailure(fail({ detail: { code: 'bank_mismatch', message: 'Wrong bank.' } }, 409)),
+    ).toEqual({
+      code: 'bank_mismatch',
+      message: 'Wrong bank.',
+    });
+  });
+
+  it('names a refusal for want of a session, whatever the body says', () => {
+    const f = importFailure(fail({ detail: 'Log in first.' }, 401));
+    expect(f.code).toBe('not_signed_in');
+    expect(f.message).toContain('Not saved');
+  });
+
+  it('says the API is not reachable when there was no response', () => {
+    const f = importFailure(fail(null, 0));
+    expect(f.code).toBe('unreachable');
+    expect(f.message).toContain('local API');
+  });
+
+  it('falls back to a plain message for anything else', () => {
+    expect(importFailure(fail({ detail: [{ msg: 'bad' }] }, 422)).message).toBe(
+      'That did not work. Try again.',
+    );
+    expect(importFailure(fail('boom', 500)).code).toBe('failed');
   });
 });

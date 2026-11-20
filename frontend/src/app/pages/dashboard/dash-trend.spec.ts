@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { MonthTotals } from '../../models/report';
-import { LoadState } from '../../accounts.service';
+import { LoadState } from '../../load-state';
 import { flat } from '../../testing/dialog-helpers';
 import { Kind } from './dash-kpis';
 import { DashTrend } from './dash-trend';

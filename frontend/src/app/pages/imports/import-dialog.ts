@@ -16,7 +16,8 @@ import {
 import { RouterLink } from '@angular/router';
 import { Subscription, TimeoutError } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
-import { ImportsService, importFailure } from '../../imports.service';
+import { importFailure } from '../../api-error';
+import { ImportsService } from '../../imports.service';
 import { ImportFailure } from '../../models/import';
 import { DialogFrame } from '../../shared/dialog-frame';
 import { Dropdown } from '../../shared/dropdown';

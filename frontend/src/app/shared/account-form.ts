@@ -10,8 +10,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Account, AccountKind, AccountValues } from '../../models/account';
-import { Dropdown } from '../../shared/dropdown';
+import { Account, AccountKind, AccountValues } from '../models/account';
+import { Dropdown } from './dropdown';
 
 export const KIND_LABEL: Record<AccountKind, string> = {
   savings: 'Savings',

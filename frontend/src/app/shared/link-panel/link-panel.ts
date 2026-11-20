@@ -11,11 +11,12 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { AccountsService, LoadState, apiReason } from '../../accounts.service';
-import { importFailure } from '../../imports.service';
+import { AccountsService, apiReason } from '../../accounts.service';
+import { LoadState } from '../../load-state';
+import { importFailure } from '../../api-error';
 import { AccountValues } from '../../models/account';
 import { LinkCandidates, Transaction } from '../../models/transaction';
-import { AccountForm } from '../../pages/accounts/account-form';
+import { AccountForm } from '../account-form';
 import { TransactionsService } from '../../transactions.service';
 import { TransfersService } from '../../transfers.service';
 import { IsoDatePipe } from '../date';

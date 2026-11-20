@@ -9,7 +9,7 @@ import { InfoButton } from '../../shared/info';
 import { Money } from '../../shared/money';
 import { initials } from '../../shared/row-text';
 import { AccountDialog, AccountDialogData } from './account-dialog';
-import { KIND_LABEL } from './account-form';
+import { KIND_LABEL } from '../../shared/account-form';
 import { OwnPayees } from './own-payees';
 import { ImportLauncher } from '../../shared/open-import';
 import { LoadFailure } from '../../shared/load-failure';

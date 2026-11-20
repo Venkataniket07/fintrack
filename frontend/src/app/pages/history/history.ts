@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { HistoryService } from '../../history.service';
-import { importFailure } from '../../imports.service';
+import { importFailure } from '../../api-error';
 import { AccountCoverage, CoverageGap, HistoryItem, UndoPreview, UndoResult } from '../../models/history';
 import { Badge } from '../../shared/badge';
 import { IsoDatePipe, formatIsoDate, localDay } from '../../shared/date';

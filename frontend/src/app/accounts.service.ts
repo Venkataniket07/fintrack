@@ -2,10 +2,9 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { refusalOr } from './api-error';
+import { LoadState } from './load-state';
 import { Account, AccountValues } from './models/account';
 import { Snackbar } from './shared/snackbar';
-
-export type LoadState = 'loading' | 'error' | 'ready';
 
 // Why a decision on the user's own name was not saved; shown beside that account.
 export interface ActionError {

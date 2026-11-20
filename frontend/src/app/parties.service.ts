@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
-import { LoadState } from './accounts.service';
+import { LoadState } from './load-state';
 import { refusalOr } from './api-error';
 import {
   KeptApart,

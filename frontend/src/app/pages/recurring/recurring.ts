@@ -11,7 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { Observable } from 'rxjs';
-import { importFailure } from '../../imports.service';
+import { importFailure } from '../../api-error';
 import { Cadence, OccurrenceState, Series } from '../../models/recurring';
 import { RecurringService } from '../../recurring.service';
 import { Badge, BadgeTone } from '../../shared/badge';

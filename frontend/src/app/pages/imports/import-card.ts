@@ -15,7 +15,7 @@ import { FooterCheck } from '../../models/import';
 import { IsoDatePipe, localDay } from '../../shared/date';
 import { Dropdown } from '../../shared/dropdown';
 import { Money } from '../../shared/money';
-import { AccountForm } from '../accounts/account-form';
+import { AccountForm } from '../../shared/account-form';
 import { CommitChoice, Entry } from './entry';
 
 const STATEMENT_KINDS: AccountKind[] = ['savings', 'current', 'credit_card'];

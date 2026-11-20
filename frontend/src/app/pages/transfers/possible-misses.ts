@@ -11,7 +11,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { importFailure } from '../../imports.service';
+import { importFailure } from '../../api-error';
 import { MissAnswer, MissedPair } from '../../models/transfer';
 import { Snackbar } from '../../shared/snackbar';
 import { EmptyState } from '../../shared/empty-state';
