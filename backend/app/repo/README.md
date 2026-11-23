@@ -19,6 +19,7 @@ take a connection and return dataclasses or plain values. They hold no business 
 | `reports.py` | Read-only sums for the dashboard: a period's rows (all, or one account's) by category, side and link state, the same by month, money put in by payee, and the rows that are a leg of a suggested transfer (the part of each group that waits) |
 | `auth.py` | The one password row and login sessions (hashes only). The row also has six `recovery_*` columns for the optional recovery code: all NULL while it is off, all set while it is on |
 | `settings.py` | `app_setting`: numbers the person sets on the Settings page; a missing key means the default in `app.config` |
+| `rules.py` | Rulesets and rule runs (migration 020): a ruleset is a snapshot of categories and rules stored from and read back into the pure `app.rules.RuleSet`; `create_draft`, `replace_draft` (by revision), `activate`, `load`, `delete_ruleset`; and runs: `create_run`, `transition`, `record_chunk` (change log, cursor and counts in one transaction), `changes`. Nothing in the app calls it yet |
 | `erase.py` | Erase all data: every row of every table, the `self` party put back, freed pages zeroed and the file compacted |
 | `measure.py` | Read-only counts for `app.tools.measure` (numbers only, never names, amounts or narrations; the screen-only reports `upi_id_counts`, `payee_names` and `vocabulary_rows` are the exception, reduced by the tool) |
 | `backup.py` | Everything read for the CSV, full backup and JSON export; the load into an empty database |
@@ -84,13 +85,32 @@ take a connection and return dataclasses or plain values. They hold no business 
 ## Data dependencies
 Tables: `party`, `party_alias`, `account`, `import`, `transaction`, `import_transaction`, `transfer_link`,
 `recurring_series`, `recurring_series_txn`, `account_snapshot`, `review_label`, `link_save`, `clue_owner`, `link_save_row`, `clue_owner_prev`, `party_merge`, `party_merge_item`, `party_apart`, `transfer_check` (unused), `app_auth`,
-`session`, `app_setting`; the virtual table `transaction_search` (migration 018) is derived from `transaction`.
+`session`, `app_setting`, `ruleset`, `ruleset_category`, `ruleset_rule`, `rule_run`, `rule_run_change`; the virtual table `transaction_search` (migration 018) is derived from `transaction`.
 `review_label` holds the user's yes/no answers on what the app asked about (an answer key for measuring): on a pair of
 rows, one per pair and kind, which goes with its rows when an import is undone (`transfers.labelled_pairs`,
 `label_count`); or on a UPI ID (`alias_id`, kind `own_vpa`), one per ID and kind, which goes with the alias and so
 outlives the rows it was seen on (`transfers.alias_answers`, `set_alias_answer`). A 'mine' `link_save` with no
 `payee_id` is the user's yes on an ID; no payee is hidden by it. `backup.EXPORT_TABLES` lists those the JSON export
 carries, each after the tables it points to; the password and sessions are left out.
+
+## Rulesets and runs (`rules.py`)
+- A ruleset is immutable once active: only a draft is replaced (whole, with the revision the caller read, or `StaleRuleset`) or discarded. The repo is
+  the only guard, there is no trigger, so write a snapshot only through it. `activate` reads the snapshot back, validates it, compares its checksum
+  with the one written with it, retires the active ruleset and activates the draft in one transaction; any failure changes nothing. Versions count up
+  from the highest one kept. `parent_version` has no foreign key, because a parent may be pruned.
+- A ruleset a run points at cannot be deleted (`InUse`), nor can the active one, so a change log can always name its rule.
+- A run is `pending` then `running`, then `completed`, `failed` or `cancelled`; a failed or cancelled run goes back to `running` to resume; a completed
+  apply becomes `undone` or `partially_undone`. An apply or undo holds `active_slot` while pending or running, and a unique index lets only one hold
+  it (`RunBusy`); a dry run does not. The slot, the state and the times are changed only by `transition`, and the table checks they agree.
+- `record_chunk` writes a chunk's change log, the cursor and the counts in one transaction, only to a running run, and never moves the cursor back. A
+  crash between chunks leaves the log equal to the work that was committed.
+- `rule_run_change` holds a dry run's proposals and an apply's or undo's changes: the key and source before and after, the rule that decided it (none
+  for the refund and confirmed-transfer behaviours of the engine) and `via`. A manual row never appears in it. It goes with its row, its run, and can
+  be pruned alone (`delete_changes`).
+- The five tables are in `backup.EXPORT_TABLES` (a restored database keeps its rulesets, runs and logs) and are emptied by erase. `app_setting` is not
+  exported, so a restored database has no `ruleset_applied_id` or engine flag, and may hold a run that was `running` when the file was written.
+- The foreign keys from a rule or the refund category to its snapshot's categories are deferred, so a snapshot is written in any order and checked
+  at commit. `transaction()` now rolls back if the commit itself is refused.
 
 ## Gotchas
 - **Manual choices win.** Category and party carry a `*_source`; bulk writes refuse to change a row set by

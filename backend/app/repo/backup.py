@@ -68,7 +68,8 @@ def stored_hashes(conn: sqlite3.Connection) -> list[str]:
 # Every table the export carries, each after the tables it points to, so a load can fill them in this order.
 EXPORT_TABLES = ("party", "party_alias", "account", "import", "transaction", "import_transaction",
                  "transfer_link", "recurring_series", "recurring_series_txn", "account_snapshot", "review_label",
-                 "link_save", "clue_owner", "link_save_row", "clue_owner_prev", "party_merge", "party_merge_item", "party_apart")
+                 "link_save", "clue_owner", "link_save_row", "clue_owner_prev", "party_merge", "party_merge_item", "party_apart",
+                 "ruleset", "ruleset_category", "ruleset_rule", "rule_run", "rule_run_change")
 # Left out on purpose: the password hash, the logins and the session limits stay with the database they belong to;
 # transfer_check is never written, so it has nothing to carry.
 NOT_EXPORTED = ("app_auth", "session", "app_setting", "transfer_check")

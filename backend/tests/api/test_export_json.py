@@ -11,10 +11,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import config, storage
-from app.repo import accounts, backup as repo, parties, transactions, transfers
+from app.repo import accounts, backup as repo, parties, rules, transactions, transfers
 from app.repo.db import connect
 from app.repo.transactions import NewImport, NewTxn
 from app.repo.transfers import NewLink
+from app.rules.ruleset import RuleSet
 from app.services import backup as service
 from tests.repo.conftest import NOW, add_txn, count, insert
 
@@ -69,6 +70,20 @@ def populate(db: sqlite3.Connection) -> None:
     accounts.add_snapshot(db, a, "2026-01-31", 3_500, "manual")
     gone = add_txn(db, b, narration="REMOVED", date="2026-01-20", amount=700, balance=None)
     db.execute('DELETE FROM "transaction" WHERE id = ?', (gone,))
+    seed = RuleSet.model_validate({
+        "categories": [{"key": "groceries", "label": "Groceries", "kind": "expense"},
+                       {"key": "refund", "label": "Refund", "kind": "income"}],
+        "rules": [{"ref": "groceries", "priority": 10, "category": "groceries", "refund_eligible": True,
+                   "when": {"op": "contains_word", "field": "subject", "value": "shop"}}],
+        "refund_category": "refund"})
+    draft = rules.create_draft(db, seed, source="seed", source_sha256="c" * 64)
+    rules.activate(db, draft.id)
+    run = rules.create_run(db, "apply", draft.id, from_ruleset_id=draft.id)
+    rules.transition(db, run, "running")
+    rules.record_chunk(db, run, [rules.Change(ids["UPI-TEST SHOP"], None, "none", "groceries", "rule",
+                                              rules.rule_ids(db, draft.id)["groceries"], "rule")],
+                       cursor_txn_id=ids["UPI-TEST SHOP"], seen=1)
+    rules.transition(db, run, "completed")
 
 
 def everything(conn: sqlite3.Connection) -> dict[str, list[tuple[Any, ...]]]:

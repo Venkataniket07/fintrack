@@ -4,6 +4,8 @@ A ruleset is a value. It is read from the database or built from the legacy file
 compiled and run (`engine`); nothing here touches storage.
 """
 
+import hashlib
+import json
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -82,3 +84,10 @@ class RuleSet(BaseModel):
             if kinds[self.refund_category] != "income":
                 raise ValueError(f"refund_category '{self.refund_category}' must be an income category")
         return self
+
+    def checksum(self) -> str:
+        """sha256 of the content. Rules are taken in priority order, so the order they were listed in does not matter;
+        categories keep their order, as that is the order they are shown in."""
+        body = self.model_dump(mode="json")
+        body["rules"] = sorted(body["rules"], key=lambda r: r["priority"])
+        return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()

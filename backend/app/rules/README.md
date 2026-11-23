@@ -1,14 +1,14 @@
 # backend/app/rules
 
 The pure core of the rules engine that will replace `categorize.py`'s file-driven rules: a condition language, rulesets,
-the facts of a row, and the engine that decides. No database, no HTTP. Nothing outside the tests calls it yet; the
+the facts of a row, and the engine that decides. No database, no HTTP. `repo/rules.py` stores and reads its rulesets; nothing else calls it yet, and the
 running app still categorises with `categorize.py`.
 
 ## Structure
 | Module | Purpose |
 |---|---|
 | `dsl.py` | The condition tree (`all`, `any`, `not`, and tests over a field). `parse_condition(raw)` returns the validated tree or raises `ValidationError`; `directions(c)` says which sides of a row a condition can be true for |
-| `ruleset.py` | `RuleCategory`, `Rule`, `RuleSet`: the categories and rules as one value, checked as a whole (unique keys, refs and priorities; every rule's category exists; the refund category is an income one) |
+| `ruleset.py` | `RuleCategory`, `Rule`, `RuleSet`: the categories and rules as one value, checked as a whole (unique keys, refs and priorities; every rule's category exists; the refund category is an income one). `checksum()` is the sha256 of the content, independent of the order rules are listed in |
 | `facts.py` | `Facts` and `build_facts(narration, direction, amount_paise, account_id, txn_date, payee=)`: what a rule sees of a row |
 | `engine.py` | `compile_rules(ruleset)` gives an `Engine`: `classify(facts)` is what the rules say, `propose(facts, key, source, confirmed_transfer=)` is the change a rules run would make |
 | `legacy.py` | `ruleset_from_categories(cats)`: the parsed `categories.yaml` as a ruleset, for the parity tests and the later import |

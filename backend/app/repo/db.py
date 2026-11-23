@@ -56,7 +56,12 @@ def transaction(conn: sqlite3.Connection) -> Iterator[None]:
         if nested:
             conn.execute("RELEASE nested")
         raise
-    conn.execute("RELEASE nested" if nested else "COMMIT")
+    try:
+        conn.execute("RELEASE nested" if nested else "COMMIT")
+    except BaseException:
+        if not nested and conn.in_transaction:  # a deferred foreign key can refuse the commit and leave it open
+            conn.execute("ROLLBACK")
+        raise
 
 
 def require_paise(value: object, what: str) -> int:

@@ -218,3 +218,16 @@ def test_bad_ruleset_is_refused(raw: dict[str, Any], mentions: str) -> None:
 def test_a_ruleset_without_rules_or_refund_category_is_valid() -> None:
     RuleSet.model_validate(ruleset(rules=[], refund_category=None))
 
+
+
+def test_the_checksum_follows_the_content_not_the_order_rules_are_listed_in() -> None:
+    a = RuleSet.model_validate(ruleset(rules=[rule("a", 10, "food"), rule("b", 20, "salary")]))
+    b = RuleSet.model_validate(ruleset(rules=[rule("b", 20, "salary"), rule("a", 10, "food")]))
+    assert a.checksum() == b.checksum() and len(a.checksum()) == 64
+    assert a.checksum() == RuleSet.model_validate_json(a.model_dump_json()).checksum()
+    assert a.checksum() != RuleSet.model_validate(ruleset(rules=[rule("a", 10, "food"), rule("b", 21, "salary")])).checksum()
+    assert a.checksum() != RuleSet.model_validate(ruleset(refund_category=None, rules=a.model_dump()["rules"])).checksum()
+    # the categories are shown in the order given, so that order is content
+    flipped = ruleset(categories=[cat("salary", "income"), cat("food"), cat("refund", "income")],
+                      rules=[rule("a", 10, "food"), rule("b", 20, "salary")])
+    assert a.checksum() != RuleSet.model_validate(flipped).checksum()
