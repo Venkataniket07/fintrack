@@ -1,7 +1,7 @@
 # backend/app/rules
 
 The pure core of the rules engine that will replace `categorize.py`'s file-driven rules: a condition language, rulesets,
-the facts of a row, and the engine that decides. No database, no HTTP. `repo/rules.py` stores and reads its rulesets and `services/rules_seed.py` fills the first one from `categories.yaml`; nothing else calls it yet, and the
+the facts of a row, and the engine that decides. No database, no HTTP. `repo/rules.py` stores and reads its rulesets and `services/rules_seed.py` fills the first one from `categories.yaml`; only shadow mode (`services/rules_shadow.py`) calls the engine, to compare it with the legacy one, and the
 running app still categorises with `categorize.py`.
 
 ## Structure

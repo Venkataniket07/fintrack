@@ -99,3 +99,12 @@ def test_a_missing_database_is_reported_not_created(tmp_path: Path, capsys: pyte
     missing = tmp_path / "none.db"
     assert rules_import.main(["--db", str(missing)]) == 1
     assert "No database" in capsys.readouterr().out and not missing.exists()
+
+
+def test_activate_replaces_the_active_ruleset(db: sqlite3.Connection, cats: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    rules_import.main(["--file", str(cats)])
+    cats.write_text(CATS.replace("swiggy", "zomato"), encoding="utf-8")
+    capsys.readouterr()
+    assert rules_import.main(["--file", str(cats), "--activate"]) == 0
+    assert "now the active one" in capsys.readouterr().out
+    assert versions(db) == [(2, "active"), (1, "retired")]

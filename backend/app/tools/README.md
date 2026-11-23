@@ -13,7 +13,8 @@ none of them starts the server.
 | `reset_password.py` | Set a new app password when the old one is forgotten |
 | `resolve_parties.py` | Give rows imported before counterparty resolution their party; `--dry-run` rolls back |
 | `repair_cut_upi_ids.py` | Split payees the old parser joined through a cut UPI ID (`2@axl`); resolves those rows again by the whole ID; `--dry-run` rolls back. Back the database up first |
-| `rules_import.py` | Store `categories.yaml` as the database's ruleset (`services/rules_seed.py`): the first run makes it the active ruleset, a rerun with the same rules changes nothing, changed rules while another ruleset is active become a draft; `--file` takes another categories file, `--dry-run` rolls back. Prints counts only, including the stored rows whose category the rules do not have; no row is changed |
+| `rules_import.py` | Store `categories.yaml` as the database's ruleset (`services/rules_seed.py`): the first run makes it the active ruleset, a rerun with the same rules changes nothing, changed rules while another ruleset is active become a draft, or the active ruleset with `--activate`; `--file` takes another categories file, `--dry-run` rolls back. Prints counts only, including the stored rows whose category the rules do not have; no row is changed |
+| `rules_mode.py` | Show or save which engine categorises: `legacy` or `shadow` (see `services/rules_shadow.py`). Prints only the mode |
 | `review.py` | Parse one statement and write an HTML report to compare with the original; `--export-golden` writes a golden file |
 | `reimport.py` | Load every statement in a folder into a scratch database to check a parser change |
 | `measure.py` | Counts from a copy of the database (read-only) to judge the suggestions before and after a change; `pairs` counts the payees that may be one, per kind, and the time to compare them; `entities` lists the most frequent UPI IDs; `categories --rules FILE` runs a proposed categories file over the rows without writing and counts the rows per category and the Spends per month, before and after; `vocabulary [--min-rows N] [--min-share F]` lists words that could be new keywords (see Gotchas) |
@@ -22,8 +23,8 @@ none of them starts the server.
 ## Gotchas
 - **Counts only.** The tools that read real statements or a real database print aggregates, never file names,
   narrations or amounts.
-- **Which database.** `load_export`, `reset_password`, `resolve_parties`, `rules_import` and `repair_cut_upi_ids` use the app's own database
-  (`FINTRACK_DB_URL`) unless `--db` is given. `reset_password`, `resolve_parties`, `rules_import` and `repair_cut_upi_ids` report a missing database
+- **Which database.** `load_export`, `reset_password`, `resolve_parties`, `rules_import`, `rules_mode` and `repair_cut_upi_ids` use the app's own database
+  (`FINTRACK_DB_URL`) unless `--db` is given. `reset_password`, `resolve_parties`, `rules_import`, `rules_mode` and `repair_cut_upi_ids` report a missing database
   instead of creating one; `load_export` creates it and loads only into an empty one, all or nothing.
 - **`measure` never writes to the database.** It needs `--db` (no default, so it cannot hit the live file by
   mistake), opens it with `repo.db.open_read_only` and refuses a schema older than the app's. `save()` accepts

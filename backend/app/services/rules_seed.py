@@ -23,7 +23,7 @@ class RulesSeedError(Exception):
 
 @dataclass(frozen=True)
 class Seeded:
-    status: str  # created (now the active ruleset) | drafted (kept apart from the active one) | unchanged
+    status: str  # created or activated (now the active ruleset) | drafted (kept apart from the active one) | unchanged
     ruleset_id: int
     version: int
     categories: int
@@ -43,13 +43,14 @@ def _read(path: Path) -> tuple[bytes, str]:
         raise RulesSeedError("bad_file", f"{path.name} has a problem: cannot be read ({type(e).__name__})") from None
 
 
-def import_categories(conn: Connection, path: Path | None = None) -> Seeded:
+def import_categories(conn: Connection, path: Path | None = None, *, activate: bool = False) -> Seeded:
     """Store the file as a ruleset, in one transaction, and change nothing else: stored rows keep their categories.
 
     The first import (or one when nothing is active) makes the ruleset the active one. When another is active, a file
     with different rules becomes a draft that names the active one as its parent, so what runs does not change under the
-    caller. A file whose rules a stored ruleset already has is not stored again, whatever its formatting. An unreadable
-    or invalid file is refused whole."""
+    caller, unless `activate` asks for the draft to replace it. A file whose rules a stored ruleset already has is not
+    stored again, whatever its formatting (a draft of it is activated if `activate` asks). An unreadable or invalid file
+    is refused whole."""
     path = path or CATEGORIES_FILE
     raw, text = _read(path)
     try:
@@ -67,13 +68,14 @@ def import_categories(conn: Connection, path: Path | None = None) -> Seeded:
                                                  f"{e.errors()[0]['msg']}") from None
     with transaction(conn):
         same = repo.find_by_checksum(conn, rs.checksum())
-        if same is not None:
+        if same is not None and not (activate and same.state == "draft"):
             return Seeded("unchanged", same.id, same.version, len(rs.categories), len(rs.rules),
                           repo.rows_outside_categories(conn, same.id))
         active = repo.active_info(conn)
-        info = repo.create_draft(conn, rs, source="seed", parent_version=active.version if active else None,
-                                 source_sha256=hashlib.sha256(raw).hexdigest(), note="from categories.yaml")
-        if active is None:
+        info = same or repo.create_draft(conn, rs, source="seed", parent_version=active.version if active else None,
+                                         source_sha256=hashlib.sha256(raw).hexdigest(), note="from categories.yaml")
+        if active is None or activate:
             info = repo.activate(conn, info.id)
-        return Seeded("drafted" if active else "created", info.id, info.version, len(rs.categories), len(rs.rules),
+        status = "created" if active is None else "activated" if activate else "drafted"
+        return Seeded(status, info.id, info.version, len(rs.categories), len(rs.rules),
                       repo.rows_outside_categories(conn, info.id))

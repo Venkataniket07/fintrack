@@ -11,6 +11,8 @@ from app.repo.db import Connection
 from app.repo.transactions import (
     CategoryUpdate, Transaction, get_transactions, list_transactions, set_categories, set_rule_category)
 from app.repo.transfers import confirmed_leg_ids, is_confirmed_leg, self_transfer_ids_outside_confirmed
+from app.services import rules_mode
+from app.services.rules_shadow import Shadow, ShadowReport
 
 
 @dataclass(frozen=True)
@@ -19,12 +21,14 @@ class Recategorized:
     changed: int  # rows whose channel or category changed
     manual: int  # rows categorised by hand, whose category was kept
     unknown_key: int  # of those, rows whose category is not in the categories: kept, but in no total
+    shadow: ShadowReport | None = None  # the stored ruleset compared with this run's results, when that is switched on
 
 
 def recategorize(conn: Connection, cats: Categories) -> Recategorized:
     """Run the rules over every row. A manual category is never replaced."""
     txns = list_transactions(conn)
     legs = confirmed_leg_ids(conn)
+    shadow = Shadow(conn, cats) if rules_mode.mode(conn) == "shadow" else None
     updates: list[CategoryUpdate] = []
     manual = unknown_key = 0
     for t in txns:
@@ -38,10 +42,12 @@ def recategorize(conn: Connection, cats: Categories) -> Recategorized:
         key, source = categorize.categorize(n, t.direction, cats)
         if t.id in legs and (own := categorize.confirmed_transfer_category(key, cats)) != key:
             key, source = own, "rule"
+        if shadow:
+            shadow.check(t, n, key, source, t.id in legs)
         if (n.channel, key, source) != (t.channel, t.category_key, t.category_source):
             updates.append(CategoryUpdate(t.id, n.channel, key, source))
     set_categories(conn, updates)
-    return Recategorized(len(txns), len(updates), manual, unknown_key)
+    return Recategorized(len(txns), len(updates), manual, unknown_key, shadow.report() if shadow else None)
 
 
 def back_to_rules(conn: Connection, t: Transaction, cats: Categories) -> bool:

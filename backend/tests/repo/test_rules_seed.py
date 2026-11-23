@@ -192,3 +192,31 @@ def test_the_stored_shipped_rules_equal_the_translation_of_the_file(conn: sqlite
     assert repo.load(conn, got.ruleset_id) == ruleset_from_categories(load_categories())
     info = repo.get_info(conn, got.ruleset_id)
     assert info is not None and info.checksum == repo.load(conn, got.ruleset_id).checksum()
+
+
+# activate
+
+
+def test_activate_makes_changed_rules_the_active_ones_and_retires_the_old(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    rules_seed.import_categories(conn, write(tmp_path, SMALL))
+    changed = write(tmp_path, SMALL.replace("swiggy", "zomato"), "changed.yaml")
+    got = rules_seed.import_categories(conn, changed, activate=True)
+    assert (got.status, got.version) == ("activated", 2)
+    assert [(i.version, i.state) for i in repo.list_infos(conn)] == [(2, "active"), (1, "retired")]
+
+
+def test_activate_takes_a_draft_stored_earlier(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    rules_seed.import_categories(conn, write(tmp_path, SMALL))
+    changed = write(tmp_path, SMALL.replace("swiggy", "zomato"), "changed.yaml")
+    rules_seed.import_categories(conn, changed)
+    got = rules_seed.import_categories(conn, changed, activate=True)
+    assert (got.status, got.version) == ("activated", 2)
+    assert [(i.version, i.state) for i in repo.list_infos(conn)] == [(2, "active"), (1, "retired")]
+    assert rules_seed.import_categories(conn, changed, activate=True).status == "unchanged"
+
+
+def test_activate_with_nothing_changed_does_nothing(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    path = write(tmp_path, SMALL)
+    rules_seed.import_categories(conn, path)
+    assert rules_seed.import_categories(conn, path, activate=True).status == "unchanged"
+    assert [(i.version, i.state) for i in repo.list_infos(conn)] == [(1, "active")]

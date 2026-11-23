@@ -39,6 +39,12 @@ BREACH_CHECK = os.environ.get("FINTRACK_BREACH_CHECK", "auto").strip().lower()
 if BREACH_CHECK not in ("auto", "off"):
     raise ValueError("FINTRACK_BREACH_CHECK must be auto or off")
 
+# Which engine categorises: "legacy" (categories.yaml) or "shadow" (the same, with the stored ruleset run beside it and
+# only the counts of rows where they differ logged). When set it wins over the choice saved in the database.
+RULES_ENGINE = os.environ.get("FINTRACK_RULES_ENGINE", "").strip().lower() or None
+if RULES_ENGINE not in (None, "legacy", "shadow"):
+    raise ValueError("FINTRACK_RULES_ENGINE must be legacy or shadow")
+
 # How long a connection waits for another's write lock before "database is locked". Read at call time.
 DB_BUSY_SECONDS = 10.0
 
