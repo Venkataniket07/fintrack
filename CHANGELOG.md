@@ -9,6 +9,7 @@ sits under 0.1.0.
 ### Rules engine (groundwork)
 - `backend/app/rules/`: a validated condition language (no regular expressions), rulesets, the facts of a row and an engine with priority, refund and confirmed-transfer behaviour, held to the legacy engine by the recorded corpus and by generated narrations. Nothing in the app calls it yet, so categories do not change.
 - Migration 020 adds the tables for versioned rulesets and rule runs (`ruleset`, `ruleset_category`, `ruleset_rule`, `rule_run`, `rule_run_change`), and `repo/rules.py` reads and writes them. The tables start empty and nothing in the app uses them yet, so categories do not change. They are in the JSON export and in erase. The database is migrated the next time the app opens it, after a before-migration copy; the previous app version cannot open a migrated file.
+- `python -m app.tools.rules_import` stores `categories.yaml` as the database's ruleset v1 (active). A second run changes nothing; changed rules while another ruleset is active are stored as a draft; a bad file is refused with its line; stored rows keep their categories, and those whose category the rules lack are counted. Nothing in the app uses the stored rules yet.
 - A commit that a deferred foreign key refuses now rolls the transaction back instead of leaving it open.
 - `hypothesis` is a development dependency, for property tests.
 

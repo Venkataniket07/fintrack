@@ -93,6 +93,19 @@ def list_infos(conn: sqlite3.Connection) -> list[RulesetInfo]:
     return [_info(r) for r in conn.execute(f"SELECT {_INFO} FROM ruleset ORDER BY version DESC")]
 
 
+def find_by_checksum(conn: sqlite3.Connection, checksum: str) -> RulesetInfo | None:
+    """The newest ruleset, in any state, with this content."""
+    row = conn.execute(f"SELECT {_INFO} FROM ruleset WHERE checksum = ? ORDER BY version DESC LIMIT 1", (checksum,)).fetchone()
+    return _info(row) if row else None
+
+
+def rows_outside_categories(conn: sqlite3.Connection, ruleset_id: int) -> int:
+    """Stored rows whose category is not one of this ruleset's: they keep it, and sit in no total."""
+    return conn.execute(
+        'SELECT count(*) FROM "transaction" WHERE category_key IS NOT NULL AND category_key NOT IN'
+        " (SELECT key FROM ruleset_category WHERE ruleset_id = ?)", (ruleset_id,)).fetchone()[0]
+
+
 def _need(conn: sqlite3.Connection, ruleset_id: int) -> RulesetInfo:
     info = get_info(conn, ruleset_id)
     if info is None:
