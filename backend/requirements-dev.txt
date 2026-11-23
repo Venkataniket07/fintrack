@@ -4,3 +4,4 @@ httpx==0.28.1       # FastAPI TestClient
 reportlab==5.0.1    # generates the synthetic PDF fixtures
 pyright==1.1.414    # type check (pyrightconfig.json); its wheel fetches a Node runtime on first use
 coverage==7.17.3    # a coverage report for the tests; no threshold
+hypothesis==6.170.17  # property tests for the rules engine

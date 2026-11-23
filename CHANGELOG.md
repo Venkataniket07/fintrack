@@ -6,6 +6,10 @@ sits under 0.1.0.
 
 ## 0.1.0 (not released)
 
+### Rules engine (groundwork)
+- `backend/app/rules/`: a validated condition language (no regular expressions), rulesets, the facts of a row and an engine with priority, refund and confirmed-transfer behaviour, held to the legacy engine by the recorded corpus and by generated narrations. Nothing in the app calls it yet, so categories do not change.
+- `hypothesis` is a development dependency, for property tests.
+
 ### Passwords and sign-in
 - New passwords need 12 to 256 characters and may not be a well-known one or have fewer than 5 different characters. Passwords already set still log in.
 - New passwords are checked against an offline filter of 683,295 leaked passwords built into the app (`backend/data/weak_passwords.bloom`, rebuilt with `app.tools.build_password_filter`).
