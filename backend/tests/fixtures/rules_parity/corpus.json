@@ -1,0 +1,674 @@
+[
+ {
+  "text": "UPI-SWIGGY-swiggy@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-SWIGGY-swiggy@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "SWIGGY 000123 REF",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "SWIGGY 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-ZOMATO-zomato@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-ZOMATO-zomato@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "ZOMATO 000123 REF",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "ZOMATO 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-PIZZA HUT-pizzahut@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-PIZZA HUT-pizzahut@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "PIZZA HUT 000123 REF",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "PIZZA HUT 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-BIGBASKET-bigbasket@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "groceries",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-BIGBASKET-bigbasket@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "BIGBASKET 000123 REF",
+  "direction": "debit",
+  "key": "groceries",
+  "source": "rule"
+ },
+ {
+  "text": "BIGBASKET 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-BLINKIT-blinkit@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "groceries",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-BLINKIT-blinkit@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "BLINKIT 000123 REF",
+  "direction": "debit",
+  "key": "groceries",
+  "source": "rule"
+ },
+ {
+  "text": "BLINKIT 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-GROCERY STORE-grocerystore@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "groceries",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-GROCERY STORE-grocerystore@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "GROCERY STORE 000123 REF",
+  "direction": "debit",
+  "key": "groceries",
+  "source": "rule"
+ },
+ {
+  "text": "GROCERY STORE 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-NETFLIX-netflix@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "subscriptions",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-NETFLIX-netflix@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "NETFLIX 000123 REF",
+  "direction": "debit",
+  "key": "subscriptions",
+  "source": "rule"
+ },
+ {
+  "text": "NETFLIX 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-SPOTIFY-spotify@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "subscriptions",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-SPOTIFY-spotify@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "SPOTIFY 000123 REF",
+  "direction": "debit",
+  "key": "subscriptions",
+  "source": "rule"
+ },
+ {
+  "text": "SPOTIFY 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-CRED-cred@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-CRED-cred@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "CRED 000123 REF",
+  "direction": "debit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "CRED 000123 REF",
+  "direction": "credit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-CREDIT CARD-creditcard@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-CREDIT CARD-creditcard@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "CREDIT CARD 000123 REF",
+  "direction": "debit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "CREDIT CARD 000123 REF",
+  "direction": "credit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-BILLPAY-billpay@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-BILLPAY-billpay@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "BILLPAY 000123 REF",
+  "direction": "debit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "BILLPAY 000123 REF",
+  "direction": "credit",
+  "key": "bill_payment",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-ZERODHA-zerodha@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "investments",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-ZERODHA-zerodha@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "investments",
+  "source": "rule"
+ },
+ {
+  "text": "ZERODHA 000123 REF",
+  "direction": "debit",
+  "key": "investments",
+  "source": "rule"
+ },
+ {
+  "text": "ZERODHA 000123 REF",
+  "direction": "credit",
+  "key": "investments",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-ICCL-iccl@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "investments",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-ICCL-iccl@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "investments",
+  "source": "rule"
+ },
+ {
+  "text": "ICCL 000123 REF",
+  "direction": "debit",
+  "key": "investments",
+  "source": "rule"
+ },
+ {
+  "text": "ICCL 000123 REF",
+  "direction": "credit",
+  "key": "investments",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-PAYROLL-payroll@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-PAYROLL-payroll@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "salary",
+  "source": "rule"
+ },
+ {
+  "text": "PAYROLL 000123 REF",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "PAYROLL 000123 REF",
+  "direction": "credit",
+  "key": "salary",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-BAJAJ FINANCE-bajajfinance@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "loan_emi",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-BAJAJ FINANCE-bajajfinance@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "BAJAJ FINANCE 000123 REF",
+  "direction": "debit",
+  "key": "loan_emi",
+  "source": "rule"
+ },
+ {
+  "text": "BAJAJ FINANCE 000123 REF",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-TEST PERSON-person@oksbi-HDFC0000001-428157026989-SWIGGY ORDER",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-TEST PERSON-person@oksbi-HDFC0000001-428157026989-SWIGGY ORDER",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-SWIGGYZ LTD-other@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-SWIGGYZ LTD-other@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-TEST PERSON-swiggy@oksbi-HDFC0000001-428157026989-DINNER",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-TEST PERSON-swiggy@oksbi-HDFC0000001-428157026989-DINNER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-PIZZA-pizza@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-PIZZA-pizza@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-PIZZA HUT-ph@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-PIZZA HUT-ph@ybl-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT CR-TEST0000001-ACME CORP-SALARY CREDIT JUN",
+  "direction": "debit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT CR-TEST0000001-ACME CORP-SALARY CREDIT JUN",
+  "direction": "credit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT-TEST0000001-ACME CORP-PAYROLL",
+  "direction": "debit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT-TEST0000001-ACME CORP-PAYROLL",
+  "direction": "credit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "INT.PD:01-04-2026 TO 30-06-2026",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "INT.PD:01-04-2026 TO 30-06-2026",
+  "direction": "credit",
+  "key": "interest",
+  "source": "rule"
+ },
+ {
+  "text": "INTEREST CREDIT",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "INTEREST CREDIT",
+  "direction": "credit",
+  "key": "interest",
+  "source": "rule"
+ },
+ {
+  "text": "ATW-000123-TEST BRANCH ATM CASH WITHDRAWAL",
+  "direction": "debit",
+  "key": "cash_withdrawal",
+  "source": "rule"
+ },
+ {
+  "text": "ATW-000123-TEST BRANCH ATM CASH WITHDRAWAL",
+  "direction": "credit",
+  "key": "cash_withdrawal",
+  "source": "rule"
+ },
+ {
+  "text": "ATM WDL TEST BRANCH 000321",
+  "direction": "debit",
+  "key": "cash_withdrawal",
+  "source": "rule"
+ },
+ {
+  "text": "ATM WDL TEST BRANCH 000321",
+  "direction": "credit",
+  "key": "cash_withdrawal",
+  "source": "rule"
+ },
+ {
+  "text": "NACH0000000000000001 SOME LENDER",
+  "direction": "debit",
+  "key": "loan_emi",
+  "source": "rule"
+ },
+ {
+  "text": "NACH0000000000000001 SOME LENDER",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "ACH D- BAJAJ FINANCE LTD-EMI 001",
+  "direction": "debit",
+  "key": "loan_emi",
+  "source": "rule"
+ },
+ {
+  "text": "ACH D- BAJAJ FINANCE LTD-EMI 001",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT-TEST0000001-TEST PERSON-RENT",
+  "direction": "debit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT-TEST0000001-TEST PERSON-RENT",
+  "direction": "credit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "RTGS-TEST0000001-TEST PERSON-LOAN",
+  "direction": "debit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "RTGS-TEST0000001-TEST PERSON-LOAN",
+  "direction": "credit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "IMPS-428200000001-TEST USER-INDB-XXXXXXX1234-SELF TRANSFER",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "IMPS-428200000001-TEST USER-INDB-XXXXXXX1234-SELF TRANSFER",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "NEFT-TEST0000001-ZOMATO LTD-REFUND",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT-TEST0000001-ZOMATO LTD-REFUND",
+  "direction": "credit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT-TEST0000001-BIGBASKET LTD-REFUND",
+  "direction": "debit",
+  "key": "groceries",
+  "source": "rule"
+ },
+ {
+  "text": "NEFT-TEST0000001-BIGBASKET LTD-REFUND",
+  "direction": "credit",
+  "key": "fund_transfers",
+  "source": "rule"
+ },
+ {
+  "text": "POS 000123 SWIGGY BANGALORE",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "POS 000123 SWIGGY BANGALORE",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "CHEQUE DEPOSIT 000045",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "CHEQUE DEPOSIT 000045",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "   ",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "   ",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI---@-",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI---@-",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-SWIGGY-SWIGGY@YBL-HDFC0000001-428157026989-ORDER-EXTRA-FIELD-NOTE",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-SWIGGY-SWIGGY@YBL-HDFC0000001-428157026989-ORDER-EXTRA-FIELD-NOTE",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "upi-swiggy-swiggy@ybl-hdfc0000001-428157026989-order",
+  "direction": "debit",
+  "key": "food",
+  "source": "rule"
+ },
+ {
+  "text": "upi-swiggy-swiggy@ybl-hdfc0000001-428157026989-order",
+  "direction": "credit",
+  "key": "refund",
+  "source": "rule"
+ },
+ {
+  "text": "UPI-S W I G G Y-X@YBL-HDFC0000001-428157026989-ORDER",
+  "direction": "debit",
+  "key": null,
+  "source": "none"
+ },
+ {
+  "text": "UPI-S W I G G Y-X@YBL-HDFC0000001-428157026989-ORDER",
+  "direction": "credit",
+  "key": null,
+  "source": "none"
+ }
+]

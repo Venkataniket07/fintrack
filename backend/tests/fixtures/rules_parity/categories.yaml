@@ -1,0 +1,53 @@
+# A frozen copy of the rule features, not the shipped file: the parity corpus must not move when categories.yaml is edited.
+refund_category: refund
+
+categories:
+  - key: cash_withdrawal
+    label: Cash withdrawal
+    kind: transfer
+    channels: [ATM]
+    exclude_from_spend: true
+  - key: bill_payment
+    label: Card bill
+    kind: transfer
+    keywords: [cred, credit card, billpay]
+  - key: self_transfer
+    label: Self transfer
+    kind: transfer
+    exclude_from_spend: true
+  - key: food
+    label: Food
+    kind: expense
+    keywords: [swiggy, zomato, pizza hut]
+  - key: groceries
+    label: Groceries
+    kind: expense
+    keywords: [bigbasket, blinkit, grocery store]
+  - key: subscriptions
+    label: Subscriptions
+    kind: expense
+    keywords: [netflix, spotify]
+  - key: loan_emi
+    label: Loan EMI
+    kind: expense
+    keywords: [bajaj finance, nach]
+    channels: [NACH]
+  - key: salary
+    label: Salary
+    kind: income
+    keywords: [payroll, salary credit]
+  - key: interest
+    label: Interest
+    kind: income
+    keywords: [int pd, interest credit]
+  - key: refund
+    label: Refund
+    kind: income
+  - key: fund_transfers
+    label: Fund transfers
+    kind: transfer
+    channels: [NEFT, RTGS]
+  - key: investments
+    label: Investments
+    kind: investment
+    keywords: [zerodha, iccl]
