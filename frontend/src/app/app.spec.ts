@@ -47,7 +47,7 @@ describe('App shell', () => {
     const navs = [...root.querySelectorAll('nav')];
     expect(navs.map((n) => n.getAttribute('aria-label'))).toEqual(['Main', 'Set up']);
     expect(names(navs[0])).toEqual(['Transactions', 'Recurring', 'Transfers', 'People']);
-    expect(names(navs[1])).toEqual(['Accounts']);
+    expect(names(navs[1])).toEqual(['Accounts', 'Rules']);
     expect([...navs[1].querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
       'Import a statement',
     ]);
@@ -58,7 +58,7 @@ describe('App shell', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
     const hrefs = [...root.querySelectorAll('nav[aria-label="Set up"] a')].map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/accounts']);
+    expect(hrefs).toEqual(['/accounts', '/rules']);
     http.expectOne('/api/health');
   });
 
@@ -322,7 +322,7 @@ describe('App shell', () => {
       expect(sheet()?.closest('[role="dialog"]')?.getAttribute('aria-label')).toBe('Menu');
       const sheetNames = [...sheet()!.querySelectorAll('a')].map((a) => a.textContent?.trim());
       expect(sheetNames).toEqual([
-        'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts',
+        'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts', 'Rules',
       ]);
       expect([...sheet()!.querySelectorAll('nav[aria-label="Set up"] button')].map((b) => b.textContent?.trim())).toEqual([
         'Import a statement',

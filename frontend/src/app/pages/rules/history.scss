@@ -1,0 +1,58 @@
+@use 'rules-common';
+
+.act {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-basis: 100%;
+}
+
+.box.bad {
+  border-color: var(--ft-expense);
+  background: var(--ft-pill-neg-bg);
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ft-text);
+  font-size: var(--ft-fs-label);
+}
+
+.drawer {
+  padding: 16px;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
+
+  h3 {
+    margin: 0;
+    font-size: var(--ft-fs-label);
+  }
+}
+
+.rows {
+  margin: 8px 0 0;
+  font-family: var(--ft-font-mono);
+  font-size: var(--ft-fs-small);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  margin-top: 12px;
+}

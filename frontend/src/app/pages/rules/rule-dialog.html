@@ -1,0 +1,108 @@
+<app-dialog-frame [title]="title()" [wide]="true">
+  <form class="form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <p class="sub">
+      Saved to the draft. The rules in use stay as they are until the draft is applied.
+    </p>
+
+    @if (stale()) {
+      <div class="notice-box" role="alert">
+        <strong>The draft changed somewhere else.</strong>
+        <span>Read it again, then save once more.</span>
+        <button type="button" (click)="reload()">Reload</button>
+      </div>
+    }
+
+    <div class="grid">
+      <div class="field">
+        <label for="rule-ref">Name (shown in the history)</label>
+        <input
+          id="rule-ref"
+          type="text"
+          autocomplete="off"
+          formControlName="ref"
+          [attr.aria-invalid]="shown(form.controls.ref) && form.controls.ref.invalid"
+        />
+        @if (shown(form.controls.ref) && problem(form.controls.ref); as p) {
+          <p class="error" role="alert">{{ p }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="rule-priority">Order (lower runs first)</label>
+        <input
+          id="rule-priority"
+          type="number"
+          min="1"
+          formControlName="priority"
+          [attr.aria-invalid]="shown(form.controls.priority) && form.controls.priority.invalid"
+        />
+        @if (shown(form.controls.priority) && problem(form.controls.priority); as p) {
+          <p class="error" role="alert">{{ p }}</p>
+        }
+      </div>
+
+      <div class="field">
+        <label for="rule-category">Gives the category</label>
+        <select
+          id="rule-category"
+          formControlName="category"
+          [attr.aria-invalid]="shown(form.controls.category) && form.controls.category.invalid"
+        >
+          @if (!form.controls.category.value) {
+            <option value="">Choose a category</option>
+          }
+          @if (
+            !categories().some((c) => c.key === form.controls.category.value) &&
+            form.controls.category.value
+          ) {
+            <option [value]="form.controls.category.value">
+              {{ form.controls.category.value }} (missing)
+            </option>
+          }
+          @for (c of categories(); track c.key) {
+            <option [value]="c.key">{{ c.label }}</option>
+          }
+        </select>
+        @if (shown(form.controls.category) && problem(form.controls.category); as p) {
+          <p class="error" role="alert">{{ p }}</p>
+        }
+        <button #addCat type="button" class="quiet link" (click)="newCategory(addCat)">
+          + New category
+        </button>
+      </div>
+    </div>
+
+    <app-condition-group [group]="form.controls.when" [accounts]="accountChoices()" />
+
+    <div class="field">
+      <label class="check">
+        <input type="checkbox" formControlName="refund_eligible" />
+        Money coming back from this merchant is a refund
+        <span class="sub">(expense categories only)</span>
+      </label>
+      @if (refundNote(); as r) {
+        <p class="error" role="alert">{{ r }}</p>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="foot">
+      @if (inDraft()) {
+        <button type="button" class="danger" [disabled]="busy()" (click)="remove()">
+          Remove from the draft
+        </button>
+      } @else {
+        <span></span>
+      }
+      <div class="actions">
+        <button type="button" (click)="cancel()">Cancel</button>
+        <button type="submit" class="primary" [disabled]="busy()">
+          {{ busy() ? 'Saving…' : 'Save to the draft' }}
+        </button>
+      </div>
+    </div>
+  </form>
+</app-dialog-frame>

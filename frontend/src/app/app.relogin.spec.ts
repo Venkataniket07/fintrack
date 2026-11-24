@@ -75,7 +75,7 @@ describe('Every page with the login box up', () => {
       expect(document.querySelector('app-relogin-dialog')).not.toBeNull();
       expect(TestBed.inject(AuthService).loggedIn()).toBe(true);
       expect(root.classList.contains('bare')).toBe(false);
-      expect(root.querySelectorAll('nav[aria-label="Main"] a, nav[aria-label="Set up"] a, nav[aria-label="Set up"] button').length).toBe(6);
+      expect(root.querySelectorAll('nav[aria-label="Main"] a, nav[aria-label="Set up"] a, nav[aria-label="Set up"] button').length).toBe(7);
       expect(root.querySelector('header .profile')).not.toBeNull();
       expect(root.querySelector('main#main router-outlet + *')).toBe(page);
 

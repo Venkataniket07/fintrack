@@ -18,6 +18,7 @@ export const NAV: readonly NavItem[] = [
 
 export const NAV_SETUP: readonly NavItem[] = [
   { path: 'accounts', label: 'Accounts', icon: 'accounts' },
+  { path: 'rules', label: 'Rules', icon: 'rules' },
 ];
 
 export const routes: Routes = [
@@ -35,6 +36,9 @@ export const routes: Routes = [
       { path: 'accounts', title: 'Accounts', loadComponent: () => import('./pages/accounts/accounts').then((m) => m.Accounts) },
       { path: 'transfers', title: 'Transfers', loadComponent: () => import('./pages/transfers/transfers').then((m) => m.Transfers) },
       { path: 'recurring', title: 'Recurring', loadComponent: () => import('./pages/recurring/recurring').then((m) => m.Recurring) },
+      { path: 'rules', title: 'Rules', loadComponent: () => import('./pages/rules/rules').then((m) => m.Rules) },
+      { path: 'rules/preview/:runId', title: 'Preview the rules', loadComponent: () => import('./pages/rules/preview').then((m) => m.RulesPreview) },
+      { path: 'rules/history', title: 'Rules history', loadComponent: () => import('./pages/rules/history').then((m) => m.RulesHistory) },
       { path: 'imports/history', title: 'Import history', loadComponent: () => import('./pages/history/history').then((m) => m.ImportHistory) },
     ],
   },

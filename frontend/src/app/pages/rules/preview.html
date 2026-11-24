@@ -1,0 +1,214 @@
+<header class="head top">
+  <div>
+    <h1>Preview</h1>
+    <p class="lede">
+      What the draft would change over your stored transactions. Nothing has changed yet.
+    </p>
+  </div>
+  <div class="head-tools">
+    <a class="btn" routerLink="/rules">Back to the draft</a>
+  </div>
+</header>
+
+@switch (load()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the preview…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p><app-load-failure lead="Could not load the preview." /></p>
+      <button type="button" (click)="fetch()">Retry</button>
+    </div>
+  }
+  @case ('gone') {
+    <div class="state" role="alert">
+      <p>This preview is no longer kept. Preview the draft again.</p>
+      <a class="btn" routerLink="/rules">Back to the draft</a>
+    </div>
+  }
+  @default {
+    @if (run(); as r) {
+      <div class="stack">
+        <section class="card" aria-label="Summary">
+          <div class="card-h">
+            <div>
+              <h2>
+                The draft would change {{ r.rows_changed }}
+                {{ r.rows_changed === 1 ? 'transaction' : 'transactions' }}
+              </h2>
+              <p class="meta">Nothing has changed yet · a preview is kept for 30 minutes</p>
+            </div>
+          </div>
+          <div class="kpis">
+            <div class="kpi">
+              <span class="kl">Would change</span
+              ><span class="kv" data-testid="changed">{{ r.rows_changed }}</span>
+            </div>
+            <div class="kpi">
+              <span class="kl">Left alone, you set them</span
+              ><span class="kv" data-testid="manual">{{ r.skipped_manual }}</span>
+            </div>
+            <div class="kpi">
+              <span class="kl">Category the rules don't have</span
+              ><span class="kv" data-testid="unknown">{{ unknownKeyRows() }}</span>
+            </div>
+          </div>
+          @if (unknownKeyRows() > 0) {
+            <div class="box" role="note">
+              <strong
+                >{{ unknownKeyRows() }}
+                {{ unknownKeyRows() === 1 ? 'transaction has' : 'transactions have' }} a category
+                the draft doesn't have.</strong
+              >
+              <span
+                >They keep it, but no report counts them until you add the category or move
+                them.</span
+              >
+            </div>
+          }
+        </section>
+
+        <section class="card" aria-label="Biggest moves">
+          <div class="card-h">
+            <div>
+              <h2>Biggest moves</h2>
+              <p class="meta">The most common</p>
+            </div>
+          </div>
+          @if (moves().length === 0) {
+            <p class="muted">No transaction would change.</p>
+          } @else {
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>From</th>
+                    <th>To</th>
+                    <th class="num">Transactions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of moves(); track $index) {
+                    <tr>
+                      <td>
+                        <app-badge>{{ label(m[0]) }}</app-badge>
+                      </td>
+                      <td>
+                        → <app-badge>{{ label(m[1]) }}</app-badge>
+                      </td>
+                      <td class="num">{{ m[2] }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (r.aggregate_only) {
+            <p class="foot muted" data-testid="aggregate">
+              There are too many changes to list, so these are counts only. Applying counts again
+              first and stops if the number has moved.
+            </p>
+          } @else if (r.rows_changed > 0) {
+            <div class="actions">
+              <button type="button" [attr.aria-expanded]="listing()" (click)="toggleList()">
+                {{ listing() ? 'Hide the changes' : 'See every change' }}
+              </button>
+            </div>
+            @if (listing()) {
+              <div class="drawer">
+                <p class="hint">
+                  Row numbers and categories only. Amounts and narrations are not listed.
+                </p>
+                <div class="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th class="num">Row</th>
+                        <th>Was</th>
+                        <th>Becomes</th>
+                        <th>Decided by</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (c of changes(); track c.txn_id) {
+                        <tr>
+                          <td class="num">{{ c.txn_id }}</td>
+                          <td>{{ label(c.before_key ?? 'none') }}</td>
+                          <td>{{ label(c.after_key ?? 'none') }}</td>
+                          <td>{{ via[c.via] }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+                @if (listFailed()) {
+                  <p class="error" role="alert">Could not load more. Try again.</p>
+                }
+                @if (next() !== null || listFailed()) {
+                  <div class="actions">
+                    <button type="button" (click)="more()">Show more</button>
+                  </div>
+                }
+              </div>
+            }
+          }
+        </section>
+
+        <section class="card" aria-label="Apply">
+          <div class="card-h"><h2>Apply it</h2></div>
+          @if (outcome(); as o) {
+            <div class="done" role="status" data-testid="applied">
+              <strong>Applied: {{ o.applied }} changed.</strong>
+              <span>
+                {{ o.skipped_manual }} you set yourself
+                {{ o.skipped_manual === 1 ? 'was' : 'were' }} left alone. {{ o.stale }} changed
+                since the preview.
+                @if (o.new_rows > 0) {
+                  {{ o.new_rows }} new {{ o.new_rows === 1 ? 'transaction' : 'transactions' }} came
+                  in meanwhile and {{ o.new_rows === 1 ? 'was' : 'were' }} left as
+                  {{ o.new_rows === 1 ? 'it is' : 'they are' }}.
+                }
+              </span>
+              <a class="btn" routerLink="/rules/history">See it in History</a>
+            </div>
+          } @else {
+            <p class="muted">
+              The draft becomes the version in use and {{ r.rows_changed }}
+              {{ r.rows_changed === 1 ? 'transaction moves' : 'transactions move' }}
+              onto it. You can undo it afterwards: ones you change in the meantime stay as you set
+              them.
+            </p>
+            @if (refusal(); as f) {
+              <p class="error" role="alert">
+                {{ f.message }}
+                @if (f.outOfDate) {
+                  <a routerLink="/rules">Back to the draft</a> and preview it again.
+                }
+              </p>
+            }
+            <div class="actions">
+              <button
+                type="button"
+                class="primary"
+                [disabled]="!applyEnabled() || applying() || r.state !== 'completed'"
+                aria-describedby="apply-why"
+                (click)="apply()"
+              >
+                {{ applying() ? 'Applying…' : 'Apply to my transactions' }}
+              </button>
+              @if (!applyEnabled()) {
+                <span id="apply-why" class="muted" data-testid="apply-off"
+                  >Switched off for now.</span
+                >
+              }
+            </div>
+          }
+        </section>
+      </div>
+    }
+  }
+}

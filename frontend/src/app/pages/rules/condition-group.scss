@@ -1,0 +1,85 @@
+:host {
+  display: block;
+}
+
+.group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 16px 16px;
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-card);
+}
+
+legend {
+  padding: 0 6px;
+  font-size: var(--ft-fs-label);
+  line-height: var(--ft-lh-label);
+}
+
+.mode,
+.row,
+.more,
+.ticks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.test {
+  display: grid;
+  gap: 4px;
+}
+
+.unit {
+  color: var(--ft-muted);
+}
+
+.num {
+  width: 120px;
+}
+
+.add {
+  width: 200px;
+}
+
+.chip-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: 8px;
+  background: var(--ft-raised);
+  font-family: var(--ft-font-mono);
+  font-size: var(--ft-fs-small);
+}
+
+.x {
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  color: var(--ft-muted);
+}
+
+.quiet {
+  min-height: 32px;
+  padding: 0 10px;
+  border-color: transparent;
+  color: var(--ft-text-2);
+}
+
+.ticks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ft-fs-label);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--ft-fs-small);
+}

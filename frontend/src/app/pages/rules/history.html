@@ -1,0 +1,284 @@
+<header class="head top">
+  <div>
+    <h1>History</h1>
+    <p class="lede">What each apply changed, and the way back.</p>
+  </div>
+  <div class="head-tools">
+    <a class="btn" routerLink="/rules">Back to the rules</a>
+  </div>
+</header>
+
+@switch (load()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the history…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p><app-load-failure lead="Could not load the history." /></p>
+      <button type="button" (click)="fetch()">Retry</button>
+    </div>
+  }
+  @default {
+    @if (problem()) {
+      <p class="error" role="alert">{{ problem() }}</p>
+    }
+
+    <div class="stack">
+      <section class="card" aria-label="Applied changes">
+        <div class="card-h">
+          <div>
+            <h2>Applied changes</h2>
+            <p class="meta">Newest first · the last 20 can be undone</p>
+          </div>
+        </div>
+
+        @if (stopped(); as s) {
+          <div class="box bad" role="alert" data-testid="stopped">
+            <strong
+              >The {{ s.kind === 'undo' ? 'undo' : 'apply' }} of version {{ version(s) }} stopped
+              part way.</strong
+            >
+            <span
+              >Some transactions are changed and some are not. Nothing is lost: continue to finish,
+              or undo what it did.</span
+            >
+            <span class="row-actions">
+              <button
+                type="button"
+                class="primary"
+                [disabled]="!applyEnabled() || busyId() !== null"
+                (click)="resume(s)"
+              >
+                Continue
+              </button>
+              @if (canUndo(s)) {
+                <button
+                  type="button"
+                  [disabled]="!applyEnabled() || busyId() !== null"
+                  (click)="askUndo(s)"
+                >
+                  Undo what it did
+                </button>
+              }
+            </span>
+          </div>
+        }
+
+        @if (!applyEnabled()) {
+          <p class="hint" data-testid="apply-off">
+            Applying, undoing and continuing are switched off for now.
+          </p>
+        }
+
+        @if (runs().length === 0) {
+          <p class="muted">Nothing has been applied yet.</p>
+        } @else {
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>What</th>
+                  <th>Version</th>
+                  <th>When</th>
+                  <th>Status</th>
+                  <th class="num">Changed</th>
+                  <th class="num">Left alone</th>
+                  <th><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of runs(); track r.id) {
+                  <tr class="run">
+                    <td>{{ what(r) }}</td>
+                    <td>{{ version(r) }}</td>
+                    <td>{{ day(r.created_at) }}</td>
+                    <td>
+                      <app-badge [tone]="state[r.state].tone">{{ state[r.state].word }}</app-badge>
+                    </td>
+                    <td class="num">{{ r.rows_changed }}</td>
+                    <td class="num">{{ r.skipped_manual }}</td>
+                    <td class="act">
+                      <button
+                        type="button"
+                        class="quiet"
+                        [attr.aria-expanded]="isOpen(r, 'changes')"
+                        (click)="toggle(r, 'changes')"
+                      >
+                        Changes
+                      </button>
+                      @if (r.kind === 'undo' && r.stale > 0) {
+                        <button
+                          type="button"
+                          class="quiet"
+                          [attr.aria-expanded]="isOpen(r, 'conflicts')"
+                          (click)="toggle(r, 'conflicts')"
+                        >
+                          {{ r.stale }} not put back
+                        </button>
+                      }
+                      @if (canUndo(r) && r.state === 'completed') {
+                        <button
+                          type="button"
+                          [disabled]="!applyEnabled() || busyId() !== null"
+                          (click)="askUndo(r)"
+                        >
+                          Undo
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                  @if (undoing() === r.id) {
+                    <tr>
+                      <td colspan="7">
+                        <div class="ask" role="alert">
+                          <span
+                            >Undo this apply? Transactions you changed since stay as you set
+                            them.</span
+                          >
+                          <label class="check">
+                            <input
+                              type="checkbox"
+                              [checked]="reactivate()"
+                              (change)="reactivate.set($any($event.target).checked)"
+                            />
+                            Put the previous version back in use as well
+                          </label>
+                          <span class="row-actions">
+                            <button
+                              type="button"
+                              class="danger"
+                              [disabled]="busyId() !== null"
+                              (click)="undo(r)"
+                            >
+                              Yes, undo it
+                            </button>
+                            <button type="button" (click)="undoing.set(null)">Keep it</button>
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                  @if (isOpen(r, 'changes') || isOpen(r, 'conflicts')) {
+                    <tr>
+                      <td colspan="7">
+                        <div class="drawer">
+                          @if (isOpen(r, 'conflicts')) {
+                            <h3>{{ conflicts().length }} not put back</h3>
+                            <p class="hint">
+                              You changed their category after the apply, so the undo left them as
+                              you set them.
+                            </p>
+                            <p class="rows">Rows: {{ conflicts().join(', ') }}</p>
+                          } @else {
+                            <p class="hint">
+                              Row numbers and categories only. Amounts and narrations are not
+                              listed.
+                            </p>
+                            @if (changes().length === 0 && !drawerFailed()) {
+                              <p class="muted">Nothing was changed.</p>
+                            } @else {
+                              <div class="table-scroll">
+                                <table>
+                                  <thead>
+                                    <tr>
+                                      <th class="num">Row</th>
+                                      <th>Was</th>
+                                      <th>Became</th>
+                                      <th>Decided by</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    @for (c of changes(); track c.txn_id) {
+                                      <tr>
+                                        <td class="num">{{ c.txn_id }}</td>
+                                        <td>{{ label(c.before_key) }}</td>
+                                        <td>{{ label(c.after_key) }}</td>
+                                        <td>{{ via[c.via] }}</td>
+                                      </tr>
+                                    }
+                                  </tbody>
+                                </table>
+                              </div>
+                            }
+                            @if (next() !== null) {
+                              <div class="actions">
+                                <button type="button" (click)="more(r.id, 'changes')">
+                                  Show more
+                                </button>
+                              </div>
+                            }
+                          }
+                          @if (drawerFailed()) {
+                            <p class="error" role="alert">Could not load this. Try again.</p>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <p class="hint">An undo can put the previous version back in use as well. It asks first.</p>
+      </section>
+
+      <section class="card" aria-label="Earlier versions">
+        <div class="card-h">
+          <div>
+            <h2>Earlier versions</h2>
+            <p class="meta">Copy one into the draft to go back to it</p>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Version</th>
+                <th>Made by</th>
+                <th>Used</th>
+                <th><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (v of earlier(); track v.id) {
+                <tr class="version">
+                  <td>
+                    {{ v.version }}
+                    @if (v.state === 'active') {
+                      <app-badge tone="healthy">In use</app-badge>
+                    }
+                  </td>
+                  <td>{{ made(v) }}</td>
+                  <td>{{ used(v) }}</td>
+                  <td class="act">
+                    @if (v.state === 'retired') {
+                      <button
+                        type="button"
+                        class="quiet"
+                        [disabled]="draftOpen()"
+                        [attr.aria-label]="'Copy version ' + v.version + ' to the draft'"
+                        (click)="copy(v)"
+                      >
+                        Copy to the draft
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (draftOpen()) {
+          <p class="hint" data-testid="draft-open">
+            A draft is already open. Discard it or apply it first; only one draft is open at a time.
+            <a routerLink="/rules">Go to the draft</a>
+          </p>
+        }
+      </section>
+    </div>
+  }
+}

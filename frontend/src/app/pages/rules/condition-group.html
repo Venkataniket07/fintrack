@@ -1,0 +1,161 @@
+<fieldset class="group" [formGroup]="group()">
+  <legend>{{ level() === 1 ? 'A transaction matches when' : 'In this group' }}</legend>
+  <div class="mode">
+    <label class="sr-only" [for]="'mode-' + level()">All, any or none</label>
+    <select [id]="'mode-' + level()" formControlName="mode">
+      <option value="all">all of these</option>
+      <option value="any">any of these</option>
+      <option value="none">none of these</option>
+    </select>
+    <span>are true</span>
+    @if (removable()) {
+      <button type="button" class="quiet" (click)="remove.emit()">Remove this group</button>
+    }
+  </div>
+
+  @for (child of group().controls.children.controls; track child) {
+    @if (isGroup(child)) {
+      <app-condition-group
+        [group]="asGroup(child)"
+        [accounts]="accounts()"
+        [level]="level() + 1"
+        [removable]="true"
+        (remove)="removeChild(child)"
+      />
+    } @else {
+      @let leaf = asLeaf(child);
+      <div class="test" [formGroup]="leaf">
+        <div class="row">
+          <select
+            aria-label="What to look at"
+            formControlName="field"
+            (change)="setField(leaf, $event)"
+          >
+            @for (f of fields; track f) {
+              <option [value]="f">{{ fieldLabel[f] }}</option>
+            }
+          </select>
+          <select aria-label="How" formControlName="op" (change)="setOp(leaf, $event)">
+            @for (o of ops(leaf); track o) {
+              <option [value]="o">{{ opLabel(leaf.controls.field.value, o) }}</option>
+            }
+          </select>
+
+          @switch (shape(leaf)) {
+            @case ('words') {
+              @for (w of leaf.controls.values.value; track w; let i = $index) {
+                <span class="chip-word">
+                  {{ w }}
+                  <button
+                    type="button"
+                    class="x"
+                    [attr.aria-label]="'Remove ' + w"
+                    (click)="drop(leaf, i)"
+                  >
+                    &times;
+                  </button>
+                </span>
+              }
+              <input
+                #box
+                type="text"
+                class="add"
+                [attr.aria-label]="kind(leaf) === 'text' ? 'Add a word' : 'Add a value'"
+                [placeholder]="
+                  kind(leaf) === 'text' ? 'Add a word, press Enter' : 'Add a value, press Enter'
+                "
+                (keydown.enter)="add(leaf, box, $event)"
+                (blur)="add(leaf, box)"
+              />
+            }
+            @case ('ticks') {
+              <span class="ticks">
+                @for (c of choices(leaf); track c.value) {
+                  <label>
+                    <input
+                      type="checkbox"
+                      [checked]="ticked(leaf, c.value)"
+                      (change)="tick(leaf, c.value, $any($event.target).checked)"
+                    />
+                    {{ c.label }}
+                  </label>
+                }
+              </span>
+            }
+            @case ('between') {
+              @if (kind(leaf) === 'paise') {
+                <span class="unit">₹</span>
+              }
+              <input
+                [type]="kind(leaf) === 'date' ? 'date' : 'text'"
+                inputmode="decimal"
+                class="num"
+                aria-label="From"
+                formControlName="low"
+              />
+              <span class="unit">and</span>
+              @if (kind(leaf) === 'paise') {
+                <span class="unit">₹</span>
+              }
+              <input
+                [type]="kind(leaf) === 'date' ? 'date' : 'text'"
+                inputmode="decimal"
+                class="num"
+                aria-label="To"
+                formControlName="high"
+              />
+            }
+            @default {
+              @switch (kind(leaf)) {
+                @case ('paise') {
+                  <span class="unit">₹</span>
+                  <input
+                    type="text"
+                    inputmode="decimal"
+                    class="num"
+                    aria-label="Amount in rupees"
+                    formControlName="value"
+                  />
+                }
+                @case ('date') {
+                  <input type="date" aria-label="Day" formControlName="value" />
+                }
+                @default {
+                  <select aria-label="Value" formControlName="value">
+                    @if (kind(leaf) === 'id') {
+                      <option value="">Choose an account</option>
+                    }
+                    @for (c of choices(leaf); track c.value) {
+                      <option [value]="c.value">{{ c.label }}</option>
+                    }
+                  </select>
+                }
+              }
+            }
+          }
+          <button
+            type="button"
+            class="quiet"
+            aria-label="Remove this test"
+            (click)="removeChild(leaf)"
+          >
+            Remove
+          </button>
+        </div>
+        @if (shown(leaf) && problem(leaf); as p) {
+          <p class="error" role="alert">{{ p }}</p>
+        }
+      </div>
+    }
+  }
+
+  @if (shown(group()) && problem(group()); as p) {
+    <p class="error" role="alert">{{ p }}</p>
+  }
+  <div class="more">
+    <button type="button" class="quiet" (click)="addTest()">+ Add a test</button>
+    <button type="button" class="quiet" [disabled]="level() >= maxLevel" (click)="addGroup()">
+      + Add a group
+    </button>
+  </div>
+</fieldset>

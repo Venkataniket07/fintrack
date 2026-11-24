@@ -1,0 +1,57 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.sub {
+  margin: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ft-text);
+  font-size: var(--ft-fs-label);
+  font-weight: 400;
+}
+
+.link {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border-color: transparent;
+  color: var(--ft-text-2);
+}
+
+.notice-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--ft-accent-edge);
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-accent-tint);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.danger {
+  border-color: var(--ft-expense);
+  color: var(--ft-pill-neg-ink);
+}

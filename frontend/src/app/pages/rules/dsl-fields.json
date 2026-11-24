@@ -1,0 +1,15 @@
+{
+  "fields": {
+    "subject": { "kind": "text", "ops": ["contains_word", "contains_phrase", "equals", "starts_with", "in"] },
+    "narration": { "kind": "text", "ops": ["contains_word", "contains_phrase", "equals", "starts_with", "in"] },
+    "payee": { "kind": "text", "ops": ["contains_word", "contains_phrase", "equals", "starts_with", "in"] },
+    "amount": { "kind": "paise", "ops": ["equals", "in", "gt", "gte", "lt", "lte", "between"] },
+    "direction": { "kind": "direction", "ops": ["equals", "in"] },
+    "account": { "kind": "id", "ops": ["equals", "in"] },
+    "channel": { "kind": "channel", "ops": ["equals", "in"] },
+    "date": { "kind": "date", "ops": ["equals", "in", "gt", "gte", "lt", "lte", "between"] }
+  },
+  "directions": ["debit", "credit"],
+  "channels": ["UPI", "IMPS", "NEFT", "RTGS", "NACH", "CDM", "CASH", "ATM", "POS"],
+  "limits": { "maxDepth": 8, "maxItems": 200, "maxText": 200 }
+}

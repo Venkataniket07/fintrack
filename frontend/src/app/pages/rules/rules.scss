@@ -1,0 +1,51 @@
+@use 'rules-common';
+
+// What a draft changes: a small mark before the row, and a removed rule struck through.
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ft-raised);
+  font-size: var(--ft-fs-small);
+  font-weight: 600;
+
+  &[data-mark='added'] {
+    background: var(--ft-pill-pos-bg);
+    color: var(--ft-income);
+  }
+
+  &[data-mark='changed'] {
+    background: var(--ft-accent-tint);
+    color: var(--ft-accent);
+  }
+
+  &[data-mark='removed'] {
+    background: var(--ft-pill-neg-bg);
+    color: var(--ft-pill-neg-ink);
+  }
+}
+
+[data-mark='removed'] .when,
+[data-mark='removed'] .ref {
+  color: var(--ft-muted);
+  text-decoration: line-through;
+}
+
+.draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+
+  .right,
+  .confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}
