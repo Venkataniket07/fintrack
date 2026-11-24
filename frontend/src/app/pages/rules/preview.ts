@@ -12,15 +12,9 @@ import { Change, Outcome, Run } from '../../models/rules';
 import { RulesService, ruleCode } from '../../rules.service';
 import { Badge } from '../../shared/badge';
 import { LoadFailure } from '../../shared/load-failure';
+import { decidedBy } from './change-label';
 
 type Load = 'loading' | 'ready' | 'gone' | 'error';
-
-const VIA: Record<Change['via'], string> = {
-  rule: 'a rule',
-  refund: 'the refund rule',
-  confirmed_transfer: 'a confirmed transfer',
-  none: 'no rule',
-};
 
 // The codes after which the preview cannot be applied and the draft has to be previewed again.
 const OUT_OF_DATE = ['preview_stale', 'preview_expired', 'ruleset_changed'];
@@ -46,7 +40,7 @@ export class RulesPreview implements OnInit {
   protected readonly applying = signal(false);
   protected readonly outcome = signal<Outcome | null>(null);
   protected readonly refusal = signal<{ message: string; outOfDate: boolean } | null>(null);
-  protected readonly via = VIA;
+  protected readonly decidedBy = decidedBy;
 
   protected readonly moves = computed(() => this.run()?.summary?.moves ?? []);
   protected readonly unknownKeyRows = computed(() => this.run()?.summary?.unknown_key_rows ?? 0);

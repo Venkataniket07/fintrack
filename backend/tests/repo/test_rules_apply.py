@@ -156,6 +156,7 @@ def test_an_apply_does_what_the_preview_showed_and_leaves_the_rows_as_the_new_ru
     log = {c.txn_id: c for c in repo.changes(db, out.run.id)}
     assert log.keys() == {c.txn_id for c in repo.changes(db, p.run.id)} and len(log) == out.applied
     assert all(c.rule_id is not None for c in log.values() if c.via == "rule")
+    assert {c.rule_ref for c in log.values()} == {"food", "shopping", "transport"}  # each change names the rule that decided it
     assert repo.active_run(db) is None and len(ids) == 20
 
 

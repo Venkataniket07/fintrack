@@ -294,7 +294,7 @@ def test_a_chunk_writes_its_changes_and_the_cursor_together(db: sqlite3.Connecti
     assert (run.cursor_txn_id, run.rows_seen, run.rows_changed, run.skipped_manual, run.stale) == (b, 2, 2, 1, 0)
     run = rules.record_chunk(db, rid, [change(c, rule_id)], cursor_txn_id=c, seen=5, stale=2)
     assert (run.cursor_txn_id, run.rows_seen, run.rows_changed, run.skipped_manual, run.stale) == (c, 7, 3, 1, 2)
-    assert rules.changes(db, rid) == [change(a, rule_id), change(b), change(c, rule_id)]
+    assert rules.changes(db, rid) == [change(a, rule_id, rule_ref="food"), change(b), change(c, rule_id, rule_ref="food")]
     assert rules.count_changes(db, rid) == 3
 
 

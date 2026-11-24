@@ -131,6 +131,7 @@ export interface Change {
   after_key: string | null;
   after_source: string;
   rule_id: number | null;
+  rule: string | null; // the rule's name
   via: 'rule' | 'refund' | 'confirmed_transfer' | 'none';
 }
 

@@ -114,6 +114,7 @@ describe('Rules preview page', () => {
           after_key: 'food',
           after_source: 'rule',
           rule_id: 1,
+          rule: 'swiggy',
           via: 'rule',
         },
       ],
@@ -122,7 +123,7 @@ describe('Rules preview page', () => {
     fixture.detectChanges();
     expect(
       [...root().querySelector('.drawer tbody tr')!.querySelectorAll('td')].map((c) => flat(c)),
-    ).toEqual(['5', 'No category', 'Food', 'a rule']);
+    ).toEqual(['5', 'No category', 'Food', 'swiggy']);
     click('Show more');
     http.expectOne('/api/rules/runs/9/changes?after=5').flush({
       items: [
@@ -133,6 +134,7 @@ describe('Rules preview page', () => {
           after_key: 'groceries',
           after_source: 'rule',
           rule_id: 2,
+          rule: 'food',
           via: 'refund',
         },
       ],
@@ -140,6 +142,9 @@ describe('Rules preview page', () => {
     });
     fixture.detectChanges();
     expect(root().querySelectorAll('.drawer tbody tr')).toHaveLength(2);
+    expect(flat(root().querySelectorAll('.drawer tbody tr')[1].lastElementChild!)).toBe(
+      'the refund rule, from food',
+    );
     expect(buttonIn(root(), 'Show more')).toBeUndefined();
   });
 

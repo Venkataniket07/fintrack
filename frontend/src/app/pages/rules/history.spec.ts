@@ -106,6 +106,7 @@ describe('Rules history page', () => {
           after_key: null,
           after_source: 'none',
           rule_id: null,
+          rule: null,
           via: 'none',
         },
       ],
@@ -225,17 +226,15 @@ describe('Rules history page', () => {
   it('says why a copy was refused', () => {
     show([]);
     click(root().querySelectorAll<HTMLElement>('tr.version')[1], 'Copy to the draft');
-    http
-      .expectOne('/api/rules/drafts')
-      .flush(
-        {
-          detail: {
-            code: 'draft_exists',
-            message: 'Version 4 is already a draft; edit it or discard it first.',
-          },
+    http.expectOne('/api/rules/drafts').flush(
+      {
+        detail: {
+          code: 'draft_exists',
+          message: 'Version 4 is already a draft; edit it or discard it first.',
         },
-        { status: 409, statusText: 'x' },
-      );
+      },
+      { status: 409, statusText: 'x' },
+    );
     fixture.detectChanges();
     expect(flat(root().querySelector('.error'))).toContain('Version 4 is already a draft');
   });

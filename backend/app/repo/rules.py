@@ -283,6 +283,7 @@ class Change:
     after_source: str
     rule_id: int | None
     via: str  # rule | refund | confirmed_transfer | none
+    rule_ref: str | None = None  # the rule's name, filled in when a log is read; not stored with the change
 
 
 _RUN = ("id, kind, state, ruleset_id, from_ruleset_id, dry_run_id, undoes_run_id, cursor_txn_id, aggregate_only, rows_seen,"
@@ -406,10 +407,11 @@ def record_chunk(conn: sqlite3.Connection, run_id: int, changes: Sequence[Change
 
 
 def changes(conn: sqlite3.Connection, run_id: int, *, after_txn_id: int = 0, limit: int = 1000) -> list[Change]:
-    """A run's change log by row id, `limit` entries after `after_txn_id`."""
+    """A run's change log by row id, `limit` entries after `after_txn_id`, each with the name of the rule that decided it."""
     return [Change(*r) for r in conn.execute(
-        "SELECT txn_id, before_key, before_source, after_key, after_source, rule_id, via FROM rule_run_change"
-        " WHERE run_id = ? AND txn_id > ? ORDER BY txn_id LIMIT ?", (run_id, after_txn_id, limit))]
+        "SELECT c.txn_id, c.before_key, c.before_source, c.after_key, c.after_source, c.rule_id, c.via, r.ref"
+        " FROM rule_run_change c LEFT JOIN ruleset_rule r ON r.id = c.rule_id"
+        " WHERE c.run_id = ? AND c.txn_id > ? ORDER BY c.txn_id LIMIT ?", (run_id, after_txn_id, limit))]
 
 
 def unmatched_changes(conn: sqlite3.Connection, run_id: int, other_run_id: int, limit: int = 1000) -> list[int]:

@@ -166,12 +166,19 @@ def test_the_proposals_of_a_preview_are_paged_and_name_keys_only(client: TestCli
     p = preview(client, draft_b(client)["id"])
     page = client.get(f"/api/rules/runs/{p['run']['id']}/changes", params={"limit": 5}).json()
     assert len(page["items"]) == 5 and page["next_after"] == page["items"][-1]["txn_id"]
-    assert set(page["items"][0]) == {"txn_id", "before_key", "before_source", "after_key", "after_source", "rule_id", "via"}
+    assert set(page["items"][0]) == {"txn_id", "before_key", "before_source", "after_key", "after_source", "rule_id", "rule", "via"}
     rest = client.get(f"/api/rules/runs/{p['run']['id']}/changes", params={"after": page["next_after"], "limit": 100}).json()
     assert len(rest["items"]) == 7 and rest["next_after"] is None
     assert client.get("/api/rules/runs/999/changes").status_code == 404
     assert client.get(f"/api/rules/runs/{p['run']['id']}/changes", params={"limit": 0}).status_code == 422
     assert client.get(f"/api/rules/runs/{p['run']['id']}/changes", params={"limit": 5000}).status_code == 422
+
+
+def test_a_change_names_the_rule_that_decided_it(client: TestClient, world: list[int]) -> None:
+    p = preview(client, draft_b(client)["id"])
+    items = client.get(f"/api/rules/runs/{p['run']['id']}/changes").json()["items"]
+    assert {(i["after_key"], i["rule"]) for i in items} == {("food", "food"), ("shopping", "shopping"), ("transport", "transport")}
+    assert all(i["via"] == "rule" and i["rule_id"] is not None for i in items)
 
 
 def test_only_a_draft_is_previewed(client: TestClient, world: list[int]) -> None:

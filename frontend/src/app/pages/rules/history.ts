@@ -15,6 +15,7 @@ import { Badge, BadgeTone } from '../../shared/badge';
 import { formatIsoDate } from '../../shared/date';
 import { LoadFailure } from '../../shared/load-failure';
 import { Snackbar } from '../../shared/snackbar';
+import { decidedBy } from './change-label';
 
 type Load = 'loading' | 'ready' | 'error';
 
@@ -32,13 +33,6 @@ const SOURCE: Record<RulesetInfo['source'], string> = {
   seed: 'Imported from categories.yaml',
   user: 'You',
   ai: 'Suggested by the assistant',
-};
-
-const VIA: Record<Change['via'], string> = {
-  rule: 'a rule',
-  refund: 'the refund rule',
-  confirmed_transfer: 'a confirmed transfer',
-  none: 'no rule',
 };
 
 // Applied changes, newest first, with what each did and the way back; and the earlier versions, to copy into the draft.
@@ -69,7 +63,7 @@ export class RulesHistory implements OnInit {
   protected readonly drawerFailed = signal(false);
 
   protected readonly state = STATE;
-  protected readonly via = VIA;
+  protected readonly decidedBy = decidedBy;
   protected readonly applyEnabled = computed(() => this.svc.status()?.apply_enabled === true);
   protected readonly draftOpen = computed(() => this.svc.draft() !== null);
   protected readonly stopped = computed(
@@ -154,12 +148,10 @@ export class RulesHistory implements OnInit {
   protected more(id: number, what: 'changes' | 'conflicts') {
     this.drawerFailed.set(false);
     if (what === 'conflicts') {
-      this.svc
-        .conflicts(id)
-        .subscribe({
-          next: (ids) => this.conflicts.set(ids),
-          error: () => this.drawerFailed.set(true),
-        });
+      this.svc.conflicts(id).subscribe({
+        next: (ids) => this.conflicts.set(ids),
+        error: () => this.drawerFailed.set(true),
+      });
       return;
     }
     this.svc.changesOf(id, this.next() ?? 0).subscribe({

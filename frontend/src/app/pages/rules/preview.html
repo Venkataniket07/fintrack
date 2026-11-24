@@ -139,7 +139,7 @@
                           <td class="num">{{ c.txn_id }}</td>
                           <td>{{ label(c.before_key ?? 'none') }}</td>
                           <td>{{ label(c.after_key ?? 'none') }}</td>
-                          <td>{{ via[c.via] }}</td>
+                          <td>{{ decidedBy(c) }}</td>
                         </tr>
                       }
                     </tbody>

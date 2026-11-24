@@ -132,6 +132,7 @@ class ChangeOut(BaseModel):
     after_key: str | None
     after_source: str
     rule_id: int | None
+    rule: str | None  # the name of the rule that decided it (for a refund, the expense rule it matched)
     via: str  # rule | refund | confirmed_transfer | none
 
 
@@ -173,7 +174,7 @@ def _outcome(o: rules_apply.Outcome) -> OutcomeOut:
 
 def _change(c: Change) -> ChangeOut:
     return ChangeOut(txn_id=c.txn_id, before_key=c.before_key, before_source=c.before_source, after_key=c.after_key,
-                     after_source=c.after_source, rule_id=c.rule_id, via=c.via)
+                     after_source=c.after_source, rule_id=c.rule_id, rule=c.rule_ref, via=c.via)
 
 
 @router.get("", response_model=StatusOut)
