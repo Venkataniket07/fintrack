@@ -23,7 +23,6 @@ def cats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "categories.yaml"
     path.write_text(CATS, encoding="utf-8")
     monkeypatch.setattr(categorize, "CATEGORIES_FILE", path)
-    monkeypatch.setattr(categorize, "_active", None)
     return path
 
 

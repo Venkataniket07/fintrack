@@ -148,16 +148,8 @@ describe('Rules preview page', () => {
     expect(buttonIn(root(), 'Show more')).toBeUndefined();
   });
 
-  it('keeps Apply off, with the reason, while applying is switched off', () => {
-    shows(run(9));
-    expect(buttonIn(root(), 'Apply to my transactions')!.disabled).toBe(true);
-    expect(root().querySelector('[data-testid="apply-off"]')!.textContent).toContain(
-      'Switched off for now.',
-    );
-  });
-
-  it('applies the preview when applying is switched on, and says what happened', () => {
-    svc.status.set(status({ apply_enabled: true }));
+  it('applies the preview and says what happened', () => {
+    svc.status.set(status());
     shows(run(9, { rows_changed: 12 }));
     click('Apply to my transactions');
     const post = http.expectOne({ method: 'POST', url: '/api/rules/apply' });
@@ -169,7 +161,7 @@ describe('Rules preview page', () => {
       stale: 0,
       new_rows: 4,
     });
-    http.expectOne('/api/rules').flush(status({ apply_enabled: true }));
+    http.expectOne('/api/rules').flush(status());
     http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
     fixture.detectChanges();
     const done = flat(root().querySelector('[data-testid="applied"]'));
@@ -179,7 +171,7 @@ describe('Rules preview page', () => {
   });
 
   it('says when the preview is out of date and sends the person back to the draft', () => {
-    svc.status.set(status({ apply_enabled: true }));
+    svc.status.set(status());
     shows(run(9));
     click('Apply to my transactions');
     http
@@ -192,6 +184,7 @@ describe('Rules preview page', () => {
     const error = flat(root().querySelector('.error'));
     expect(error).toContain('This preview has expired.');
     expect(error).toContain('Back to the draft and preview it again.');
+    expect(root().querySelector('.error a')!.getAttribute('href')).toBe('/rules?view=draft');
     expect(buttonIn(root(), 'Apply to my transactions')!.disabled).toBe(false);
   });
 

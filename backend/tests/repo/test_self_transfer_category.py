@@ -7,15 +7,15 @@ from pathlib import Path
 import pytest
 
 from app import categorize
-from app.categorize import Categories, parse_categories
 from app.repo.db import MIGRATIONS, connect
 from app.repo import transactions
 from app.repo.transactions import get_transaction, set_manual_category
 from app.repo.transfers import self_transfer_ids_outside_confirmed
-from app.services import categories
-from app.services.categories import (
-    mark_confirmed_transfer, recategorize, release_confirmed_transfer, release_unlinked_transfers)
+from app.services import active_rules
+from app.services.active_rules import Active
+from app.services.categories import mark_confirmed_transfer, release_confirmed_transfer, release_unlinked_transfers
 from tests.repo.conftest import add_account, add_link, add_txn
+from tests.repo.rules_support import rerun, store
 
 CATS = """
 categories:
@@ -29,8 +29,10 @@ SWEEP = "SWEEP TFR DR   00000001 TO 00001 TESTBR"
 
 
 @pytest.fixture
-def cats() -> Categories:
-    return parse_categories(CATS)
+def cats(db: sqlite3.Connection) -> Active:
+    """The rules in force: CATS, stored."""
+    store(db, CATS)
+    return active_rules.current(db)
 
 
 def state(db: sqlite3.Connection, txn_id: int) -> tuple[str | None, str]:
@@ -49,42 +51,42 @@ class Pair:
         self.link = add_link(db, a, b, 10000, self.debit, self.credit, status)
 
 
-def test_a_rerun_puts_both_legs_of_a_confirmed_transfer_in_self_transfer(db: sqlite3.Connection, cats: Categories) -> None:
+def test_a_rerun_puts_both_legs_of_a_confirmed_transfer_in_self_transfer(db: sqlite3.Connection, cats: Active) -> None:
     p = Pair(db, "confirmed")
-    recategorize(db, cats)
+    rerun(db)
     assert state(db, p.debit) == ("self_transfer", "rule")  # the rules alone say Fund transfers for this debit
     assert state(db, p.credit) == ("self_transfer", "rule")  # and nothing for this credit
 
 
-def test_a_suggested_transfer_changes_nothing(db: sqlite3.Connection, cats: Categories) -> None:
+def test_a_suggested_transfer_changes_nothing(db: sqlite3.Connection, cats: Active) -> None:
     p = Pair(db, "suggested")
-    recategorize(db, cats)
+    rerun(db)
     assert state(db, p.debit) == ("fund_transfers", "rule")
     assert state(db, p.credit) == (None, "none")
 
 
-def test_a_category_the_user_chose_is_kept(db: sqlite3.Connection, cats: Categories) -> None:
+def test_a_category_the_user_chose_is_kept(db: sqlite3.Connection, cats: Active) -> None:
     p = Pair(db, "confirmed")
     set_manual_category(db, p.debit, "auto_sweep")
-    recategorize(db, cats)
+    rerun(db)
     assert state(db, p.debit) == ("auto_sweep", "manual")
     assert state(db, p.credit) == ("self_transfer", "rule")
 
 
-def test_a_rule_that_knows_more_than_fund_transfers_is_kept(db: sqlite3.Connection, cats: Categories) -> None:
+def test_a_rule_that_knows_more_than_fund_transfers_is_kept(db: sqlite3.Connection, cats: Active) -> None:
     p = Pair(db, "confirmed", debit=SWEEP)
-    recategorize(db, cats)
+    rerun(db)
     assert state(db, p.debit) == ("auto_sweep", "rule")
 
 
-def test_marking_leaves_a_row_alone_when_the_file_has_no_self_transfer(db: sqlite3.Connection) -> None:
+def test_marking_leaves_a_row_alone_when_the_rules_have_no_self_transfer(db: sqlite3.Connection) -> None:
     p = Pair(db, "confirmed")
-    no_self = parse_categories("categories:\n  - {key: food, label: Food, kind: expense, keywords: [swiggy]}")
-    mark_confirmed_transfer(db, [p.debit, p.credit], no_self)
+    store(db, "categories:\n  - {key: food, label: Food, kind: expense, keywords: [swiggy]}")
+    mark_confirmed_transfer(db, [p.debit, p.credit], active_rules.current(db))
     assert state(db, p.debit) == (None, "none")
 
 
-def test_releasing_gives_a_row_back_to_the_rules(db: sqlite3.Connection, cats: Categories) -> None:
+def test_releasing_gives_a_row_back_to_the_rules(db: sqlite3.Connection, cats: Active) -> None:
     p = Pair(db, "confirmed")
     mark_confirmed_transfer(db, [p.debit, p.credit], cats)
     release_confirmed_transfer(db, [p.debit, p.credit], cats)
@@ -92,7 +94,7 @@ def test_releasing_gives_a_row_back_to_the_rules(db: sqlite3.Connection, cats: C
     assert state(db, p.credit) == (None, "none")
 
 
-def test_releasing_keeps_a_self_transfer_the_user_chose(db: sqlite3.Connection, cats: Categories) -> None:
+def test_releasing_keeps_a_self_transfer_the_user_chose(db: sqlite3.Connection, cats: Active) -> None:
     p = Pair(db, "confirmed")
     set_manual_category(db, p.debit, "self_transfer")
     release_confirmed_transfer(db, [p.debit, p.credit], cats)
@@ -104,7 +106,7 @@ def set_state(db: sqlite3.Connection, txn_id: int, key: str | None, source: str)
 
 
 def test_releasing_unlinked_rows_frees_only_a_rule_made_self_transfer_in_no_confirmed_transfer(
-        db: sqlite3.Connection, cats: Categories) -> None:
+        db: sqlite3.Connection, cats: Active) -> None:
     still = Pair(db, "confirmed")
     gone = Pair(db, "suggested")
     chosen = Pair(db, "rejected")
@@ -118,14 +120,14 @@ def test_releasing_unlinked_rows_frees_only_a_rule_made_self_transfer_in_no_conf
 
 
 def test_the_rows_to_release_are_chosen_in_the_database_not_by_reading_every_row(
-        db: sqlite3.Connection, cats: Categories, monkeypatch: pytest.MonkeyPatch) -> None:
+        db: sqlite3.Connection, cats: Active, monkeypatch: pytest.MonkeyPatch) -> None:
     gone = Pair(db, "suggested")
     set_state(db, gone.debit, "self_transfer", "rule")
 
     def refuse(*_: object, **__: object) -> None:
         raise AssertionError("every row was read")
 
-    monkeypatch.setattr(categories, "list_transactions", refuse)
+    monkeypatch.setattr(transactions, "list_transactions", refuse)
     release_unlinked_transfers(db, cats)
     assert state(db, gone.debit) == ("fund_transfers", "rule")
 

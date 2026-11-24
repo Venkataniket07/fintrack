@@ -49,28 +49,18 @@
               <button
                 type="button"
                 class="primary"
-                [disabled]="!applyEnabled() || busyId() !== null"
+                [disabled]="busyId() !== null"
                 (click)="resume(s)"
               >
                 Continue
               </button>
               @if (canUndo(s)) {
-                <button
-                  type="button"
-                  [disabled]="!applyEnabled() || busyId() !== null"
-                  (click)="askUndo(s)"
-                >
+                <button type="button" [disabled]="busyId() !== null" (click)="askUndo(s)">
                   Undo what it did
                 </button>
               }
             </span>
           </div>
-        }
-
-        @if (!applyEnabled()) {
-          <p class="hint" data-testid="apply-off">
-            Applying, undoing and continuing are switched off for now.
-          </p>
         }
 
         @if (runs().length === 0) {
@@ -120,11 +110,7 @@
                         </button>
                       }
                       @if (canUndo(r) && r.state === 'completed') {
-                        <button
-                          type="button"
-                          [disabled]="!applyEnabled() || busyId() !== null"
-                          (click)="askUndo(r)"
-                        >
+                        <button type="button" [disabled]="busyId() !== null" (click)="askUndo(r)">
                           Undo
                         </button>
                       }
@@ -275,7 +261,7 @@
         @if (draftOpen()) {
           <p class="hint" data-testid="draft-open">
             A draft is already open. Discard it or apply it first; only one draft is open at a time.
-            <a routerLink="/rules">Go to the draft</a>
+            <a routerLink="/rules" [queryParams]="{ view: 'draft' }">Go to the draft</a>
           </p>
         }
       </section>

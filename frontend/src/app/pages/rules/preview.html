@@ -6,7 +6,7 @@
     </p>
   </div>
   <div class="head-tools">
-    <a class="btn" routerLink="/rules">Back to the draft</a>
+    <a class="btn" routerLink="/rules" [queryParams]="{ view: 'draft' }">Back to the draft</a>
   </div>
 </header>
 
@@ -26,7 +26,7 @@
   @case ('gone') {
     <div class="state" role="alert">
       <p>This preview is no longer kept. Preview the draft again.</p>
-      <a class="btn" routerLink="/rules">Back to the draft</a>
+      <a class="btn" routerLink="/rules" [queryParams]="{ view: 'draft' }">Back to the draft</a>
     </div>
   }
   @default {
@@ -186,7 +186,8 @@
               <p class="error" role="alert">
                 {{ f.message }}
                 @if (f.outOfDate) {
-                  <a routerLink="/rules">Back to the draft</a> and preview it again.
+                  <a routerLink="/rules" [queryParams]="{ view: 'draft' }">Back to the draft</a> and
+                  preview it again.
                 }
               </p>
             }
@@ -194,17 +195,11 @@
               <button
                 type="button"
                 class="primary"
-                [disabled]="!applyEnabled() || applying() || r.state !== 'completed'"
-                aria-describedby="apply-why"
+                [disabled]="applying() || r.state !== 'completed'"
                 (click)="apply()"
               >
                 {{ applying() ? 'Applying…' : 'Apply to my transactions' }}
               </button>
-              @if (!applyEnabled()) {
-                <span id="apply-why" class="muted" data-testid="apply-off"
-                  >Switched off for now.</span
-                >
-              }
             </div>
           }
         </section>

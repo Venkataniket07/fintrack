@@ -14,9 +14,8 @@ from app.repo import settings
 from app.repo.db import connect
 from app.services import rules as svc
 from app.services import rules_apply as ap
-from app.services.categories import recategorize
 from tests.repo.conftest import add_txn
-from tests.repo.rules_support import B, C, active_id, categories_of, cats, ledger, rs, table
+from tests.repo.rules_support import B, C, active_id, categories_of, ledger, rerun, rs, store, table
 
 
 def draft_of(db: sqlite3.Connection, text: str = B) -> int:
@@ -25,13 +24,14 @@ def draft_of(db: sqlite3.Connection, text: str = B) -> int:
 
 
 def expected_after(tmp_path: Path, text: str, mark_manual: tuple[int, ...] = ()) -> list[tuple[object, ...]]:
-    """What the legacy engine leaves on the same ledger once `text` is the rules."""
+    """What a plain re-run of the rules leaves on the same ledger once `text` is the rules (the oracle for an apply)."""
     other = connect(str(tmp_path / "oracle.db"))
     try:
         ledger(other, tmp_path / "oracle")
         for i in mark_manual:
             other.execute("UPDATE \"transaction\" SET category_key = 'rent', category_source = 'manual' WHERE id = ?", (i,))
-        recategorize(other, cats(text))
+        store(other, text)
+        rerun(other)
         return table(other)
     finally:
         other.close()

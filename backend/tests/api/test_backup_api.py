@@ -13,12 +13,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import config, storage
-from app.categorize import active_categories
 from app.money import to_paise
 from app.repo import accounts, parties, transactions, transfers
 from app.repo.transactions import NewImport, NewTxn
 from app.repo.transfers import NewLink
-from app.services import backup
+from app.services import active_rules, backup
 
 BOM = "﻿"
 LATER = "2026-02-01T00:00:00+00:00"
@@ -117,7 +116,7 @@ def test_every_column_is_filled_from_the_row(db: sqlite3.Connection, tmp_path: P
     backup.write_csv(db, out)
     _, rows = read_csv(out)
 
-    category = active_categories().get("groceries")
+    category = active_rules.categories(db).get("groceries")
     assert category is not None
     assert rows[0] == {
         "Id": str(ids["UPI-TEST SHOP"]), "Date": "2026-01-09", "Account": "Test Savings", "Narration": "UPI-TEST SHOP",

@@ -1,129 +1,97 @@
-"""services.active_rules: which categories and which rules are in force, by the engine mode. All data is invented."""
+"""services.active_rules: the categories and rules in force are the active stored ruleset. All data is invented."""
 
-import logging
 import sqlite3
 from pathlib import Path
 
 import pytest
 
-from app import categorize, config
+from app import categorize
 from app.narration import parse
 from app.repo import rules as repo
-from app.repo.db import connect
+from app.repo.db import connect, open_read_only
+from app.repo.erase import erase_all_rows
 from app.repo.transactions import get_transactions
 from app.rules.ruleset import RuleSet
-from app.services import active_rules, rules_mode, rules_seed
-from app.services import rules as svc
+from app.services import active_rules
 from app.services.categories import back_to_rules, mark_confirmed_transfer
 from tests.repo.conftest import add_account, add_txn
-from tests.repo.rules_support import A, B, NARRATIONS, cats
+from tests.repo.rules_support import A, B, NARRATIONS, cats, store
 
 WITH_REFUND = A.replace("categories:\n", "refund_category: refund\ncategories:\n") + (
     "  - {key: refund, label: Refund, kind: income, keywords: [refund]}\n")
 NO_FOOD = "\n".join(line for line in A.splitlines() if "key: food" not in line)
 
 
-@pytest.fixture(autouse=True)
-def legacy_file_is_a(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The categories in force from the file are A, and the engine is not chosen by the environment."""
-    monkeypatch.setattr(config, "RULES_ENGINE", None)
-    monkeypatch.setattr(categorize, "_active", cats(A))
-    monkeypatch.setattr(categorize, "_problem", None)
-
-
-def store(db: sqlite3.Connection, tmp_path: Path, text: str, name: str = "c.yaml") -> None:
-    """The ruleset for `text` as the active one."""
-    p = tmp_path / name
-    p.write_text(text, encoding="utf-8")
-    rules_seed.import_categories(db, p, activate=True)
-
-
 def classify(db: sqlite3.Connection, narration: str, direction: str = "debit", account: int = 1) -> tuple[str | None, str]:
     return active_rules.current(db).classify(parse(narration), direction, 1000, account, "2026-02-03")
 
 
-# legacy and shadow read the file
+# what is in force
 
 
-def test_in_legacy_mode_the_categories_are_the_files(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, B)  # a stored ruleset that differs from the file is not read
-    assert [c.key for c in active_rules.categories(db).items] == [c.key for c in cats(A).items]
-    assert classify(db, NARRATIONS["zomato"].format(n=1)) == (None, "none")
-
-
-def test_shadow_mode_still_reads_the_file(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, B)
-    rules_mode.set_mode(db, "shadow")
-    assert active_rules.categories(db) is categorize.active_categories()
-
-
-# db reads the stored ruleset
-
-
-def test_in_db_mode_the_categories_are_the_active_rulesets(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, A)
-    rules_mode.set_mode(db, "db")
+def test_the_categories_are_the_active_rulesets(db: sqlite3.Connection) -> None:
+    store(db, A)
     got = active_rules.categories(db)
     assert [(c.key, c.label, c.kind, c.exclude_from_spend) for c in got.items] == [
         (c.key, c.label, c.kind, c.exclude_from_spend) for c in cats(A).items]
     assert all(c.keywords == () and c.channels == () for c in got.items)
 
 
-def test_a_new_active_ruleset_is_in_force_with_no_reload(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, A)
-    rules_mode.set_mode(db, "db")
+def test_a_new_active_ruleset_is_in_force_with_no_reload(db: sqlite3.Connection) -> None:
+    store(db, A)
     assert classify(db, NARRATIONS["uber"].format(n=1)) == (None, "none")
-    store(db, tmp_path, B, "b.yaml")
+    store(db, B)
     assert classify(db, NARRATIONS["uber"].format(n=1)) == ("transport", "rule")
     assert active_rules.categories(db).get("transport") is not None
 
 
-def test_the_refund_category_comes_from_the_ruleset(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, WITH_REFUND)
-    rules_mode.set_mode(db, "db")
+def test_a_ruleset_without_a_category_is_not_in_force(db: sqlite3.Connection) -> None:
+    store(db, A)
+    assert active_rules.categories(db).get("food") is not None
+    store(db, NO_FOOD)
+    assert active_rules.categories(db).get("food") is None
+
+
+def test_the_refund_category_comes_from_the_ruleset(db: sqlite3.Connection) -> None:
+    store(db, WITH_REFUND)
     assert active_rules.categories(db).refund_key == "refund"
 
 
 @pytest.mark.parametrize("text", [A, WITH_REFUND])
 @pytest.mark.parametrize("direction", ["debit", "credit"])
-def test_the_stored_rules_give_what_the_file_gives(db: sqlite3.Connection, tmp_path: Path, text: str, direction: str) -> None:
+def test_the_stored_rules_give_what_the_legacy_matcher_gives(db: sqlite3.Connection, text: str, direction: str) -> None:
     file_cats = cats(text)
-    store(db, tmp_path, text)
+    store(db, text)
     narrations = [n.format(n=1) for n in NARRATIONS.values()] + [
         "UPI-SWIGGY REFUND-SWIGGY@YBL-YESB0YBLUPI-428157099999-REFUND", "IMPS-428100000001-TEST PERSON-HDFC-NOTE",
         "PAYROLL TEST CO JAN", "NEFT-TEST CO-PAYROLL-JAN"]
-    legacy = {n: active_rules.of(file_cats).classify(parse(n), direction, 1000, 1, "2026-02-03") for n in narrations}
-    rules_mode.set_mode(db, "db")
+    legacy = {n: categorize.categorize(parse(n), direction, file_cats) for n in narrations}
     assert {n: classify(db, n, direction) for n in narrations} == legacy
     assert any(k is not None for k, _ in legacy.values())
 
 
-def test_a_credit_from_a_merchant_is_a_refund_in_db_mode(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, WITH_REFUND)
-    rules_mode.set_mode(db, "db")
+def test_a_credit_from_a_merchant_is_a_refund(db: sqlite3.Connection) -> None:
+    store(db, WITH_REFUND)
     assert classify(db, NARRATIONS["swiggy"].format(n=1), "credit") == ("refund", "rule")
     assert classify(db, NARRATIONS["swiggy"].format(n=1), "debit") == ("food", "rule")
 
 
-def test_a_rule_that_reads_the_account_sees_the_one_given(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, A)
+def test_a_rule_that_reads_the_account_sees_the_one_given(db: sqlite3.Connection) -> None:
+    store(db, A)
     rs = RuleSet.model_validate({
         "categories": [{"key": "misc", "label": "Misc", "kind": "expense"}],
         "rules": [{"ref": "acct", "priority": 10, "category": "misc",
                    "when": {"op": "equals", "field": "account", "value": 7}}]})
     repo.activate(db, repo.create_draft(db, rs, source="user").id)
-    rules_mode.set_mode(db, "db")
     assert classify(db, NARRATIONS["other"].format(n=1), account=7) == ("misc", "rule")
     assert classify(db, NARRATIONS["other"].format(n=1), account=8) == (None, "none")
 
 
 def test_two_databases_with_different_rules_do_not_share_a_cache(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, A)
-    rules_mode.set_mode(db, "db")
+    store(db, A)
     other = connect(str(tmp_path / "other.db"))
     try:
-        store(other, tmp_path, B, "b.yaml")
-        rules_mode.set_mode(other, "db")
+        store(other, B)
         zomato = NARRATIONS["zomato"].format(n=1)
         assert classify(db, zomato) == (None, "none")
         assert classify(other, zomato) == ("food", "rule")
@@ -132,67 +100,78 @@ def test_two_databases_with_different_rules_do_not_share_a_cache(db: sqlite3.Con
         other.close()
 
 
-def test_confirmed_transfers_are_self_transfer_when_the_ruleset_has_it(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, A)
-    rules_mode.set_mode(db, "db")
+def test_confirmed_transfers_are_self_transfer_when_the_ruleset_has_it(db: sqlite3.Connection) -> None:
+    store(db, A)
     now = active_rules.current(db)
     assert now.confirmed_transfer_category(None) == "self_transfer"
     assert now.confirmed_transfer_category("fund_transfers") == "self_transfer"
     assert now.confirmed_transfer_category("food") == "food"
-    store(db, tmp_path, B.replace("  - {key: self_transfer, label: Self transfer, kind: transfer, exclude_from_spend: true}\n", ""),
-          "no_self.yaml")
+    store(db, B.replace("  - {key: self_transfer, label: Self transfer, kind: transfer, exclude_from_spend: true}\n", ""))
     assert active_rules.current(db).confirmed_transfer_category(None) is None
 
 
-# the mode itself
+# a database with no ruleset
 
 
-def test_db_cannot_be_chosen_with_no_ruleset(db: sqlite3.Connection) -> None:
-    with pytest.raises(ValueError, match="rules_import"):
-        rules_mode.set_mode(db, "db")
-    assert rules_mode.mode(db) == "legacy"
+def test_a_new_database_gets_the_default_rules(db: sqlite3.Connection) -> None:
+    assert repo.active_info(db) is None
+    got = active_rules.categories(db)
+    default = categorize.load_categories()
+    assert [c.key for c in got.items] == [c.key for c in default.items] and got.refund_key == default.refund_key
+    info = repo.active_info(db)
+    assert info is not None and info.source == "seed" and info.version == 1
 
 
-def test_db_is_saved_and_the_environment_still_wins(db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    store(db, tmp_path, A)
-    rules_mode.set_mode(db, "db")
-    assert rules_mode.mode(db) == "db"
-    monkeypatch.setattr(config, "RULES_ENGINE", "legacy")
-    assert rules_mode.mode(db) == "legacy"
+def test_an_erased_database_gets_the_default_rules_again(db: sqlite3.Connection) -> None:
+    store(db, A)
+    active_rules.current(db)
+    erase_all_rows(db)
+    assert repo.active_info(db) is None
+    assert [c.key for c in active_rules.categories(db).items] == [c.key for c in categorize.load_categories().items]
 
 
-def test_db_with_no_ruleset_runs_the_file_and_says_so(db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch,
-                                                      caplog: pytest.LogCaptureFixture) -> None:
-    monkeypatch.setattr(config, "RULES_ENGINE", "db")
-    monkeypatch.setattr(active_rules, "_said", False)
-    with caplog.at_level(logging.ERROR):
-        got = active_rules.categories(db)
-        active_rules.categories(db)
-    assert got is categorize.active_categories()
-    assert [r.levelname for r in caplog.records].count("ERROR") == 1  # said once, not on every call
-    assert "no active ruleset" in caplog.text
+def test_an_active_ruleset_is_never_replaced_by_the_default(db: sqlite3.Connection) -> None:
+    store(db, A)
+    active_rules.current(db)
+    assert [i.version for i in repo.list_infos(db)] == [1]
+    assert [c.key for c in active_rules.categories(db).items] == [c.key for c in cats(A).items]
 
 
-def test_apply_follows_the_mode(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, A)
-    assert not svc.apply_enabled(db) and not svc.status(db).apply_enabled
-    rules_mode.set_mode(db, "shadow")
-    assert not svc.apply_enabled(db)
-    rules_mode.set_mode(db, "db")
-    assert svc.apply_enabled(db) and svc.status(db).apply_enabled
-    svc.require_apply_enabled(db)
-    rules_mode.set_mode(db, "legacy")
-    with pytest.raises(svc.RuleError) as e:
-        svc.require_apply_enabled(db)
-    assert e.value.code == "apply_not_enabled"
+def test_a_read_only_connection_uses_the_default_rules_and_writes_nothing(tmp_path: Path) -> None:
+    path = str(tmp_path / "ro.db")
+    connect(path).close()  # a database that has no ruleset yet
+    ro = open_read_only(path)
+    try:
+        got = active_rules.current(ro)
+        assert [c.key for c in got.categories.items] == [c.key for c in categorize.load_categories().items]
+        assert got.classify(parse(NARRATIONS["swiggy"].format(n=1)), "debit", 1000, 1, "2026-02-03") == (
+            categorize.categorize(parse(NARRATIONS["swiggy"].format(n=1)), "debit", categorize.load_categories()))
+    finally:
+        ro.close()
+    check = connect(path)
+    try:
+        assert repo.list_infos(check) == []  # nothing was stored through the read-only connection
+    finally:
+        check.close()
 
 
-# the services that give rows a category after the rules run once
+def test_a_read_only_connection_uses_the_stored_rules_when_there_are_some(tmp_path: Path) -> None:
+    path = str(tmp_path / "ro2.db")
+    rw = connect(path)
+    store(rw, B)
+    rw.close()
+    ro = open_read_only(path)
+    try:
+        assert active_rules.categories(ro).get("transport") is not None
+    finally:
+        ro.close()
 
 
-def test_taking_a_row_back_to_the_rules_uses_the_stored_rules(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, B)  # the file says A: zomato is not a category there
-    rules_mode.set_mode(db, "db")
+# the services that give rows a category
+
+
+def test_taking_a_row_back_to_the_rules_uses_the_stored_rules(db: sqlite3.Connection) -> None:
+    store(db, B)
     acc = add_account(db)
     t_id = add_txn(db, acc, narration=NARRATIONS["zomato"].format(n=1))
     db.execute('UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?', ("shopping", "manual", t_id))
@@ -200,18 +179,9 @@ def test_taking_a_row_back_to_the_rules_uses_the_stored_rules(db: sqlite3.Connec
     assert db.execute('SELECT category_key, category_source FROM "transaction"').fetchone() == ("food", "rule")
 
 
-def test_a_confirmed_transfer_becomes_self_transfer_under_the_stored_rules(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, A)
-    rules_mode.set_mode(db, "db")
+def test_a_confirmed_transfer_becomes_self_transfer_under_the_stored_rules(db: sqlite3.Connection) -> None:
+    store(db, A)
     acc = add_account(db)
     t_id = add_txn(db, acc, narration=NARRATIONS["other"].format(n=1))
     mark_confirmed_transfer(db, [t_id], active_rules.current(db))
     assert db.execute('SELECT category_key, category_source FROM "transaction"').fetchone() == ("self_transfer", "rule")
-
-
-def test_a_ruleset_without_a_category_is_not_in_force(db: sqlite3.Connection, tmp_path: Path) -> None:
-    store(db, tmp_path, A)
-    rules_mode.set_mode(db, "db")
-    assert active_rules.categories(db).get("food") is not None
-    store(db, tmp_path, NO_FOOD, "nofood.yaml")
-    assert active_rules.categories(db).get("food") is None

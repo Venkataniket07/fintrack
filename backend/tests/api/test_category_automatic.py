@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import categorize
-from app.services.categories import recategorize
 from tests.repo.conftest import add_account, add_link, add_txn
+from tests.repo.rules_support import rerun, store
 
 CATS = """
 categories:
@@ -28,7 +28,6 @@ def cats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "categories.yaml"
     path.write_text(CATS, encoding="utf-8")
     monkeypatch.setattr(categorize, "CATEGORIES_FILE", path)
-    monkeypatch.setattr(categorize, "_active", None)
     return path
 
 
@@ -65,9 +64,8 @@ def test_a_row_no_rule_knows_goes_back_to_no_category(client: TestClient, db: sq
 def test_a_later_rules_run_treats_it_as_a_rule_row(db: sqlite3.Connection, client: TestClient) -> None:
     t = put(db, add_account(db), SWIGGY, "fund_transfers", "manual")
     automatic(client, t)
-    swapped = categorize.parse_categories(CATS.replace("keywords: [swiggy]", "keywords: [zomato]")
-                                          .replace("keywords: [amazon]", "keywords: [swiggy]"))
-    recategorize(db, swapped)
+    store(db, CATS.replace("keywords: [swiggy]", "keywords: [zomato]").replace("keywords: [amazon]", "keywords: [swiggy]"))
+    rerun(db)
     assert state(db, t) == ("shopping", "rule")  # a row left manual would still say fund_transfers
 
 

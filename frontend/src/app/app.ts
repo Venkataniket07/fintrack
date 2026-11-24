@@ -63,10 +63,6 @@ export class App implements OnInit {
   protected readonly showShell = computed(() => this.auth.loggedIn() && !this.onAuthPage());
 
   constructor() {
-    // The rules file is checked once a session exists; the answer comes from a route that needs one.
-    effect(() => {
-      if (this.auth.loggedIn()) untracked(() => this.cats.loadProblem());
-    });
     // The sidebar's counts follow the session, and are read again after each page change.
     effect(() => {
       const loggedIn = this.auth.loggedIn();

@@ -188,23 +188,6 @@ main {
   }
 }
 
-// A rules file that was set aside at startup. It stays on every page until the file is fixed.
-.rules-banner {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 24px;
-  padding: 12px 16px;
-  border: 1px solid var(--ft-warn);
-  border-radius: 12px;
-  background: var(--ft-card);
-  color: var(--ft-text);
-
-  span {
-    color: var(--ft-text-2);
-  }
-}
-
 // Under this width the sidebar's links move into the menu sheet.
 @media (max-width: 1100px) {
   :host {

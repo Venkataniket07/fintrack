@@ -13,6 +13,7 @@ import { AccountsService } from '../../accounts.service';
 import { Rule, Ruleset } from '../../models/rules';
 import { RulesService, ruleCode } from '../../rules.service';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
+import { Dropdown } from '../../shared/dropdown';
 import { Snackbar } from '../../shared/snackbar';
 import { CategoryDialog } from './category-dialog';
 import { ConditionGroup } from './condition-group';
@@ -34,7 +35,7 @@ const sentence = (message: string) => message.replace(/^[\w.]+?:\s*/, '');
 // from the rules in use when none is open.
 @Component({
   selector: 'app-rule-dialog',
-  imports: [ReactiveFormsModule, DialogFrame, ConditionGroup],
+  imports: [ReactiveFormsModule, DialogFrame, ConditionGroup, Dropdown],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './rule-dialog.scss',
   templateUrl: './rule-dialog.html',

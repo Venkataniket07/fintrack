@@ -69,7 +69,6 @@ export const status = (over: Partial<RulesStatus> = {}): RulesStatus => ({
   applied_id: 3,
   in_sync: true,
   run: null,
-  apply_enabled: false,
   rulesets: [info(3, 'active')],
   ...over,
 });

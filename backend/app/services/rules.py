@@ -12,14 +12,13 @@ from app.repo import rules as repo
 from app.repo import settings
 from app.repo.db import Connection, transaction
 from app.rules.ruleset import RuleSet
-from app.services import rules_mode
 
 APPLIED_KEY = "ruleset_applied_id"  # app_setting holds whole numbers; 0 means none
 
 
 CODES = ("not_found", "not_a_draft", "stale_ruleset", "invalid_ruleset", "in_use", "no_active_ruleset", "run_busy",
          "bad_run_state", "run_failed", "preview_stale", "preview_expired", "ruleset_changed", "already_undone",
-         "undo_unfinished", "log_pruned", "apply_not_enabled", "draft_exists")
+         "undo_unfinished", "log_pruned", "draft_exists")
 
 
 class RuleError(Exception):
@@ -61,7 +60,6 @@ class Status:
     applied_id: int | None  # the ruleset the rows were last brought to, by a finished apply or undo
     in_sync: bool  # the rows are on the active ruleset; when not, the Rules page says it is applying, or not applied
     run: repo.Run | None  # the apply or undo in flight
-    apply_enabled: bool  # the engine is db: the rules in use are the stored ones, so rows may be moved onto them
 
 
 def applied_id(conn: Connection) -> int | None:
@@ -76,19 +74,7 @@ def set_applied(conn: Connection, ruleset_id: int | None) -> None:
 def status(conn: Connection) -> Status:
     active = repo.active_info(conn)
     applied = applied_id(conn)
-    return Status(active, applied, active is not None and applied == active.id, repo.active_run(conn), apply_enabled(conn))
-
-
-def apply_enabled(conn: Connection) -> bool:
-    """Moving stored rows onto a ruleset needs the engine to be `db`: in the other modes reports read categories.yaml, and
-    an apply could give rows keys they would count as unknown."""
-    return rules_mode.mode(conn) == "db"
-
-
-def require_apply_enabled(conn: Connection) -> None:
-    if not apply_enabled(conn):
-        raise RuleError("apply_not_enabled", "The stored rules are not in use yet: set the rules engine to db "
-                                             "(python -m app.tools.rules_mode db) first.")
+    return Status(active, applied, active is not None and applied == active.id, repo.active_run(conn))
 
 
 def list_rulesets(conn: Connection) -> list[repo.RulesetInfo]:

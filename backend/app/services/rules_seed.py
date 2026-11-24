@@ -1,4 +1,4 @@
-"""categories.yaml as a stored ruleset: the explicit, repeatable step that gives the database its first rules."""
+"""categories.yaml as a stored ruleset: what gives a database its first rules, and the explicit, repeatable import of an edited file."""
 
 import hashlib
 from dataclasses import dataclass
@@ -6,7 +6,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from app.categorize import CATEGORIES_FILE, CategoryFileError, parse_categories
+from app import categorize
+from app.categorize import CategoryFileError, parse_categories
 from app.repo import rules as repo
 from app.repo.db import Connection, transaction
 from app.rules.dsl import MAX_ITEMS
@@ -51,7 +52,7 @@ def import_categories(conn: Connection, path: Path | None = None, *, activate: b
     caller, unless `activate` asks for the draft to replace it. A file whose rules a stored ruleset already has is not
     stored again, whatever its formatting (a draft of it is activated if `activate` asks). An unreadable or invalid file
     is refused whole."""
-    path = path or CATEGORIES_FILE
+    path = path or categorize.CATEGORIES_FILE
     raw, text = _read(path)
     try:
         cats = parse_categories(text, path.name)
@@ -79,3 +80,12 @@ def import_categories(conn: Connection, path: Path | None = None, *, activate: b
         status = "created" if active is None else "activated" if activate else "drafted"
         return Seeded(status, info.id, info.version, len(rs.categories), len(rs.rules),
                       repo.rows_outside_categories(conn, info.id))
+
+
+def ensure_seeded(conn: Connection) -> None:
+    """Give a database with no active ruleset the shipped default, so something always categorises: a new database, one
+    restored from a backup that had none, one just erased. Nothing else changes. A file that cannot be used raises
+    RulesSeedError and the database is left as it was."""
+    with transaction(conn):
+        if repo.active_info(conn) is None:
+            import_categories(conn, activate=True)

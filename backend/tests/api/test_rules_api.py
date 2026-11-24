@@ -10,19 +10,12 @@ from fastapi.testclient import TestClient
 from app.api import rules as api
 from app.repo import rules as repo
 from app.services import rules as svc
-from app.services import rules_mode
 from tests.repo.rules_support import B, categories_of, ledger, rs, table
 
 
 @pytest.fixture
 def world(db: sqlite3.Connection, tmp_path: Path) -> list[int]:
     return ledger(db, tmp_path)
-
-
-@pytest.fixture
-def apply_on(db: sqlite3.Connection, world: list[int]) -> None:
-    """The engine is `db`: the reports read the stored rules, so rows may be moved onto them."""
-    rules_mode.set_mode(db, "db")
 
 
 def draft_b(client: TestClient) -> dict[str, Any]:
@@ -65,7 +58,7 @@ def test_every_code_a_service_can_raise_has_a_status() -> None:
 
 def test_an_empty_database_has_no_rulesets(client: TestClient) -> None:
     body = client.get("/api/rules").json()
-    assert body == {"active": None, "applied_id": None, "in_sync": False, "run": None, "apply_enabled": False, "rulesets": []}
+    assert body == {"active": None, "applied_id": None, "in_sync": False, "run": None, "rulesets": []}
     assert client.get("/api/rules/runs").json() == {"items": []}
 
 
@@ -200,19 +193,6 @@ def test_runs_are_listed_newest_first_and_read_one_by_one(client: TestClient, wo
 # apply, undo, resume
 
 
-def test_an_apply_is_refused_until_the_engine_is_db_and_changes_nothing(client: TestClient, db: sqlite3.Connection, world: list[int]) -> None:
-    p = preview(client, draft_b(client)["id"])
-    before = table(db)
-    r = client.post("/api/rules/apply", json={"dry_run_id": p["run"]["id"]})
-    assert r.status_code == 409 and detail(r)["code"] == "apply_not_enabled"
-    assert table(db) == before and repo.active_info(db).version == 1  # type: ignore[union-attr]
-    for path in ("undo", "resume"):
-        r = client.post(f"/api/rules/runs/{p['run']['id']}/{path}")
-        assert r.status_code == 409 and detail(r)["code"] == "apply_not_enabled", path
-    assert client.get("/api/rules").json()["apply_enabled"] is False
-
-
-@pytest.mark.usefixtures("apply_on")
 def test_an_apply_moves_the_rows_and_says_how_many(client: TestClient, db: sqlite3.Connection, world: list[int]) -> None:
     p = preview(client, draft_b(client)["id"])
     r = client.post("/api/rules/apply", json={"dry_run_id": p["run"]["id"]})
@@ -221,11 +201,10 @@ def test_an_apply_moves_the_rows_and_says_how_many(client: TestClient, db: sqlit
     assert (out["applied"], out["stale"], out["skipped_manual"], out["new_rows"]) == (12, 0, 0, 0)
     assert out["run"]["kind"] == "apply" and out["run"]["state"] == "completed" and out["run"]["dry_run_id"] == p["run"]["id"]
     now = client.get("/api/rules").json()
-    assert now["in_sync"] and now["apply_enabled"] and now["run"] is None
+    assert now["in_sync"] and now["run"] is None
     assert [k for k, _ in categories_of(db).values()].count("transport") == 4
 
 
-@pytest.mark.usefixtures("apply_on")
 def test_a_preview_that_no_longer_fits_is_refused_with_its_own_status(client: TestClient, db: sqlite3.Connection, world: list[int]) -> None:
     d = draft_b(client)["id"]
     p = preview(client, d)
@@ -240,7 +219,6 @@ def test_a_preview_that_no_longer_fits_is_refused_with_its_own_status(client: Te
     assert client.post("/api/rules/apply", json={}).status_code == 422
 
 
-@pytest.mark.usefixtures("apply_on")
 def test_a_run_that_fails_says_so_and_is_resumed_over_http(client: TestClient, db: sqlite3.Connection, world: list[int],
                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     db.execute("INSERT INTO app_setting (key, value) VALUES ('rules_apply_chunk', 4)")
@@ -266,7 +244,6 @@ def test_a_run_that_fails_says_so_and_is_resumed_over_http(client: TestClient, d
     assert client.post(f"/api/rules/runs/{run['id']}/resume").status_code == 409
 
 
-@pytest.mark.usefixtures("apply_on")
 def test_an_undo_gives_the_rows_back_and_lists_what_it_left(client: TestClient, db: sqlite3.Connection, world: list[int]) -> None:
     start = table(db)
     p = preview(client, draft_b(client)["id"])
@@ -286,7 +263,6 @@ def test_an_undo_gives_the_rows_back_and_lists_what_it_left(client: TestClient, 
     assert again.status_code == 409 and detail(again)["code"] == "already_undone"
 
 
-@pytest.mark.usefixtures("apply_on")
 def test_an_undo_with_no_body_puts_the_rules_back_too(client: TestClient, world: list[int]) -> None:
     p = preview(client, draft_b(client)["id"])
     applied = client.post("/api/rules/apply", json={"dry_run_id": p["run"]["id"]}).json()["run"]["id"]
@@ -294,7 +270,6 @@ def test_an_undo_with_no_body_puts_the_rules_back_too(client: TestClient, world:
     assert client.get("/api/rules").json()["active"]["version"] == 1
 
 
-@pytest.mark.usefixtures("apply_on")
 def test_a_cancel_stops_a_run_and_a_finished_one_cannot_be_cancelled(client: TestClient, world: list[int]) -> None:
     p = preview(client, draft_b(client)["id"])
     applied = client.post("/api/rules/apply", json={"dry_run_id": p["run"]["id"]}).json()["run"]["id"]

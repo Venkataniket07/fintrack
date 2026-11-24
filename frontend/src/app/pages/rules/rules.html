@@ -36,131 +36,57 @@
     </div>
   }
   @default {
-    @if (!live()) {
-      <div class="box" role="note" data-testid="not-live">
-        <strong>These rules are not live yet.</strong>
-        <span>
-          New transactions are still categorised by categories.yaml. You can write rules and preview
-          them now; they start to count once the app is switched over.
-        </span>
-      </div>
-    }
-
     @if (problem()) {
       <p class="error" role="alert">{{ problem() }}</p>
     }
 
     @if (svc.active(); as active) {
+      <div class="chips" role="group" aria-label="Show">
+        @for (t of tabs; track t.key) {
+          <button
+            type="button"
+            class="chip"
+            [attr.aria-pressed]="tab() === t.key"
+            (click)="show(t.key)"
+          >
+            {{ t.label }}
+            @if (tabCount(t.key); as n) {
+              <span class="cnt">{{ n }}</span>
+            }
+          </button>
+        }
+      </div>
+
       <div class="stack">
-        <section class="card" aria-label="In use">
-          <div class="card-h">
-            <div>
-              <h2>In use</h2>
-              <p class="meta">
-                Version {{ active.info.version }} ·
-                {{ active.ruleset.categories.length }} categories · {{ inUseCount() }} rules · since
-                {{ day(active.info.activated_at) }}
-              </p>
-            </div>
-            <app-badge [tone]="live() ? 'healthy' : 'neutral'">{{
-              live() ? 'Live' : 'Not live yet'
-            }}</app-badge>
-          </div>
-
-          @if (!inSync()) {
-            <div class="box" role="note" data-testid="not-in-sync">
-              <strong>Stored transactions are not on this version yet.</strong>
-              <span>New ones use it. Old ones keep the category they have until you apply.</span>
-            </div>
-          }
-
-          @if (inUseCount() === 0) {
-            <p class="muted">This version has no rules.</p>
-          } @else {
-            <div class="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th class="num">Order</th>
-                    <th>Rule</th>
-                    <th>When</th>
-                    <th>Category</th>
-                    <th><span class="sr-only">Actions</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (r of inUse(); track r.ref) {
-                    <tr class="in-use">
-                      <td class="num">{{ r.priority }}</td>
-                      <td class="ref">{{ r.ref }}</td>
-                      <td class="when">
-                        @for (p of words(r); track $index) {
-                          @if (p.strong) {
-                            <b>{{ p.text }}</b>
-                          } @else {
-                            <span>{{ p.text }}</span>
-                          }
-                        }
-                      </td>
-                      <td>
-                        <app-badge>{{ label(r.category) }}</app-badge>
-                      </td>
-                      <td class="act">
-                        <button
-                          #chg
-                          type="button"
-                          class="quiet"
-                          [attr.aria-label]="'Change ' + r.ref"
-                          (click)="change(r, chg)"
-                        >
-                          Change
-                        </button>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-            <p class="foot muted">
-              Rules are tried in order; the first that matches decides.
-              @if (inUseCount() > inUse().length || showAllInUse()) {
-                Showing {{ inUse().length }} of {{ inUseCount() }}.
-                <button type="button" class="quiet" (click)="showAllInUse.set(!showAllInUse())">
-                  {{ showAllInUse() ? 'Show fewer' : 'Show all' }}
-                </button>
-              }
-            </p>
-          }
-          <p class="hint">A rule in use is not edited. Change copies it into the draft below.</p>
-        </section>
-
-        <section class="card" aria-label="Draft">
-          @if (svc.draft(); as draft) {
+        @if (tab() === 'in-use') {
+          <section class="card" aria-label="In use">
             <div class="card-h">
               <div>
-                <h2>Draft</h2>
+                <h2>In use</h2>
                 <p class="meta">
-                  @if (draft.info.parent_version) {
-                    Copied from version {{ draft.info.parent_version }} ·
-                  }
-                  {{ changeCount() }} {{ changeCount() === 1 ? 'change' : 'changes' }} · nothing
-                  here affects your transactions
+                  Version {{ active.info.version }} ·
+                  {{ active.ruleset.categories.length }} categories · {{ inUseCount() }} rules ·
+                  since
+                  {{ day(active.info.activated_at) }}
                 </p>
               </div>
-              <app-badge tone="accent">Not in use</app-badge>
+              <app-badge tone="healthy">Live</app-badge>
             </div>
 
-            @if (changeCount() === 0) {
-              <p class="muted">
-                The draft is the same as the rules in use. Add a rule, or change one above.
-              </p>
+            @if (!inSync()) {
+              <div class="box" role="note" data-testid="not-in-sync">
+                <strong>Stored transactions are not on this version yet.</strong>
+                <span>New ones use it. Old ones keep the category they have until you apply.</span>
+              </div>
+            }
+
+            @if (inUseCount() === 0) {
+              <p class="muted">This version has no rules.</p>
             } @else {
-              <h3 class="sub-h">Changes from the rules in use</h3>
               <div class="table-scroll">
                 <table>
                   <thead>
                     <tr>
-                      <th><span class="sr-only">Kind</span></th>
                       <th class="num">Order</th>
                       <th>Rule</th>
                       <th>When</th>
@@ -169,22 +95,12 @@
                     </tr>
                   </thead>
                   <tbody>
-                    @for (row of rows(); track row.rule.ref + row.mark) {
-                      <tr class="draft-row" [attr.data-mark]="row.mark">
-                        <td>
-                          @if (row.mark !== 'same') {
-                            <span
-                              class="mark"
-                              [attr.data-mark]="row.mark"
-                              [attr.aria-label]="markWord[row.mark]"
-                              >{{ markSign[row.mark] }}</span
-                            >
-                          }
-                        </td>
-                        <td class="num">{{ row.rule.priority }}</td>
-                        <td class="ref">{{ row.rule.ref }}</td>
+                    @for (r of inUse(); track r.ref) {
+                      <tr class="in-use">
+                        <td class="num">{{ r.priority }}</td>
+                        <td class="ref">{{ r.ref }}</td>
                         <td class="when">
-                          @for (p of words(row.rule); track $index) {
+                          @for (p of words(r); track $index) {
                             @if (p.strong) {
                               <b>{{ p.text }}</b>
                             } @else {
@@ -193,30 +109,100 @@
                           }
                         </td>
                         <td>
-                          <app-badge>{{ label(row.rule.category) }}</app-badge>
+                          <app-badge>{{ label(r.category) }}</app-badge>
                         </td>
                         <td class="act">
-                          @if (row.mark === 'removed') {
-                            <button
-                              type="button"
-                              class="quiet"
-                              [disabled]="busy()"
-                              [attr.aria-label]="'Put back ' + row.rule.ref"
-                              (click)="putBack(row.rule)"
-                            >
-                              Put back
-                            </button>
-                          } @else {
-                            <button
-                              #ed
-                              type="button"
-                              class="quiet"
-                              [attr.aria-label]="'Edit ' + row.rule.ref"
-                              (click)="edit(row.rule, ed)"
-                            >
-                              Edit
-                            </button>
-                            @if (row.mark === 'changed') {
+                          <button
+                            #chg
+                            type="button"
+                            class="quiet"
+                            [attr.aria-label]="'Change ' + r.ref"
+                            (click)="change(r, chg)"
+                          >
+                            Change
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              <p class="foot muted">
+                Rules are tried in order; the first that matches decides.
+                @if (inUseCount() > inUse().length || showAllInUse()) {
+                  Showing {{ inUse().length }} of {{ inUseCount() }}.
+                  <button type="button" class="quiet" (click)="showAllInUse.set(!showAllInUse())">
+                    {{ showAllInUse() ? 'Show fewer' : 'Show all' }}
+                  </button>
+                }
+              </p>
+            }
+            <p class="hint">A rule in use is not edited. Change copies it into the draft.</p>
+          </section>
+        } @else {
+          <section class="card" aria-label="Draft">
+            @if (svc.draft(); as draft) {
+              <div class="card-h">
+                <div>
+                  <h2>Draft</h2>
+                  <p class="meta">
+                    @if (draft.info.parent_version) {
+                      Copied from version {{ draft.info.parent_version }} ·
+                    }
+                    {{ changeCount() }} {{ changeCount() === 1 ? 'change' : 'changes' }} · nothing
+                    here affects your transactions
+                  </p>
+                </div>
+                <app-badge tone="accent">Not in use</app-badge>
+              </div>
+
+              @if (changeCount() === 0) {
+                <p class="muted">
+                  The draft is the same as the rules in use. Add a rule, or change one under In use.
+                </p>
+              } @else {
+                <h3 class="sub-h">Changes from the rules in use</h3>
+                <div class="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th><span class="sr-only">Kind</span></th>
+                        <th class="num">Order</th>
+                        <th>Rule</th>
+                        <th>When</th>
+                        <th>Category</th>
+                        <th><span class="sr-only">Actions</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of rows(); track row.rule.ref + row.mark) {
+                        <tr class="draft-row" [attr.data-mark]="row.mark">
+                          <td>
+                            @if (row.mark !== 'same') {
+                              <span
+                                class="mark"
+                                [attr.data-mark]="row.mark"
+                                [attr.aria-label]="markWord[row.mark]"
+                                >{{ markSign[row.mark] }}</span
+                              >
+                            }
+                          </td>
+                          <td class="num">{{ row.rule.priority }}</td>
+                          <td class="ref">{{ row.rule.ref }}</td>
+                          <td class="when">
+                            @for (p of words(row.rule); track $index) {
+                              @if (p.strong) {
+                                <b>{{ p.text }}</b>
+                              } @else {
+                                <span>{{ p.text }}</span>
+                              }
+                            }
+                          </td>
+                          <td>
+                            <app-badge>{{ label(row.rule.category) }}</app-badge>
+                          </td>
+                          <td class="act">
+                            @if (row.mark === 'removed') {
                               <button
                                 type="button"
                                 class="quiet"
@@ -228,92 +214,113 @@
                               </button>
                             } @else {
                               <button
+                                #ed
                                 type="button"
                                 class="quiet"
-                                [disabled]="busy()"
-                                [attr.aria-label]="'Remove ' + row.rule.ref"
-                                (click)="remove(row.rule)"
+                                [attr.aria-label]="'Edit ' + row.rule.ref"
+                                (click)="edit(row.rule, ed)"
                               >
-                                Remove
+                                Edit
                               </button>
+                              @if (row.mark === 'changed') {
+                                <button
+                                  type="button"
+                                  class="quiet"
+                                  [disabled]="busy()"
+                                  [attr.aria-label]="'Put back ' + row.rule.ref"
+                                  (click)="putBack(row.rule)"
+                                >
+                                  Put back
+                                </button>
+                              } @else {
+                                <button
+                                  type="button"
+                                  class="quiet"
+                                  [disabled]="busy()"
+                                  [attr.aria-label]="'Remove ' + row.rule.ref"
+                                  (click)="remove(row.rule)"
+                                >
+                                  Remove
+                                </button>
+                              }
                             }
-                          }
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
-            @if (newCategories().length) {
-              <p class="foot muted" data-testid="new-categories">
-                New {{ newCategories().length === 1 ? 'category' : 'categories' }}:
-                @for (c of newCategories(); track c.key; let last = $last) {
-                  {{ c.label }}{{ last ? '' : ', ' }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              @if (newCategories().length) {
+                <p class="foot muted" data-testid="new-categories">
+                  New {{ newCategories().length === 1 ? 'category' : 'categories' }}:
+                  @for (c of newCategories(); track c.key; let last = $last) {
+                    {{ c.label }}{{ last ? '' : ', ' }}
+                  }
+                </p>
+              }
+              <p class="foot muted">
+                @if (unchanged() > 0) {
+                  The other {{ unchanged() }} rules are as in the rules in use.
+                }
+                @if (unchanged() > 0 || showAllDraft()) {
+                  <button type="button" class="quiet" (click)="showAllDraft.set(!showAllDraft())">
+                    {{
+                      showAllDraft()
+                        ? 'Show only the changes'
+                        : 'Show all ' + draft.ruleset.rules.length
+                    }}
+                  </button>
                 }
               </p>
-            }
-            <p class="foot muted">
-              @if (unchanged() > 0) {
-                The other {{ unchanged() }} rules are as in the rules in use.
-              }
-              @if (unchanged() > 0 || showAllDraft()) {
-                <button type="button" class="quiet" (click)="showAllDraft.set(!showAllDraft())">
-                  {{
-                    showAllDraft()
-                      ? 'Show only the changes'
-                      : 'Show all ' + draft.ruleset.rules.length
-                  }}
-                </button>
-              }
-            </p>
 
-            <div class="draft-actions">
-              @if (confirmDiscard()) {
-                <span class="confirm" role="alert">
-                  Discard the draft and its {{ changeCount() }}
-                  {{ changeCount() === 1 ? 'change' : 'changes' }}?
-                  <button type="button" class="danger" [disabled]="busy()" (click)="discard()">
-                    Yes, discard
+              <div class="draft-actions">
+                @if (confirmDiscard()) {
+                  <span class="confirm" role="alert">
+                    Discard the draft and its {{ changeCount() }}
+                    {{ changeCount() === 1 ? 'change' : 'changes' }}?
+                    <button type="button" class="danger" [disabled]="busy()" (click)="discard()">
+                      Yes, discard
+                    </button>
+                    <button type="button" (click)="confirmDiscard.set(false)">Keep it</button>
+                  </span>
+                } @else {
+                  <button
+                    type="button"
+                    class="danger"
+                    [disabled]="busy()"
+                    (click)="confirmDiscard.set(true)"
+                  >
+                    Discard the draft
                   </button>
-                  <button type="button" (click)="confirmDiscard.set(false)">Keep it</button>
+                }
+                <span class="right">
+                  <button #addDraft type="button" (click)="add(addDraft)">Add a rule</button>
+                  <button
+                    type="button"
+                    class="primary"
+                    [disabled]="busy() || changeCount() === 0"
+                    (click)="preview()"
+                  >
+                    {{ busy() ? 'Working…' : 'Preview what changes' }}
+                  </button>
                 </span>
-              } @else {
-                <button
-                  type="button"
-                  class="danger"
-                  [disabled]="busy()"
-                  (click)="confirmDiscard.set(true)"
-                >
-                  Discard the draft
-                </button>
-              }
-              <span class="right">
-                <button #addDraft type="button" (click)="add(addDraft)">Add a rule</button>
-                <button
-                  type="button"
-                  class="primary"
-                  [disabled]="busy() || changeCount() === 0"
-                  (click)="preview()"
-                >
-                  {{ busy() ? 'Working…' : 'Preview what changes' }}
-                </button>
-              </span>
-            </div>
-          } @else {
-            <div class="card-h">
-              <h2>Draft</h2>
-              <app-badge>None open</app-badge>
-            </div>
-            <p class="muted">
-              No changes in progress. Add a rule, or change one above, and it is collected here.
-              Nothing is used until you preview it and apply it.
-            </p>
-            <div class="actions">
-              <button #addNone type="button" (click)="add(addNone)">Add a rule</button>
-            </div>
-          }
-        </section>
+              </div>
+            } @else {
+              <div class="card-h">
+                <h2>Draft</h2>
+                <app-badge>None open</app-badge>
+              </div>
+              <p class="muted">
+                No changes in progress. Add a rule, or change one under In use, and it is collected
+                here. Nothing is used until you preview it and apply it.
+              </p>
+              <div class="actions">
+                <button #addNone type="button" (click)="add(addNone)">Add a rule</button>
+              </div>
+            }
+          </section>
+        }
       </div>
     } @else {
       <app-empty-state

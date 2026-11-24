@@ -18,7 +18,7 @@ _STATUS = {
     "not_found": 404, "not_a_draft": 409, "stale_ruleset": 409, "invalid_ruleset": 422, "in_use": 409,
     "no_active_ruleset": 409, "run_busy": 409, "bad_run_state": 409, "run_failed": 500, "preview_stale": 409,
     "preview_expired": 410, "ruleset_changed": 409, "already_undone": 409, "undo_unfinished": 409, "log_pruned": 410,
-    "apply_not_enabled": 409, "draft_exists": 409,
+    "draft_exists": 409,
 }
 MAX_RUNS = 200
 MAX_CHANGES = 1000
@@ -65,7 +65,6 @@ class StatusOut(BaseModel):
     applied_id: int | None  # the ruleset the rows were last brought to
     in_sync: bool
     run: RunOut | None  # the apply or undo in flight
-    apply_enabled: bool
     rulesets: list[RulesetInfoOut]  # newest version first
 
 
@@ -182,7 +181,7 @@ def get_status(conn: Conn) -> StatusOut:
     """The active ruleset, whether the rows are on it, the run in flight and every ruleset kept."""
     s = service.status(conn)
     return StatusOut(active=_info(s.active) if s.active else None, applied_id=s.applied_id, in_sync=s.in_sync,
-                     run=_run(s.run) if s.run else None, apply_enabled=s.apply_enabled,
+                     run=_run(s.run) if s.run else None,
                      rulesets=[_info(i) for i in service.list_rulesets(conn)])
 
 
@@ -217,7 +216,6 @@ def get_conflicts(run_id: int, conn: Conn) -> ConflictsOut:
 def undo_run(run_id: int, conn: Conn, body: UndoIn | None = None) -> OutcomeOut:
     """Reverse an apply where its rows still hold what it gave them. Runs in this request."""
     with _refusals():
-        service.require_apply_enabled(conn)
         return _outcome(rules_apply.undo(conn, run_id, reactivate=body.reactivate if body else True))
 
 
@@ -225,7 +223,6 @@ def undo_run(run_id: int, conn: Conn, body: UndoIn | None = None) -> OutcomeOut:
 def resume_run(run_id: int, conn: Conn) -> OutcomeOut:
     """Carry on a failed or cancelled apply or undo from where it stopped. Runs in this request."""
     with _refusals():
-        service.require_apply_enabled(conn)
         return _outcome(rules_apply.resume(conn, run_id))
 
 
@@ -246,7 +243,6 @@ def new_draft(body: DraftIn, conn: Conn) -> RulesetInfoOut:
 def apply_preview(body: ApplyIn, conn: Conn) -> OutcomeOut:
     """Activate the draft a preview was made from and move the rows onto it, in this request."""
     with _refusals():
-        service.require_apply_enabled(conn)
         return _outcome(rules_apply.apply(conn, body.dry_run_id))
 
 

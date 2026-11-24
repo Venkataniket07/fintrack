@@ -44,7 +44,6 @@ export class RulesPreview implements OnInit {
 
   protected readonly moves = computed(() => this.run()?.summary?.moves ?? []);
   protected readonly unknownKeyRows = computed(() => this.run()?.summary?.unknown_key_rows ?? 0);
-  protected readonly applyEnabled = computed(() => this.svc.status()?.apply_enabled === true);
 
   ngOnInit() {
     if (this.svc.state() !== 'ready') this.svc.load();
@@ -91,7 +90,7 @@ export class RulesPreview implements OnInit {
 
   protected apply() {
     const r = this.run();
-    if (!r || this.applying() || !this.applyEnabled()) return;
+    if (!r || this.applying()) return;
     this.applying.set(true);
     this.refusal.set(null);
     this.svc.apply(r.id).subscribe({

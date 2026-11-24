@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
+import { Dropdown } from '../../shared/dropdown';
 import {
   CHANNELS,
   DIRECTIONS,
@@ -37,7 +38,7 @@ export interface AccountChoice {
 // it is given; the rule dialog reads the form's value when it saves.
 @Component({
   selector: 'app-condition-group',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Dropdown],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './condition-group.scss',
   templateUrl: './condition-group.html',

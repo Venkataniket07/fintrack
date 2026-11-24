@@ -46,6 +46,7 @@
         <select
           id="rule-category"
           formControlName="category"
+          data-search="on"
           [attr.aria-invalid]="shown(form.controls.category) && form.controls.category.invalid"
         >
           @if (!form.controls.category.value) {

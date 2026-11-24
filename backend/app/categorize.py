@@ -1,13 +1,15 @@
-"""Categories (backend/categories.yaml) and the rule engine that assigns them.
+"""The legacy categories file (backend/categories.yaml) and the matcher that read it.
+
+The app no longer categorises with this: the active stored ruleset does (services/active_rules.py, app/rules). The file is
+the default a new database is seeded from (services/rules_seed.py), and the matcher is what the parity tests hold the new
+engine to and what the measure and review tools use.
 
 A rule sees only what the bank wrote about the counterparty: the channel, plus the cleaned name and
 VPA of a UPI/IMPS/NEFT/RTGS row, or the whole cleaned narration of any other row (interest, charges,
 NACH mandates, sweeps). Free-text notes never decide a category. Categories are tried top to
-bottom and the first match wins. Manual choices never reach this module: services.categories keeps
-them out of a re-run, and the repo refuses to overwrite them.
+bottom and the first match wins. Manual choices never reach this module: the repo refuses to overwrite them.
 """
 
-import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,8 +20,6 @@ import yaml
 
 from app.narration import CHANNELS, RAILS, Narration
 from app.rules_file import FileProblem, RulesFileError, read_rules
-
-log = logging.getLogger(__name__)
 
 CATEGORIES_FILE = Path(__file__).resolve().parents[1] / "categories.yaml"
 KINDS = ("income", "expense", "transfer", "investment")
@@ -186,36 +186,6 @@ def load_categories(path: Path | None = None) -> Categories:
     if isinstance(got, FileProblem):
         raise CategoryFileError(got.source, got.detail, got.line)
     return got
-
-
-_active: Categories | None = None
-_problem: FileProblem | None = None
-
-
-def active_categories() -> Categories:
-    """The categories in force: read from the file on first use, replaced only by a good reload. A file
-    that cannot be used is set aside: no rules run (new rows stay untagged, manual categories are
-    kept) and `categories_problem()` says why, until a good reload."""
-    global _active, _problem
-    if _active is None:
-        got = read_categories()
-        if isinstance(got, FileProblem):
-            log.warning("%s. Running without its rules until it is fixed and reloaded.", got.text())
-            _problem, _active = got, Categories(())
-        else:
-            _active = got
-    return _active
-
-
-def categories_problem() -> FileProblem | None:
-    """Why the file was set aside at startup, or None when its rules are in force."""
-    active_categories()
-    return _problem
-
-
-def set_active(cats: Categories) -> None:
-    global _active, _problem
-    _active, _problem = cats, None
 
 
 def _subject(n: Narration) -> str:

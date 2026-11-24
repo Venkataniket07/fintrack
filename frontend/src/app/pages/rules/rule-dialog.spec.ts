@@ -67,6 +67,20 @@ describe('Rule dialog', () => {
     http.expectNone('/api/rules/drafts');
   });
 
+  it('draws its choices in the shared dropdown, not the native select', () => {
+    open();
+    const category = body().querySelector<HTMLSelectElement>('#rule-category')!;
+    expect(category.classList.contains('sel-native')).toBe(true);
+    expect(category.parentElement!.querySelector('button.sel-btn')).not.toBeNull();
+    for (const select of body().querySelectorAll('select')) {
+      expect(select.classList.contains('sel-native')).toBe(true);
+    }
+    // The group's "all of these" and the test's "what to look at" and "how" are drawn the same way.
+    expect(body().querySelectorAll('button.sel-btn').length).toBe(
+      body().querySelectorAll('select').length,
+    );
+  });
+
   it('makes the draft from the rules in use and saves the rule into it, then closes', () => {
     open();
     type(input('rule-ref'), 'cab-rides');

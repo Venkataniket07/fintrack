@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import categorize
 from tests.repo.conftest import add_account, add_party, add_link, add_txn
+from tests.repo.rules_support import rerun
 
 CATS = """
 refund_category: refund
@@ -26,7 +27,6 @@ def cats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "categories.yaml"
     path.write_text(CATS, encoding="utf-8")
     monkeypatch.setattr(categorize, "CATEGORIES_FILE", path)
-    monkeypatch.setattr(categorize, "_active", None)
     return path
 
 
@@ -233,16 +233,15 @@ def test_patch_takes_exactly_a_category_key(client: TestClient, db: sqlite3.Conn
     assert client.patch(f"/api/transactions/{t}", json=body).status_code == 422
 
 
-def test_a_manual_edit_survives_a_category_reload(client: TestClient, db: sqlite3.Connection) -> None:
+def test_a_manual_edit_survives_a_rules_run(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
     t = put(db, acc, narration=SWIGGY)  # the rules would say food
-    client.post("/api/categories/reload")
+    rerun(db)
     assert db.execute('SELECT category_key, category_source FROM "transaction" WHERE id = ?',
                       (t,)).fetchone() == ("food", "rule")
 
     assert client.patch(f"/api/transactions/{t}", json={"category_key": "refund"}).status_code == 200
-    r = client.post("/api/categories/reload")
-    assert r.json()["manual"] == 1
+    rerun(db)
     assert db.execute('SELECT category_key, category_source FROM "transaction" WHERE id = ?',
                       (t,)).fetchone() == ("refund", "manual")
     assert client.get("/api/transactions").json()["items"][0]["category_source"] == "manual"

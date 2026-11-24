@@ -49,7 +49,6 @@ export interface RulesStatus {
   applied_id: number | null;
   in_sync: boolean;
   run: Run | null;
-  apply_enabled: boolean;
   rulesets: RulesetInfo[]; // newest version first
 }
 

@@ -1,8 +1,6 @@
 # backend/app/rules
 
-The pure core of the rules engine that will replace `categorize.py`'s file-driven rules: a condition language, rulesets,
-the facts of a row, and the engine that decides. No database, no HTTP. `repo/rules.py` stores and reads its rulesets and `services/rules_seed.py` fills the first one from `categories.yaml`; shadow mode (`services/rules_shadow.py`) calls the engine to compare it with the legacy one, `services/active_rules.py` runs it for every categorisation when the engine is `db`, and `services/rules_apply.py` runs it
-over stored rows for a preview, an apply and an undo (nothing exposes those yet); the running app still categorises with `categorize.py`.
+The pure core of the rules engine: a condition language, rulesets, the facts of a row, and the engine that decides. No database, no HTTP. `repo/rules.py` stores and reads its rulesets, `services/rules_seed.py` fills a new database's first one from `categories.yaml`, `services/active_rules.py` runs the active one for every categorisation, and `services/rules_apply.py` runs a draft over stored rows for a preview, an apply and an undo. `categorize.py` keeps the legacy file loader and matcher only for the parity tests and the measure and review tools.
 
 ## Structure
 | Module | Purpose |

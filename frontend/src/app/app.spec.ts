@@ -398,41 +398,6 @@ describe('App shell', () => {
     expect(chip?.classList.contains('down')).toBe(true);
   });
 
-  describe('rules file banner', () => {
-    const banner = (fixture: { nativeElement: unknown }) =>
-      (fixture.nativeElement as HTMLElement).querySelector('.rules-banner');
-
-    it('shows the file, line and reason on every page until it is fixed', () => {
-      const fixture = render();
-      http.expectOne('/api/health');
-      http.expectOne('/api/categories/problem').flush({
-        problem: { file: 'categories.yaml', line: 42, detail: "unknown kind 'spend'", text: "categories.yaml has a problem on line 42: unknown kind 'spend'" },
-      });
-      fixture.detectChanges();
-      expect(banner(fixture)?.getAttribute('role')).toBe('alert');
-      const text = banner(fixture)?.textContent ?? '';
-      expect(text).toContain("categories.yaml has a problem on line 42: unknown kind 'spend'");
-      expect(text).toContain('new rows stay untagged');
-      expect(text).toContain('restart');
-    });
-
-    it('shows nothing when the file is fine', () => {
-      const fixture = render();
-      http.expectOne('/api/health');
-      http.expectOne('/api/categories/problem').flush({ problem: null });
-      fixture.detectChanges();
-      expect(banner(fixture)).toBeNull();
-    });
-
-    it('does not ask while logged out', () => {
-      TestBed.inject(AuthService).expire();
-      const fixture = render();
-      http.expectOne('/api/health');
-      http.expectNone('/api/categories/problem');
-      expect(banner(fixture)).toBeNull();
-    });
-  });
-
   it('shows no navigation, only the page, while logged out', () => {
     TestBed.inject(AuthService).expire();
     const fixture = render();

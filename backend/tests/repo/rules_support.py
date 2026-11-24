@@ -4,11 +4,13 @@ import sqlite3
 from pathlib import Path
 
 from app.categorize import Categories, parse_categories
+from app.narration import parse
 from app.repo import rules as repo
+from app.repo.transactions import CategoryUpdate, list_transactions, set_categories
+from app.repo.transfers import confirmed_leg_ids
 from app.rules.legacy import ruleset_from_categories
 from app.rules.ruleset import RuleSet
-from app.services import rules_seed
-from app.services.categories import recategorize
+from app.services import active_rules, rules_seed
 from tests.repo.conftest import add_account, add_txn
 
 A = """
@@ -50,6 +52,34 @@ def rs(text: str) -> RuleSet:
     return ruleset_from_categories(cats(text))
 
 
+def store(db: sqlite3.Connection, text: str) -> None:
+    """The rules `text` is written in, as the active ruleset (rows keep their categories)."""
+    rules = rs(text)
+    info = repo.find_by_checksum(db, rules.checksum()) or repo.create_draft(db, rules, source="user")
+    if info.state == "draft":
+        repo.activate(db, info.id)
+    elif info.state == "retired":
+        repo.reactivate(db, info.id)
+
+
+def rerun(db: sqlite3.Connection) -> None:
+    """Run the active rules over every row not set by hand, as an apply of the same rules would."""
+    rules, legs = active_rules.current(db), confirmed_leg_ids(db)
+    updates: list[CategoryUpdate] = []
+    for t in list_transactions(db):
+        n = parse(t.narration)
+        if t.category_source == "manual":
+            if n.channel != t.channel:
+                updates.append(CategoryUpdate(t.id, n.channel, None, "none"))
+            continue
+        key, source = rules.classify(n, t.direction, t.amount_paise, t.account_id, t.txn_date)
+        if t.id in legs and (own := rules.confirmed_transfer_category(key)) != key:
+            key, source = own, "rule"
+        if (n.channel, key, source) != (t.channel, t.category_key, t.category_source):
+            updates.append(CategoryUpdate(t.id, n.channel, key, source))
+    set_categories(db, updates)
+
+
 def ledger(db: sqlite3.Connection, tmp_path: Path, per_kind: int = 4) -> list[int]:
     """Rules A stored and active, and `per_kind` rows of each kind of narration categorised by them. Returns the row ids,
     oldest first."""
@@ -59,7 +89,7 @@ def ledger(db: sqlite3.Connection, tmp_path: Path, per_kind: int = 4) -> list[in
     acc = add_account(db)
     ids = [add_txn(db, acc, narration=NARRATIONS[kind].format(n=i), date=f"2026-02-{i + 1:02d}", amount=1000 + i)
            for i in range(per_kind) for kind in NARRATIONS]
-    recategorize(db, cats(A))
+    rerun(db)
     return ids
 
 

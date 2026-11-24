@@ -29,13 +29,11 @@ describe('Rules history page', () => {
     fixture = TestBed.createComponent(RulesHistory);
     fixture.detectChanges();
     // ngOnInit reads the rules again.
-    http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS, apply_enabled: enabled }));
+    http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS }));
     http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
   });
 
-  let enabled = false;
   afterEach(() => {
-    enabled = false;
     http.verify();
   });
 
@@ -88,12 +86,6 @@ describe('Rules history page', () => {
     expect(text()).toContain('Nothing has been applied yet.');
   });
 
-  it('keeps Undo off, with the reason, while applying is switched off', () => {
-    show([apply(5)]);
-    expect(buttonIn(runRows()[0] as HTMLElement, 'Undo')!.disabled).toBe(true);
-    expect(root().querySelector('[data-testid="apply-off"]')).not.toBeNull();
-  });
-
   it('opens the changes of a run and pages through them', () => {
     show([apply(5)]);
     click(runRows()[0], 'Changes');
@@ -130,7 +122,7 @@ describe('Rules history page', () => {
 
   describe('with applying switched on', () => {
     beforeEach(() => {
-      svc.status.set(status({ rulesets: VERSIONS, apply_enabled: true }));
+      svc.status.set(status({ rulesets: VERSIONS }));
       fixture.detectChanges();
     });
 
@@ -152,7 +144,7 @@ describe('Rules history page', () => {
         stale: 2,
         new_rows: 0,
       });
-      http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS, apply_enabled: true }));
+      http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS }));
       http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
       http.expectOne('/api/rules/runs').flush({ items: [apply(5, { state: 'partially_undone' })] });
       expect(TestBed.inject(Snackbar).current()?.text).toBe('Undone. 2 left as you set them.');
@@ -167,7 +159,7 @@ describe('Rules history page', () => {
       http
         .expectOne({ method: 'POST', url: '/api/rules/runs/5/resume' })
         .flush({ run: apply(5), applied: 55, skipped_manual: 4, stale: 0, new_rows: 0 });
-      http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS, apply_enabled: true }));
+      http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS }));
       http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
       http.expectOne('/api/rules/runs').flush({ items: [apply(5)] });
       fixture.detectChanges();
@@ -208,7 +200,7 @@ describe('Rules history page', () => {
     post.flush(info(4, 'draft'), { status: 201, statusText: 'Created' });
     http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS }));
     http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
-    expect(go).toHaveBeenCalledWith(['/rules']);
+    expect(go).toHaveBeenCalledWith(['/rules'], { queryParams: { view: 'draft' } });
   });
 
   it('turns Copy off while a draft is open and says why', () => {

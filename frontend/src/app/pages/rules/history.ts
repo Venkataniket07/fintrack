@@ -64,7 +64,6 @@ export class RulesHistory implements OnInit {
 
   protected readonly state = STATE;
   protected readonly decidedBy = decidedBy;
-  protected readonly applyEnabled = computed(() => this.svc.status()?.apply_enabled === true);
   protected readonly draftOpen = computed(() => this.svc.draft() !== null);
   protected readonly stopped = computed(
     () => this.runs().find((r) => r.state === 'failed' || r.state === 'cancelled') ?? null,
@@ -199,7 +198,7 @@ export class RulesHistory implements OnInit {
   protected copy(i: RulesetInfo) {
     this.problem.set('');
     this.svc.draftFrom(i.id).subscribe({
-      next: () => void this.router.navigate(['/rules']),
+      next: () => void this.router.navigate(['/rules'], { queryParams: { view: 'draft' } }),
       error: (e: unknown) => this.problem.set(refusalOr(e, 'That did not copy. Try again.')),
     });
   }

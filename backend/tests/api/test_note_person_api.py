@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app import categorize
 from tests.repo.conftest import add_account, add_party, add_txn
+from tests.repo.rules_support import rerun, store
 
 CATS = """
 refund_category: refund
@@ -26,7 +27,6 @@ def cats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "categories.yaml"
     path.write_text(CATS, encoding="utf-8")
     monkeypatch.setattr(categorize, "CATEGORIES_FILE", path)
-    monkeypatch.setattr(categorize, "_active", None)
     return path
 
 
@@ -93,13 +93,12 @@ def test_a_note_on_a_missing_row_is_404(client: TestClient) -> None:
     assert code(client.patch("/api/transactions/999", json={"note": "x"}), 404) == "transaction_not_found"
 
 
-def test_a_category_reload_keeps_notes_and_persons(client: TestClient, db: sqlite3.Connection,
-                                                   cats: Path) -> None:
+def test_a_rules_run_keeps_notes_and_persons(client: TestClient, db: sqlite3.Connection) -> None:
     tid = add_txn(db, add_account(db), narration=FRIEND)
     pid = person(db)
     ok(client.patch(f"/api/transactions/{tid}", json={"note": "Dinner", "person_id": pid}))
-    cats.write_text(CATS + "  - {key: friends, label: Friends, kind: expense, keywords: [friend]}\n", encoding="utf-8")
-    ok(client.post("/api/categories/reload"))
+    store(db, CATS + "  - {key: friends, label: Friends, kind: expense, keywords: [friend]}\n")
+    rerun(db)
     t = row(client, tid)
     assert (t["note"], t["person_id"]) == ("Dinner", pid)
 

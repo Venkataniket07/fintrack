@@ -1,5 +1,10 @@
 @use 'rules-common';
 
+// The view chips, with the same room under them as on People and Transfers.
+.chips {
+  margin-bottom: 16px;
+}
+
 // What a draft changes: a small mark before the row, and a removed rule struck through.
 .mark {
   display: inline-grid;

@@ -44,7 +44,6 @@ describe('where the accent colour is used', () => {
     for (const file of ['app/session-warning.scss', 'app/shared/tx-detail/tx-note.scss', 'app/shared/tx-detail/tx-detail.scss', 'app/shared/tx-list/tx-list.scss']) {
       expect(read(file)).not.toContain('var(--ft-accent)');
     }
-    expect(read('app/app.scss')).not.toMatch(/\.rules-banner\s*\{[^}]*--ft-accent/);
   });
 
   it('keeps the active navigation icon neutral', () => {

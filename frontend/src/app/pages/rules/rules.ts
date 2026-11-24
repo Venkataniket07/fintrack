@@ -7,7 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { refusalOr } from '../../api-error';
@@ -33,6 +33,12 @@ interface Row {
 // Rules in use show first a few of them; the rest are one press away.
 const SHOWN = 5;
 
+type Tab = 'in-use' | 'draft';
+const TABS: readonly { key: Tab; label: string }[] = [
+  { key: 'in-use', label: 'In use' },
+  { key: 'draft', label: 'Draft' },
+];
+
 const MARK_WORD: Record<Mark, string> = {
   added: 'Added',
   changed: 'Changed',
@@ -57,13 +63,18 @@ export class Rules implements OnInit {
   private readonly router = inject(Router);
   private readonly snack = inject(Snackbar);
 
+  protected readonly tabs = TABS;
+  // The view is in the address (`?view=draft`), so coming back from Preview or History lands on the draft.
+  protected readonly tab = signal<Tab>(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('view') === 'draft' ? 'draft' : 'in-use',
+  );
+
   protected readonly showAllInUse = signal(false);
   protected readonly showAllDraft = signal(false);
   protected readonly confirmDiscard = signal(false);
   protected readonly busy = signal(false);
   protected readonly problem = signal('');
 
-  protected readonly live = computed(() => this.svc.status()?.apply_enabled === true);
   // Nothing was ever applied and the rules in use are the ones imported from categories.yaml: the stored rows follow that
   // file, so they are on these rules even though no apply says so.
   protected readonly inSync = computed(() => {
@@ -127,6 +138,15 @@ export class Rules implements OnInit {
     return describe(rule.when, name);
   }
 
+  protected show(key: Tab) {
+    this.tab.set(key);
+  }
+
+  // What is waiting in the draft, for the chip: the changes it holds. Nothing is waiting on the rules in use.
+  protected tabCount(key: Tab): number {
+    return key === 'draft' ? this.changeCount() : 0;
+  }
+
   protected add(opener: HTMLElement) {
     this.open({ rule: null, editing: null }, opener);
   }
@@ -143,7 +163,11 @@ export class Rules implements OnInit {
 
   private open(data: RuleDialogData, opener: HTMLElement) {
     this.problem.set('');
-    this.dialog.open(RuleDialog, { ...FRAME_CONFIG, data, restoreFocus: opener });
+    this.dialog
+      .open<boolean>(RuleDialog, { ...FRAME_CONFIG, data, restoreFocus: opener })
+      .closed.subscribe((saved) => {
+        if (saved) this.tab.set('draft');
+      });
   }
 
   protected remove(rule: Rule) {

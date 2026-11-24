@@ -33,6 +33,11 @@ describe('Rules page', () => {
   const text = () => flat(root());
   const section = (name: string) =>
     root().querySelector<HTMLElement>(`section[aria-label="${name}"]`)!;
+  // The chips that pick the view: "In use", and "Draft" with the number of changes waiting in it.
+  const chip = (label: string) =>
+    [...root().querySelectorAll<HTMLButtonElement>('.chips button.chip')].find((b) =>
+      flat(b).startsWith(label),
+    )!;
   const refs = (name: string) => [...section(name).querySelectorAll('td.ref')].map((c) => flat(c));
   const click = (scope: ParentNode, label: string) => {
     buttonIn(scope, label)!.click();
@@ -46,9 +51,9 @@ describe('Rules page', () => {
     opts: {
       draft?: Ruleset;
       active?: Ruleset;
-      applyEnabled?: boolean;
       inSync?: boolean;
       none?: boolean;
+      view?: 'in-use' | 'draft';
       applied?: number | null;
       source?: 'seed' | 'user';
     } = {},
@@ -62,7 +67,6 @@ describe('Rules page', () => {
         : status({
             active: info(3, 'active', { source: opts.source ?? 'user' }),
             rulesets: infos,
-            apply_enabled: opts.applyEnabled ?? false,
             in_sync: opts.inSync ?? true,
             applied_id: opts.applied === undefined ? 3 : opts.applied,
           }),
@@ -72,21 +76,17 @@ describe('Rules page', () => {
       if (opts.draft) http.expectOne('/api/rules/4').flush(full(info(4, 'draft'), opts.draft));
     }
     fixture.detectChanges();
+    if ((opts.view ?? (opts.draft ? 'draft' : 'in-use')) === 'draft') chip('Draft').click();
+    fixture.detectChanges();
   }
 
-  it('says the rules in use are not live yet, with their version, counts and rules', () => {
+  it('says the rules in use are live, with their version, counts and rules', () => {
     show();
-    expect(text()).toContain('These rules are not live yet.');
+    expect(text()).not.toContain('not live');
     expect(flat(section('In use').querySelector('h2'))).toBe('In use');
     expect(flat(section('In use').querySelector('.meta'))).toContain(
       'Version 3 · 3 categories · 7 rules',
     );
-    expect(flat(section('In use'))).toContain('Not live yet');
-  });
-
-  it('drops the not-live note and says Live once applying is switched on', () => {
-    show({ applyEnabled: true });
-    expect(text()).not.toContain('These rules are not live yet.');
     expect(flat(section('In use'))).toContain('Live');
   });
 
@@ -136,7 +136,7 @@ describe('Rules page', () => {
   });
 
   it('shows no draft as none open, with a way to add a rule', () => {
-    show();
+    show({ view: 'draft' });
     expect(flat(section('Draft'))).toContain('None open');
     expect(buttonIn(section('Draft'), 'Add a rule')).toBeDefined();
   });
@@ -179,6 +179,54 @@ describe('Rules page', () => {
     expect(root().querySelector('[data-testid="new-categories"]')!.textContent).toContain(
       'Dining out',
     );
+  });
+
+  it('picks between the rules in use and the draft with chips, the draft showing how many changes wait', () => {
+    show({ draft: ruleset({ rules: COMMON.slice(1) }) });
+    expect(chip('Draft').getAttribute('aria-pressed')).toBe('true');
+    expect(chip('In use').getAttribute('aria-pressed')).toBe('false');
+    expect(flat(chip('Draft').querySelector('.cnt'))).toBe('1');
+    expect(root().querySelector('section[aria-label="In use"]')).toBeNull();
+    chip('In use').click();
+    fixture.detectChanges();
+    expect(chip('In use').getAttribute('aria-pressed')).toBe('true');
+    expect(section('In use')).not.toBeNull();
+    expect(root().querySelector('section[aria-label="Draft"]')).toBeNull();
+    expect(chip('In use').querySelector('.cnt')).toBeNull();
+  });
+
+  it('shows no count on Draft when nothing waits in it', () => {
+    show();
+    expect(chip('Draft').querySelector('.cnt')).toBeNull();
+    expect(chip('In use').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('goes to the draft when a rule is saved into it', () => {
+    show();
+    click(section('In use'), 'Change');
+    tick();
+    TestBed.inject(Dialog).openDialogs[0].close(true);
+    tick();
+    http.match('/api/accounts');
+    expect(chip('Draft').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('stays where it is when the rule form is closed without saving', () => {
+    show();
+    click(section('In use'), 'Change');
+    tick();
+    TestBed.inject(Dialog).openDialogs[0].close(false);
+    tick();
+    http.match('/api/accounts');
+    expect(chip('In use').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('starts on the draft when the address asks for it', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?view=draft');
+    const later = TestBed.createComponent(Rules);
+    later.detectChanges();
+    expect((later.componentInstance as unknown as { tab: () => string }).tab()).toBe('draft');
+    http.match(() => true);
   });
 
   it('opens the rule form from Add a rule', () => {
@@ -236,16 +284,14 @@ describe('Rules page', () => {
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     show({ draft: ruleset({ rules: COMMON.slice(1) }) });
     click(section('Draft'), 'Preview what changes');
-    http
-      .expectOne({ method: 'POST', url: '/api/rules/4/dry-run' })
-      .flush({
-        run: run(9),
-        changed: 1,
-        skipped_manual: 0,
-        aggregate_only: false,
-        moves: [],
-        unknown_key_rows: 0,
-      });
+    http.expectOne({ method: 'POST', url: '/api/rules/4/dry-run' }).flush({
+      run: run(9),
+      changed: 1,
+      skipped_manual: 0,
+      aggregate_only: false,
+      moves: [],
+      unknown_key_rows: 0,
+    });
     expect(go).toHaveBeenCalledWith(['/rules', 'preview', 9]);
   });
 

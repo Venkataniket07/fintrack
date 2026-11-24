@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from app import categorize
 from tests.api.test_transactions_api import CATS, error, put
 from tests.repo.conftest import add_account
+from tests.repo.rules_support import rerun
 
 SHOP = "UPI-TEST SHOP TWO-TESTSHOP@YBL-YESB0YBLUPI-428157026989-ORDER"
 SHOP_AGAIN = "UPI-TEST SHOP TWO-TESTSHOP@YBL-YESB0YBLUPI-428157026990-LUNCH"
@@ -25,7 +26,6 @@ def cats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "categories.yaml"
     path.write_text(CATS, encoding="utf-8")
     monkeypatch.setattr(categorize, "CATEGORIES_FILE", path)
-    monkeypatch.setattr(categorize, "_active", None)
     return path
 
 
@@ -220,14 +220,14 @@ def test_apply_needs_a_category_and_at_least_one_row(client: TestClient, db: sql
     assert client.post(f"/api/transactions/{src}/similar/apply", json=body).status_code == 422
 
 
-def test_applied_rows_survive_a_category_reload(client: TestClient, db: sqlite3.Connection) -> None:
+def test_applied_rows_survive_a_rules_run(client: TestClient, db: sqlite3.Connection) -> None:
     acc = add_account(db)
     src = put(db, acc, "2026-01-05", narration="UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026989-ORDER")
     other = put(db, acc, "2026-01-06", narration="UPI-SWIGGY-SWIGGY@YBL-YESB0YBLUPI-428157026990-ORDER")
-    client.post("/api/categories/reload")  # both are food by rule now
+    rerun(db)  # both are food by rule now
     assert state(db)[other] == ("food", "rule")
 
     r = client.post(f"/api/transactions/{src}/similar/apply", json={"category_key": "refund", "transaction_ids": [other]})
     assert r.json()["changed"] == 1
-    assert client.post("/api/categories/reload").json()["manual"] == 1
+    rerun(db)
     assert state(db)[other] == ("refund", "manual")

@@ -55,15 +55,6 @@
 }
 
 <main id="main" tabindex="-1">
-  @if (showShell() && cats.problem(); as p) {
-    <div class="rules-banner" role="alert">
-      <strong>{{ p.text }}</strong>
-      <span>
-        The category rules are not running, so new rows stay untagged and the categories you chose are kept.
-        Fix the file and restart the app.
-      </span>
-    </div>
-  }
   <!-- Statements imported change what every page shows, so the page on screen is built again. -->
   @for (n of [imports.version()]; track n) {
     <router-outlet />
