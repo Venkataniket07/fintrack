@@ -35,6 +35,21 @@ def test_a_retired_ruleset_can_be_copied_into_a_draft_to_go_back_to_it(db: sqlit
     assert repo.load(db, back.id) == repo.load(db, v1) and back.parent_version == 1
 
 
+def test_there_is_one_draft_at_a_time(db: sqlite3.Connection, tmp_path: Path) -> None:
+    ledger(db, tmp_path)
+    v1 = active_id(db)
+    d = svc.new_draft(db)
+    for from_id in (None, v1):
+        with pytest.raises(svc.RuleError) as e:
+            svc.new_draft(db, from_id=from_id)
+        assert codes(e) == "draft_exists" and f"Version {d.version}" in str(e.value)
+    assert [i.id for i in repo.list_infos(db) if i.state == "draft"] == [d.id]
+    svc.discard_draft(db, d.id)
+    again = svc.new_draft(db)  # a discarded draft leaves room for the next
+    svc.activate(db, again.id)
+    assert svc.new_draft(db).state == "draft"  # so does one that became the active ruleset
+
+
 def test_a_draft_needs_something_to_copy(db: sqlite3.Connection) -> None:
     with pytest.raises(svc.RuleError) as e:
         svc.new_draft(db)

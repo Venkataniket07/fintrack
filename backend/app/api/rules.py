@@ -18,7 +18,7 @@ _STATUS = {
     "not_found": 404, "not_a_draft": 409, "stale_ruleset": 409, "invalid_ruleset": 422, "in_use": 409,
     "no_active_ruleset": 409, "run_busy": 409, "bad_run_state": 409, "run_failed": 500, "preview_stale": 409,
     "preview_expired": 410, "ruleset_changed": 409, "already_undone": 409, "undo_unfinished": 409, "log_pruned": 410,
-    "apply_not_enabled": 409,
+    "apply_not_enabled": 409, "draft_exists": 409,
 }
 MAX_RUNS = 200
 MAX_CHANGES = 1000

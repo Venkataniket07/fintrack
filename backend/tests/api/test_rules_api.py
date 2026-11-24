@@ -91,7 +91,8 @@ def test_a_draft_is_made_edited_and_discarded(client: TestClient, world: list[in
     assert r.status_code == 201
     d = r.json()
     assert (d["state"], d["parent_version"], d["note"], d["revision"]) == ("draft", 1, "try more places", 1)
-    edited = draft_b(client)
+    edited = client.put(f"/api/rules/{d['id']}", json={"ruleset": rs(B).model_dump(mode="json"),
+                                                       "expected_revision": d["revision"]}).json()
     assert edited["revision"] == 2 and edited["checksum"] == rs(B).checksum()
     assert client.get(f"/api/rules/{edited['id']}").json()["ruleset"] == rs(B).model_dump(mode="json")
     assert client.delete(f"/api/rules/{edited['id']}").status_code == 204
@@ -122,6 +123,13 @@ def test_an_active_ruleset_is_not_edited_or_discarded_and_nothing_is_copied_from
               client.delete("/api/rules/1"), client.post("/api/rules/1/activate")):
         assert r.status_code == 409 and detail(r)["code"] == "not_a_draft"
     assert client.post("/api/rules/drafts", json={"from_id": 99}).status_code == 404
+
+
+def test_a_second_draft_is_refused_while_one_is_open(client: TestClient, world: list[int]) -> None:
+    first = client.post("/api/rules/drafts", json={}).json()
+    r = client.post("/api/rules/drafts", json={})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "draft_exists"
+    assert [i["id"] for i in client.get("/api/rules").json()["rulesets"] if i["state"] == "draft"] == [first["id"]]
 
 
 def test_a_draft_needs_an_active_ruleset_to_copy(client: TestClient) -> None:

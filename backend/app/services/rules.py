@@ -21,7 +21,7 @@ APPLIED_KEY = "ruleset_applied_id"  # app_setting holds whole numbers; 0 means n
 
 CODES = ("not_found", "not_a_draft", "stale_ruleset", "invalid_ruleset", "in_use", "no_active_ruleset", "run_busy",
          "bad_run_state", "run_failed", "preview_stale", "preview_expired", "ruleset_changed", "already_undone",
-         "undo_unfinished", "log_pruned", "apply_not_enabled")
+         "undo_unfinished", "log_pruned", "apply_not_enabled", "draft_exists")
 
 
 class RuleError(Exception):
@@ -125,8 +125,11 @@ def changes(conn: Connection, run_id: int, after_txn_id: int = 0, limit: int = 1
 
 def new_draft(conn: Connection, from_id: int | None = None, *, note: str | None = None) -> repo.RulesetInfo:
     """A copy of a ruleset (the active one unless `from_id` names another, a retired one to go back to it) as a draft that
-    names it as its parent. Nothing else changes."""
+    names it as its parent. Nothing else changes. One draft is open at a time: a second would be copied from rules that
+    may since have been replaced, and activating it would drop what the first brought in."""
     with mapped(), transaction(conn):
+        if (open_draft := next((i for i in repo.list_infos(conn) if i.state == "draft"), None)) is not None:
+            raise RuleError("draft_exists", f"Version {open_draft.version} is already a draft; edit it or discard it first.")
         source = repo.get_info(conn, from_id) if from_id is not None else repo.active_info(conn)
         if source is None:
             if from_id is not None:

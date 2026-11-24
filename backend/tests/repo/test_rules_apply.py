@@ -225,7 +225,7 @@ def test_an_expired_preview_is_refused(db: sqlite3.Connection, tmp_path: Path, m
 def test_a_preview_against_another_active_ruleset_is_refused(db: sqlite3.Connection, tmp_path: Path) -> None:
     ledger(db, tmp_path)
     p = ap.dry_run(db, draft_of(db))
-    other = svc.new_draft(db)
+    other = repo.create_draft(db, rs(C), source="seed")  # an import makes a draft beside the open one
     svc.activate(db, other.id)
     with pytest.raises(svc.RuleError) as e:
         ap.apply(db, p.run.id)
