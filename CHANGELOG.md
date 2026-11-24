@@ -23,6 +23,9 @@ sits under 0.1.0.
 - A commit that a deferred foreign key refuses now rolls the transaction back instead of leaving it open.
 - `hypothesis` is a development dependency, for property tests.
 
+### Background jobs (groundwork)
+- Migration 021 adds a job queue to the database (`job`, `job_event`) and `repo/jobs.py` reads and writes it: a job is claimed by one worker at a time under a lease, a worker that lost its lease can change nothing, every change of state is recorded, and a key keeps one piece of work from being queued twice. Nothing enqueues or runs jobs yet, so the app behaves as before; the queue is not part of the JSON export, and Erase all data clears it.
+
 ### Passwords and sign-in
 - New passwords need 12 to 256 characters and may not be a well-known one or have fewer than 5 different characters. Passwords already set still log in.
 - New passwords are checked against an offline filter of 683,295 leaked passwords built into the app (`backend/data/weak_passwords.bloom`, rebuilt with `app.tools.build_password_filter`).

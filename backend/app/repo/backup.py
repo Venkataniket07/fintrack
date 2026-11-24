@@ -71,8 +71,8 @@ EXPORT_TABLES = ("party", "party_alias", "account", "import", "transaction", "im
                  "link_save", "clue_owner", "link_save_row", "clue_owner_prev", "party_merge", "party_merge_item", "party_apart",
                  "ruleset", "ruleset_category", "ruleset_rule", "rule_run", "rule_run_change")
 # Left out on purpose: the password hash, the logins and the session limits stay with the database they belong to;
-# transfer_check is never written, so it has nothing to carry.
-NOT_EXPORTED = ("app_auth", "session", "app_setting", "transfer_check")
+# transfer_check is never written, so it has nothing to carry; the job queue is the app's running state, not your data.
+NOT_EXPORTED = ("app_auth", "session", "app_setting", "transfer_check", "job", "job_event")
 
 Cell = int | str | None
 
