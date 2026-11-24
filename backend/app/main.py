@@ -38,6 +38,7 @@ from app.services import backup as backup_service
 from app.services import auth as auth_service
 from app.services import hooks
 from app.services import imports as import_service
+from app.services import rules_apply
 from app.security_headers import SecurityHeadersMiddleware
 from app.version import VERSION
 
@@ -54,6 +55,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
         try:
             auth_service.announce_setup(auth_service.open_setup(conn))
             import_service.finish_pending(conn)  # an import whose after-import steps a crash cut short
+            rules_apply.recover(conn)  # a rules run a stop left running: failed, so it can be resumed
         finally:
             conn.close()
         active_categories()  # and a bad categories.yaml

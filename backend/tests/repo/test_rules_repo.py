@@ -380,3 +380,115 @@ def test_erasing_all_rows_empties_the_new_tables_too(db: sqlite3.Connection, rs_
     rules.record_chunk(db, rid, [change(a)], cursor_txn_id=a, seen=1)
     erase.erase_all_rows(db)
     assert all(count(db, t) == 0 for t in ("ruleset", "ruleset_category", "ruleset_rule", "rule_run", "rule_run_change"))
+
+
+# a run's lifecycle beyond the first apply: undoing, recovery, previews that are dropped
+
+
+def test_a_ruleset_can_be_put_back_after_it_was_retired(db: sqlite3.Connection) -> None:
+    a = rules.create_draft(db, tiny(), source="user")
+    b = rules.create_draft(db, tiny(rent=30), source="user")
+    rules.activate(db, a.id)
+    rules.activate(db, b.id)
+    back = rules.reactivate(db, a.id)
+    assert (back.state, back.retired_at) == ("active", None) and back.activated_at is not None
+    assert rules.get_info(db, b.id).state == "retired"  # type: ignore[union-attr]
+    assert [i.id for i in rules.list_infos(db) if i.state == "active"] == [a.id]
+    assert rules.load(db, a.id) == tiny()  # the snapshot itself did not change
+
+
+def test_only_a_retired_ruleset_is_reactivated(db: sqlite3.Connection) -> None:
+    a = rules.create_draft(db, tiny(), source="user")
+    with pytest.raises(rules.NotRetired):
+        rules.reactivate(db, a.id)  # a draft is activated, not reactivated
+    rules.activate(db, a.id)
+    with pytest.raises(rules.NotRetired):
+        rules.reactivate(db, a.id)
+    with pytest.raises(rules.RulesetNotFound):
+        rules.reactivate(db, 999)
+    assert rules.active_info(db).id == a.id  # type: ignore[union-attr]
+
+
+def test_a_failed_or_cancelled_apply_can_still_be_undone(db: sqlite3.Connection, rs_id: int) -> None:
+    for stop, end in (("failed", "undone"), ("cancelled", "partially_undone")):
+        rid = rules.create_run(db, "apply", rs_id)
+        rules.transition(db, rid, "running")
+        rules.transition(db, rid, stop)
+        assert rules.transition(db, rid, end).state == end
+        assert rules.active_run(db) is None
+    preview = rules.create_run(db, "dry_run", rs_id)
+    rules.transition(db, preview, "running")
+    rules.transition(db, preview, "failed")
+    with pytest.raises(rules.BadRunState):
+        rules.transition(db, preview, "undone")  # only an apply is undone
+
+
+def test_runs_left_unfinished_are_listed(db: sqlite3.Connection, rs_id: int) -> None:
+    a = rules.create_run(db, "apply", rs_id)
+    p = rules.create_run(db, "dry_run", rs_id)
+    rules.transition(db, p, "running")
+    done = rules.create_run(db, "dry_run", rs_id)
+    rules.transition(db, done, "running")
+    rules.transition(db, done, "completed")
+    assert [r.id for r in rules.unfinished_runs(db)] == [a, p]
+
+
+def test_a_preview_is_deleted_with_its_proposals_unless_an_apply_follows_it(db: sqlite3.Connection, rs_id: int) -> None:
+    a, b, _ = two_rows(db)
+    p = rules.create_run(db, "dry_run", rs_id)
+    rules.transition(db, p, "running")
+    rules.record_chunk(db, p, [change(a), change(b)], cursor_txn_id=b, seen=2)
+    rules.transition(db, p, "completed")
+    q = rules.create_run(db, "dry_run", rs_id)
+    rules.transition(db, q, "running")
+    rules.transition(db, q, "completed")
+    applied = rules.create_run(db, "apply", rs_id, dry_run_id=q)
+    rules.delete_run(db, p)
+    assert rules.get_run(db, p) is None and rules.count_changes(db, p) == 0
+    with pytest.raises(rules.InUse):
+        rules.delete_run(db, q)
+    with pytest.raises(rules.BadRunState):
+        rules.delete_run(db, 999)
+    with pytest.raises(rules.BadRunState):
+        rules.delete_run(db, applied)  # only a preview is deleted
+
+
+def test_a_preview_turns_aggregate_only_and_drops_what_it_kept(db: sqlite3.Connection, rs_id: int) -> None:
+    a, b, _ = two_rows(db)
+    p = rules.create_run(db, "dry_run", rs_id)
+    with pytest.raises(rules.BadRunState):
+        rules.make_aggregate_only(db, p)  # not running yet
+    rules.transition(db, p, "running")
+    rules.record_chunk(db, p, [change(a)], cursor_txn_id=a, seen=1)
+    run = rules.make_aggregate_only(db, p)
+    assert run.aggregate_only and rules.count_changes(db, p) == 0 and run.rows_changed == 1  # the count stays
+    rules.record_chunk(db, p, [], cursor_txn_id=b, seen=1, changed=2)
+    assert rules.get_run(db, p).rows_changed == 3  # type: ignore[union-attr]
+    ap = rules.create_run(db, "apply", rs_id)
+    rules.transition(db, ap, "running")
+    with pytest.raises(rules.BadRunState):
+        rules.make_aggregate_only(db, ap)
+
+
+def test_the_undos_of_a_run_are_found_newest_first(db: sqlite3.Connection, rs_id: int) -> None:
+    ap = rules.create_run(db, "apply", rs_id)
+    rules.transition(db, ap, "running")
+    rules.transition(db, ap, "completed")
+    u1 = rules.create_run(db, "undo", rs_id, undoes_run_id=ap)
+    rules.transition(db, u1, "running")
+    rules.transition(db, u1, "cancelled")
+    u2 = rules.create_run(db, "undo", rs_id, undoes_run_id=ap)
+    assert [r.id for r in rules.undo_runs_of(db, ap)] == [u2, u1]
+    assert rules.undo_runs_of(db, 999) == []
+
+
+def test_rows_in_one_log_and_not_in_another_are_listed(db: sqlite3.Connection, rs_id: int) -> None:
+    a, b, c = two_rows(db)
+    one = rules.create_run(db, "dry_run", rs_id)
+    two = rules.create_run(db, "dry_run", rs_id)
+    for run, rows in ((one, (a, b, c)), (two, (b,))):
+        rules.transition(db, run, "running")
+        rules.record_chunk(db, run, [change(r) for r in rows], cursor_txn_id=max(rows), seen=len(rows))
+    assert rules.unmatched_changes(db, one, two) == [a, c]
+    assert rules.unmatched_changes(db, one, two, limit=1) == [a]
+    assert rules.unmatched_changes(db, two, one) == []

@@ -45,6 +45,10 @@ RULES_ENGINE = os.environ.get("FINTRACK_RULES_ENGINE", "").strip().lower() or No
 if RULES_ENGINE not in (None, "legacy", "shadow"):
     raise ValueError("FINTRACK_RULES_ENGINE must be legacy or shadow")
 
+# Rows a rules apply, undo or preview reads and writes in one transaction (the write lock is held that long). 1,000 had the
+# best median and the shortest total in the measurement; the saved setting `rules_apply_chunk` wins over it.
+RULES_APPLY_CHUNK = 1000
+
 # How long a connection waits for another's write lock before "database is locked". Read at call time.
 DB_BUSY_SECONDS = 10.0
 

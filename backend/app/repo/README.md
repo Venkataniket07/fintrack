@@ -107,6 +107,8 @@ carries, each after the tables it points to; the password and sessions are left 
 - `rule_run_change` holds a dry run's proposals and an apply's or undo's changes: the key and source before and after, the rule that decided it (none
   for the refund and confirmed-transfer behaviours of the engine) and `via`. A manual row never appears in it. It goes with its row, its run, and can
   be pruned alone (`delete_changes`).
+- `reactivate` puts a retired ruleset back as the active one (the snapshot is untouched). A failed or cancelled apply may also become `undone` or `partially_undone`, so what an interrupted apply did can be reversed. `unfinished_runs` lists what a restart left pending or running, `undo_runs_of` an apply's undos, `unmatched_changes` the rows in one log and not another (an undo's conflicts), `delete_run` removes a preview and its proposals (an apply that followed it keeps it), `make_aggregate_only` turns a running preview into counts only.
+- `transactions.transactions_after` walks rows by id from a cursor, `move_rule_categories` writes rule results only where a row still holds the (key, source) the caller read (a manual row never matches, and no move may name the manual source), and `count_after` counts rows added since.
 - The five tables are in `backup.EXPORT_TABLES` (a restored database keeps its rulesets, runs and logs) and are emptied by erase. `app_setting` is not
   exported, so a restored database has no `ruleset_applied_id` or engine flag, and may hold a run that was `running` when the file was written.
 - The foreign keys from a rule or the refund category to its snapshot's categories are deferred, so a snapshot is written in any order and checked

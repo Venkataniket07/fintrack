@@ -14,12 +14,13 @@ from app.rules.ruleset import RuleSet
 
 SOURCES = ("seed", "user", "ai")
 RUN_KINDS = ("dry_run", "apply", "undo")
-# From each state, the states a run may move to. A failed or cancelled run is resumed by moving it back to running.
+# From each state, the states a run may move to. A failed or cancelled run is resumed by moving it back to running, or,
+# when it is an apply that changed some rows, undone.
 _NEXT: dict[str, frozenset[str]] = {
     "pending": frozenset({"running", "cancelled", "failed"}),
     "running": frozenset({"completed", "failed", "cancelled"}),
-    "failed": frozenset({"running"}),
-    "cancelled": frozenset({"running"}),
+    "failed": frozenset({"running", "undone", "partially_undone"}),
+    "cancelled": frozenset({"running", "undone", "partially_undone"}),
     "completed": frozenset({"undone", "partially_undone"}),
     "partially_undone": frozenset({"undone"}),
     "undone": frozenset(),
@@ -40,6 +41,10 @@ class StaleRuleset(Exception):
 
 class InvalidRuleset(Exception):
     """A stored snapshot that does not validate, or whose content no longer matches its checksum."""
+
+
+class NotRetired(Exception):
+    """Only a retired ruleset is put back as the active one."""
 
 
 class InUse(Exception):
@@ -223,6 +228,21 @@ def activate(conn: sqlite3.Connection, ruleset_id: int) -> RulesetInfo:
     return _need(conn, ruleset_id)
 
 
+def reactivate(conn: sqlite3.Connection, ruleset_id: int) -> RulesetInfo:
+    """Put a retired ruleset back as the active one and retire the one that was, in one transaction. Its snapshot is
+    never edited, so this is a pointer swap; it is checked as `activate` checks a draft."""
+    with transaction(conn):
+        info = _need(conn, ruleset_id)
+        if info.state != "retired":
+            raise NotRetired(f"ruleset v{info.version} is {info.state}; only a retired one is put back")
+        if load(conn, ruleset_id).checksum() != info.checksum:
+            raise InvalidRuleset(f"ruleset v{info.version} no longer matches its checksum")
+        now = utc_now()
+        conn.execute("UPDATE ruleset SET state = 'retired', retired_at = ? WHERE state = 'active'", (now,))
+        conn.execute("UPDATE ruleset SET state = 'active', retired_at = NULL, activated_at = ? WHERE id = ?", (now, ruleset_id))
+    return _need(conn, ruleset_id)
+
+
 def rule_ids(conn: sqlite3.Connection, ruleset_id: int) -> dict[str, int]:
     """This snapshot's id for each rule ref: what a change log points at."""
     return {ref: rid for ref, rid in conn.execute("SELECT ref, id FROM ruleset_rule WHERE ruleset_id = ?", (ruleset_id,))}
@@ -282,6 +302,16 @@ def active_run(conn: sqlite3.Connection) -> Run | None:
     """The apply or undo that is pending or running, if any."""
     row = conn.execute(f"SELECT {_RUN} FROM rule_run WHERE active_slot = 1").fetchone()
     return _run(row) if row else None
+
+
+def unfinished_runs(conn: sqlite3.Connection) -> list[Run]:
+    """Runs that are pending or running, oldest first: after a restart, the ones nothing is working on."""
+    return [_run(r) for r in conn.execute(f"SELECT {_RUN} FROM rule_run WHERE state IN ('pending', 'running') ORDER BY id")]
+
+
+def undo_runs_of(conn: sqlite3.Connection, run_id: int) -> list[Run]:
+    """The undos of an apply, newest first."""
+    return [_run(r) for r in conn.execute(f"SELECT {_RUN} FROM rule_run WHERE undoes_run_id = ? ORDER BY id DESC", (run_id,))]
 
 
 def list_runs(conn: sqlite3.Connection, limit: int = 50) -> list[Run]:
@@ -382,6 +412,14 @@ def changes(conn: sqlite3.Connection, run_id: int, *, after_txn_id: int = 0, lim
         " WHERE run_id = ? AND txn_id > ? ORDER BY txn_id LIMIT ?", (run_id, after_txn_id, limit))]
 
 
+def unmatched_changes(conn: sqlite3.Connection, run_id: int, other_run_id: int, limit: int = 1000) -> list[int]:
+    """Row ids in one run's log and not in another's, by id: the rows an undo left alone are those in the apply's log
+    and not in the undo's."""
+    return [r[0] for r in conn.execute(
+        "SELECT txn_id FROM rule_run_change WHERE run_id = ? AND txn_id NOT IN"
+        " (SELECT txn_id FROM rule_run_change WHERE run_id = ?) ORDER BY txn_id LIMIT ?", (run_id, other_run_id, limit))]
+
+
 def count_changes(conn: sqlite3.Connection, run_id: int) -> int:
     return conn.execute("SELECT count(*) FROM rule_run_change WHERE run_id = ?", (run_id,)).fetchone()[0]
 
@@ -389,3 +427,29 @@ def count_changes(conn: sqlite3.Connection, run_id: int) -> int:
 def delete_changes(conn: sqlite3.Connection, run_id: int) -> int:
     """Prune a run's change log; the run stays. Returns how many entries went."""
     return conn.execute("DELETE FROM rule_run_change WHERE run_id = ?", (run_id,)).rowcount
+
+
+def delete_run(conn: sqlite3.Connection, run_id: int) -> None:
+    """Remove a preview and its proposals. An apply that followed it keeps it (InUse); an apply or undo is never deleted."""
+    with transaction(conn):
+        run = get_run(conn, run_id)
+        if run is None or run.kind != "dry_run":
+            raise BadRunState(f"run {run_id} is not a preview")
+        try:
+            conn.execute("DELETE FROM rule_run WHERE id = ?", (run_id,))
+        except sqlite3.IntegrityError as e:
+            raise InUse(f"an apply follows preview {run_id}") from e
+
+
+def make_aggregate_only(conn: sqlite3.Connection, run_id: int) -> Run:
+    """A running preview that has grown too large to keep row by row: drop the proposals and keep counting. The counts
+    already made stay."""
+    with transaction(conn):
+        run = get_run(conn, run_id)
+        if run is None or run.kind != "dry_run" or run.state != "running":
+            raise BadRunState(f"run {run_id} is not a running preview")
+        delete_changes(conn, run_id)
+        conn.execute("UPDATE rule_run SET aggregate_only = 1 WHERE id = ?", (run_id,))
+    done = get_run(conn, run_id)
+    assert done is not None
+    return done

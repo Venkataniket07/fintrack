@@ -192,6 +192,19 @@ def active_imports_with_hash(conn: sqlite3.Connection, file_hash: str) -> list[I
         " ORDER BY created_at DESC, id DESC", (file_hash,))]
 
 
+def transactions_after(conn: sqlite3.Connection, after_id: int, limit: int, up_to_id: int | None = None) -> list[Transaction]:
+    """Up to `limit` rows by id, those above `after_id` (and, when given, no higher than `up_to_id`): a walk over the
+    table that a stored cursor can resume."""
+    rows = conn.execute(f'SELECT {_TXN} FROM "transaction" WHERE id > ? AND id <= ? ORDER BY id LIMIT ?',
+                        (after_id, 2**62 if up_to_id is None else up_to_id, limit))
+    return [_txn(r) for r in rows]
+
+
+def count_after(conn: sqlite3.Connection, after_id: int) -> int:
+    """How many rows have an id above `after_id`: those added since a walk was bounded."""
+    return conn.execute('SELECT count(*) FROM "transaction" WHERE id > ?', (after_id,)).fetchone()[0]
+
+
 def list_transactions(conn: sqlite3.Connection, account_id: int | None = None) -> list[Transaction]:
     """One account's rows, or every row when `account_id` is None."""
     if account_id is None:
@@ -713,3 +726,30 @@ def set_categories(conn: sqlite3.Connection, updates: Sequence[CategoryUpdate]) 
             " WHERE id = ?",
             [(u.channel, u.category_key, u.category_source, u.txn_id) for u in updates],
         )
+
+
+@dataclass(frozen=True)
+class RuleMove:
+    """A rules run's change to one row: from the category and source the run saw to the one it wants."""
+    txn_id: int
+    expect_key: str | None
+    expect_source: str  # none | rule
+    key: str | None
+    source: str  # none | rule
+
+
+def move_rule_categories(conn: sqlite3.Connection, moves: Sequence[RuleMove]) -> set[int]:
+    """Write rule results, all or nothing, each only while its row still holds what the run saw. A row set by hand never
+    matches (no move names the manual source), so it keeps its category; so does a row that changed since. Returns the
+    ids that were written."""
+    if any("manual" in (m.expect_source, m.source) for m in moves):
+        raise ValueError("a rules run reads and writes rule results only, never a manual category")
+    written: set[int] = set()
+    with transaction(conn):
+        for m in moves:
+            if conn.execute(
+                'UPDATE "transaction" SET category_key = ?, category_source = ? WHERE id = ?'
+                " AND category_source = ? AND category_key IS ?",
+                (m.key, m.source, m.txn_id, m.expect_source, m.expect_key)).rowcount:
+                written.add(m.txn_id)
+    return written
