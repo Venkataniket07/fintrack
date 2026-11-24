@@ -43,6 +43,12 @@ if BREACH_CHECK not in ("auto", "off"):
 # best median and the shortest total in the measurement; the saved setting `rules_apply_chunk` wins over it.
 RULES_APPLY_CHUNK = 1000
 
+# The background job workers (services/jobs.py): how many threads, how long a worker holds a job before its lease must be
+# renewed (a chunk of work between two renewals must be shorter), and how often an idle worker looks for work.
+JOB_WORKERS = 1
+JOB_LEASE_SECONDS = 60.0
+JOB_POLL_SECONDS = 1.0
+
 # How long a connection waits for another's write lock before "database is locked". Read at call time.
 DB_BUSY_SECONDS = 10.0
 

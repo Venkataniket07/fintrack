@@ -38,6 +38,7 @@ from app.services import active_rules
 from app.services import backup as backup_service
 from app.services import auth as auth_service
 from app.services import hooks
+from app.services import jobs as jobs_service
 from app.services import imports as import_service
 from app.services import rules_apply
 from app.security_headers import SecurityHeadersMiddleware
@@ -63,8 +64,10 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
         active_entities()  # and a bad entities.yaml
         storage.sweep_partial()  # temp files of a write that a crash cut short
         backup_service.sweep_staging()  # and of a download that did
+        jobs_service.start()  # the job workers, when a kind of job has a handler
         yield
     finally:
+        jobs_service.stop()  # while the process lock is still held: a handler writes to the database
         serving.release()
 
 
