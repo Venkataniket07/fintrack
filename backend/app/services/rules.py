@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 
+from app import config
 from app.repo import rules as repo
 from app.repo import settings
 from app.repo.db import Connection, transaction
@@ -18,10 +19,13 @@ from app.rules.ruleset import RuleSet
 APPLIED_KEY = "ruleset_applied_id"  # app_setting holds whole numbers; 0 means none
 
 
+CODES = ("not_found", "not_a_draft", "stale_ruleset", "invalid_ruleset", "in_use", "no_active_ruleset", "run_busy",
+         "bad_run_state", "run_failed", "preview_stale", "preview_expired", "ruleset_changed", "already_undone",
+         "undo_unfinished", "log_pruned", "apply_not_enabled")
+
+
 class RuleError(Exception):
-    """Something the owner can act on. `code`: not_found, not_a_draft, stale_ruleset, invalid_ruleset, in_use,
-    no_active_ruleset, run_busy, bad_run_state, run_failed, preview_stale, preview_expired, ruleset_changed,
-    already_undone, undo_unfinished or log_pruned."""
+    """Something the owner can act on; `code` is one of CODES."""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -59,6 +63,7 @@ class Status:
     applied_id: int | None  # the ruleset the rows were last brought to, by a finished apply or undo
     in_sync: bool  # the rows are on the active ruleset; when not, the Rules page says it is applying, or not applied
     run: repo.Run | None  # the apply or undo in flight
+    apply_enabled: bool  # FINTRACK_RULES_APPLY=on
 
 
 def applied_id(conn: Connection) -> int | None:
@@ -73,7 +78,49 @@ def set_applied(conn: Connection, ruleset_id: int | None) -> None:
 def status(conn: Connection) -> Status:
     active = repo.active_info(conn)
     applied = applied_id(conn)
-    return Status(active, applied, active is not None and applied == active.id, repo.active_run(conn))
+    return Status(active, applied, active is not None and applied == active.id, repo.active_run(conn), apply_enabled())
+
+
+def apply_enabled() -> bool:
+    """Moving stored rows onto a ruleset is off until the cutover decides which rules the reports read: the reports
+    still take their categories from categories.yaml, and an apply could give rows keys they would count as unknown."""
+    return config.RULES_APPLY == "on"
+
+
+def require_apply_enabled() -> None:
+    if not apply_enabled():
+        raise RuleError("apply_not_enabled", "Applying rules to the rows is not switched on yet (FINTRACK_RULES_APPLY=on).")
+
+
+def list_rulesets(conn: Connection) -> list[repo.RulesetInfo]:
+    """Newest version first."""
+    return repo.list_infos(conn)
+
+
+def get(conn: Connection, ruleset_id: int) -> tuple[repo.RulesetInfo, RuleSet]:
+    with mapped():
+        info = repo.get_info(conn, ruleset_id)
+        if info is None:
+            raise RuleError("not_found", f"no ruleset {ruleset_id}")
+        return info, repo.load(conn, ruleset_id)
+
+
+def run(conn: Connection, run_id: int) -> repo.Run:
+    found = repo.get_run(conn, run_id)
+    if found is None:
+        raise RuleError("not_found", f"no run {run_id}")
+    return found
+
+
+def runs(conn: Connection, limit: int = 50) -> list[repo.Run]:
+    """Newest first."""
+    return repo.list_runs(conn, limit)
+
+
+def changes(conn: Connection, run_id: int, after_txn_id: int = 0, limit: int = 1000) -> list[repo.Change]:
+    """A run's log by row id: the proposals of a preview, the rows an apply or undo changed."""
+    run(conn, run_id)
+    return repo.changes(conn, run_id, after_txn_id=after_txn_id, limit=limit)
 
 
 def new_draft(conn: Connection, from_id: int | None = None, *, note: str | None = None) -> repo.RulesetInfo:

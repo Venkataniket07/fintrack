@@ -108,7 +108,7 @@ def test_only_a_stopped_or_finished_apply_is_undone(db: sqlite3.Connection, tmp_
     p = ap.dry_run(db, d.id)
     running = repo.create_run(db, "apply", d.id, dry_run_id=p.run.id)
     repo.transition(db, running, "running")
-    for run_id, code in ((running, "bad_run_state"), (p.run.id, "bad_run_state"), (999, "bad_run_state")):
+    for run_id, code in ((running, "bad_run_state"), (p.run.id, "bad_run_state"), (999, "not_found")):
         with pytest.raises(svc.RuleError) as e:
             ap.undo(db, run_id)
         assert e.value.code == code

@@ -110,6 +110,7 @@ All are optional and read in `config.py` (the log level in `logs.py`). The host 
 | `FINTRACK_STAGING_DIR` | `<project>/staging` | Where backups and exports are built; emptied at startup |
 | `FINTRACK_LOG_DIR` | `<project>/logs` | Rotating `fintrack.log` (1 MB, 3 older files kept). An unwritable folder costs the file, not the start |
 | `FINTRACK_LOG_LEVEL` | `INFO` | Level of the `app` logger; an unknown name means INFO |
+| `FINTRACK_RULES_APPLY` | `off` | `on` lets the API apply a ruleset to the stored rows, undo an apply or resume one; anything else stops the start. Off until the cutover, because reports still read their categories from `categories.yaml`; the preview and draft routes work either way |
 | `FINTRACK_RULES_ENGINE` | unset | `legacy` or `shadow`; wins over the mode saved in the database (`app.tools.rules_mode`); anything else stops the start |
 | `FINTRACK_BREACH_CHECK` | `auto` | `off` never makes the online leaked-password lookup; anything but `auto` or `off` stops the start |
 | `FINTRACK_COOKIE_SECURE` | unset | `1` when served over https: the cookie becomes Secure with the `__Host-` prefix |

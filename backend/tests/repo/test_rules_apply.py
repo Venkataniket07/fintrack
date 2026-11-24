@@ -369,10 +369,13 @@ def test_only_a_stopped_apply_is_resumed(db: sqlite3.Connection, tmp_path: Path)
     ledger(db, tmp_path)
     p = ap.dry_run(db, draft_of(db))
     done = ap.apply(db, p.run.id)
-    for run_id in (done.run.id, p.run.id, 999):  # a finished apply, a preview, nothing
+    for run_id in (done.run.id, p.run.id):  # a finished apply, a preview
         with pytest.raises(svc.RuleError) as e:
             ap.resume(db, run_id)
         assert e.value.code == "bad_run_state"
+    with pytest.raises(svc.RuleError) as e:
+        ap.resume(db, 999)
+    assert e.value.code == "not_found"
 
 
 def test_a_stopped_apply_is_not_resumed_after_another_ruleset_became_active(db: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

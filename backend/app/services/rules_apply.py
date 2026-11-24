@@ -309,6 +309,7 @@ def _as_previewed(t: Transaction, d: Decision, p: repo.Change) -> bool:
 
 def cancel(conn: Connection, run_id: int) -> repo.Run:
     """Stop a pending or running run. A chunk already written stays, and the run can be resumed or undone."""
+    svc.run(conn, run_id)
     with mapped():
         return repo.transition(conn, run_id, "cancelled")
 
@@ -317,8 +318,8 @@ def resume(conn: Connection, run_id: int) -> Outcome:
     """Carry on a failed or cancelled apply or undo from its cursor. An apply is resumed only while its ruleset is the
     active one: rows must not be moved onto rules that something else has replaced."""
     with mapped():
-        run = repo.get_run(conn, run_id)
-        if run is None or run.kind == "dry_run" or run.state not in ("failed", "cancelled"):
+        run = svc.run(conn, run_id)
+        if run.kind == "dry_run" or run.state not in ("failed", "cancelled"):
             raise RuleError("bad_run_state", f"Run {run_id} is not a stopped apply or undo.")
         if run.kind == "apply":
             active = repo.active_info(conn)
@@ -336,8 +337,8 @@ def undo(conn: Connection, run_id: int, *, reactivate: bool = True) -> Outcome:
     `conflicts`. With `reactivate`, the ruleset that was active before is put back at the end, unless something else
     has been active since."""
     with mapped(), transaction(conn):
-        applied = repo.get_run(conn, run_id)
-        if applied is None or applied.kind != "apply":
+        applied = svc.run(conn, run_id)
+        if applied.kind != "apply":
             raise RuleError("bad_run_state", f"Run {run_id} is not an apply.")
         if applied.state in ("undone", "partially_undone"):
             raise RuleError("already_undone", f"Run {run_id} was already undone.")
@@ -394,8 +395,8 @@ def _run_undo(conn: Connection, undo_id: int) -> Outcome:
 
 def conflicts(conn: Connection, undo_run_id: int, limit: int = 1000) -> list[int]:
     """Row ids an undo left alone because they changed since the apply, by id."""
-    run = repo.get_run(conn, undo_run_id)
-    if run is None or run.undoes_run_id is None:
+    run = svc.run(conn, undo_run_id)
+    if run.undoes_run_id is None:
         raise RuleError("bad_run_state", f"Run {undo_run_id} is not an undo.")
     return repo.unmatched_changes(conn, run.undoes_run_id, undo_run_id, limit)
 

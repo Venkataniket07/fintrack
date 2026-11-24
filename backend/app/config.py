@@ -45,6 +45,12 @@ RULES_ENGINE = os.environ.get("FINTRACK_RULES_ENGINE", "").strip().lower() or No
 if RULES_ENGINE not in (None, "legacy", "shadow"):
     raise ValueError("FINTRACK_RULES_ENGINE must be legacy or shadow")
 
+# Whether the API may apply a ruleset to the stored rows, or undo or resume an apply ("off" by default). Reports still take
+# their categories from categories.yaml, so until the cutover this is for a scratch database. Read at call time.
+RULES_APPLY = os.environ.get("FINTRACK_RULES_APPLY", "off").strip().lower()
+if RULES_APPLY not in ("on", "off"):
+    raise ValueError("FINTRACK_RULES_APPLY must be on or off")
+
 # Rows a rules apply, undo or preview reads and writes in one transaction (the write lock is held that long). 1,000 had the
 # best median and the shortest total in the measurement; the saved setting `rules_apply_chunk` wins over it.
 RULES_APPLY_CHUNK = 1000
