@@ -8,13 +8,12 @@ from dataclasses import dataclass
 from datetime import date
 
 from app import coverage
-from app.categorize import active_categories
 from app.recurring import (MISSED, AmountGroup, Occurrence, Reason, Row, changing_amount_groups, detect, occurrences, score,
                            timing)
 from app.repo import recurring as repo
 from app.repo.db import Connection, transaction
 from app.repo.recurring import Saved, SeriesRow
-from app.services import history
+from app.services import active_rules, history
 
 log = logging.getLogger(__name__)
 
@@ -51,9 +50,9 @@ def _ranges(conn: Connection) -> dict[int, tuple[coverage.Range, ...]]:
     return {c.account_id: c.ranges for c in history.account_coverage(conn)}
 
 
-def _invests(counts: dict[str | None, int]) -> bool:
+def _invests(conn: Connection, counts: dict[str | None, int]) -> bool:
     """Most rows are in an investment category that the totals do not leave out."""
-    cats = active_categories()
+    cats = active_rules.categories(conn)
     invested = sum(n for key, n in counts.items()
                    if key is not None and (c := cats.get(key)) is not None and c.kind == "investment"
                    and not c.exclude_from_spend)
@@ -71,7 +70,7 @@ def _view(conn: Connection, s: SeriesRow, now: date, ranges: dict[int, tuple[cov
     states = tuple(occurrences(paid, s.cadence, s.due_day, now, ranges.get(s.account_id, ())))
     total, reasons = score(s.cadence, s.due_day, s.occurrences, s.first_date, s.last_date)
     return SeriesView(s, t.next_due if t else None, t.missed if t else 0, drift, other.txn_date if other else None, states,
-                      total, reasons, _invests(counts))
+                      total, reasons, _invests(conn, counts))
 
 
 def listing(conn: Connection, status: str | None = None, limit: int | None = None, offset: int = 0) -> list[SeriesView]:

@@ -5,13 +5,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
-from app.categorize import active_categories
 from app.narration import parse
 from app.repo import parties
 from app.repo import transactions as repo
 from app.repo import transfers
 from app.repo.db import Connection, transaction
 from app.repo.transactions import Earlier, StaleRows, Transaction, TxnFilter
+from app.services import active_rules
 from app.services import categories as category_service
 from app.services import counterparties, people
 
@@ -97,9 +97,9 @@ def transfer_scores(conn: Connection, link_ids: Sequence[int]) -> dict[int, int]
     return transfers.link_scores(conn, list(link_ids))
 
 
-def _require_category(key: str) -> None:
-    if active_categories().get(key) is None:
-        raise UnknownCategory(f"'{key}' is not a category in categories.yaml.")
+def _require_category(conn: Connection, key: str) -> None:
+    if active_rules.categories(conn).get(key) is None:
+        raise UnknownCategory(f"'{key}' is not one of the categories in use.")
 
 
 def list_page(conn: Connection, f: TxnFilter, limit: int, offset: int) -> Page:
@@ -108,7 +108,7 @@ def list_page(conn: Connection, f: TxnFilter, limit: int, offset: int) -> Page:
     if f.category_key is not None and f.uncategorised:
         raise ConflictingFilters("Choose a category or uncategorised rows, not both.")
     if f.kind is not None:
-        cats = active_categories().items
+        cats = active_rules.categories(conn).items
         f = replace(f, left_out_keys=tuple(c.key for c in cats if c.exclude_from_spend),
                     invest_keys=tuple(c.key for c in cats if c.kind == "investment"))
     items, total, amount = repo.query_transactions(conn, f, limit, offset)
@@ -125,7 +125,7 @@ def automatic_category(conn: Connection, txn_id: int) -> Transaction:
     rules run treats the row like any other. A row whose category was not the user's is returned as it is."""
     t = _get(conn, txn_id)
     with transaction(conn):
-        category_service.back_to_rules(conn, t, active_categories())
+        category_service.back_to_rules(conn, t, active_rules.current(conn))
     return _get(conn, txn_id)
 
 
@@ -141,7 +141,7 @@ def edit(conn: Connection, txn_id: int, e: Edit) -> Transaction:
     written. A category or a person set here is manual, and a rules reload never replaces either."""
     _get(conn, txn_id)
     if e.category_key is not None:
-        _require_category(e.category_key)
+        _require_category(conn, e.category_key)
     note = _clean_note(e.note) if e.set_note else None
     if e.set_person and e.person_id is not None:
         people.require(conn, e.person_id)
@@ -240,7 +240,7 @@ def apply_similar(conn: Connection, txn_id: int, category_key: str, confirmed_id
     """Categorise the rows the user confirmed from the list `similar` showed. `hand_set_ids` are rows the user had
     categorised by hand and now changes on purpose. Nothing is written unless every confirmed row is still one of
     the similar rows (and each hand-set one still set by hand), so the rows changed are the rows shown."""
-    _require_category(category_key)
+    _require_category(conn, category_key)
     ids, hand = _offered(conn, txn_id, "category", confirmed_ids, hand_set_ids)
     with transaction(conn):
         before = repo.category_before(conn, sorted(ids | hand))

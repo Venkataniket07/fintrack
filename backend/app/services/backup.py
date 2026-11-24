@@ -12,10 +12,10 @@ from pathlib import Path
 from typing import Any
 
 from app import backup_crypt, config, storage
-from app.categorize import active_categories
 from app.money import plain
 from app.repo import backup as repo
 from app.repo.db import Connection, transaction, utc_now
+from app.services import active_rules
 
 CSV_COLUMNS = ("Id", "Date", "Account", "Narration", "Reference", "Debit", "Credit", "Balance", "Channel",
                "Category", "Category set by", "Person", "Note", "Flags", "Transfer")
@@ -83,7 +83,7 @@ def write_csv(conn: Connection, dest: Path) -> CsvSummary:
     """Every transaction as UTF-8 with a byte-order mark (a spreadsheet needs it to read the text right)."""
     if dest.exists():
         raise FileExistsError(str(dest))
-    categories = active_categories()
+    categories = active_rules.categories(conn)
     rows = debit = credit = 0
     with open(dest, "w", encoding="utf-8-sig", newline="") as f:
         out = csv.writer(f)

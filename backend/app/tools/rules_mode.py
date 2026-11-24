@@ -1,9 +1,11 @@
 """Show or set which engine categorises. Nothing is printed but the mode.
 
-    python -m app.tools.rules_mode [legacy|shadow] [--db PATH]
+    python -m app.tools.rules_mode [legacy|shadow|db] [--db PATH]
 
 legacy: categories.yaml alone. shadow: the same, and when rows are categorised again (reloading categories) the stored
 ruleset is run beside it and only the counts of rows where the two differ are logged; no category is taken from it.
+db: the active stored ruleset decides, new rows, reports and filters included, and categories.yaml is not read; it needs a
+ruleset (python -m app.tools.rules_import). Going back to legacy is always possible; copy the database first.
 FINTRACK_RULES_ENGINE, when set, wins over the saved choice. Defaults to the app's database (FINTRACK_DB_URL); a missing
 database is reported, not created.
 """
@@ -28,7 +30,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     conn = connect(str(path))
     try:
         if a.mode:
-            rules_mode.set_mode(conn, a.mode)
+            try:
+                rules_mode.set_mode(conn, a.mode)
+            except ValueError as e:
+                print(f"{e}. Nothing was changed.")
+                return 1
         now = rules_mode.mode(conn)
     finally:
         conn.close()

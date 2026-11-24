@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app import config
 from app.api import rules as api
 from app.repo import rules as repo
 from app.services import rules as svc
+from app.services import rules_mode
 from tests.repo.rules_support import B, categories_of, ledger, rs, table
 
 
@@ -20,8 +20,9 @@ def world(db: sqlite3.Connection, tmp_path: Path) -> list[int]:
 
 
 @pytest.fixture
-def apply_on(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(config, "RULES_APPLY", "on")
+def apply_on(db: sqlite3.Connection, world: list[int]) -> None:
+    """The engine is `db`: the reports read the stored rules, so rows may be moved onto them."""
+    rules_mode.set_mode(db, "db")
 
 
 def draft_b(client: TestClient) -> dict[str, Any]:
@@ -192,7 +193,7 @@ def test_runs_are_listed_newest_first_and_read_one_by_one(client: TestClient, wo
 # apply, undo, resume
 
 
-def test_an_apply_is_refused_until_it_is_switched_on_and_changes_nothing(client: TestClient, db: sqlite3.Connection, world: list[int]) -> None:
+def test_an_apply_is_refused_until_the_engine_is_db_and_changes_nothing(client: TestClient, db: sqlite3.Connection, world: list[int]) -> None:
     p = preview(client, draft_b(client)["id"])
     before = table(db)
     r = client.post("/api/rules/apply", json={"dry_run_id": p["run"]["id"]})

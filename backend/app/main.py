@@ -31,10 +31,10 @@ from app.api import (
     waiting,
 )
 from app.api.deps import require_session
-from app.categorize import active_categories
 from app.logs import AccessLogMiddleware
 from app.entities import active_entities
 from app.repo.db import connect, db_path, latest_version
+from app.services import active_rules
 from app.services import backup as backup_service
 from app.services import auth as auth_service
 from app.services import hooks
@@ -57,9 +57,9 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
             auth_service.announce_setup(auth_service.open_setup(conn))
             import_service.finish_pending(conn)  # an import whose after-import steps a crash cut short
             rules_apply.recover(conn)  # a rules run a stop left running: failed, so it can be resumed
+            active_rules.current(conn)  # the rules in force, read now: a bad categories.yaml (legacy, shadow) or a missing ruleset (db)
         finally:
             conn.close()
-        active_categories()  # and a bad categories.yaml
         active_entities()  # and a bad entities.yaml
         storage.sweep_partial()  # temp files of a write that a crash cut short
         backup_service.sweep_staging()  # and of a download that did

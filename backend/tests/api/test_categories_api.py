@@ -34,12 +34,9 @@ def test_list_categories(client: TestClient) -> None:
     r = client.get("/api/categories")
     assert r.status_code == 200
     assert r.json() == [
-        {"key": "food", "label": "Food & Dining", "kind": "expense", "keywords": ["swiggy"], "channels": [],
-         "exclude_from_spend": False},
-        {"key": "refund", "label": "Refund", "kind": "income", "keywords": ["refund"], "channels": [],
-         "exclude_from_spend": False},
-        {"key": "cash_withdrawal", "label": "Cash withdrawal", "kind": "transfer", "keywords": [],
-         "channels": ["ATM"], "exclude_from_spend": True},
+        {"key": "food", "label": "Food & Dining", "kind": "expense", "exclude_from_spend": False},
+        {"key": "refund", "label": "Refund", "kind": "income", "exclude_from_spend": False},
+        {"key": "cash_withdrawal", "label": "Cash withdrawal", "kind": "transfer", "exclude_from_spend": True},
     ]
 
 
@@ -59,7 +56,6 @@ def test_reload_recategorizes_non_manual_rows(env: tuple[Path, sqlite3.Connectio
     assert client.post("/api/categories/reload").json() == {"categories": 3, "rows": 3, "changed": 1, "manual": 1, "unknown_key": 0}
     got = dict(conn.execute('SELECT id, category_key FROM "transaction"').fetchall())
     assert got == {swiggy: None, atm: "cash_withdrawal", manual: "refund"}
-    assert client.get("/api/categories").json()[0]["keywords"] == ["zomato"]
 
 
 def test_bad_file_is_reported_and_the_old_categories_stay(env: tuple[Path, sqlite3.Connection],

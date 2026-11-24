@@ -3,10 +3,9 @@ record, marked undone, and the stored file stay."""
 
 from dataclasses import dataclass
 
-from app import categorize
 from app.repo import imports as repo
 from app.repo.db import Connection, transaction
-from app.services import categories, imports
+from app.services import active_rules, categories, imports
 from app.services.history import HistoryError, ImportNotFound
 
 
@@ -91,7 +90,7 @@ def undo(conn: Connection, import_id: int, unlink_transfers: bool = False, confi
         if (edits.rows_edited or edits.rejected_pairs) and not confirm_edits:
             raise HandEditsWouldGo(_edits_text(edits))
         counts = repo.undo_import(conn, import_id)
-        categories.release_unlinked_transfers(conn, categorize.active_categories())
+        categories.release_unlinked_transfers(conn, active_rules.current(conn))
     for hook in imports.POST_UNDO_HOOKS:
         hook(conn, import_id)
     return UndoResult(import_id, counts.rows_removed, counts.rows_kept, counts.snapshots_removed,

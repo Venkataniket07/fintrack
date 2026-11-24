@@ -6,15 +6,15 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from app import categorize, storage
+from app import storage
 from app.header import Header
-from app.narration import parse
+from app.narration import Narration, parse
 from app.repo import accounts, parties, transactions
 from app.repo import imports as imports_repo
 from app.repo.accounts import Account
 from app.repo.db import Connection, transaction
 from app.repo.transactions import NewImport, NewTxn
-from app.services import preview
+from app.services import active_rules, preview
 from app.services.preview import Held, PreviewError
 
 # Run after a commit, with the connection and the new import's id. Each is safe to run again, logs its own failure
@@ -101,13 +101,22 @@ def _check_new(conn: Connection, h: Held, bank: str, new: NewAccountRequest) -> 
     return name
 
 
-def _txns(h: Held) -> list[NewTxn]:
-    cats = categorize.active_categories()
-    out: list[NewTxn] = []
+def _txns(h: Held) -> list[tuple[NewTxn, Narration]]:
+    """The rows with their flags and channel, and each narration read. No category yet: a rule may read the account, which a
+    new account only has once the commit's transaction has made it."""
+    out: list[tuple[NewTxn, Narration]] = []
     for t, flags in zip(h.txns, h.flags):
         n = parse(t.narration)
-        key, source = categorize.categorize(n, t.direction, cats)
-        out.append(replace(t, flags=flags, channel=n.channel, category_key=key, category_source=source))
+        out.append((replace(t, flags=flags, channel=n.channel), n))
+    return out
+
+
+def _categorised(conn: Connection, rows: list[tuple[NewTxn, Narration]], account_id: int) -> list[NewTxn]:
+    rules = active_rules.current(conn)
+    out: list[NewTxn] = []
+    for t, n in rows:
+        key, source = rules.classify(n, t.direction, t.amount_paise, account_id, t.txn_date)
+        out.append(replace(t, category_key=key, category_source=source))
     return out
 
 
@@ -213,7 +222,7 @@ def _commit(conn: Connection, h: Held, req: CommitRequest) -> CommitResult:
 def _write(conn: Connection, h: Held, req: CommitRequest, bank: str, source: str, confidence: int | None,
            new_name: str | None) -> CommitResult:
     """One transaction: a failure anywhere leaves the database as it was."""
-    txns = _txns(h)  # parsing text is not done while the write lock is held
+    parsed = _txns(h)  # parsing text is not done while the write lock is held
     with transaction(conn):
         created = req.account_id is None
         if req.account_id is not None:
@@ -224,7 +233,8 @@ def _write(conn: Connection, h: Held, req: CommitRequest, bank: str, source: str
         else:
             account = None
         assert account is not None  # commit() has checked that exactly one was given
-        res = transactions.insert_import(conn, _new_import(h, account.id, bank, source, confidence), txns)
+        res = transactions.insert_import(conn, _new_import(h, account.id, bank, source, confidence),
+                                         _categorised(conn, parsed, account.id))
         deposit_id, deposit_created = (None, False) if req.skip_deposit else _deposit(conn, account, bank, h.header, res.import_id)
         closing = h.footer.get("closing")
         if closing is not None:

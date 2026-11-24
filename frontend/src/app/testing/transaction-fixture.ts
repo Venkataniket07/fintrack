@@ -48,8 +48,6 @@ export function category(over: Partial<Category> = {}): Category {
     key: 'food',
     label: 'Food & Dining',
     kind: 'expense',
-    keywords: [],
-    channels: [],
     exclude_from_spend: false,
     ...over,
   };

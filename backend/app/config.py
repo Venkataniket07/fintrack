@@ -39,17 +39,12 @@ BREACH_CHECK = os.environ.get("FINTRACK_BREACH_CHECK", "auto").strip().lower()
 if BREACH_CHECK not in ("auto", "off"):
     raise ValueError("FINTRACK_BREACH_CHECK must be auto or off")
 
-# Which engine categorises: "legacy" (categories.yaml) or "shadow" (the same, with the stored ruleset run beside it and
-# only the counts of rows where they differ logged). When set it wins over the choice saved in the database.
+# Which engine categorises: "legacy" (categories.yaml), "shadow" (the same, with the stored ruleset run beside it and only
+# the counts of rows where they differ logged) or "db" (the active stored ruleset decides, and categories.yaml is not
+# read). When set it wins over the choice saved in the database.
 RULES_ENGINE = os.environ.get("FINTRACK_RULES_ENGINE", "").strip().lower() or None
-if RULES_ENGINE not in (None, "legacy", "shadow"):
-    raise ValueError("FINTRACK_RULES_ENGINE must be legacy or shadow")
-
-# Whether the API may apply a ruleset to the stored rows, or undo or resume an apply ("off" by default). Reports still take
-# their categories from categories.yaml, so until the cutover this is for a scratch database. Read at call time.
-RULES_APPLY = os.environ.get("FINTRACK_RULES_APPLY", "off").strip().lower()
-if RULES_APPLY not in ("on", "off"):
-    raise ValueError("FINTRACK_RULES_APPLY must be on or off")
+if RULES_ENGINE not in (None, "legacy", "shadow", "db"):
+    raise ValueError("FINTRACK_RULES_ENGINE must be legacy, shadow or db")
 
 # Rows a rules apply, undo or preview reads and writes in one transaction (the write lock is held that long). 1,000 had the
 # best median and the shortest total in the measurement; the saved setting `rules_apply_chunk` wins over it.

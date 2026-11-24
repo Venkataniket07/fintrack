@@ -8,7 +8,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app.services import reports
+from app import config
+from app.services import reports, rules_mode, rules_seed
 from tests.api.test_reports_api import row, summary
 from tests.repo.conftest import add_account
 
@@ -19,6 +20,16 @@ FIRST, LAST = "2026-08-01", "2026-10-26"
 @pytest.fixture(autouse=True)
 def fixed_today(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(reports, "today", lambda: TODAY)
+
+
+@pytest.fixture(autouse=True, params=["legacy", "db"])
+def engine(request: pytest.FixtureRequest, db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch) -> str:
+    """The figures are the same whether the categories in force come from categories.yaml or from its stored copy."""
+    monkeypatch.setattr(config, "RULES_ENGINE", None)
+    if request.param == "db":
+        rules_seed.import_categories(db)
+        rules_mode.set_mode(db, "db")
+    return request.param
 
 
 @pytest.fixture

@@ -216,7 +216,7 @@ def get_conflicts(run_id: int, conn: Conn) -> ConflictsOut:
 def undo_run(run_id: int, conn: Conn, body: UndoIn | None = None) -> OutcomeOut:
     """Reverse an apply where its rows still hold what it gave them. Runs in this request."""
     with _refusals():
-        service.require_apply_enabled()
+        service.require_apply_enabled(conn)
         return _outcome(rules_apply.undo(conn, run_id, reactivate=body.reactivate if body else True))
 
 
@@ -224,7 +224,7 @@ def undo_run(run_id: int, conn: Conn, body: UndoIn | None = None) -> OutcomeOut:
 def resume_run(run_id: int, conn: Conn) -> OutcomeOut:
     """Carry on a failed or cancelled apply or undo from where it stopped. Runs in this request."""
     with _refusals():
-        service.require_apply_enabled()
+        service.require_apply_enabled(conn)
         return _outcome(rules_apply.resume(conn, run_id))
 
 
@@ -245,7 +245,7 @@ def new_draft(body: DraftIn, conn: Conn) -> RulesetInfoOut:
 def apply_preview(body: ApplyIn, conn: Conn) -> OutcomeOut:
     """Activate the draft a preview was made from and move the rows onto it, in this request."""
     with _refusals():
-        service.require_apply_enabled()
+        service.require_apply_enabled(conn)
         return _outcome(rules_apply.apply(conn, body.dry_run_id))
 
 

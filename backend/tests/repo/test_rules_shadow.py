@@ -83,14 +83,14 @@ def test_the_environment_wins_over_the_saved_choice(db: sqlite3.Connection, monk
 
 def test_a_number_this_version_does_not_know_means_legacy(db: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config, "RULES_ENGINE", None)
-    for value in (-1, 2, 99):
+    for value in (-1, 3, 99):
         db.execute("INSERT INTO app_setting (key, value) VALUES ('rules_engine', ?) ON CONFLICT (key) DO UPDATE SET"
                    " value = excluded.value", (value,))
         assert rules_mode.mode(db) == "legacy"
 
 
 def test_only_a_known_mode_can_be_saved(db: sqlite3.Connection) -> None:
-    for bad in ("db", "", "SHADOW"):
+    for bad in ("", "SHADOW", "stored"):
         with pytest.raises(ValueError):
             rules_mode.set_mode(db, bad)
     assert db.execute("SELECT count(*) FROM app_setting WHERE key = 'rules_engine'").fetchone() == (0,)

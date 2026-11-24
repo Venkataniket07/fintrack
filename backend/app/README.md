@@ -61,7 +61,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 - `backend/categories.yaml`: categories, tried top to bottom, first match wins. `fund_transfers` is last: it takes every NEFT, RTGS or IMPS debit that no keyword matched, until the user confirms it as a transfer. A one-word keyword is looked up among the row's words and a phrase is searched for in its text (`Categories.rules`), so a reload of 100,000 rows no longer scans every keyword per row. A file with a mistake does not stop
   the app: at startup it is set aside, logged, and no rules run (new rows stay untagged, manual categories are
   kept) until it is fixed and reloaded; `GET /api/categories/problem` says why and the shell shows it on every
-  page. `POST /api/categories/reload` replaces the rules only when the new file is valid.
+  page. `POST /api/categories/reload` replaces the rules only when the new file is valid. With the engine set to `db` none of this applies: the active stored ruleset is the rules, the file is not read, `/problem` is always null and `/reload` is 409 `use_rules_page` (`services/active_rules.py`).
 - `backend/entities.yaml`: known businesses (`key`, `name`, `type`, `vpa_patterns`, `keywords`, `aliases`; the file's
   header explains each). Read once at startup through the same safe loader: a mistake sets the whole list aside, logs
   the line, and the app runs without it (rows resolve by their own clues). Restart the app to apply an edit. Each
@@ -110,8 +110,7 @@ All are optional and read in `config.py` (the log level in `logs.py`). The host 
 | `FINTRACK_STAGING_DIR` | `<project>/staging` | Where backups and exports are built; emptied at startup |
 | `FINTRACK_LOG_DIR` | `<project>/logs` | Rotating `fintrack.log` (1 MB, 3 older files kept). An unwritable folder costs the file, not the start |
 | `FINTRACK_LOG_LEVEL` | `INFO` | Level of the `app` logger; an unknown name means INFO |
-| `FINTRACK_RULES_APPLY` | `off` | `on` lets the API apply a ruleset to the stored rows, undo an apply or resume one; anything else stops the start. Off until the cutover, because reports still read their categories from `categories.yaml`; the preview and draft routes work either way |
-| `FINTRACK_RULES_ENGINE` | unset | `legacy` or `shadow`; wins over the mode saved in the database (`app.tools.rules_mode`); anything else stops the start |
+| `FINTRACK_RULES_ENGINE` | unset | `legacy`, `shadow` or `db`; wins over the mode saved in the database (`app.tools.rules_mode`); anything else stops the start. `db` reads the stored ruleset and not `categories.yaml`, and is what lets the API apply, undo and resume a ruleset's run |
 | `FINTRACK_BREACH_CHECK` | `auto` | `off` never makes the online leaked-password lookup; anything but `auto` or `off` stops the start |
 | `FINTRACK_COOKIE_SECURE` | unset | `1` when served over https: the cookie becomes Secure with the `__Host-` prefix |
 | `FINTRACK_DEBUG` | unset | `1` serves the OpenAPI schema and Swagger page at `/api/docs` |

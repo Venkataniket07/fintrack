@@ -8,7 +8,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
-from app import categorize
 from app.narration import parse
 from app.repo import accounts, parties
 from app.repo import links as link_repo
@@ -18,6 +17,7 @@ from app.repo.accounts import Account
 from app.repo.db import Connection, transaction
 from app.repo.transactions import Transaction
 from app.repo.transfers import Link, LinkConflict, NewLink
+from app.services import active_rules
 from app.services import categories as category_service
 from app.services import links as link_service
 from app.transfer_match import (
@@ -516,7 +516,7 @@ def confirm(conn: Connection, link_id: int) -> LinkView:
     with transaction(conn):
         if link.status != "suggested" or not repo.set_status(conn, link_id, "suggested", "confirmed"):
             raise NotSuggested("Only a suggested transfer can be confirmed.")
-        category_service.mark_confirmed_transfer(conn, _legs(link), categorize.active_categories())
+        category_service.mark_confirmed_transfer(conn, _legs(link), active_rules.current(conn))
     return get_link(conn, link_id)
 
 
@@ -543,7 +543,7 @@ def unlink(conn: Connection, link_id: int) -> LinkView | None:
                 raise NotConfirmed("Only a confirmed transfer can be unlinked.")
         elif not repo.set_status(conn, link_id, "confirmed", "suggested"):
             raise NotConfirmed("Only a confirmed transfer can be unlinked.")
-        category_service.release_confirmed_transfer(conn, _legs(link), categorize.active_categories())
+        category_service.release_confirmed_transfer(conn, _legs(link), active_rules.current(conn))
     return None if link.source == "manual" else get_link(conn, link_id)
 
 
@@ -606,7 +606,7 @@ def link_manually(conn: Connection, txn_id: int, other_txn_id: int | None = None
                 t.amount_paise, d_account, None if d_txn is None else d_txn.id, c_account,
                 None if c_txn is None else c_txn.id, "confirmed", "manual", None)])
             category_service.mark_confirmed_transfer(
-                conn, [x.id for x in (d_txn, c_txn) if x is not None], categorize.active_categories())
+                conn, [x.id for x in (d_txn, c_txn) if x is not None], active_rules.current(conn))
     except LinkConflict:
         raise AlreadyLinked("That row was linked to something else a moment ago.") from None
     return get_link(conn, link_id)

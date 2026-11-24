@@ -16,11 +16,11 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from app import coverage
-from app.categorize import Categories, active_categories
+from app.categorize import Categories
 from app.repo import accounts, reports
 from app.repo.db import Connection
 from app.repo.reports import Pending, PayeeGroup, RowGroup
-from app.services import history
+from app.services import active_rules, history
 
 UNCATEGORISED = "Untagged"
 CONFIRMED_TRANSFERS = "Confirmed transfers"
@@ -254,7 +254,7 @@ def summary(conn: Connection, date_from: date | None = None, date_to: date | Non
     start, end = resolve_period(date_from, date_to, today())
     _known(conn, account_id)
     first, last = start.isoformat(), end.isoformat()
-    cats = active_categories()
+    cats = active_rules.categories(conn)
     groups = reports.row_groups(conn, first, last, account_id)
 
     income: dict[str | None, list[int]] = {}
@@ -307,7 +307,7 @@ def monthly(conn: Connection, date_from: date, date_to: date, account_id: int | 
     if _month_span(date_from, date_to) > _MAX_MONTHS:
         raise RangeTooLong("Choose up to two years.")
     _known(conn, account_id)
-    cats = active_categories()
+    cats = active_rules.categories(conn)
     sums: dict[str, dict[str, list[int]]] = {}
     by_account: dict[str, dict[int, dict[str, int]]] = {}  # month, account, side: paise
     names: dict[int, str] = {}

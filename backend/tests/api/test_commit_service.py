@@ -11,7 +11,9 @@ from app import categorize, config, storage
 from app.narration import parse
 from app.repo import accounts, transactions
 from app.repo import imports as imports_repo
-from app.services import imports, preview
+from app.repo import rules as rules_repo
+from app.rules.ruleset import RuleSet
+from app.services import imports, preview, rules_mode, rules_seed
 from app.services.imports import CommitError, CommitRequest, NewAccountRequest
 from tests.api.test_preview_service import make_account, run
 from tests.fixtures import statements as s
@@ -85,6 +87,57 @@ def test_channel_and_category_are_set_by_the_rules(db: sqlite3.Connection, fx: d
         key, source = categorize.categorize(n, t.direction, cats)
         assert (t.channel, t.category_key, t.category_source) == (n.channel, key, source)
     assert any(t.category_source == "rule" for t in stored)  # the fixture has rows the rules know
+
+
+def test_in_db_mode_the_stored_rules_set_the_category_as_the_file_does(db: sqlite3.Connection, fx: dict[str, bytes],
+                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "RULES_ENGINE", None)
+    rules_seed.import_categories(db)
+    rules_mode.set_mode(db, "db")
+    acc = make_account(db)
+    go(db, run(db, fx, "hdfc_statement.xlsx").token, account_id=acc)
+    cats = categorize.active_categories()
+    stored = transactions.list_transactions(db, acc)
+    for t in stored:
+        n = parse(t.narration)
+        assert (t.channel, t.category_key, t.category_source) == (n.channel, *categorize.categorize(n, t.direction, cats))
+    assert any(t.category_source == "rule" for t in stored)
+
+
+def test_in_db_mode_the_stored_rules_decide_not_the_file(db: sqlite3.Connection, fx: dict[str, bytes],
+                                                         monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "RULES_ENGINE", None)
+    rules_seed.import_categories(db)
+    rs = RuleSet.model_validate({
+        "categories": [{"key": "everything", "label": "Everything", "kind": "expense"}],
+        "rules": [{"ref": "all", "priority": 10, "category": "everything",
+                   "when": {"op": "equals", "field": "direction", "value": "debit"}}]})
+    rules_repo.activate(db, rules_repo.create_draft(db, rs, source="user").id)
+    rules_mode.set_mode(db, "db")
+    acc = make_account(db)
+    go(db, run(db, fx, "hdfc_statement.xlsx").token, account_id=acc)
+    stored = transactions.list_transactions(db, acc)
+    assert {(t.direction, t.category_key) for t in stored} <= {("debit", "everything"), ("credit", None)}
+    assert any(t.category_key == "everything" for t in stored)
+
+
+def test_in_db_mode_a_rule_on_the_account_sees_an_account_made_by_the_commit(db: sqlite3.Connection, fx: dict[str, bytes],
+                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "RULES_ENGINE", None)
+    rules_seed.import_categories(db)
+    p = run(db, fx, "hdfc_statement.xlsx")
+    assert p.account.proposal is not None
+    next_id = (db.execute("SELECT max(id) FROM account").fetchone()[0] or 0) + 1  # the account the commit will create
+    rs = RuleSet.model_validate({
+        "categories": [{"key": "mine", "label": "Mine", "kind": "expense"}],
+        "rules": [{"ref": "acct", "priority": 10, "category": "mine",
+                   "when": {"op": "all", "items": [{"op": "equals", "field": "account", "value": next_id},
+                                                    {"op": "equals", "field": "direction", "value": "debit"}]}}]})
+    rules_repo.activate(db, rules_repo.create_draft(db, rs, source="user").id)
+    rules_mode.set_mode(db, "db")
+    r = go(db, p.token, new_account=NewAccountRequest("savings", p.account.proposal.name))
+    assert r.account_id == next_id
+    assert any(t.category_key == "mine" for t in transactions.list_transactions(db, r.account_id))
 
 
 def test_a_second_commit_adds_no_rows(db: sqlite3.Connection, fx: dict[str, bytes], isolated: Path) -> None:
