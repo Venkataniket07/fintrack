@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.repo import jobs as repo
+from app.repo import schedules as sched
 from app.services import jobs as svc
 from app.services.jobs import Context
 from tests.api.conftest import BASE
@@ -27,10 +28,22 @@ def worker_threads() -> list[str]:
     return [t.name for t in threading.enumerate() if t.name.startswith("jobs-w")]
 
 
-def test_the_app_makes_no_job_thread_when_no_handler_is_registered(db: sqlite3.Connection) -> None:
+def test_the_app_makes_no_job_thread_when_no_handler_is_registered(db: sqlite3.Connection,
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(svc, "HANDLERS", {})
     with TestClient(app, base_url=BASE) as c:
         assert c.get("/api/health").json()["status"] == "ok"
         assert worker_threads() == []
+    assert sched.list_schedules(db) == []
+
+
+def test_the_app_keeps_its_housekeeping_schedule_and_the_workers_stop_with_it(db: sqlite3.Connection) -> None:
+    with TestClient(app, base_url=BASE) as c:
+        assert c.get("/api/health").json()["status"] == "ok"
+        assert worker_threads() != []
+        found = sched.get_by_name(db, "jobs.prune")
+        assert found is not None and (found.kind, found.daily_at, found.enabled) == ("daily_at", "03:30", True)
+    assert worker_threads() == []
 
 
 def test_a_job_waiting_when_the_app_starts_is_run_and_the_workers_stop_with_the_app(db: sqlite3.Connection,

@@ -24,6 +24,7 @@ from datetime import UTC, datetime, timedelta
 
 from app import config
 from app.repo import jobs as repo
+from app.services import schedules
 from app.repo.db import Connection, connect, transaction
 from app.repo.jobs import Job, LeaseLost
 
@@ -85,6 +86,9 @@ class Context:
     def checkpoint(self) -> dict[str, object]:
         """What the last committed chunk saved; empty on a first run."""
         return dict(self._checkpoint)
+
+    def now(self) -> datetime:
+        return self._clock.now()
 
     @property
     def attempt(self) -> int:
@@ -161,7 +165,8 @@ class Runtime:
     def __init__(self, *, connect_fn: Callable[[], Connection] = connect, handlers: Mapping[str, Handler] | None = None,
                  clock: Clock | None = None, workers: int = config.JOB_WORKERS, lease_seconds: float = config.JOB_LEASE_SECONDS,
                  poll_seconds: float = config.JOB_POLL_SECONDS, retry_at: Callable[[Job, datetime], datetime | None] = backoff,
-                 reap_seconds: float = config.JOB_REAP_SECONDS, boot_id: str | None = None) -> None:
+                 reap_seconds: float = config.JOB_REAP_SECONDS, schedule_seconds: float = config.JOB_SCHEDULE_SECONDS,
+                 boot_id: str | None = None) -> None:
         self._connect = connect_fn
         self.handlers: Mapping[str, Handler] = HANDLERS if handlers is None else handlers
         self.clock = clock or Clock()
@@ -170,6 +175,7 @@ class Runtime:
         self.poll_seconds = poll_seconds
         self.retry_at = retry_at
         self.reap_seconds = reap_seconds
+        self.schedule_seconds = schedule_seconds
         self.boot_id = boot_id or uuid.uuid4().hex
         self.stopping = threading.Event()
         self._wake = threading.Event()
@@ -222,6 +228,13 @@ class Runtime:
         workers are left alone."""
         return repo.recover(conn, repo.stamp(self.clock.now()), f"{self.boot_id}:")
 
+    def tick(self, conn: Connection) -> list[tuple[str, int]]:
+        """Add the jobs that schedules call for now. (schedule name, job id) for each."""
+        added = schedules.tick(conn, self.clock.now(), tuple(self.handlers))
+        if added:
+            self.wake()
+        return added
+
     def start(self) -> None:
         if self._threads or not self.handlers:
             return
@@ -230,6 +243,7 @@ class Runtime:
         try:
             for job_id, state in self.recover(conn):
                 log.warning("job %s was left running by a previous start; it is now %s", job_id, state)
+            self.tick(conn)  # what came due while the app was not running is handled once, under each schedule's policy
         finally:
             conn.close()
         for n in range(self.workers):
@@ -243,7 +257,7 @@ class Runtime:
 
     def _loop(self, n: int) -> None:
         conn = self._connect()
-        next_reap = time.monotonic() + self.reap_seconds
+        next_reap = next_tick = time.monotonic()
         try:
             while not self.stopping.is_set():
                 try:
@@ -251,6 +265,9 @@ class Runtime:
                         next_reap = time.monotonic() + self.reap_seconds
                         for job_id, state in self.reap(conn):
                             log.warning("job %s lost its worker; it is now %s", job_id, state)
+                    if n == 0 and time.monotonic() >= next_tick:
+                        next_tick = time.monotonic() + self.schedule_seconds
+                        self.tick(conn)
                     job = self.run_one(conn, f"w{n}")
                 except Exception:
                     log.exception("a job worker could not reach the queue")

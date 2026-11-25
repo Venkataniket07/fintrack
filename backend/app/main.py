@@ -39,6 +39,7 @@ from app.services import backup as backup_service
 from app.services import auth as auth_service
 from app.services import hooks
 from app.services import jobs as jobs_service
+from app.services import jobs_maintenance  # pyright: ignore[reportUnusedImport]  # registers the housekeeping handlers
 from app.services import imports as import_service
 from app.services import rules_apply
 from app.security_headers import SecurityHeadersMiddleware

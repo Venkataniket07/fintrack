@@ -316,3 +316,9 @@ def recover(conn: sqlite3.Connection, now: str, keep_owner_prefix: str, retry_at
     process that is no longer there, whatever its lease says. Only one process runs on a database at a time."""
     prefix = keep_owner_prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return _expire(conn, now, "process_ended", retry_at or now, owner_not_prefix=prefix)
+
+
+def prune(conn: sqlite3.Connection, finished_before: str) -> int:
+    """Delete finished jobs (and, with them, their events) that ended before the given time. How many."""
+    return conn.execute("DELETE FROM job WHERE state IN ('succeeded', 'cancelled', 'dead') AND finished_at < ?",
+                        (finished_before,)).rowcount
