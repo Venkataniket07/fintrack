@@ -317,6 +317,11 @@ def stop(grace_seconds: float = 10.0) -> list[str]:
     return rt.stop(grace_seconds) if rt else []
 
 
+def is_running() -> bool:
+    """Whether this process is running job workers."""
+    return _runtime is not None
+
+
 def enqueue(conn: Connection, job_type: str, payload: dict[str, object] | None = None, *, key: str | None = None,
             delay_seconds: float = 0, priority: int = 0, max_attempts: int = 3, clock: Clock | None = None) -> tuple[Job, bool]:
     """Add a job and wake a waiting worker. (the job, whether it was just made): a key that a waiting or running job

@@ -92,10 +92,15 @@ def active_by_key(conn: sqlite3.Connection, key: str) -> Job | None:
     return _job(row) if row else None
 
 
-def list_jobs(conn: sqlite3.Connection, state: str | None = None, limit: int = 100) -> list[Job]:
+def list_jobs(conn: sqlite3.Connection, state: str | None = None, limit: int = 100, job_type: str | None = None) -> list[Job]:
     """Newest first."""
-    where, args = ("WHERE state = ?", (state, limit)) if state else ("", (limit,))
-    return [_job(r) for r in conn.execute(f"SELECT {_COLS} FROM job {where} ORDER BY id DESC LIMIT ?", args)]
+    where, args = [], []
+    for column, value in (("state", state), ("job_type", job_type)):
+        if value is not None:
+            where.append(f"{column} = ?")
+            args.append(value)
+    clause = f"WHERE {' AND '.join(where)}" if where else ""
+    return [_job(r) for r in conn.execute(f"SELECT {_COLS} FROM job {clause} ORDER BY id DESC LIMIT ?", (*args, limit))]
 
 
 def count_by_state(conn: sqlite3.Connection) -> dict[str, int]:
