@@ -48,6 +48,7 @@ RULES_APPLY_CHUNK = 1000
 JOB_WORKERS = 1
 JOB_LEASE_SECONDS = 60.0
 JOB_POLL_SECONDS = 1.0
+JOB_REAP_SECONDS = 30.0
 
 # How long a connection waits for another's write lock before "database is locked". Read at call time.
 DB_BUSY_SECONDS = 10.0

@@ -83,10 +83,10 @@ def test_any_other_error_is_retried_when_the_policy_gives_a_time_and_dead_otherw
     def boom(ctx: Context) -> None:
         raise RetryableError("busy")
 
-    rt = runtime({"demo": boom})
+    rt = runtime({"demo": boom}, retry_at=svc.no_retry)
     first = add(db, rt)
     done = rt.run_one(db)
-    assert done is not None and done.state == "dead" and done.last_error == "RetryableError"  # until a retry policy is given
+    assert done is not None and done.state == "dead" and done.last_error == "RetryableError"  # the policy gave no time
     again = runtime({"demo": boom}, retry_at=lambda job, now: now + timedelta(seconds=10 * job.attempts))
     j = add(db, again)
     waiting = again.run_one(db)

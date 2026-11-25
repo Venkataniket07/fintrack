@@ -27,6 +27,7 @@ sits under 0.1.0.
 - Migration 021 adds a job queue to the database (`job`, `job_event`) and `repo/jobs.py` reads and writes it: a job is claimed by one worker at a time under a lease, a worker that lost its lease can change nothing, every change of state is recorded, and a key keeps one piece of work from being queued twice. Nothing enqueues or runs jobs yet, so the app behaves as before; the queue is not part of the JSON export, and Erase all data clears it.
 
 - The job workers (`services/jobs.py`): handlers do their work in chunks that commit together with a check that the job is still held, a cancel or a shutdown is noticed between chunks, a job handed back at shutdown runs again at the next start, and a failure is recorded by its kind only. The app starts and stops the workers, and makes no thread while no kind of job has a handler, so nothing changes yet.
+- Retries and recovery for the job workers: a failed attempt waits 5 s, doubling each time up to 5 minutes (with jitter), until the job's attempts run out and it is dead; a job whose worker disappeared is taken back when its lease ends, and at startup every job a previous run left running is taken back, so one that keeps crashing the app ends up dead instead of looping. Cancel and retry are available to the code that will call them. Still nothing enqueues jobs.
 
 ### Passwords and sign-in
 - New passwords need 12 to 256 characters and may not be a well-known one or have fewer than 5 different characters. Passwords already set still log in.

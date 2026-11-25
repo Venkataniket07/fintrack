@@ -13,6 +13,7 @@ Time comes from a `Clock`, so tests move it by hand.
 
 import json
 import logging
+import random
 import threading
 import time
 import uuid
@@ -141,15 +142,26 @@ def register(job_type: str) -> Callable[[Handler], Handler]:
 
 
 def no_retry(job: Job, now: datetime) -> datetime | None:
-    """The retry policy until the retry schedule is in: a failed attempt is the last."""
+    """A retry policy under which a failed attempt is the last."""
     return None
+
+
+BACKOFF_BASE_SECONDS = 5.0
+BACKOFF_CAP_SECONDS = 300.0
+
+
+def backoff(job: Job, now: datetime, *, rng: random.Random | None = None) -> datetime:
+    """When a failed attempt runs again: 5 s, doubling with each attempt, never more than 5 minutes. The jitter takes
+    off up to half, so jobs that failed together do not come back together. The queue stops retrying at `max_attempts`."""
+    wait = min(BACKOFF_CAP_SECONDS, BACKOFF_BASE_SECONDS * 2 ** max(0, job.attempts - 1))
+    return now + timedelta(seconds=(rng or random).uniform(wait / 2, wait))
 
 
 class Runtime:
     def __init__(self, *, connect_fn: Callable[[], Connection] = connect, handlers: Mapping[str, Handler] | None = None,
                  clock: Clock | None = None, workers: int = config.JOB_WORKERS, lease_seconds: float = config.JOB_LEASE_SECONDS,
-                 poll_seconds: float = config.JOB_POLL_SECONDS, retry_at: Callable[[Job, datetime], datetime | None] = no_retry,
-                 boot_id: str | None = None) -> None:
+                 poll_seconds: float = config.JOB_POLL_SECONDS, retry_at: Callable[[Job, datetime], datetime | None] = backoff,
+                 reap_seconds: float = config.JOB_REAP_SECONDS, boot_id: str | None = None) -> None:
         self._connect = connect_fn
         self.handlers: Mapping[str, Handler] = HANDLERS if handlers is None else handlers
         self.clock = clock or Clock()
@@ -157,6 +169,7 @@ class Runtime:
         self.lease_seconds = lease_seconds
         self.poll_seconds = poll_seconds
         self.retry_at = retry_at
+        self.reap_seconds = reap_seconds
         self.boot_id = boot_id or uuid.uuid4().hex
         self.stopping = threading.Event()
         self._wake = threading.Event()
@@ -200,10 +213,25 @@ class Runtime:
 
     # threads
 
+    def reap(self, conn: Connection) -> list[tuple[int, str]]:
+        """Take back jobs whose lease ran out (their worker died or stalled). (job id, new state) for each."""
+        return repo.reap(conn, repo.stamp(self.clock.now()))
+
+    def recover(self, conn: Connection) -> list[tuple[int, str]]:
+        """At startup: take back every job a previous start left running, whatever its lease says; this start's own
+        workers are left alone."""
+        return repo.recover(conn, repo.stamp(self.clock.now()), f"{self.boot_id}:")
+
     def start(self) -> None:
         if self._threads or not self.handlers:
             return
         self.stopping.clear()
+        conn = self._connect()
+        try:
+            for job_id, state in self.recover(conn):
+                log.warning("job %s was left running by a previous start; it is now %s", job_id, state)
+        finally:
+            conn.close()
         for n in range(self.workers):
             t = threading.Thread(target=self._loop, args=(n,), name=f"jobs-w{n}", daemon=True)
             self._threads.append(t)
@@ -215,9 +243,14 @@ class Runtime:
 
     def _loop(self, n: int) -> None:
         conn = self._connect()
+        next_reap = time.monotonic() + self.reap_seconds
         try:
             while not self.stopping.is_set():
                 try:
+                    if n == 0 and time.monotonic() >= next_reap:
+                        next_reap = time.monotonic() + self.reap_seconds
+                        for job_id, state in self.reap(conn):
+                            log.warning("job %s lost its worker; it is now %s", job_id, state)
                     job = self.run_one(conn, f"w{n}")
                 except Exception:
                     log.exception("a job worker could not reach the queue")
@@ -273,3 +306,22 @@ def enqueue(conn: Connection, job_type: str, payload: dict[str, object] | None =
     if created and _runtime is not None:
         _runtime.wake()
     return job, created
+
+
+def _now(clock: Clock | None) -> str:
+    return repo.stamp((clock or (_runtime.clock if _runtime else Clock())).now())
+
+
+def cancel(conn: Connection, job_id: int, *, clock: Clock | None = None) -> Job | None:
+    """A waiting job is cancelled at once; a running one is asked to stop and does so at its next `ctx.check()`. None when
+    there is no such job."""
+    return repo.cancel(conn, job_id, _now(clock))
+
+
+def retry(conn: Connection, job_id: int, *, clock: Clock | None = None) -> Job | None:
+    """Put a dead or cancelled job back in the queue with its attempts reset. None when there is no such job or it is
+    in another state. Raises `repo.KeyInUse` when another job with the same key is waiting or running."""
+    job = repo.retry(conn, job_id, _now(clock))
+    if job is not None and _runtime is not None:
+        _runtime.wake()
+    return job
