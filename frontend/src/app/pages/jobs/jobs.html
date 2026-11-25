@@ -1,0 +1,218 @@
+<header class="head top">
+  <div>
+    <h1>Jobs</h1>
+    <p class="lede">
+      Background work: what ran, what is waiting, and what gave up. Nothing here changes your
+      transactions by itself.
+    </p>
+  </div>
+  <div class="head-tools">
+    <a class="btn" routerLink="/jobs/schedules">Schedules</a>
+  </div>
+</header>
+
+@switch (load()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the jobs…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p><app-load-failure lead="Could not load the jobs." /></p>
+      <button type="button" (click)="fetch()">Retry</button>
+    </div>
+  }
+  @default {
+    @if (list(); as l) {
+      @if (!l.running) {
+        <div class="box bad" role="alert" data-testid="stopped">
+          <strong>The job worker is not running.</strong>
+          <span
+            >Jobs wait in the queue and start when the app is restarted with workers switched
+            on.</span
+          >
+        </div>
+      }
+
+      <div class="kpis" role="group" aria-label="Show jobs that are">
+        @for (c of counts; track c.label) {
+          <button
+            type="button"
+            class="kpi"
+            [attr.aria-pressed]="state() === c.state"
+            (click)="show(c.state)"
+          >
+            <span class="v">{{ l.counts[c.state ?? 'all'] }}</span>
+            <span class="n">{{ c.label }}</span>
+          </button>
+        }
+      </div>
+
+      <div class="split">
+        <section class="card" aria-label="Job list">
+          <div class="card-h">
+            <h2>{{ heading() }}</h2>
+            <label class="meta"
+              >Kind
+              <select aria-label="Kind" [value]="kind()" (change)="onKind($event)">
+                <option value="">All kinds</option>
+                @for (k of kinds; track k.value) {
+                  <option [value]="k.value">{{ k.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          @if (l.jobs.length === 0) {
+            <p class="muted" data-testid="none">
+              @if (nothingYet()) {
+                Nothing has run yet. Jobs show up here when the app imports a statement or applies
+                rules in the background.
+              } @else {
+                No jobs match. Finished jobs are kept for 30 days.
+              }
+            </p>
+          } @else {
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Job</th>
+                    <th>State</th>
+                    <th>Progress</th>
+                    <th class="num">Tries</th>
+                    <th class="num">Started</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (j of l.jobs; track j.id) {
+                    <tr
+                      class="job"
+                      tabindex="0"
+                      [attr.aria-selected]="picked() === j.id"
+                      (click)="pick(j)"
+                      (keydown.enter)="pick(j)"
+                      (keydown.space)="pick(j); $event.preventDefault()"
+                    >
+                      <td>
+                        {{ j.title }}
+                        <div class="meta">{{ j.kind }} · #{{ j.id }}</div>
+                      </td>
+                      <td>
+                        <app-badge [tone]="tone(j.state)">{{ stateLabel[j.state] }}</app-badge>
+                      </td>
+                      <td>
+                        @if (j.progress; as p) {
+                          <span class="bar" aria-hidden="true"
+                            ><i [style.width.%]="percent(p)"></i
+                          ></span>
+                          <span class="meta">{{ progressText(p) }}</span>
+                        } @else {
+                          <span class="muted">–</span>
+                        }
+                      </td>
+                      <td class="num">{{ j.attempts }} of {{ j.max_attempts }}</td>
+                      <td class="num">{{ when(j.started_at ?? j.created_at) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+          <p class="foot meta">Newest first. Updates by itself while something is running.</p>
+        </section>
+
+        <aside class="card" aria-label="Job detail" aria-live="polite">
+          @if (detail(); as d) {
+            <div class="card-h">
+              <div>
+                <h2>{{ d.job.title }}</h2>
+                <p class="meta">{{ d.job.kind }} · #{{ d.job.id }}</p>
+              </div>
+              <app-badge [tone]="tone(d.job.state)">{{ stateLabel[d.job.state] }}</app-badge>
+            </div>
+
+            @if (d.job.state === 'dead') {
+              <div class="box bad" data-testid="gave-up">
+                <strong>It gave up after {{ d.job.attempts }} tries.</strong>
+                <span>The steps that finished are kept. Try again runs only the rest.</span>
+              </div>
+            }
+            @if (waiting(d.job); as w) {
+              <div class="box" data-testid="waits">{{ w }}</div>
+            }
+            @if (d.job.cancel_requested && d.job.state === 'running') {
+              <div class="box">It was asked to stop and will at its next step.</div>
+            }
+            @if (problem()) {
+              <p class="error" role="alert">{{ problem() }}</p>
+            }
+
+            <dl class="facts">
+              <dt>Tries</dt>
+              <dd>{{ d.job.attempts }} of {{ d.job.max_attempts }}</dd>
+              <dt>Added</dt>
+              <dd>{{ when(d.job.created_at) }}</dd>
+              @if (d.job.progress; as p) {
+                <dt>Progress</dt>
+                <dd>{{ progressText(p) }}</dd>
+              }
+              @if (d.job.last_error) {
+                <dt>Last failure</dt>
+                <dd class="ref">{{ d.job.last_error }}</dd>
+              }
+            </dl>
+
+            <h3 class="sub-h top-gap">What happened</h3>
+            <ol class="events">
+              @for (e of d.events; track $index) {
+                <li>
+                  <time>{{ when(e.at) }}</time
+                  ><span>{{ e.text }}</span>
+                </li>
+              }
+            </ol>
+
+            @if (asking()) {
+              <div class="ask" role="alert">
+                <span
+                  >Stop this job? What it already did is kept{{
+                    d.job.job_type === 'rules.run' ? ' and the run can be resumed' : ''
+                  }}.</span
+                >
+                <button type="button" (click)="asking.set(false)">Keep it going</button>
+                <button type="button" class="danger" [disabled]="busy()" (click)="stop(d.job.id)">
+                  Stop it
+                </button>
+              </div>
+            } @else {
+              <div class="actions">
+                @if (d.job.job_type === 'rules.run') {
+                  <a class="btn" routerLink="/rules/history">See it on Rules</a>
+                }
+                @if (d.job.cancellable) {
+                  <button type="button" class="danger" (click)="askStop()">Stop</button>
+                }
+                @if (d.job.retryable) {
+                  <button
+                    type="button"
+                    class="primary"
+                    [disabled]="busy()"
+                    (click)="again(d.job.id)"
+                  >
+                    Try again
+                  </button>
+                }
+              </div>
+            }
+          } @else {
+            <h2>Job</h2>
+            <p class="muted">Pick a job to see its history.</p>
+          }
+        </aside>
+      </div>
+    }
+  }
+}

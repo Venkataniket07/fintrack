@@ -1,4 +1,4 @@
-import { dayLabel, formatIsoDate, IsoDatePipe, localDay } from './date';
+import { dayLabel, formatIsoDate, instant, IsoDatePipe, localDay } from './date';
 
 describe('formatIsoDate', () => {
   it('formats an ISO date as dd MMM yyyy without touching the time zone', () => {
@@ -62,5 +62,24 @@ describe('localDay', () => {
 
   it('feeds formatIsoDate', () => {
     expect(formatIsoDate(localDay('2026-10-20T20:00:00+00:00', IST))).toBe('21 Oct 2026');
+  });
+});
+
+describe('instant', () => {
+  const IST = 'Asia/Kolkata';
+  const now = new Date('2026-11-25T08:00:00+00:00'); // 13:30 in Kolkata
+
+  it('gives only the time for a moment on the same day, in the time zone of the viewer', () => {
+    expect(instant('2026-11-25T06:12:00.000000+00:00', now, IST)).toBe('11:42');
+  });
+
+  it('adds the day for another one, and the day is the local one', () => {
+    expect(instant('2026-11-24T21:00:00+00:00', now, IST)).toBe('02:30'); // already the 25th in Kolkata, so today
+    expect(instant('2026-11-24T17:00:00+00:00', now, IST)).toBe('24 Nov 22:30');
+    expect(instant('2026-10-26T12:00:00+00:00', now, IST)).toBe('26 Oct 17:30');
+  });
+
+  it('shows a dash for a bad stamp', () => {
+    expect(instant('nonsense', now, IST)).toBe('—');
   });
 });

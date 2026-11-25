@@ -42,6 +42,16 @@ export function localDay(at: string, timeZone?: string): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
+// "11:42" for a moment today, "26 Oct 11:42" for an earlier or later day, in the viewer's own time zone, from a UTC timestamp.
+export function instant(at: string, now: Date = new Date(), timeZone?: string): string {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return '—';
+  const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(d);
+  return localDay(d.toISOString(), timeZone) === localDay(now.toISOString(), timeZone)
+    ? time
+    : `${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone }).format(d)} ${time}`;
+}
+
 @Pipe({ name: 'isoDate' })
 export class IsoDatePipe implements PipeTransform {
   transform(iso: string | null | undefined): string {

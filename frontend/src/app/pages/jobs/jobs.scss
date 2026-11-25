@@ -1,0 +1,153 @@
+@use '../rules/rules-common';
+
+.box.bad {
+  border-color: var(--ft-expense);
+  background: var(--ft-pill-neg-bg);
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kpi {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
+  text-align: left;
+
+  &[aria-pressed='true'] {
+    border-color: var(--ft-accent-edge);
+    background: var(--ft-selected);
+  }
+
+  .v {
+    display: block;
+    font-size: var(--ft-fs-kpi);
+    font-weight: var(--ft-fw-strong);
+    line-height: var(--ft-lh-kpi);
+  }
+
+  .n {
+    display: block;
+    color: var(--ft-muted);
+    font-size: var(--ft-fs-small);
+  }
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+
+  > * {
+    min-width: 0;
+  }
+
+  @media (max-width: 1060px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+tr.job {
+  cursor: pointer;
+
+  &:hover td {
+    background: var(--ft-raised);
+  }
+
+  &[aria-selected='true'] td {
+    background: var(--ft-selected);
+  }
+}
+
+td .meta {
+  margin: 0;
+}
+
+.bar {
+  display: block;
+  width: 120px;
+  height: 6px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  background: var(--ft-raised);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--ft-accent);
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: var(--ft-fs-label);
+
+  dt {
+    color: var(--ft-muted);
+  }
+
+  dd {
+    margin: 0;
+    word-break: break-word;
+  }
+}
+
+.top-gap {
+  margin-top: 16px;
+}
+
+.events {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ft-fs-label);
+
+  li {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 12px;
+  }
+
+  time {
+    color: var(--ft-muted);
+    font-size: var(--ft-fs-small);
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
+}

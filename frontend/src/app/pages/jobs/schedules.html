@@ -1,0 +1,78 @@
+<header class="head top">
+  <div>
+    <h1>Schedules</h1>
+    <p class="lede">Work the app starts by itself. Times of day are UTC.</p>
+  </div>
+  <div class="head-tools">
+    <a class="btn" routerLink="/jobs">Back to jobs</a>
+  </div>
+</header>
+
+@switch (load()) {
+  @case ('loading') {
+    <div class="state" role="status">
+      <p>Loading the schedules…</p>
+      <div class="skeleton" aria-hidden="true"></div>
+    </div>
+  }
+  @case ('error') {
+    <div class="state" role="alert">
+      <p><app-load-failure lead="Could not load the schedules." /></p>
+      <button type="button" (click)="fetch()">Retry</button>
+    </div>
+  }
+  @default {
+    @if (problem()) {
+      <p class="error" role="alert">{{ problem() }}</p>
+    }
+    <section class="card" aria-label="Schedules">
+      @if (items().length === 0) {
+        <p class="muted">Nothing is scheduled.</p>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Repeats</th>
+                <th>If the app was off</th>
+                <th class="num">Last run</th>
+                <th class="num">Next run</th>
+                <th>On</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of items(); track s.id) {
+                <tr>
+                  <td>
+                    {{ s.title }}
+                    @if (s.about) {
+                      <div class="meta">{{ s.about }}</div>
+                    }
+                  </td>
+                  <td>{{ repeats(s) }}</td>
+                  <td>{{ missed(s) }}</td>
+                  <td class="num">{{ when(s.last_run_at) }}</td>
+                  <td class="num">{{ s.enabled ? when(s.next_run_at) : '—' }}</td>
+                  <td>
+                    <input
+                      #box
+                      type="checkbox"
+                      [checked]="s.enabled"
+                      [attr.aria-label]="s.title + ' is on'"
+                      (change)="switchTo(s, box)"
+                    />
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <p class="foot meta">
+        A run is never started while the one before it is still going. Schedules are set in the code
+        for now; you can only switch one off here.
+      </p>
+    </section>
+  }
+}
