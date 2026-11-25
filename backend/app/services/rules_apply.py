@@ -4,7 +4,10 @@ A preview (`dry_run`) evaluates a draft over every row and stores what it would 
 it activates the draft and walks the rows by id in chunks, each chunk one transaction that reads, evaluates, writes the
 category changes, the change log and the cursor together. A row is changed only if it still holds what the preview saw
 and the rules still say what the preview said; anything else is skipped and counted. An undo reverses an apply's log
-the same way. All of it runs in the caller's thread; a job handler can later call the same functions.
+the same way. With the `jobs_rules_apply` flag at `request` all of it runs in the caller's thread; at `jobs` the request
+only starts the run (activates the draft, makes the run) and a job of kind `rules.run` walks the chunks, so a request does
+not wait for them. The run's own state and cursor stay what says where it stands: a job picks the run up where its cursor
+is, so a stop, a crash or a retry loses nothing, and a failed or cancelled run is resumed by the person as before.
 
 A row set by hand is never changed (the SQL write refuses it as well). Money is never touched: only the category and its
 source are written. The log keeps keys, ids and counts, never a narration, an amount or a name."""
@@ -13,21 +16,26 @@ import json
 import logging
 import sqlite3
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app import config
 from app.narration import parse
+from app.repo import jobs as jobs_repo
 from app.repo import rules as repo
 from app.repo import settings
 from app.repo.db import Connection, transaction
+from app.repo.jobs import LeaseLost
 from app.repo.transactions import RuleMove, Transaction, count_after, move_rule_categories, transactions_after
 from app.repo.transfers import confirmed_leg_ids
 from app.rules.engine import Decision, Engine, compile_rules
 from app.rules.facts import Facts, build_facts
+from app.services import jobs, jobs_mode
 from app.services import rules as svc
+from app.services.jobs import Cancelled, Context, PermanentError, Stopped
 from app.services.rules import RuleError, mapped
 
 log = logging.getLogger(__name__)
@@ -40,6 +48,12 @@ KEEP_RUNS = 20  # runs whose change log is kept, newest first
 _ATTEMPTS = 3  # tries of one chunk when the database is busy
 _TOP = 20  # moves a preview names, most common first
 _UNFINISHED = ("pending", "running", "failed", "cancelled")
+JOB_TYPE = "rules.run"
+_JOB_SIGNALS = (LeaseLost, Cancelled, Stopped)  # what a job's check raises: not a failure of the run
+
+
+def job_key(run_id: int) -> str:
+    return f"{JOB_TYPE}:{run_id}"
 
 
 @dataclass(frozen=True)
@@ -100,17 +114,29 @@ def _busy(e: Exception) -> bool:
     return isinstance(e, sqlite3.OperationalError) and ("locked" in str(e) or "busy" in str(e).lower())
 
 
-def _drive(conn: Connection, run_id: int, step: Callable[[], str]) -> str:
+@contextmanager
+def _tx(conn: Connection, ctx: Context | None) -> Iterator[None]:
+    """A transaction; inside a job, the job's own, which checks the lease first so a worker that lost it writes nothing."""
+    with (ctx.transaction() if ctx else transaction(conn)):
+        yield
+
+
+def _drive(conn: Connection, run_id: int, step: Callable[[], str], ctx: Context | None = None) -> str:
     """Call `step` (one chunk) until it says "done". A chunk that meets a busy database is tried again; any other failure
     marks the run failed, keeping what earlier chunks wrote, and says so. Returns "done", or "stopped" when the run was
-    cancelled meanwhile."""
+    cancelled meanwhile. In a job, the job is checked between chunks, and what that raises (a cancel, a shutdown, a lost
+    lease) goes on up to the worker: the run stays as it is, running, for the job to carry on or for a person to resume."""
     tries = 0
     while True:
+        if ctx is not None:
+            ctx.check()
         try:
             if step() == "done":
                 return "done"
             tries = 0
         except Exception as e:
+            if isinstance(e, _JOB_SIGNALS):
+                raise
             if _busy(e) and (tries := tries + 1) < _ATTEMPTS:
                 continue
             run = repo.get_run(conn, run_id)
@@ -241,14 +267,25 @@ def apply(conn: Connection, dry_run_id: int) -> Outcome:
             rid = repo.create_run(conn, "apply", dry.ruleset_id, from_ruleset_id=dry.from_ruleset_id, dry_run_id=dry.id)
             repo.activate(conn, dry.ruleset_id)
             repo.transition(conn, rid, "running")
-    return _run_apply(conn, rid)
+    return _go(conn, rid, "apply")
+
+
+def _go(conn: Connection, run_id: int, kind: str) -> Outcome:
+    """Walk a run that is now `running`: here and now, or as a job (the outcome is then the run as it stands, still running;
+    a key that a waiting or running job holds is that run's own job, which carries on from the cursor)."""
+    if jobs_mode.mode(conn, jobs_mode.RULES_APPLY) == "jobs":
+        jobs.enqueue(conn, JOB_TYPE, {"run_id": run_id}, key=job_key(run_id))
+        run = repo.get_run(conn, run_id)
+        assert run is not None
+        return _outcome(run)
+    return _run_apply(conn, run_id) if kind == "apply" else _run_undo(conn, run_id)
 
 
 def _outcome(run: repo.Run) -> Outcome:
     return Outcome(run, run.rows_changed, run.skipped_manual, run.stale, int(_summary(run).get("new_rows", 0)))
 
 
-def _run_apply(conn: Connection, run_id: int) -> Outcome:
+def _run_apply(conn: Connection, run_id: int, ctx: Context | None = None) -> Outcome:
     run = repo.get_run(conn, run_id)
     assert run is not None and run.dry_run_id is not None
     dry = repo.get_run(conn, run.dry_run_id)
@@ -257,7 +294,7 @@ def _run_apply(conn: Connection, run_id: int) -> Outcome:
     bound, chunk = dry.cursor_txn_id or 0, chunk_size(conn)  # rows added after the preview are not part of this apply
 
     def step() -> str:
-        with transaction(conn):
+        with _tx(conn, ctx):
             cursor = (repo.get_run(conn, run_id) or run).cursor_txn_id or 0
             rows = transactions_after(conn, cursor, chunk, up_to_id=bound)
             if not rows:
@@ -289,9 +326,9 @@ def _run_apply(conn: Connection, run_id: int) -> Outcome:
                               stale=stale + len(log_) - len(kept))
             return "done" if len(rows) < chunk or rows[-1].id >= bound else "more"
 
-    if _drive(conn, run_id, step) == "stopped":
+    if _drive(conn, run_id, step, ctx) == "stopped":
         return _outcome(repo.get_run(conn, run_id))  # type: ignore[arg-type]
-    with transaction(conn):
+    with _tx(conn, ctx):
         done = repo.transition(conn, run_id, "completed",
                                summary_json=json.dumps({"new_rows": count_after(conn, bound), "preview_changed": dry.rows_changed}))
         svc.set_applied(conn, done.ruleset_id)
@@ -326,7 +363,7 @@ def resume(conn: Connection, run_id: int) -> Outcome:
             if active is None or active.id != run.ruleset_id:
                 raise RuleError("ruleset_changed", "Another ruleset is active now, so this apply is not carried on. Undo it instead.")
         repo.transition(conn, run_id, "running")
-    return _run_apply(conn, run_id) if run.kind == "apply" else _run_undo(conn, run_id)
+    return _go(conn, run_id, run.kind)
 
 
 # undo
@@ -351,16 +388,16 @@ def undo(conn: Connection, run_id: int, *, reactivate: bool = True) -> Outcome:
             raise RuleError("log_pruned", "The record of what that run changed has been cleared, so it cannot be undone.")
         uid = repo.create_run(conn, "undo", applied.ruleset_id, from_ruleset_id=applied.from_ruleset_id, undoes_run_id=run_id)
         repo.transition(conn, uid, "running", summary_json=json.dumps({"reactivate": reactivate}))
-    return _run_undo(conn, uid)
+    return _go(conn, uid, "undo")
 
 
-def _run_undo(conn: Connection, undo_id: int) -> Outcome:
+def _run_undo(conn: Connection, undo_id: int, ctx: Context | None = None) -> Outcome:
     run = repo.get_run(conn, undo_id)
     assert run is not None and run.undoes_run_id is not None
     applied_id, chunk = run.undoes_run_id, chunk_size(conn)
 
     def step() -> str:
-        with transaction(conn):
+        with _tx(conn, ctx):
             cursor = (repo.get_run(conn, undo_id) or run).cursor_txn_id or 0
             entries = repo.changes(conn, applied_id, after_txn_id=cursor, limit=chunk)
             if not entries:
@@ -373,9 +410,9 @@ def _run_undo(conn: Connection, undo_id: int) -> Outcome:
                               stale=len(entries) - len(back))
             return "done" if len(entries) < chunk else "more"
 
-    if _drive(conn, undo_id, step) == "stopped":
+    if _drive(conn, undo_id, step, ctx) == "stopped":
         return _outcome(repo.get_run(conn, undo_id))  # type: ignore[arg-type]
-    with transaction(conn):
+    with _tx(conn, ctx):
         now = repo.get_run(conn, undo_id) or run
         applied = repo.get_run(conn, applied_id)
         assert applied is not None
@@ -424,10 +461,38 @@ def prune_logs(conn: Connection, keep: int = KEEP_RUNS) -> int:
 
 def recover(conn: Connection) -> list[int]:
     """At startup: a run still pending or running was cut short by a stop of the app, and nothing is working on it. Mark
-    it failed, with its cursor and log as they were committed, so the slot is free and it can be resumed. Returns the ids."""
+    it failed, with its cursor and log as they were committed, so the slot is free and it can be resumed. A run that a
+    job holds (waiting or running) is left alone: the job carries it on. Returns the ids."""
     ids: list[int] = []
     for run in repo.unfinished_runs(conn):
+        if jobs_repo.active_by_key(conn, job_key(run.id)) is not None:
+            continue
         repo.transition(conn, run.id, "failed", error="interrupted: the app stopped while it was running")
         log.warning("rules run %s (%s) was left %s by a stop; it is marked failed and can be resumed", run.id, run.kind, run.state)
         ids.append(run.id)
     return ids
+
+
+@jobs.register(JOB_TYPE)
+def run_job(ctx: Context) -> None:
+    """Walk a run from its cursor. Nothing to do when the run is no longer running (cancelled, failed or finished since
+    the job was added). A failure of the run itself marks the run failed, as in a request, and ends the job for good: the
+    person resumes the run, which makes a new job. A cancel of the job stops the run between chunks, as a cancel of the
+    run does, and leaves it cancelled so that it can be resumed."""
+    run_id = int(str(ctx.payload["run_id"]))
+    run = repo.get_run(ctx.conn, run_id)
+    if run is None or run.state != "running":
+        return
+    try:
+        if run.kind == "apply":
+            _run_apply(ctx.conn, run_id, ctx)
+        elif run.kind == "undo":
+            _run_undo(ctx.conn, run_id, ctx)
+    except RuleError as e:
+        raise PermanentError(e.code) from None
+    except Cancelled:
+        try:
+            repo.transition(ctx.conn, run_id, "cancelled")
+        except repo.BadRunState:
+            pass
+        raise

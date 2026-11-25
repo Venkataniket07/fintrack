@@ -205,6 +205,30 @@ def test_an_apply_moves_the_rows_and_says_how_many(client: TestClient, db: sqlit
     assert [k for k, _ in categories_of(db).values()].count("transport") == 4
 
 
+def test_with_the_jobs_flag_an_apply_answers_at_once_with_the_run_still_running_and_a_job_finishes_it(
+        client: TestClient, db: sqlite3.Connection, world: list[int], monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app import config
+    from app.services import jobs as svc_jobs
+    from app.services import rules_apply
+    from app.services.jobs import ManualClock, Runtime
+    monkeypatch.setattr(config, "JOBS_RULES_APPLY", "jobs")
+    p = preview(client, draft_b(client)["id"])
+    r = client.post("/api/rules/apply", json={"dry_run_id": p["run"]["id"]})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["run"]["state"] == "running" and out["applied"] == 0
+    assert [k for k, _ in categories_of(db).values()].count("transport") == 0
+    assert client.get("/api/rules").json()["run"]["id"] == out["run"]["id"]  # the page can poll it
+    rt = Runtime(handlers={rules_apply.JOB_TYPE: svc_jobs.HANDLERS[rules_apply.JOB_TYPE]},
+                 clock=ManualClock(datetime.now(UTC) + timedelta(minutes=1)))
+    assert rt.run_one(db) is not None
+    done = client.get(f"/api/rules/runs/{out['run']['id']}").json()
+    assert done["state"] == "completed" and done["rows_changed"] == 12
+    assert [k for k, _ in categories_of(db).values()].count("transport") == 4
+
+
 def test_a_preview_that_no_longer_fits_is_refused_with_its_own_status(client: TestClient, db: sqlite3.Connection, world: list[int]) -> None:
     d = draft_b(client)["id"]
     p = preview(client, d)

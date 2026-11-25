@@ -50,6 +50,11 @@ RULES_APPLY_CHUNK = 1000
 JOBS_AFTER_IMPORT = os.environ.get("FINTRACK_JOBS_AFTER_IMPORT", "").strip().lower() or None
 if JOBS_AFTER_IMPORT not in (None, "thread", "jobs"):
     raise ValueError("FINTRACK_JOBS_AFTER_IMPORT must be thread or jobs")
+# Who applies, resumes and undoes a ruleset's move of the stored rows: "request" (in the request) or "jobs" (a job in the
+# queue; the Rules page shows progress). When set it wins over the choice saved in the database.
+JOBS_RULES_APPLY = os.environ.get("FINTRACK_JOBS_RULES_APPLY", "").strip().lower() or None
+if JOBS_RULES_APPLY not in (None, "request", "jobs"):
+    raise ValueError("FINTRACK_JOBS_RULES_APPLY must be request or jobs")
 JOB_WORKERS = 1
 JOB_LEASE_SECONDS = 60.0
 JOB_POLL_SECONDS = 1.0
