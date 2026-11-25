@@ -11,7 +11,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
 import { refusalOr } from '../../api-error';
-import { Rule } from '../../models/rules';
+import { Rule, Run } from '../../models/rules';
 import { RulesService } from '../../rules.service';
 import { Badge } from '../../shared/badge';
 import { formatIsoDate } from '../../shared/date';
@@ -22,6 +22,7 @@ import { Snackbar } from '../../shared/snackbar';
 import { Part, describe } from './condition';
 import { changeCount } from './ruleset-edit';
 import { RuleDialog, RuleDialogData } from './rule-dialog';
+import { RunProgress } from './run-progress';
 
 type Mark = 'added' | 'changed' | 'removed' | 'same';
 
@@ -51,7 +52,7 @@ const MARK_SIGN: Record<Mark, string> = { added: '+', changed: '~', removed: 'âˆ
 // the draft. Nothing counts until the draft is previewed and applied.
 @Component({
   selector: 'app-rules',
-  imports: [RouterLink, Badge, EmptyState, LoadFailure],
+  imports: [RouterLink, Badge, EmptyState, LoadFailure, RunProgress],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './rules.scss',
   templateUrl: './rules.html',
@@ -74,6 +75,12 @@ export class Rules implements OnInit {
   protected readonly confirmDiscard = signal(false);
   protected readonly busy = signal(false);
   protected readonly problem = signal('');
+
+  // An apply or undo that a job is walking, which may have been started before this page was opened.
+  protected readonly walking = computed(() => {
+    const r = this.svc.status()?.run;
+    return r && (r.state === 'running' || r.state === 'pending') ? r.id : null;
+  });
 
   // Nothing was ever applied and the rules in use are the ones imported from categories.yaml: the stored rows follow that
   // file, so they are on these rules even though no apply says so.
@@ -196,6 +203,15 @@ export class Rules implements OnInit {
   protected discard() {
     this.confirmDiscard.set(false);
     this.run(this.svc.discardDraft(), 'Draft discarded.');
+  }
+
+  protected applyEnded(r: Run) {
+    this.svc.load(true);
+    this.snack.show(
+      r.state === 'completed'
+        ? 'Done.'
+        : 'It stopped before it finished. You can continue it in History.',
+    );
   }
 
   protected preview() {

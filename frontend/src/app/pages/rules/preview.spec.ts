@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { vi } from 'vitest';
 import { Run } from '../../models/rules';
 import { RulesService } from '../../rules.service';
 import { buttonIn, flat } from '../../testing/dialog-helpers';
@@ -14,6 +15,7 @@ describe('Rules preview page', () => {
   let svc: RulesService;
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     await TestBed.configureTestingModule({
       imports: [RulesPreview],
       providers: [
@@ -36,7 +38,11 @@ describe('Rules preview page', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+    vi.useRealTimers();
+  });
 
   const root = () => fixture.nativeElement as HTMLElement;
   const text = () => flat(root());
@@ -168,6 +174,92 @@ describe('Rules preview page', () => {
     expect(done).toContain('Applied: 12 changed.');
     expect(done).toContain('3 you set yourself were left alone.');
     expect(done).toContain('4 new transactions came in meanwhile and were left as they are.');
+  });
+
+  describe('when a job walks the apply', () => {
+    const start = () => {
+      shows(run(9, { rows_changed: 12 }));
+      click('Apply to my transactions');
+      http.expectOne('/api/rules/apply').flush({
+        run: run(10, {
+          kind: 'apply',
+          state: 'running',
+          dry_run_id: 9,
+          rows_seen: 0,
+          rows_changed: 0,
+        }),
+        applied: 0,
+        skipped_manual: 0,
+        stale: 0,
+        new_rows: 0,
+      });
+      http.expectOne('/api/rules').flush(status());
+      http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
+      fixture.detectChanges(); // the progress is there now and reads the run
+      http
+        .expectOne('/api/rules/runs/10')
+        .flush(
+          run(10, {
+            kind: 'apply',
+            state: 'running',
+            dry_run_id: 9,
+            rows_seen: 80,
+            rows_changed: 5,
+          }),
+        );
+      http.expectOne('/api/rules/runs/9').flush(run(9, { rows_seen: 200 }));
+      fixture.detectChanges();
+    };
+
+    it('shows its progress instead of saying it is applied, and says what happened when it is done', () => {
+      start();
+      expect(root().querySelector('[data-testid="applied"]')).toBeNull();
+      expect(flat(root().querySelector('[data-testid="progress"]'))).toContain(
+        '80 of 200 transactions checked',
+      );
+      const poll = (state: 'running' | 'completed') =>
+        run(10, {
+          kind: 'apply',
+          state,
+          dry_run_id: 9,
+          rows_seen: 200,
+          rows_changed: 12,
+          skipped_manual: 3,
+          stale: 1,
+          summary: { new_rows: 4 },
+        });
+      vi.advanceTimersByTime(1000);
+      http.expectOne('/api/rules/runs/10').flush(poll('completed'));
+      fixture.detectChanges();
+      const done = flat(root().querySelector('[data-testid="applied"]'));
+      expect(done).toContain('Applied: 12 changed.');
+      expect(done).toContain('3 you set yourself were left alone. 1 changed since the preview.');
+      expect(done).toContain('4 new transactions came in meanwhile');
+      expect(root().querySelector('[data-testid="progress"]')).toBeNull();
+    });
+
+    it('sends the person to History when the apply stopped before it finished, and offers no second apply', () => {
+      start();
+      vi.advanceTimersByTime(1000);
+      http
+        .expectOne('/api/rules/runs/10')
+        .flush(
+          run(10, {
+            kind: 'apply',
+            state: 'failed',
+            dry_run_id: 9,
+            rows_seen: 80,
+            error: 'OperationalError',
+          }),
+        );
+      fixture.detectChanges();
+      const box = flat(root().querySelector('[data-testid="stopped"]'));
+      expect(box).toContain('The apply stopped before it finished.');
+      expect(root().querySelector('[data-testid="stopped"] a')!.getAttribute('href')).toBe(
+        '/rules/history',
+      );
+      expect(buttonIn(root(), 'Apply to my transactions')).toBeUndefined();
+    });
   });
 
   it('says when the preview is out of date and sends the person back to the draft', () => {

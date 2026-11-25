@@ -338,4 +338,50 @@ describe('Rules page', () => {
     expect(root().querySelector('.error')!.textContent).toContain('The draft was edited.');
     expect(TestBed.inject(Snackbar).current()).toBeNull();
   });
+
+  describe('while a job walks an apply', () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => {
+      fixture.destroy();
+      vi.useRealTimers();
+    });
+
+    const open = (state: 'running' | 'pending' | 'completed') => {
+      http.expectOne('/api/accounts').flush([]);
+      http
+        .expectOne('/api/rules')
+        .flush(status({ run: run(10, { kind: 'apply', state, dry_run_id: 9, rows_seen: 50 }) }));
+      http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset({ rules: COMMON })));
+      fixture.detectChanges();
+    };
+
+    it('shows how far it has got, above the rules', () => {
+      open('running');
+      http
+        .expectOne('/api/rules/runs/10')
+        .flush(run(10, { kind: 'apply', state: 'running', dry_run_id: 9, rows_seen: 50 }));
+      http.expectOne('/api/rules/runs/9').flush(run(9, { rows_seen: 200 }));
+      fixture.detectChanges();
+      expect(flat(section('Apply in progress'))).toContain('An apply is running');
+      expect(flat(section('Apply in progress'))).toContain('50 of 200 transactions checked');
+    });
+
+    it('reads the rules again and says so when it ends', () => {
+      open('running');
+      http
+        .expectOne('/api/rules/runs/10')
+        .flush(run(10, { kind: 'apply', state: 'completed', dry_run_id: 9, rows_seen: 200 }));
+      http.expectOne('/api/rules/runs/9').flush(run(9, { rows_seen: 200 }));
+      http.expectOne('/api/rules').flush(status());
+      http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset({ rules: COMMON })));
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="walking"]')).toBeNull();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Done.');
+    });
+
+    it('shows nothing when no run is in flight', () => {
+      show();
+      expect(root().querySelector('[data-testid="walking"]')).toBeNull();
+    });
+  });
 });

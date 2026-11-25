@@ -160,7 +160,15 @@
 
         <section class="card" aria-label="Apply">
           <div class="card-h"><h2>Apply it</h2></div>
-          @if (outcome(); as o) {
+          @if (following(); as id) {
+            <app-run-progress [runId]="id" (finished)="ended($event)" />
+          } @else if (stopped()) {
+            <div class="box bad" role="alert" data-testid="stopped">
+              <strong>The apply stopped before it finished.</strong>
+              <span>Some transactions are changed and some are not. Nothing is lost.</span>
+              <a class="btn" routerLink="/rules/history">Continue or undo it in History</a>
+            </div>
+          } @else if (outcome(); as o) {
             <div class="done" role="status" data-testid="applied">
               <strong>Applied: {{ o.applied }} changed.</strong>
               <span>

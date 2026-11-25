@@ -35,6 +35,12 @@
           </div>
         </div>
 
+        @if (following(); as id) {
+          <div class="box" data-testid="following">
+            <app-run-progress [runId]="id" (finished)="ended($event)" />
+          </div>
+        }
+
         @if (stopped(); as s) {
           <div class="box bad" role="alert" data-testid="stopped">
             <strong
@@ -49,13 +55,13 @@
               <button
                 type="button"
                 class="primary"
-                [disabled]="busyId() !== null"
+                [disabled]="busy()"
                 (click)="resume(s)"
               >
                 Continue
               </button>
               @if (canUndo(s)) {
-                <button type="button" [disabled]="busyId() !== null" (click)="askUndo(s)">
+                <button type="button" [disabled]="busy()" (click)="askUndo(s)">
                   Undo what it did
                 </button>
               }
@@ -110,7 +116,7 @@
                         </button>
                       }
                       @if (canUndo(r) && r.state === 'completed') {
-                        <button type="button" [disabled]="busyId() !== null" (click)="askUndo(r)">
+                        <button type="button" [disabled]="busy()" (click)="askUndo(r)">
                           Undo
                         </button>
                       }
@@ -136,7 +142,7 @@
                             <button
                               type="button"
                               class="danger"
-                              [disabled]="busyId() !== null"
+                              [disabled]="busy()"
                               (click)="undo(r)"
                             >
                               Yes, undo it

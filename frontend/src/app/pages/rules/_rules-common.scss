@@ -96,6 +96,11 @@
   margin-top: 0;
 }
 
+.box.bad {
+  border-color: var(--ft-expense);
+  background: var(--ft-pill-neg-bg);
+}
+
 .sub-h {
   margin: 0 0 4px;
   font-size: var(--ft-fs-label);

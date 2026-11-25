@@ -1,0 +1,33 @@
+@if (run(); as r) {
+  <div class="progress" role="status" data-testid="progress">
+    <strong>{{ r.kind === 'undo' ? 'Undoing' : 'Applying' }} the rules…</strong>
+    <span
+      class="bar"
+      role="progressbar"
+      aria-label="Transactions checked"
+      [attr.aria-valuemin]="0"
+      [attr.aria-valuemax]="total()"
+      [attr.aria-valuenow]="r.rows_seen"
+      ><i [style.width.%]="percent(r)"></i
+    ></span>
+    <span class="line">
+      <span>{{ count(r) }}</span>
+      @if (left(r); as l) {
+        <span>{{ l }}</span>
+      }
+    </span>
+    <p class="meta">
+      You can leave this page: it keeps going, and the app picks it up again if it is restarted.
+      Anything you set by hand is never changed.
+    </p>
+    @if (problem()) {
+      <p class="error" role="alert">{{ problem() }}</p>
+    }
+    <span class="row-actions">
+      <a class="btn" routerLink="/jobs">See the job</a>
+      <button type="button" class="danger" [disabled]="stopping()" (click)="stop()">Stop</button>
+    </span>
+  </div>
+} @else {
+  <p class="muted" role="status">Checking where it is…</p>
+}

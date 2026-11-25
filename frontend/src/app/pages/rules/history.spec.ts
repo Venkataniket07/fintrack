@@ -238,4 +238,68 @@ describe('Rules history page', () => {
     click(root(), 'Retry');
     http.expectOne('/api/rules/runs');
   });
+
+  describe('a run that a job is walking', () => {
+    const walking = (over: Partial<Run> = {}) =>
+      apply(5, { state: 'running', rows_seen: 40, rows_changed: 9, ...over });
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => {
+      fixture.destroy();
+      vi.useRealTimers();
+    });
+
+    it('is picked up when the page is opened, with Continue and Undo off until it ends', () => {
+      show([walking(), apply(4, { state: 'failed' })]);
+      http.expectOne('/api/rules/runs/5').flush(walking());
+      fixture.detectChanges();
+      expect(flat(root().querySelector('[data-testid="following"]'))).toContain(
+        '40 transactions checked',
+      );
+      expect(root().querySelector('[data-testid="stopped"]')).toBeNull();
+      for (const b of root().querySelectorAll<HTMLButtonElement>('tr.run button')) {
+        if (b.textContent?.trim() === 'Undo') expect(b.disabled).toBe(true);
+      }
+    });
+
+    it('is followed after Continue, and the page says so and reads again when it ends', () => {
+      show([apply(5, { state: 'failed', rows_changed: 87 })]);
+      click(root().querySelector<HTMLElement>('[data-testid="stopped"]')!, 'Continue');
+      http
+        .expectOne({ method: 'POST', url: '/api/rules/runs/5/resume' })
+        .flush({ run: walking(), applied: 0, skipped_manual: 0, stale: 0, new_rows: 0 });
+      http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS }));
+      http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
+      http.expectOne('/api/rules/runs').flush({ items: [walking()] });
+      fixture.detectChanges();
+      http.expectOne('/api/rules/runs/5').flush(walking());
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="following"]')).not.toBeNull();
+      vi.advanceTimersByTime(1000);
+      http.expectOne('/api/rules/runs/5').flush(apply(5, { state: 'completed' }));
+      http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS }));
+      http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
+      http.expectOne('/api/rules/runs').flush({ items: [apply(5)] });
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="following"]')).toBeNull();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe('Finished.');
+    });
+
+    it('says when it stopped before it finished', () => {
+      show([walking()]);
+      http.expectOne('/api/rules/runs/5').flush(walking());
+      vi.advanceTimersByTime(1000);
+      http
+        .expectOne('/api/rules/runs/5')
+        .flush(apply(5, { state: 'failed', error: 'OperationalError' }));
+      http.expectOne('/api/rules').flush(status({ rulesets: VERSIONS }));
+      http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
+      http.expectOne('/api/rules/runs').flush({ items: [apply(5, { state: 'failed' })] });
+      fixture.detectChanges();
+      expect(TestBed.inject(Snackbar).current()?.text).toBe(
+        'It stopped before it finished. You can continue it below.',
+      );
+      expect(root().querySelector('[data-testid="stopped"]')).not.toBeNull();
+    });
+  });
 });

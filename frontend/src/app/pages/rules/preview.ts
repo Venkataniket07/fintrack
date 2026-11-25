@@ -13,6 +13,7 @@ import { RulesService, ruleCode } from '../../rules.service';
 import { Badge } from '../../shared/badge';
 import { LoadFailure } from '../../shared/load-failure';
 import { decidedBy } from './change-label';
+import { RunProgress } from './run-progress';
 
 type Load = 'loading' | 'ready' | 'gone' | 'error';
 
@@ -22,7 +23,7 @@ const OUT_OF_DATE = ['preview_stale', 'preview_expired', 'ruleset_changed'];
 // What a draft would change over every stored row, from a preview that was run. Nothing has changed until Apply.
 @Component({
   selector: 'app-rules-preview',
-  imports: [RouterLink, Badge, LoadFailure],
+  imports: [RouterLink, Badge, LoadFailure, RunProgress],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './preview.scss',
   templateUrl: './preview.html',
@@ -39,6 +40,8 @@ export class RulesPreview implements OnInit {
   protected readonly listFailed = signal(false);
   protected readonly applying = signal(false);
   protected readonly outcome = signal<Outcome | null>(null);
+  protected readonly following = signal<number | null>(null); // the apply, while a job is still walking it
+  protected readonly stopped = signal(false);
   protected readonly refusal = signal<{ message: string; outOfDate: boolean } | null>(null);
   protected readonly decidedBy = decidedBy;
 
@@ -88,6 +91,22 @@ export class RulesPreview implements OnInit {
     });
   }
 
+  // The job that was walking the apply has ended: the outcome is what the run itself says.
+  protected ended(r: Run) {
+    this.following.set(null);
+    if (r.state === 'completed') {
+      this.outcome.set({
+        run: r,
+        applied: r.rows_changed,
+        skipped_manual: r.skipped_manual,
+        stale: r.stale,
+        new_rows: r.summary?.new_rows ?? 0,
+      });
+    } else {
+      this.stopped.set(true);
+    }
+  }
+
   protected apply() {
     const r = this.run();
     if (!r || this.applying()) return;
@@ -96,7 +115,8 @@ export class RulesPreview implements OnInit {
     this.svc.apply(r.id).subscribe({
       next: (o) => {
         this.applying.set(false);
-        this.outcome.set(o);
+        if (o.run.state === 'running') this.following.set(o.run.id);
+        else this.outcome.set(o);
       },
       error: (e: unknown) => {
         this.applying.set(false);

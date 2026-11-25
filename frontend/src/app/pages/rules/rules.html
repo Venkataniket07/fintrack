@@ -40,6 +40,13 @@
       <p class="error" role="alert">{{ problem() }}</p>
     }
 
+    @if (walking(); as id) {
+      <section class="card walking" aria-label="Apply in progress" data-testid="walking">
+        <div class="card-h"><h2>An apply is running</h2></div>
+        <app-run-progress [runId]="id" (finished)="applyEnded($event)" />
+      </section>
+    }
+
     @if (svc.active(); as active) {
       <div class="chips" role="group" aria-label="Show">
         @for (t of tabs; track t.key) {

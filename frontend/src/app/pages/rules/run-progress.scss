@@ -1,0 +1,46 @@
+@use 'rules-common';
+
+:host {
+  display: block;
+  flex: 1 1 100%;
+  max-width: none;
+}
+
+.progress {
+  display: grid;
+  gap: 8px;
+}
+
+.bar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--ft-border);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    background: var(--ft-accent);
+  }
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-small);
+}
+
+.meta {
+  margin: 0;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}

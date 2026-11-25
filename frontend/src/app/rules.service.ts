@@ -160,6 +160,10 @@ export class RulesService {
     return this.http.get<Run>(`/api/rules/runs/${id}`);
   }
 
+  cancel(runId: number): Observable<Run> {
+    return this.http.post<Run>(`/api/rules/runs/${runId}/cancel`, null);
+  }
+
   runs(): Observable<Run[]> {
     return this.http.get<{ items: Run[] }>('/api/rules/runs').pipe(map((r) => r.items));
   }

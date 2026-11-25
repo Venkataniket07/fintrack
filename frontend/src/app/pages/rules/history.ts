@@ -16,6 +16,7 @@ import { formatIsoDate } from '../../shared/date';
 import { LoadFailure } from '../../shared/load-failure';
 import { Snackbar } from '../../shared/snackbar';
 import { decidedBy } from './change-label';
+import { RunProgress } from './run-progress';
 
 type Load = 'loading' | 'ready' | 'error';
 
@@ -38,7 +39,7 @@ const SOURCE: Record<RulesetInfo['source'], string> = {
 // Applied changes, newest first, with what each did and the way back; and the earlier versions, to copy into the draft.
 @Component({
   selector: 'app-rules-history',
-  imports: [RouterLink, Badge, LoadFailure],
+  imports: [RouterLink, Badge, LoadFailure, RunProgress],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './history.scss',
   templateUrl: './history.html',
@@ -51,6 +52,8 @@ export class RulesHistory implements OnInit {
   protected readonly load = signal<Load>('loading');
   protected readonly runs = signal<Run[]>([]);
   protected readonly busyId = signal<number | null>(null);
+  protected readonly following = signal<number | null>(null); // a run that a job is still walking
+  protected readonly busy = computed(() => this.busyId() !== null || this.following() !== null);
   protected readonly problem = signal('');
   // The run whose undo is being asked about, and what the answer is so far.
   protected readonly undoing = signal<number | null>(null);
@@ -65,8 +68,10 @@ export class RulesHistory implements OnInit {
   protected readonly state = STATE;
   protected readonly decidedBy = decidedBy;
   protected readonly draftOpen = computed(() => this.svc.draft() !== null);
-  protected readonly stopped = computed(
-    () => this.runs().find((r) => r.state === 'failed' || r.state === 'cancelled') ?? null,
+  protected readonly stopped = computed(() =>
+    this.following() !== null
+      ? null
+      : (this.runs().find((r) => r.state === 'failed' || r.state === 'cancelled') ?? null),
   );
   protected readonly earlier = computed(() =>
     (this.svc.status()?.rulesets ?? []).filter((r) => r.state !== 'draft'),
@@ -83,6 +88,10 @@ export class RulesHistory implements OnInit {
       next: (runs) => {
         this.runs.set(runs.filter((r) => r.kind !== 'dry_run'));
         this.load.set('ready');
+        // A page opened while a job is walking a run picks it up.
+        if (this.following() === null) {
+          this.following.set(runs.find((r) => r.state === 'running' && r.kind !== 'dry_run')?.id ?? null);
+        }
       },
       error: () => {
         if (!quiet) this.load.set('error');
@@ -183,6 +192,11 @@ export class RulesHistory implements OnInit {
     call.subscribe({
       next: (o) => {
         this.busyId.set(null);
+        if (o.run.state === 'running') {
+          this.following.set(o.run.id);
+          this.fetch(true);
+          return;
+        }
         this.snack.show(o.stale > 0 ? `${done} ${o.stale} left as you set them.` : done);
         this.fetch(true);
       },
@@ -192,6 +206,18 @@ export class RulesHistory implements OnInit {
         this.fetch(true);
       },
     });
+  }
+
+  // The job walking a run has ended: say how, and read the list again.
+  protected ended(r: Run) {
+    this.following.set(null);
+    this.svc.load(true);
+    this.snack.show(
+      r.state === 'failed' || r.state === 'cancelled'
+        ? 'It stopped before it finished. You can continue it below.'
+        : r.kind === 'undo' ? 'Undone.' : 'Finished.',
+    );
+    this.fetch(true);
   }
 
   // Copy an earlier version into the draft, then go to it. Refused while a draft is open.
