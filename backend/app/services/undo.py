@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from app.repo import imports as repo
 from app.repo.db import Connection, transaction
-from app.services import active_rules, categories, imports
+from app.services import active_rules, after_import, categories
 from app.services.history import HistoryError, ImportNotFound
 
 
@@ -72,8 +72,8 @@ def undo_preview(conn: Connection, import_id: int) -> UndoPreview:
 def undo(conn: Connection, import_id: int, unlink_transfers: bool = False, confirm_edits: bool = False) -> UndoResult:
     """Undo one import. Refused when a row it would remove is in a confirmed transfer, unless the caller
     passes `unlink_transfers`, which removes those links with the rows. A row a confirmed link keeps through
-    another import is not removed, so it does not block. The post-undo hooks run afterwards; an exception from
-    one is not caught and does not reverse the undo. Refused too when the rows carry a category, note or person
+    another import is not removed, so it does not block. The post-undo hooks run afterwards, as a job when the
+    `jobs_after_import` flag says so; run here, an exception from one is not caught and does not reverse the undo. Refused too when the rows carry a category, note or person
     the user set, or a rejected transfer pair, unless the caller passes `confirm_edits`."""
     with transaction(conn):
         record = repo.get_import(conn, import_id)
@@ -91,7 +91,6 @@ def undo(conn: Connection, import_id: int, unlink_transfers: bool = False, confi
             raise HandEditsWouldGo(_edits_text(edits))
         counts = repo.undo_import(conn, import_id)
         categories.release_unlinked_transfers(conn, active_rules.current(conn))
-    for hook in imports.POST_UNDO_HOOKS:
-        hook(conn, import_id)
+    after_import.after_undo(conn, import_id)
     return UndoResult(import_id, counts.rows_removed, counts.rows_kept, counts.snapshots_removed,
                       counts.confirmed_links_removed, counts.other_links_removed)

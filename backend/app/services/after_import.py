@@ -12,6 +12,7 @@ step that finished.
 import logging
 import threading
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.repo import imports as imports_repo
@@ -137,18 +138,13 @@ def _run(import_id: int) -> None:
         log.exception("the steps after import %s could not run", import_id)
 
 
-@jobs.register(JOB_TYPE)
-def run_job(ctx: Context) -> None:
-    """The steps for one import, each in its own transaction with the lease check, and its name saved after it, so a retry
-    runs only the steps that did not finish. Every step is tried even if an earlier one failed, as on the thread; if any
-    failed the job fails and the import stays unfinished. When all have finished, the import is recorded as finished in a
-    last transaction of its own."""
-    import_id = int(str(ctx.payload["import_id"]))
-    if import_id not in imports_repo.awaiting_hooks(ctx.conn):  # undone, or finished by someone else, since it was queued
-        return
+def _steps(ctx: Context, hooks: list[Callable[[Connection, int], bool]], import_id: int) -> None:
+    """Run each step in its own transaction with the lease check and save its name after it, so a retry runs only the
+    steps that did not finish. Every step is tried even if an earlier one failed, as on the thread; if any failed, raise
+    RetryableError."""
     done: list[object] = list(ctx.checkpoint.get("done") or [])  # type: ignore[call-overload]
     failed = False
-    for n, hook in enumerate(imports.POST_IMPORT_HOOKS):
+    for n, hook in enumerate(hooks):
         name = f"{n}:{getattr(hook, '__qualname__', 'step')}"  # the position too: two steps may share a name
         if name in done:
             continue
@@ -161,5 +157,36 @@ def run_job(ctx: Context) -> None:
                 failed = True
     if failed:
         raise RetryableError("a step after the import did not finish")
+
+
+@jobs.register(JOB_TYPE)
+def run_job(ctx: Context) -> None:
+    """The steps for one import (see `_steps`). When all have finished, the import is recorded as finished in a last
+    transaction of its own."""
+    import_id = int(str(ctx.payload["import_id"]))
+    if import_id not in imports_repo.awaiting_hooks(ctx.conn):  # undone, or finished by someone else, since it was queued
+        return
+    _steps(ctx, imports.POST_IMPORT_HOOKS, import_id)
     with ctx.transaction():
         imports_repo.mark_hooks_done(ctx.conn, import_id)
+
+
+UNDO_JOB_TYPE = "import.undo_hooks"
+
+
+def after_undo(conn: Connection, import_id: int) -> None:
+    """The steps after an undo. With the `jobs` flag they are a job (the undo has already committed, so the request does
+    not wait for them and a stop does not lose them); otherwise they run here, and an exception from one is not caught
+    and does not reverse the undo."""
+    if not INLINE and jobs_mode.mode(conn) == "jobs":
+        jobs.enqueue(conn, UNDO_JOB_TYPE, {"import_id": import_id}, key=f"{UNDO_JOB_TYPE}:{import_id}")
+        return
+    for hook in imports.POST_UNDO_HOOKS:
+        hook(conn, import_id)
+
+
+@jobs.register(UNDO_JOB_TYPE)
+def run_undo_job(ctx: Context) -> None:
+    """The steps after the undo of one import, each of them a chunk (see `_steps`). They find the rows gone and work
+    from what is left, so nothing is checked first and running them again is safe."""
+    _steps(ctx, imports.POST_UNDO_HOOKS, int(str(ctx.payload["import_id"])))

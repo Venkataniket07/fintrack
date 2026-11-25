@@ -257,3 +257,92 @@ def test_the_retry_wait_is_the_backoff_not_a_fixed_one(client: TestClient, db: s
     assert j is not None
     wait = datetime.fromisoformat(j.run_after) - clock.now()
     assert timedelta(seconds=2.5) <= wait <= timedelta(seconds=5)
+
+
+# the steps after an undo
+
+
+def undo_runtime(clock: ManualClock | None = None) -> Runtime:
+    return Runtime(handlers={after_import.UNDO_JOB_TYPE: svc.HANDLERS[after_import.UNDO_JOB_TYPE]}, clock=clock or fresh())
+
+
+class UndoHooks:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, results: list[object]) -> None:
+        """Like Hooks, for the steps after an undo."""
+        self.calls: list[tuple[int, int]] = []
+        self.results = results
+        monkeypatch.setattr(imports, "POST_IMPORT_HOOKS", [])
+        monkeypatch.setattr(imports, "POST_UNDO_HOOKS", [self.make(n) for n in range(len(results))])
+
+    def make(self, n: int):  # type: ignore[no-untyped-def]
+        def hook(conn: sqlite3.Connection, import_id: int) -> bool:
+            self.calls.append((n, import_id))
+            r = self.results[n]
+            if isinstance(r, Exception):
+                self.results[n] = True
+                raise r
+            return bool(r)
+        hook.__qualname__ = f"undo_step{n}"
+        return hook
+
+
+def undone(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes]) -> int:
+    n = commit(client, db, fx)["import_id"]
+    runtime().run_one(db)  # its own steps
+    r = client.post(f"/api/imports/{n}/undo")
+    assert r.status_code == 200, r.text
+    return n
+
+
+def test_with_the_jobs_flag_an_undo_answers_first_and_a_job_runs_the_steps_after_it(
+        client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
+    hooks = UndoHooks(monkeypatch, [True, True])
+    n = undone(client, db, fx)
+    assert hooks.calls == []
+    j = jobs_repo.list_jobs(db, "queued")[0]
+    assert (j.job_type, j.idempotency_key, j.payload) == ("import.undo_hooks", f"import.undo_hooks:{n}", f'{{"import_id": {n}}}')
+    done = undo_runtime().run_one(db)
+    assert done is not None and done.state == "succeeded" and hooks.calls == [(0, n), (1, n)]
+
+
+def test_with_the_thread_flag_the_steps_after_an_undo_run_in_the_request(
+        client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(config, "JOBS_AFTER_IMPORT", "thread")
+    hooks = UndoHooks(monkeypatch, [True])
+    monkeypatch.setattr(imports, "POST_IMPORT_HOOKS", [lambda conn, import_id: True])
+    n = commit(client, db, fx)["import_id"]
+    assert after_import.wait_idle(30)
+    client.post(f"/api/imports/{n}/undo")
+    assert hooks.calls == [(0, n)] and jobs_repo.list_jobs(db) == []
+
+
+def test_a_step_after_an_undo_that_failed_is_tried_again_alone_after_a_wait(
+        client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
+    hooks = UndoHooks(monkeypatch, [True, RuntimeError("test failure"), True])
+    n = undone(client, db, fx)
+    clock = fresh()
+    rt = undo_runtime(clock)
+    first = rt.run_one(db)
+    assert first is not None and first.state == "queued" and first.last_error == "RuntimeError"
+    assert hooks.calls == [(0, n), (1, n)]
+    clock.advance(400)
+    second = rt.run_one(db)
+    assert second is not None and second.state == "succeeded" and hooks.calls == [(0, n), (1, n), (1, n), (2, n)]
+
+
+def test_an_undo_twice_over_adds_one_job_while_the_first_waits(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes],
+                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    UndoHooks(monkeypatch, [True])
+    n = undone(client, db, fx)
+    again, created = svc.enqueue(db, after_import.UNDO_JOB_TYPE, {"import_id": n}, key=f"{after_import.UNDO_JOB_TYPE}:{n}")
+    assert not created and again.job_type == "import.undo_hooks"
+
+
+def test_the_test_switch_runs_the_steps_after_an_undo_in_the_request_whatever_the_flag(
+        client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
+    hooks = UndoHooks(monkeypatch, [True])
+    n = commit(client, db, fx)["import_id"]
+    runtime().run_one(db)
+    monkeypatch.setattr(after_import, "INLINE", True)
+    client.post(f"/api/imports/{n}/undo")
+    assert hooks.calls == [(0, n)]
