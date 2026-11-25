@@ -45,6 +45,11 @@ RULES_APPLY_CHUNK = 1000
 
 # The background job workers (services/jobs.py): how many threads, how long a worker holds a job before its lease must be
 # renewed (a chunk of work between two renewals must be shorter), and how often an idle worker looks for work.
+# Who runs the steps after an import: "thread" (the thread in services/after_import.py) or "jobs" (the job queue). When set
+# it wins over the choice saved in the database.
+JOBS_AFTER_IMPORT = os.environ.get("FINTRACK_JOBS_AFTER_IMPORT", "").strip().lower() or None
+if JOBS_AFTER_IMPORT not in (None, "thread", "jobs"):
+    raise ValueError("FINTRACK_JOBS_AFTER_IMPORT must be thread or jobs")
 JOB_WORKERS = 1
 JOB_LEASE_SECONDS = 60.0
 JOB_POLL_SECONDS = 1.0

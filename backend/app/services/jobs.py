@@ -127,10 +127,14 @@ class Context:
         with self.transaction():
             yield
             if checkpoint is not None:
-                repo.save_checkpoint(self.conn, self.job.id, self.job.lease_token, dict(checkpoint),
-                                     repo.stamp(self._clock.now()))
+                self.save(checkpoint)
         if checkpoint is not None:
             self._checkpoint = dict(checkpoint)
+
+    def save(self, checkpoint: Mapping[str, object]) -> None:
+        """Save the checkpoint inside the transaction the caller already has (`ctx.transaction()`), for a handler that
+        learns what to save only from the work itself."""
+        repo.save_checkpoint(self.conn, self.job.id, self.job.lease_token, dict(checkpoint), repo.stamp(self._clock.now()))
 
 
 Handler = Callable[[Context], None]

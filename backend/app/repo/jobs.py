@@ -86,6 +86,12 @@ def get(conn: sqlite3.Connection, job_id: int) -> Job | None:
     return _job(row) if row else None
 
 
+def active_by_key(conn: sqlite3.Connection, key: str) -> Job | None:
+    """The waiting or running job that holds this idempotency key, if any."""
+    row = conn.execute(f"SELECT {_COLS} FROM job WHERE idempotency_key = ? AND state IN ('queued', 'running')", (key,)).fetchone()
+    return _job(row) if row else None
+
+
 def list_jobs(conn: sqlite3.Connection, state: str | None = None, limit: int = 100) -> list[Job]:
     """Newest first."""
     where, args = ("WHERE state = ?", (state, limit)) if state else ("", (limit,))

@@ -15,6 +15,7 @@ none of them starts the server.
 | `repair_cut_upi_ids.py` | Split payees the old parser joined through a cut UPI ID (`2@axl`); resolves those rows again by the whole ID; `--dry-run` rolls back. Back the database up first |
 | `rules_import.py` | Store `categories.yaml` as the database's ruleset (`services/rules_seed.py`): the first run makes it the active ruleset, a rerun with the same rules changes nothing, changed rules while another ruleset is active become a draft, or the active ruleset with `--activate`; `--file` takes another categories file, `--dry-run` rolls back. Prints counts only, including the stored rows whose category the rules do not have; no row is changed |
 | `rules_export.py` | Write the active ruleset (or `--version N`) to a JSON file with `--out FILE`, as a copy of your rules outside the database: the categories, the rules and the version's number and checksum, nothing from any transaction. A file that exists is not overwritten |
+| `jobs_mode.py` | Show or save who runs the steps after an import: `thread` (default) or `jobs` (the job queue); `FINTRACK_JOBS_AFTER_IMPORT` wins when set. Prints only the mode; a missing database is reported, not created |
 | `review.py` | Parse one statement and write an HTML report to compare with the original; `--export-golden` writes a golden file |
 | `reimport.py` | Load every statement in a folder into a scratch database to check a parser change |
 | `measure.py` | Counts from a copy of the database (read-only) to judge the suggestions before and after a change; `pairs` counts the payees that may be one, per kind, and the time to compare them; `entities` lists the most frequent UPI IDs; `categories --rules FILE` runs a proposed categories file over the rows without writing and counts the rows per category and the Spends per month, before and after; `vocabulary [--min-rows N] [--min-share F]` lists words that could be new keywords (see Gotchas) |
@@ -23,7 +24,7 @@ none of them starts the server.
 ## Gotchas
 - **Counts only.** The tools that read real statements or a real database print aggregates, never file names,
   narrations or amounts.
-- **Which database.** `load_export`, `reset_password`, `resolve_parties`, `rules_export`, `rules_import` and `repair_cut_upi_ids` use the app's own database
+- **Which database.** `jobs_mode`, `load_export`, `reset_password`, `resolve_parties`, `rules_export`, `rules_import` and `repair_cut_upi_ids` use the app's own database
   (`FINTRACK_DB_URL`) unless `--db` is given. `reset_password`, `resolve_parties`, `rules_export`, `rules_import` and `repair_cut_upi_ids` report a missing database
   instead of creating one; `load_export` creates it and loads only into an empty one, all or nothing.
 - **`measure` never writes to the database.** It needs `--db` (no default, so it cannot hit the live file by

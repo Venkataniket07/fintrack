@@ -40,7 +40,7 @@ from app.services import auth as auth_service
 from app.services import hooks
 from app.services import jobs as jobs_service
 from app.services import jobs_maintenance  # pyright: ignore[reportUnusedImport]  # registers the housekeeping handlers
-from app.services import imports as import_service
+from app.services import after_import
 from app.services import rules_apply
 from app.security_headers import SecurityHeadersMiddleware
 from app.version import VERSION
@@ -57,7 +57,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None]:
         conn = connect()  # build or check the database before serving, so a bad DB fails at startup
         try:
             auth_service.announce_setup(auth_service.open_setup(conn))
-            import_service.finish_pending(conn)  # an import whose after-import steps a crash cut short
+            after_import.resume_pending(conn)  # an import whose after-import steps a crash cut short
             rules_apply.recover(conn)  # a rules run a stop left running: failed, so it can be resumed
             active_rules.current(conn)  # the rules in force, read now: a bad categories.yaml (legacy, shadow) or a missing ruleset (db)
         finally:
