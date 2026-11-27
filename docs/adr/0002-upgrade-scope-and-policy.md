@@ -6,7 +6,7 @@ Status: accepted by the owner (2026-11-23).
 FinTrack is a beta, single-user, local app. The owner wants it to automate categorisation and background work (a
 rules engine and a jobs engine) and then to use free-tier AI to propose and explain, while deterministic code
 validates and executes. Three standing rules do not allow that as written: no new dependencies, one network call
-(ADR 1), and "measure before changing an algorithm". The roadmap is `plan/` (local) and, once split, `docs/upgrades/`.
+(ADR 1), and "measure before changing an algorithm". The roadmap is in `docs/upgrades/`.
 
 ## Decision
 For this upgrade only:
