@@ -45,6 +45,8 @@ Supported banks: HDFC, Indian Bank, SBI, Union Bank, Bank of Baroda and Axis (pr
 | `fintrack_v2.db-lock` | The lock that lets one app process serve a database; it is left behind harmlessly after the app stops |
 | `backend/` | The API (`app/`), parsers, bank profiles, migrations, tests |
 | `frontend/` | The Angular app |
+| `docs/adr/` | Decisions and why they were made, one file each |
+| `docs/upgrades/` | The roadmap for rules, background jobs and the optional AI helper, with a design note for each |
 | `test-data/` | Real statements for checking the parser. Ignored by git; never copied into tests or docs |
 | `review/` | Reports from the review tool. Ignored by git |
 

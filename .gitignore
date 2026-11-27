@@ -17,8 +17,10 @@ uploads/
 backups/
 staging/
 
-# project docs stay local
-docs/
+# project docs: the decisions and the upgrade design are shared, the rest stays local
+docs/*
+!docs/adr/
+!docs/upgrades/
 
 # Local planning files (not shared)
 plan/

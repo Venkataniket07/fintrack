@@ -38,7 +38,7 @@ sits under 0.1.0.
 ### Passwords and sign-in
 - New passwords need 12 to 256 characters and may not be a well-known one or have fewer than 5 different characters. Passwords already set still log in.
 - New passwords are checked against an offline filter of 683,295 leaked passwords built into the app (`backend/data/weak_passwords.bloom`, rebuilt with `app.tools.build_password_filter`).
-- When the computer is online, a new password is also looked up on Have I Been Pwned by the first 5 characters of its SHA-1 only. This is the app's one network call; `FINTRACK_BREACH_CHECK=off` never makes it, and the offline filter decides alone when the service cannot be reached. The reasoning is in the local decision note `docs/adr/0001-online-password-check.md`.
+- When the computer is online, a new password is also looked up on Have I Been Pwned by the first 5 characters of its SHA-1 only. This is the app's one network call; `FINTRACK_BREACH_CHECK=off` never makes it, and the offline filter decides alone when the service cannot be reached. The reasoning is in the decision note `docs/adr/0001-online-password-check.md`.
 - First setup needs a one-time code printed where the app was started, so another user of the same computer cannot take the app over. The trust boundary is written in the README.
 - The login lockout counts an attempt before it checks the password, so parallel guesses cannot beat the limit.
 - Recovery code, idle and absolute session limits (Settings), and a login box over the page when a read is refused.
