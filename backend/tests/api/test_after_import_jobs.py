@@ -1,5 +1,5 @@
-"""The steps after an import as a job in the queue (the `jobs_after_import` flag set to `jobs`). Jobs are run by hand with
-a Runtime, so no thread is needed. Invented data."""
+"""The steps after an import, and after an undo, as jobs in the queue. Jobs are run by hand with a Runtime, so no worker
+thread is needed. Invented data."""
 
 import sqlite3
 from collections.abc import Iterator
@@ -14,7 +14,7 @@ from app import config
 from app.repo import accounts, parties
 from app.repo import imports as imports_repo
 from app.repo import jobs as jobs_repo
-from app.services import after_import, imports, jobs_mode, preview
+from app.services import after_import, imports, preview
 from app.services import jobs as svc
 from app.services.imports import CommitRequest
 from app.services.jobs import ManualClock, Runtime
@@ -22,13 +22,11 @@ from tests.api.test_imports_api import upload
 
 
 @pytest.fixture(autouse=True)
-def jobs_flag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def queue_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     preview.forget_all()
     monkeypatch.setattr(config, "UPLOADS_DIR", tmp_path / "uploads")
-    monkeypatch.setattr(config, "JOBS_AFTER_IMPORT", "jobs")
     monkeypatch.setattr(after_import, "INLINE", False)
     yield
-    assert after_import.wait_idle(30)
 
 
 def account(db: sqlite3.Connection, number: str = "XXXXXXXXXX0001", bank: str = "HDFC") -> int:
@@ -85,31 +83,16 @@ def only_job(db: sqlite3.Connection) -> jobs_repo.Job:
     return j
 
 
-# the flag
+# a saved choice from when there was a thread is ignored
 
 
-def test_the_flag_is_thread_until_it_is_set_and_the_environment_wins(db: sqlite3.Connection,
-                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(config, "JOBS_AFTER_IMPORT", None)
-    assert jobs_mode.mode(db) == "thread"
-    jobs_mode.set_mode(db, "jobs")
-    assert jobs_mode.mode(db) == "jobs"
-    monkeypatch.setattr(config, "JOBS_AFTER_IMPORT", "thread")
-    assert jobs_mode.mode(db) == "thread"
-    monkeypatch.setattr(config, "JOBS_AFTER_IMPORT", None)
-    db.execute("UPDATE app_setting SET value = 9 WHERE key = 'jobs_after_import'")
-    assert jobs_mode.mode(db) == "thread"  # a number this version does not know
-    with pytest.raises(ValueError):
-        jobs_mode.set_mode(db, "both")
-
-
-def test_with_the_thread_flag_a_commit_adds_no_job(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes],
-                                                   monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(config, "JOBS_AFTER_IMPORT", "thread")
+def test_a_saved_thread_choice_from_an_earlier_version_changes_nothing(client: TestClient, db: sqlite3.Connection,
+                                                                       fx: dict[str, bytes],
+                                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    db.execute("INSERT INTO app_setting (key, value) VALUES ('jobs_after_import', 0)")
     monkeypatch.setattr(imports, "POST_IMPORT_HOOKS", [lambda conn, import_id: True])
     body = commit(client, db, fx)
-    assert after_import.wait_idle(30)
-    assert jobs_repo.list_jobs(db) == [] and steps(client, body["import_id"]) == {"status": "done"}
+    assert only_job(db).job_type == "import.after" and steps(client, body["import_id"]) == {"status": "running"}
 
 
 # a commit adds a job; running it finishes the import
@@ -211,7 +194,7 @@ def test_a_job_that_lost_its_lease_changes_nothing(client: TestClient, db: sqlit
     assert only_job(db).checkpoint is None
 
 
-# startup and flipping the flag
+# startup
 
 
 def test_at_startup_an_unfinished_import_gets_one_job_and_the_startup_does_not_wait(
@@ -228,18 +211,7 @@ def test_at_startup_an_unfinished_import_gets_one_job_and_the_startup_does_not_w
     assert finished(db, n) and after_import.resume_pending(db) == 0
 
 
-def test_a_job_left_behind_when_the_flag_goes_back_to_thread_still_runs(client: TestClient, db: sqlite3.Connection,
-                                                                         fx: dict[str, bytes],
-                                                                         monkeypatch: pytest.MonkeyPatch) -> None:
-    hooks = Hooks(monkeypatch, [True])
-    n = commit(client, db, fx)["import_id"]
-    monkeypatch.setattr(config, "JOBS_AFTER_IMPORT", "thread")
-    assert steps(client, n) == {"status": "running"}  # its job is still waiting
-    runtime().run_one(db)
-    assert hooks.calls == [0] and finished(db, n)
-
-
-def test_the_test_switch_still_runs_the_steps_in_the_request_whatever_the_flag(client: TestClient, db: sqlite3.Connection,
+def test_the_test_switch_still_runs_the_steps_in_the_request(client: TestClient, db: sqlite3.Connection,
                                                                                 fx: dict[str, bytes],
                                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
     hooks = Hooks(monkeypatch, [True])
@@ -294,7 +266,7 @@ def undone(client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes]) -> 
     return n
 
 
-def test_with_the_jobs_flag_an_undo_answers_first_and_a_job_runs_the_steps_after_it(
+def test_an_undo_answers_first_and_a_job_runs_the_steps_after_it(
         client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
     hooks = UndoHooks(monkeypatch, [True, True])
     n = undone(client, db, fx)
@@ -303,17 +275,6 @@ def test_with_the_jobs_flag_an_undo_answers_first_and_a_job_runs_the_steps_after
     assert (j.job_type, j.idempotency_key, j.payload) == ("import.undo_hooks", f"import.undo_hooks:{n}", f'{{"import_id": {n}}}')
     done = undo_runtime().run_one(db)
     assert done is not None and done.state == "succeeded" and hooks.calls == [(0, n), (1, n)]
-
-
-def test_with_the_thread_flag_the_steps_after_an_undo_run_in_the_request(
-        client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(config, "JOBS_AFTER_IMPORT", "thread")
-    hooks = UndoHooks(monkeypatch, [True])
-    monkeypatch.setattr(imports, "POST_IMPORT_HOOKS", [lambda conn, import_id: True])
-    n = commit(client, db, fx)["import_id"]
-    assert after_import.wait_idle(30)
-    client.post(f"/api/imports/{n}/undo")
-    assert hooks.calls == [(0, n)] and jobs_repo.list_jobs(db) == []
 
 
 def test_a_step_after_an_undo_that_failed_is_tried_again_alone_after_a_wait(
@@ -338,7 +299,7 @@ def test_an_undo_twice_over_adds_one_job_while_the_first_waits(client: TestClien
     assert not created and again.job_type == "import.undo_hooks"
 
 
-def test_the_test_switch_runs_the_steps_after_an_undo_in_the_request_whatever_the_flag(
+def test_the_test_switch_runs_the_steps_after_an_undo_in_the_request(
         client: TestClient, db: sqlite3.Connection, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
     hooks = UndoHooks(monkeypatch, [True])
     n = commit(client, db, fx)["import_id"]

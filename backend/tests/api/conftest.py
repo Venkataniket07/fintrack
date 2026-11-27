@@ -18,7 +18,7 @@ PASSWORD = "test-pass-phrase-1"
 
 @pytest.fixture(autouse=True)
 def steps_in_the_request(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A test reads what a commit leaves behind straight after it; test_after_import_job.py runs the real thread."""
+    """A test reads what a commit leaves behind straight after it; test_after_import_jobs.py turns this off to run the jobs."""
     monkeypatch.setattr(after_import, "INLINE", True)
 
 

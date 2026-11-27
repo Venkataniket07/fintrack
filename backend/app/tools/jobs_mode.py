@@ -1,12 +1,11 @@
 """Show or set who does a piece of background work. Nothing is printed but the modes.
 
-    python -m app.tools.jobs_mode [after_import|rules_apply] [MODE] [--db PATH]
+    python -m app.tools.jobs_mode [rules_apply] [MODE] [--db PATH]
 
-after_import (thread or jobs): the steps after an import. rules_apply (request or jobs): applying, resuming and undoing a
-ruleset's move of the stored rows. `jobs` is the job queue, which keeps the work through a stop or a crash and records
-every attempt. Going back is always possible: a job already queued still runs. With no name every flag is shown; with a
-name and no mode, that one. FINTRACK_JOBS_AFTER_IMPORT and FINTRACK_JOBS_RULES_APPLY, when set, win over the saved
-choice. Defaults to the app's database (FINTRACK_DB_URL); a missing database is reported, not created.
+rules_apply (request or jobs): applying, resuming and undoing a ruleset's move of the stored rows. `jobs` is the job
+queue, which keeps the work through a stop or a crash and records every attempt. Going back is always possible: a job
+already queued still runs. With no name every flag is shown; with a name and no mode, that one.
+FINTRACK_JOBS_RULES_APPLY, when set, wins over the saved choice. Defaults to the app's database (FINTRACK_DB_URL); a missing database is reported, not created.
 """
 import argparse
 from collections.abc import Sequence
@@ -16,8 +15,8 @@ from .. import config
 from ..repo.db import connect, db_path
 from ..services import jobs_mode
 
-LABEL = {"jobs_after_import": "Steps after an import run in", "jobs_rules_apply": "A rules apply, resume or undo runs in"}
-NAMES = {"after_import": jobs_mode.AFTER_IMPORT, "rules_apply": jobs_mode.RULES_APPLY}
+LABEL = {"jobs_rules_apply": "A rules apply, resume or undo runs in"}
+NAMES = {"rules_apply": jobs_mode.RULES_APPLY}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

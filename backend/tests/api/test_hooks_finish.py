@@ -1,7 +1,8 @@
-"""The steps after an import are recorded as finished, and run again at startup for an import they were cut short
+"""The steps after an import are recorded as finished, and a job is added at startup for an import they were cut short
 on. Invented data."""
 
 import sqlite3
+import time
 from pathlib import Path
 
 import pytest
@@ -11,7 +12,7 @@ from app import config
 from app.main import app
 from app.repo import imports as imports_repo
 from app.repo.db import MIGRATIONS, connect
-from app.services import imports, preview
+from app.services import after_import, imports, preview
 from app.services.imports import CommitRequest
 from tests.api.test_preview_service import make_account, run
 from tests.repo.conftest import add_account
@@ -48,7 +49,7 @@ def test_a_commit_whose_steps_all_finished_records_it(db: sqlite3.Connection, fx
     hooks = Hooks(monkeypatch)
     n = an_import(db, fx)
     assert hooks.calls == [n] and finished(db, n)
-    assert imports.finish_pending(db) == 0
+    assert after_import.resume_pending(db) == 0
 
 
 def test_a_step_that_failed_leaves_the_import_for_the_next_start(db: sqlite3.Connection, fx: dict[str, bytes],
@@ -57,8 +58,8 @@ def test_a_step_that_failed_leaves_the_import_for_the_next_start(db: sqlite3.Con
     n = an_import(db, fx)
     assert not finished(db, n) and imports_repo.awaiting_hooks(db) == [n]
     hooks.fail = False
-    assert imports.finish_pending(db) == 1
-    assert hooks.calls == [n, n] and finished(db, n)
+    assert after_import.resume_pending(db) == 1
+    assert hooks.calls == [n] and not finished(db, n)  # a job is added; it runs the steps when a worker takes it
 
 
 def test_every_step_runs_even_when_an_earlier_one_failed(db: sqlite3.Connection, fx: dict[str, bytes],
@@ -78,13 +79,15 @@ def test_every_step_runs_even_when_an_earlier_one_failed(db: sqlite3.Connection,
     assert seen == ["first", "second"] and not finished(db, n)
 
 
-def test_an_import_cut_short_after_its_commit_is_finished_at_startup(db: sqlite3.Connection, fx: dict[str, bytes],
-                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_import_cut_short_after_its_commit_is_finished_by_a_worker_after_startup(
+        db: sqlite3.Connection, fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch) -> None:
     n = an_import(db, fx)
     db.execute('UPDATE "import" SET hooks_done_at = NULL WHERE id = ?', (n,))  # the process died before the record
     hooks = Hooks(monkeypatch)
     with TestClient(app):
-        pass
+        end = time.monotonic() + 30
+        while not finished(db, n) and time.monotonic() < end:
+            time.sleep(0.05)
     assert hooks.calls == [n] and finished(db, n)
 
 
@@ -92,7 +95,7 @@ def test_an_undone_import_is_not_run_again(db: sqlite3.Connection, fx: dict[str,
     n = an_import(db, fx)
     db.execute("UPDATE \"import\" SET hooks_done_at = NULL, status = 'undone', undone_at = created_at WHERE id = ?", (n,))
     hooks = Hooks(monkeypatch)
-    assert imports.finish_pending(db) == 0 and hooks.calls == []
+    assert after_import.resume_pending(db) == 0 and hooks.calls == []
 
 
 def test_a_failure_to_record_does_not_fail_the_commit(db: sqlite3.Connection, fx: dict[str, bytes],

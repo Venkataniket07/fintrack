@@ -72,8 +72,8 @@ def undo_preview(conn: Connection, import_id: int) -> UndoPreview:
 def undo(conn: Connection, import_id: int, unlink_transfers: bool = False, confirm_edits: bool = False) -> UndoResult:
     """Undo one import. Refused when a row it would remove is in a confirmed transfer, unless the caller
     passes `unlink_transfers`, which removes those links with the rows. A row a confirmed link keeps through
-    another import is not removed, so it does not block. The post-undo hooks run afterwards, as a job when the
-    `jobs_after_import` flag says so; run here, an exception from one is not caught and does not reverse the undo. Refused too when the rows carry a category, note or person
+    another import is not removed, so it does not block. The post-undo hooks run afterwards, as a job that
+    does not hold the request. Refused too when the rows carry a category, note or person
     the user set, or a rejected transfer pair, unless the caller passes `confirm_edits`."""
     with transaction(conn):
         record = repo.get_import(conn, import_id)

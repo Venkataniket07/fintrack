@@ -168,7 +168,7 @@ def commit(conn: Connection, req: CommitRequest, owner: str | None = None, defer
 
 def run_hooks(conn: Connection, import_id: int) -> bool:
     """Run every post-import hook, and record the import as finished only if they all did. A crash before the
-    record, or a hook that failed, leaves the import for `finish_pending` at the next start."""
+    record, or a hook that failed, leaves the import for `after_import.resume_pending` at the next start."""
     done = all([hook(conn, import_id) for hook in POST_IMPORT_HOOKS])  # a list, so none is skipped after a failure
     if done:
         try:
@@ -177,15 +177,6 @@ def run_hooks(conn: Connection, import_id: int) -> bool:
         except Exception:
             log.exception("could not record that the hooks finished for import %s", import_id)
     return done
-
-
-def finish_pending(conn: Connection) -> int:
-    """At startup: run the hooks for each import whose last run did not finish. Returns how many it ran for."""
-    pending = imports_repo.awaiting_hooks(conn)
-    for import_id in pending:
-        log.warning("import %s had not finished its after-import steps; running them now", import_id)
-        run_hooks(conn, import_id)
-    return len(pending)
 
 
 @storage.access()
