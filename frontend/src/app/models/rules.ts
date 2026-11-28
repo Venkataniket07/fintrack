@@ -58,6 +58,7 @@ export type Leaf =
       op:
         | 'contains_word'
         | 'contains_phrase'
+        | 'contains_substr'
         | 'equals'
         | 'starts_with'
         | 'gt'

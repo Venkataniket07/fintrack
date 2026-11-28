@@ -94,9 +94,10 @@ def suggest_holder_name(conn: sqlite3.Connection, account_id: int, name: str) ->
 
 
 def confirm_holder_name(conn: sqlite3.Connection, account_id: int) -> Account | None:
-    """The user accepts the suggestion: save it as a name alias of the self party, as one change.
-    None if the account does not exist; NoSuggestion if nothing is waiting; AliasConflict if the name
-    already belongs to another party (nothing is changed then)."""
+    """Save the accepted name as an alias of Self in the same transaction as confirmation.
+
+    Return None for a missing account. Raise NoSuggestion when there is no pending suggestion.
+    Raise AliasConflict when another party holds the name as a manual alias."""
     return _decide(conn, account_id, "confirmed")
 
 
@@ -113,7 +114,7 @@ def _decide(conn: sqlite3.Connection, account_id: int, status: str) -> Account |
                 raise NoSuggestion("this account has no own-name suggestion waiting")
             conn.execute("UPDATE account SET holder_name_status = ? WHERE id = ?", (status, account_id))
             if status == "confirmed":
-                parties.add_alias(conn, parties.get_self_party(conn).id, "name", account.holder_name, "manual")
+                parties.claim_holder_name(conn, account.holder_name)
     return get_account(conn, account_id)
 
 

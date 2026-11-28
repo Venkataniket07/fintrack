@@ -130,14 +130,16 @@
                             >Undo this apply? Transactions you changed since stay as you set
                             them.</span
                           >
-                          <label class="check">
-                            <input
-                              type="checkbox"
-                              [checked]="reactivate()"
-                              (change)="reactivate.set($any($event.target).checked)"
-                            />
-                            Put the previous version back in use as well
-                          </label>
+                          @if (r.from_ruleset_id !== r.ruleset_id) {
+                            <label class="check">
+                              <input
+                                type="checkbox"
+                                [checked]="reactivate()"
+                                (change)="reactivate.set($any($event.target).checked)"
+                              />
+                              Put the previous version back in use as well
+                            </label>
+                          }
                           <span class="row-actions">
                             <button
                               type="button"

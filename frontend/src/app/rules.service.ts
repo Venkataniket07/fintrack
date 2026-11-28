@@ -144,10 +144,14 @@ export class RulesService {
       .pipe(tap(() => this.load(true)));
   }
 
-  // What the draft would change over every stored row. Nothing is written to the rows.
-  preview(): Observable<Preview> {
-    const d = this.draft();
-    return this.http.post<Preview>(`/api/rules/${d?.info.id ?? 0}/dry-run`, null);
+  // Preview how the selected version would categorize stored transactions.
+  preview(scope: 'draft' | 'active' = 'draft'): Observable<Preview> {
+    const target = scope === 'active' ? this.active() : this.draft();
+    return this.http.post<Preview>(
+      `/api/rules/${target?.info.id ?? 0}/dry-run`,
+      null,
+      scope === 'active' ? { params: { scope } } : {},
+    );
   }
 
   apply(dryRunId: number): Observable<Outcome> {

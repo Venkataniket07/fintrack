@@ -24,7 +24,7 @@ MAX_TEXT = 200
 DIRECTIONS = ("debit", "credit")
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
-_TEXT_OPS = frozenset({"contains_word", "contains_phrase", "equals", "starts_with", "in"})
+_TEXT_OPS = frozenset({"contains_word", "contains_phrase", "contains_substr", "equals", "starts_with", "in"})
 _NUMBER_OPS = frozenset({"equals", "in", "gt", "gte", "lt", "lte", "between"})
 _ENUM_OPS = frozenset({"equals", "in"})
 # field -> (kind of value, operators it takes)
@@ -93,8 +93,8 @@ class _Leaf(BaseModel):
 
 
 class Compare(_Leaf):
-    """One value against the field: a word or phrase in the text, an equal, a prefix, or a bound."""
-    op: Literal["contains_word", "contains_phrase", "equals", "starts_with", "gt", "gte", "lt", "lte"]
+    """One value against the field: a text match, equality, or a bound."""
+    op: Literal["contains_word", "contains_phrase", "contains_substr", "equals", "starts_with", "gt", "gte", "lt", "lte"]
     value: StrictStr | StrictInt
 
     @field_validator("value")

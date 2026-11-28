@@ -180,6 +180,47 @@ def test_only_a_draft_is_previewed(client: TestClient, world: list[int]) -> None
     assert client.post("/api/rules/99/dry-run").status_code == 404
 
 
+def test_run_the_rules_in_use_and_undo_with_a_draft_open(
+        client: TestClient, db: sqlite3.Connection, world: list[int]) -> None:
+    version = draft_b(client)["id"]
+    assert client.post(f"/api/rules/{version}/activate").status_code == 200
+    assert client.post("/api/rules/drafts", json={}).status_code == 201
+    db.execute("""UPDATE "transaction" SET category_key = 'shopping', category_source = 'manual' WHERE id = ?""",
+               (world[1],))
+    start = table(db)
+    before = client.get("/api/rules").json()
+
+    response = client.post(f"/api/rules/{version}/dry-run", params={"scope": "active"})
+    assert response.status_code == 200, response.text
+    p = response.json()
+    assert (p["changed"], p["skipped_manual"]) == (11, 1)
+    assert table(db) == start
+
+    response = client.post("/api/rules/apply", json={"dry_run_id": p["run"]["id"]})
+    assert response.status_code == 200, response.text
+    applied = response.json()
+    assert (applied["applied"], applied["skipped_manual"]) == (11, 1)
+    assert categories_of(db)[world[1]] == ("shopping", "manual")
+    now = client.get("/api/rules").json()
+    assert now["in_sync"] and now["rulesets"] == before["rulesets"]
+
+    response = client.post(f"/api/rules/runs/{applied['run']['id']}/undo")
+    assert response.status_code == 200, response.text
+    assert response.json()["applied"] == 11 and table(db) == start
+    assert client.get("/api/rules").json() == before
+
+
+def test_an_active_preview_cannot_be_applied_after_switching_versions(client: TestClient, world: list[int]) -> None:
+    draft = draft_b(client)["id"]
+    wrong = client.post(f"/api/rules/{draft}/dry-run", params={"scope": "active"})
+    assert wrong.status_code == 409 and detail(wrong)["code"] == "ruleset_changed"
+    response = client.post("/api/rules/1/dry-run", params={"scope": "active"})
+    assert response.status_code == 200, response.text
+    assert client.post(f"/api/rules/{draft}/activate").status_code == 200
+    applied = client.post("/api/rules/apply", json={"dry_run_id": response.json()["run"]["id"]})
+    assert applied.status_code == 409 and detail(applied)["code"] == "preview_stale"
+
+
 def test_runs_are_listed_newest_first_and_read_one_by_one(client: TestClient, world: list[int]) -> None:
     d = draft_b(client)["id"]
     a, b = preview(client, d)["run"]["id"], preview(client, d)["run"]["id"]
@@ -205,8 +246,10 @@ def test_an_apply_moves_the_rows_and_says_how_many(client: TestClient, db: sqlit
     assert [k for k, _ in categories_of(db).values()].count("transport") == 4
 
 
+@pytest.mark.parametrize("scope", ["draft", "active"])
 def test_with_the_jobs_flag_an_apply_answers_at_once_with_the_run_still_running_and_a_job_finishes_it(
-        client: TestClient, db: sqlite3.Connection, world: list[int], monkeypatch: pytest.MonkeyPatch) -> None:
+        client: TestClient, db: sqlite3.Connection, world: list[int], monkeypatch: pytest.MonkeyPatch,
+        scope: str) -> None:
     from datetime import UTC, datetime, timedelta
 
     from app import config
@@ -214,8 +257,12 @@ def test_with_the_jobs_flag_an_apply_answers_at_once_with_the_run_still_running_
     from app.services import rules_apply
     from app.services.jobs import ManualClock, Runtime
     monkeypatch.setattr(config, "JOBS_RULES_APPLY", "jobs")
-    p = preview(client, draft_b(client)["id"])
-    r = client.post("/api/rules/apply", json={"dry_run_id": p["run"]["id"]})
+    version = draft_b(client)["id"]
+    if scope == "active":
+        assert client.post(f"/api/rules/{version}/activate").status_code == 200
+    p = client.post(f"/api/rules/{version}/dry-run", params={"scope": scope})
+    assert p.status_code == 200, p.text
+    r = client.post("/api/rules/apply", json={"dry_run_id": p.json()["run"]["id"]})
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["run"]["state"] == "running" and out["applied"] == 0

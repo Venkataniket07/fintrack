@@ -214,11 +214,11 @@ export class Rules implements OnInit {
     );
   }
 
-  protected preview() {
+  protected preview(scope: 'draft' | 'active' = 'draft') {
     if (this.busy()) return;
     this.problem.set('');
     this.busy.set(true);
-    this.svc.preview().subscribe({
+    this.svc.preview(scope).subscribe({
       next: (p) => {
         this.busy.set(false);
         void this.router.navigate(['/rules', 'preview', p.run.id]);

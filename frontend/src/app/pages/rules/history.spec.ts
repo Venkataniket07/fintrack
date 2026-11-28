@@ -53,7 +53,14 @@ describe('Rules history page', () => {
   }
 
   const apply = (id: number, over: Partial<Run> = {}) =>
-    run(id, { kind: 'apply', ruleset_id: 3, rows_changed: 96, skipped_manual: 7, ...over });
+    run(id, {
+      kind: 'apply',
+      ruleset_id: 3,
+      from_ruleset_id: 2,
+      rows_changed: 96,
+      skipped_manual: 7,
+      ...over,
+    });
 
   it('lists what was applied and undone, newest first, and leaves previews out', () => {
     show([
@@ -148,6 +155,13 @@ describe('Rules history page', () => {
       http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
       http.expectOne('/api/rules/runs').flush({ items: [apply(5, { state: 'partially_undone' })] });
       expect(TestBed.inject(Snackbar).current()?.text).toBe('Undone. 2 left as you set them.');
+    });
+
+    it('offers a row-only undo for a rerun of the active version', () => {
+      show([apply(5, { from_ruleset_id: 3 })]);
+      click(runRows()[0], 'Undo');
+      expect(buttonIn(root(), 'Yes, undo it')).toBeTruthy();
+      expect(root().querySelector('.ask input[type="checkbox"]')).toBeNull();
     });
 
     it('offers to continue or undo an apply that stopped part way, and continues it', () => {

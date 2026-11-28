@@ -43,16 +43,18 @@ def _leaf(c: Compare | OneOf | Between) -> Predicate:
         return lambda f: get(f) <= v
     if op == "starts_with":
         return lambda f: (s := get(f)) is not None and s.startswith(v)
+    if op == "contains_substr":
+        return lambda f: (s := get(f)) is not None and v in s
     needle = f" {v} "  # a word or a phrase: whole words of the single-spaced text
     return lambda f: (s := get(f)) is not None and needle in f" {s} "
 
 
 def _text_group(field: str, leaves: list[Compare]) -> Predicate:
-    """Several words and phrases of one text field in one test: the text is split and padded once, not once per
-    keyword. A rule with forty keywords is the common case."""
+    """Read the text once and split or pad it only when a whole-word or phrase test needs it."""
     get = operator.attrgetter(field)
     singles = frozenset(c.value for c in leaves if c.op == "contains_word")
     needles = tuple(f" {c.value} " for c in leaves if c.op == "contains_phrase")
+    substrings = frozenset(str(c.value) for c in leaves if c.op == "contains_substr")
 
     def run(f: Facts) -> bool:
         s = get(f)
@@ -65,6 +67,9 @@ def _text_group(field: str, leaves: list[Compare]) -> Predicate:
             for n in needles:
                 if n in padded:
                     return True
+        for substring in substrings:
+            if substring in s:
+                return True
         return False
 
     return run
@@ -74,7 +79,7 @@ def _any_of(c: AnyOf) -> Predicate:
     grouped: dict[str, list[Compare]] = {}
     rest: list[Node] = []
     for i in c.items:
-        if isinstance(i, Compare) and i.op in ("contains_word", "contains_phrase"):
+        if isinstance(i, Compare) and i.op in ("contains_word", "contains_phrase", "contains_substr"):
             grouped.setdefault(i.field, []).append(i)
         else:
             rest.append(i)

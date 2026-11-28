@@ -17,7 +17,7 @@ A test names a `field` and an `op` with a `value` (`values` for `in`; `low` and 
 
 | Field | Value | Operators |
 |---|---|---|
-| `subject` | text | `contains_word`, `contains_phrase`, `equals`, `starts_with`, `in` |
+| `subject` | text | `contains_word`, `contains_phrase`, `contains_substr`, `equals`, `starts_with`, `in` |
 | `narration`, `payee` | text | the same |
 | `amount` | integer paise, 0 to `MAX_PAISE` | `equals`, `in`, `gt`, `gte`, `lt`, `lte`, `between` |
 | `date` | `YYYY-MM-DD`, a real day | the same |
@@ -30,6 +30,7 @@ parts, a list at 200 (`dsl.MAX_*`); the caps are checked without recursion, so a
 
 - Text values are stored the way `categorize.words` writes them (lower case, letters and digits, single spaces), and a row's text is
   compared in that form. `contains_word` takes one word and matches it as a whole word; `contains_phrase` matches whole words in order.
+  `contains_substr` matches anywhere in the normalized text, so `zomato` matches `ZOMATOLIMITED`.
 - A value a row does not have (no payee, no channel) satisfies no positive test, so `not` of one is true.
 - `subject` is what the legacy engine matched on: on UPI, IMPS, NEFT and RTGS the counterparty's name and VPA handle, never the note;
   elsewhere the whole cleaned narration. It is built by `categorize._subject`, so the two engines cannot drift apart.

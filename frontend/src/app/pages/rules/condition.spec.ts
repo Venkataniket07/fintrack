@@ -121,6 +121,7 @@ describe('a condition and its form value', () => {
       { op: 'in', field: 'channel', values: ['UPI', 'IMPS'] },
       { op: 'gte', field: 'date', value: '2026-04-01' },
       { op: 'starts_with', field: 'payee', value: 'asha' },
+      { op: 'contains_substr', field: 'subject', value: 'zomato' },
       {
         op: 'all',
         items: [

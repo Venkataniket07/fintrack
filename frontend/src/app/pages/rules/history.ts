@@ -172,7 +172,7 @@ export class RulesHistory implements OnInit {
   }
 
   protected askUndo(r: Run) {
-    this.reactivate.set(true);
+    this.reactivate.set(r.from_ruleset_id !== r.ruleset_id);
     this.undoing.set(r.id);
   }
 
