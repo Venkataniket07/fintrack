@@ -34,6 +34,15 @@ Then open http://127.0.0.1:8000. It builds the UI (about a minute), serves it to
 
 Supported banks: HDFC, Indian Bank, SBI, Union Bank, Bank of Baroda and Axis (profiles in `backend/banks/`). Adding a bank means adding one YAML file there. Spreadsheets (`.xlsx`, `.xls`, `.csv`) are the main input. Limits per import: 25 MB, 500 PDF pages, 50,000 rows.
 
+## Scanned PDFs
+
+When the standard PDF readers cannot read a statement or find any transactions, FinTrack tries LiteParse. It can recover a PDF's text layer with PDFium. With a local OCR model it can also read scans. Recovered transactions go through the same preview and balance checks.
+
+- **Tesseract.** Save `eng.traineddata` in `.venv/share/tessdata`, or set `TESSDATA_PREFIX` to a directory that already contains it. [English language data](https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/eng.traineddata)
+- **OCRia-nano-1.** Review the model license, then run `.venv\Scripts\lit.exe models pull ocria-nano` from the project root. Model setup needs internet access. Statement processing runs locally. [Model license](https://huggingface.co/llamaindex/OCRia-nano-1#license)
+
+FinTrack tries an installed OCRia-nano-1 model first in automatic mode, then Tesseract if its English data is available. Set `FINTRACK_PDF_OCR_BACKEND` to `ocria-nano` or `tesseract` before starting FinTrack to select one engine.
+
 ## Where things are
 | Path | What |
 |---|---|

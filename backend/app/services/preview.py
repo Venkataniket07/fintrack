@@ -336,8 +336,9 @@ def _parse(file_type: str, data: bytes, password: str | None, progress: Callable
     except parsers.TooManyPages as e:
         raise TooManyPages(f"This PDF has {e.pages} pages; the limit is {e.limit}.") from None
     except parsers.NoText:
-        raise NoText("This PDF has no text in it. It looks like a scanned or photographed statement, which FinTrack "
-                     "cannot read. Download the statement from your bank as a PDF, Excel or CSV file instead.") from None
+        raise NoText("This PDF has no text layer. It looks like a scanned or photographed statement, and FinTrack "
+                     "could not recover any transactions. Try a clearer scan or download the statement from your "
+                     "bank as a PDF, Excel or CSV file.") from None
     except sheets.SheetTooLarge:
         raise TooManyRows("This file has far more rows, columns or data than a bank statement.") from None
     except parsers.StreamTooLarge:

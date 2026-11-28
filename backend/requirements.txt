@@ -5,5 +5,6 @@ pandas==3.0.6               # parsers and checks
 openpyxl==3.1.5             # xlsx read
 xlrd==2.0.2                 # legacy .xls read
 pdfplumber==0.11.10         # PDF text and tables
+liteparse==2.21.4           # fallback PDF reader and local OCR
 pyyaml==6.0.3               # categories.yaml
 cryptography==50.0.2        # sealed backups (AES-GCM)
