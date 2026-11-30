@@ -1,7 +1,7 @@
 """Moving the stored rows onto a ruleset: preview, apply, resume, undo, and recovery of a run a stop cut short.
 
-A preview (`dry_run`) evaluates a draft over every row and stores what it would change. An apply follows one preview:
-it activates the draft and walks the rows by id in chunks, each chunk one transaction that reads, evaluates, writes the
+A preview (`dry_run`) evaluates a ruleset over every row and stores what it would change. An apply follows one preview:
+it activates the ruleset if it is a draft and walks the rows by id in chunks. Each chunk reads, evaluates and writes the
 category changes, the change log and the cursor together. A row is changed only if it still holds what the preview saw
 and the rules still say what the preview said; anything else is skipped and counted. An undo reverses an apply's log
 the same way. With the `jobs_rules_apply` flag at `request` all of it runs in the caller's thread; at `jobs` the request
@@ -20,7 +20,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from app import config
 from app.narration import parse
@@ -165,20 +165,22 @@ def _preview(run: repo.Run) -> Preview:
     return Preview(run, run.rows_changed, run.skipped_manual, run.aggregate_only, moves, int(s.get("unknown_key_rows", 0)))
 
 
-def dry_run(conn: Connection, ruleset_id: int, *, max_rows: int = MAX_PREVIEW_ROWS) -> Preview:
-    """What a draft would change over every row, stored for an apply to follow. Nothing is written to the rows."""
-    with mapped():
+def dry_run(conn: Connection, ruleset_id: int, *, scope: Literal["draft", "active"] = "draft",
+            max_rows: int = MAX_PREVIEW_ROWS) -> Preview:
+    """Store what this version would change across all rows, for an apply to follow."""
+    with mapped(), transaction(conn):
         info = repo.get_info(conn, ruleset_id)
         if info is None:
             raise RuleError("not_found", f"no ruleset {ruleset_id}")
-        if info.state != "draft":
+        if scope == "active" and info.state != "active":
+            raise RuleError("ruleset_changed", "The rules in use have changed. Reload Rules and try again.")
+        if scope == "draft" and info.state != "draft":
             raise RuleError("not_a_draft", f"ruleset v{info.version} is {info.state}; only a draft is previewed")
         ruleset = repo.load(conn, ruleset_id)
         active = repo.active_info(conn)
         expires = (_now() + timedelta(seconds=PREVIEW_TTL_SECONDS)).isoformat()
-        with transaction(conn):
-            rid = repo.create_run(conn, "dry_run", ruleset_id, from_ruleset_id=active.id if active else None, expires_at=expires)
-            repo.transition(conn, rid, "running")
+        rid = repo.create_run(conn, "dry_run", ruleset_id, from_ruleset_id=active.id if active else None, expires_at=expires)
+        repo.transition(conn, rid, "running")
     engine, rule_ids, chunk = compile_rules(ruleset), repo.rule_ids(conn, ruleset_id), chunk_size(conn)
     moves: Counter[tuple[str, str]] = Counter()
     state = {"cursor": 0, "kept": 0, "aggregate": False}
@@ -234,13 +236,15 @@ def _check_preview(conn: Connection, dry: repo.Run | None) -> repo.Run:
         raise RuleError("bad_run_state", f"Run {dry.id} is not a finished preview.")
     if dry.expires_at is not None and datetime.fromisoformat(dry.expires_at) <= _now():
         raise RuleError("preview_expired", "That preview is too old; run a new one.")
-    target = repo.get_info(conn, dry.ruleset_id)
-    s = _summary(dry)
-    if target is None or target.state != "draft" or (target.checksum, target.revision) != (s.get("checksum"), s.get("revision")):
-        raise _stale("The draft was changed or applied since that preview; run a new one.")
     active = repo.active_info(conn)
     if (active.id if active else None) != dry.from_ruleset_id:
         raise _stale("The active ruleset changed since that preview; run a new one.")
+    rerun = dry.ruleset_id == dry.from_ruleset_id
+    target = active if rerun else repo.get_info(conn, dry.ruleset_id)
+    s = _summary(dry)
+    if (target is None or target.state != ("active" if rerun else "draft")
+            or (target.checksum, target.revision) != (s.get("checksum"), s.get("revision"))):
+        raise _stale("The preview no longer matches this ruleset. Run a new one.")
     return dry
 
 
@@ -257,16 +261,20 @@ def _recount(conn: Connection, dry: repo.Run) -> None:
 
 
 def apply(conn: Connection, dry_run_id: int) -> Outcome:
-    """Apply the draft a preview was made from: activate it and move the rows. Refused as `preview_stale` or
-    `preview_expired` when the preview no longer describes the database."""
+    """Apply a preview to stored rows and activate its ruleset if it is a draft."""
     with mapped():
         dry = _check_preview(conn, repo.get_run(conn, dry_run_id))
         if dry.aggregate_only:
             _recount(conn, dry)
         with transaction(conn):  # a refused start (another run, a ruleset that does not validate) changes nothing
+            dry = _check_preview(conn, repo.get_run(conn, dry_run_id))
             rid = repo.create_run(conn, "apply", dry.ruleset_id, from_ruleset_id=dry.from_ruleset_id, dry_run_id=dry.id)
-            repo.activate(conn, dry.ruleset_id)
-            repo.transition(conn, rid, "running")
+            summary = None
+            if dry.ruleset_id == dry.from_ruleset_id:
+                summary = json.dumps({"previous_applied_id": svc.applied_id(conn)})
+            else:
+                repo.activate(conn, dry.ruleset_id)
+            repo.transition(conn, rid, "running", summary_json=summary)
     return _go(conn, rid, "apply")
 
 
@@ -330,7 +338,8 @@ def _run_apply(conn: Connection, run_id: int, ctx: Context | None = None) -> Out
         return _outcome(repo.get_run(conn, run_id))  # type: ignore[arg-type]
     with _tx(conn, ctx):
         done = repo.transition(conn, run_id, "completed",
-                               summary_json=json.dumps({"new_rows": count_after(conn, bound), "preview_changed": dry.rows_changed}))
+                               summary_json=json.dumps({**_summary(run), "new_rows": count_after(conn, bound),
+                                                        "preview_changed": dry.rows_changed}))
         svc.set_applied(conn, done.ruleset_id)
         prune_logs(conn)
     return _outcome(done)
@@ -425,7 +434,7 @@ def _run_undo(conn: Connection, undo_id: int, ctx: Context | None = None) -> Out
                 put_back = True
         done = repo.transition(conn, undo_id, "completed", summary_json=json.dumps({**summary, "reactivated": put_back}))
         repo.transition(conn, applied_id, "undone" if now.stale == 0 else "partially_undone")
-        svc.set_applied(conn, before)  # the rows are back on the ruleset before, whichever is active
+        svc.set_applied(conn, _summary(applied).get("previous_applied_id", before))
         prune_logs(conn)
     return _outcome(done)
 

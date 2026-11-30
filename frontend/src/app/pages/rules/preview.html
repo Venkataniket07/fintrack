@@ -2,11 +2,11 @@
   <div>
     <h1>Preview</h1>
     <p class="lede">
-      What the draft would change over your stored transactions. Nothing has changed yet.
+      Review what {{ activePreview() ? 'the rules in use' : 'the draft' }} would change.
     </p>
   </div>
   <div class="head-tools">
-    <a class="btn" routerLink="/rules" [queryParams]="{ view: 'draft' }">Back to the draft</a>
+    <a class="btn" routerLink="/rules" [queryParams]="backParams()">{{ backLabel() }}</a>
   </div>
 </header>
 
@@ -25,8 +25,8 @@
   }
   @case ('gone') {
     <div class="state" role="alert">
-      <p>This preview is no longer kept. Preview the draft again.</p>
-      <a class="btn" routerLink="/rules" [queryParams]="{ view: 'draft' }">Back to the draft</a>
+      <p>This preview is no longer kept. Run a new preview.</p>
+      <a class="btn" routerLink="/rules" [queryParams]="backParams()">{{ backLabel() }}</a>
     </div>
   }
   @default {
@@ -36,7 +36,8 @@
           <div class="card-h">
             <div>
               <h2>
-                The draft would change {{ r.rows_changed }}
+                {{ activePreview() ? 'The rules in use' : 'The draft' }} would change
+                {{ r.rows_changed }}
                 {{ r.rows_changed === 1 ? 'transaction' : 'transactions' }}
               </h2>
               <p class="meta">Nothing has changed yet · a preview is kept for 30 minutes</p>
@@ -61,7 +62,7 @@
               <strong
                 >{{ unknownKeyRows() }}
                 {{ unknownKeyRows() === 1 ? 'transaction has' : 'transactions have' }} a category
-                the draft doesn't have.</strong
+                {{ activePreview() ? "the rules in use don't have." : "the draft doesn't have." }}</strong
               >
               <span
                 >They keep it, but no report counts them until you add the category or move
@@ -185,16 +186,19 @@
             </div>
           } @else {
             <p class="muted">
-              The draft becomes the version in use and {{ r.rows_changed }}
-              {{ r.rows_changed === 1 ? 'transaction moves' : 'transactions move' }}
-              onto it. You can undo it afterwards: ones you change in the meantime stay as you set
-              them.
+              @if (activePreview()) {
+                Apply the rules in use to your stored transactions.
+              } @else {
+                The draft becomes the version in use and {{ r.rows_changed }}
+                {{ r.rows_changed === 1 ? 'transaction moves' : 'transactions move' }} onto it.
+              }
+              You can undo the changes in History.
             </p>
             @if (refusal(); as f) {
               <p class="error" role="alert">
                 {{ f.message }}
                 @if (f.outOfDate) {
-                  <a routerLink="/rules" [queryParams]="{ view: 'draft' }">Back to the draft</a> and
+                  <a routerLink="/rules" [queryParams]="backParams()">{{ backLabel() }}</a> and
                   preview it again.
                 }
               </p>

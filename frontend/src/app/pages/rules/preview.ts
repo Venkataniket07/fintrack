@@ -20,7 +20,7 @@ type Load = 'loading' | 'ready' | 'gone' | 'error';
 // The codes after which the preview cannot be applied and the draft has to be previewed again.
 const OUT_OF_DATE = ['preview_stale', 'preview_expired', 'ruleset_changed'];
 
-// What a draft would change over every stored row, from a preview that was run. Nothing has changed until Apply.
+// A preview of how a ruleset would categorize stored transactions.
 @Component({
   selector: 'app-rules-preview',
   imports: [RouterLink, Badge, LoadFailure, RunProgress],
@@ -45,6 +45,12 @@ export class RulesPreview implements OnInit {
   protected readonly refusal = signal<{ message: string; outOfDate: boolean } | null>(null);
   protected readonly decidedBy = decidedBy;
 
+  protected readonly activePreview = computed(() => {
+    const r = this.run();
+    return r !== null && r.ruleset_id === r.from_ruleset_id;
+  });
+  protected readonly backLabel = computed(() => (this.activePreview() ? 'Back to Rules' : 'Back to the draft'));
+  protected readonly backParams = computed(() => (this.activePreview() ? {} : { view: 'draft' }));
   protected readonly moves = computed(() => this.run()?.summary?.moves ?? []);
   protected readonly unknownKeyRows = computed(() => this.run()?.summary?.unknown_key_rows ?? 0);
 
@@ -66,7 +72,9 @@ export class RulesPreview implements OnInit {
 
   protected label(key: string): string {
     if (key === 'none') return 'No category';
-    const cats = (this.svc.draft() ?? this.svc.active())?.ruleset.categories ?? [];
+    const active = this.svc.active();
+    const version = this.activePreview() ? active : this.svc.draft() ?? active;
+    const cats = version?.ruleset.categories ?? [];
     return cats.find((c) => c.key === key)?.label ?? key;
   }
 

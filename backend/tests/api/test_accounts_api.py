@@ -141,9 +141,13 @@ def test_suggestion_is_listed_but_not_saved(client: TestClient, db: sqlite3.Conn
     assert parties.list_aliases(db, parties.get_self_party(db).id) == []
 
 
-def test_confirm_saves_the_alias(client: TestClient, db: sqlite3.Connection) -> None:
+@pytest.mark.parametrize("has_auto_alias", [False, True])
+def test_confirm_saves_the_alias(client: TestClient, db: sqlite3.Connection, has_auto_alias: bool) -> None:
     a = create(client)
     suggest(db, a["id"])
+    if has_auto_alias:
+        other = parties.create_party(db, "merchant", "Test User One")
+        parties.add_alias(db, other.id, "name", "test user one", "auto")
     r = client.post(f"/api/accounts/{a['id']}/own-name/confirm")
     assert r.status_code == 200
     assert (r.json()["holder_name"], r.json()["holder_name_status"]) == ("Test User One", "confirmed")
@@ -171,9 +175,9 @@ def test_decisions_need_a_pending_suggestion(client: TestClient, db: sqlite3.Con
     assert client.post(f"/api/accounts/{a['id']}/own-name/reject").status_code == 409
 
 
-def test_alias_that_belongs_to_someone_else_is_a_conflict(client: TestClient, db: sqlite3.Connection) -> None:
+def test_manual_alias_that_belongs_to_someone_else_is_a_conflict(client: TestClient, db: sqlite3.Connection) -> None:
     other = parties.create_party(db, "person", "Test Person Two")
-    parties.add_alias(db, other.id, "name", "test user one", "auto")
+    parties.add_alias(db, other.id, "name", "test user one", "manual")
     a = create(client)
     suggest(db, a["id"])
     r = client.post(f"/api/accounts/{a['id']}/own-name/confirm")

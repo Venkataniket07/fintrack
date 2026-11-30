@@ -1,7 +1,7 @@
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -241,7 +241,7 @@ def new_draft(body: DraftIn, conn: Conn) -> RulesetInfoOut:
 
 @router.post("/apply", response_model=OutcomeOut)
 def apply_preview(body: ApplyIn, conn: Conn) -> OutcomeOut:
-    """Activate the draft a preview was made from and move the rows onto it, in this request."""
+    """Apply a preview to stored rows and activate its ruleset if it is a draft."""
     with _refusals():
         return _outcome(rules_apply.apply(conn, body.dry_run_id))
 
@@ -277,9 +277,9 @@ def activate(ruleset_id: int, conn: Conn) -> ActivatedOut:
 
 
 @router.post("/{ruleset_id}/dry-run", response_model=PreviewOut)
-def dry_run(ruleset_id: int, conn: Conn) -> PreviewOut:
-    """What a draft would change over every row; nothing is written to the rows. Runs in this request."""
+def dry_run(ruleset_id: int, conn: Conn, scope: Literal["draft", "active"] = "draft") -> PreviewOut:
+    """Preview what a draft or the rules in use would change across all stored rows."""
     with _refusals():
-        p = rules_apply.dry_run(conn, ruleset_id)
+        p = rules_apply.dry_run(conn, ruleset_id, scope=scope)
     return PreviewOut(run=_run(p.run), changed=p.changed, skipped_manual=p.skipped_manual, aggregate_only=p.aggregate_only,
                       moves=[MoveOut(from_key=a, to_key=b, rows=n) for a, b, n in p.moves], unknown_key_rows=p.unknown_key_rows)

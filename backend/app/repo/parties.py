@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from dataclasses import dataclass, replace
 
 from app.narration import Narration
-from app.repo.db import clean_name, utc_now
+from app.repo.db import clean_name, transaction, utc_now
 
 
 class AliasConflict(ValueError):
@@ -116,6 +116,42 @@ def find_alias(conn: sqlite3.Connection, kind: str, value: str) -> Alias | None:
     row = conn.execute("SELECT id, party_id, kind, value, source FROM party_alias WHERE kind = ? AND value = ?",
                        (kind, normalise_alias(kind, value))).fetchone()
     return None if row is None else _alias(row)
+
+
+def claim_holder_name(conn: sqlite3.Connection, name: str) -> None:
+    """Give Self a verified name, taking over an automatic alias and its payee rows."""
+    with transaction(conn):
+        self_id = get_self_party(conn).id
+        alias = find_alias(conn, "name", name)
+        if alias is None:
+            add_alias(conn, self_id, "name", name, "manual")
+            return
+        if alias.source == "manual":
+            if alias.party_id != self_id:
+                raise AliasConflict("name alias already belongs to another party")
+            return
+        conn.execute("UPDATE party_alias SET party_id = ?, source = 'manual' WHERE id = ?", (self_id, alias.id))
+        if alias.party_id != self_id:
+            conn.execute('UPDATE "transaction" SET party_id = ? WHERE party_id = ?', (self_id, alias.party_id))
+            _delete_unreferenced_party(conn, alias.party_id)
+
+
+def _delete_unreferenced_party(conn: sqlite3.Connection, party_id: int) -> None:
+    """Delete an empty payee while preserving references, including link and merge history."""
+    conn.execute("""
+        DELETE FROM party WHERE id = :id AND entity_key IS NULL AND merged_into_id IS NULL
+          AND NOT EXISTS (SELECT 1 FROM party_alias WHERE party_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM "transaction" WHERE party_id = :id OR person_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM account WHERE owner_party_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM recurring_series WHERE party_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM clue_owner WHERE owner_party_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM clue_owner_prev WHERE owner_party_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM link_save WHERE owner_party_id = :id OR payee_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM link_save_row WHERE prev_person_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM party WHERE merged_into_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM party_merge WHERE source_id = :id OR target_id = :id)
+          AND NOT EXISTS (SELECT 1 FROM party_apart WHERE low_id = :id OR high_id = :id)
+        """, {"id": party_id})
 
 
 def narration_keys(n: Narration) -> list[tuple[str, str]]:

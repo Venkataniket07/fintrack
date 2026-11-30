@@ -187,7 +187,8 @@ WALKED: dict[str, Callable[[sqlite3.Connection, int, int], list[int]]] = {
     "people_service": lambda c, s, d: [p.id for p in people.people(c)],
 }
 NOT_QUERIES = {"get_self_party", "create_party", "rename_party", "normalise_alias", "add_alias", "narration_keys",
-               "list_aliases", "find_alias", "shared_series", "count_series", "move_party", "mark_merged", "resolve",
+               "claim_holder_name", "list_aliases", "find_alias", "shared_series", "count_series", "move_party",
+               "mark_merged", "resolve",
                # the merge log: it names the merged source on purpose
                "get_merge", "has_later_merge", "restore_moved", "finish_merge", "recent_merges",
                # aliases by their own id, and the time Find matches was last pressed: neither returns a party

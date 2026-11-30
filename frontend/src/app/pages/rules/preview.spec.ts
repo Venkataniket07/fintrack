@@ -56,6 +56,14 @@ describe('Rules preview page', () => {
   };
   const kpi = (id: string) => flat(root().querySelector(`[data-testid="${id}"]`));
 
+  it('shows the active version as the one being reapplied', () => {
+    shows(run(9, { ruleset_id: 3, from_ruleset_id: 3 }));
+    expect(text()).toContain('The rules in use would change 12 transactions');
+    expect(text()).toContain('Apply the rules in use to your stored transactions.');
+    expect(root().querySelector('header a')?.getAttribute('href')).toBe('/rules');
+    expect(buttonIn(root(), 'Apply to my transactions')?.disabled).toBe(false);
+  });
+
   it('shows how many would change, how many are left alone and how many have a category the rules lack', () => {
     shows(
       run(9, {

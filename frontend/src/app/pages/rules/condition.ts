@@ -25,6 +25,7 @@ export const FIELD_LABEL: Record<string, string> = {
 const TEXT_OP: Record<string, string> = {
   contains_word: 'has the word',
   contains_phrase: 'has the phrase',
+  contains_substr: 'contains text',
   equals: 'is exactly',
   starts_with: 'starts with',
   in: 'is one of',

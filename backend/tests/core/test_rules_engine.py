@@ -7,9 +7,10 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from app.narration import parse
 from app.rules.dsl import directions, parse_condition
 from app.rules.engine import SELF_TRANSFER, Decision, compile_rules, evaluate
-from app.rules.facts import Facts
+from app.rules.facts import Facts, build_facts
 from app.rules.ruleset import RuleSet
 
 
@@ -42,6 +43,30 @@ def test_text_operators_compare_whole_words_in_the_normalised_text() -> None:
         (leaf("payee", "contains_word", "swiggy"), True),
     ]:
         assert evaluate(parse_condition(cond), f) is want, cond
+
+
+@pytest.mark.parametrize("narration, brand", [
+    ("UPI-ZOMATOLIMITED-zomatolimited@ybl-HDFC0000001-428157026989-PAYMENT", "ZOMATO"),
+    ("NEFT CR-TEST0000001-IBPSBILLDESK-SALARY", "BILLDESK"),
+])
+def test_substring_matches_concatenated_merchant_text(narration: str, brand: str) -> None:
+    f = build_facts(parse(narration), "debit", 25000, 1, "2026-04-05")
+    for field in ("subject", "narration", "payee"):
+        assert evaluate(parse_condition(leaf(field, "contains_substr", brand)), f)
+        assert not evaluate(parse_condition(leaf(field, "contains_word", brand)), f)
+
+
+def test_any_groups_substrings_with_whole_words_and_phrases() -> None:
+    c = parse_condition({"op": "any", "items": [
+        leaf("payee", "contains_substr", "zomato"),
+        leaf("payee", "contains_substr", "swiggy"),
+        leaf("payee", "contains_word", "uber"),
+        leaf("payee", "contains_phrase", "pizza hut"),
+    ]})
+    for payee in ("zomatolimited", "swiggyltd", "uber", "pizza hut online"):
+        assert evaluate(c, facts(payee=payee))
+    for payee in (None, "uberltd", "pizza hutonline", "other"):
+        assert not evaluate(c, facts(payee=payee))
 
 
 def test_a_word_at_either_end_of_the_text_matches() -> None:
@@ -83,6 +108,7 @@ def test_a_missing_value_satisfies_no_positive_test_and_not_flips_that() -> None
     f = facts(payee=None, channel=None)
     assert not evaluate(parse_condition(leaf("payee", "equals", "swiggy")), f)
     assert not evaluate(parse_condition(leaf("payee", "contains_word", "swiggy")), f)
+    assert not evaluate(parse_condition(leaf("payee", "contains_substr", "swiggy")), f)
     assert not evaluate(parse_condition(leaf("channel", "equals", "UPI")), f)
     assert not evaluate(parse_condition({"op": "in", "field": "channel", "values": ["UPI"]}), f)
     assert evaluate(parse_condition({"op": "not", "item": leaf("channel", "equals", "UPI")}), f)

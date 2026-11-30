@@ -5,10 +5,10 @@ import sqlite3
 
 import pytest
 
-from app.repo import accounts, parties
+from app.repo import accounts, parties, transactions
 from app.repo.db import transaction
 from app.repo.accounts import Account
-from tests.repo.conftest import add_import, count
+from tests.repo.conftest import add_import, add_txn, count
 
 
 def make(db: sqlite3.Connection, kind: str = "savings", name: str = "Test Savings", bank: str | None = None,
@@ -142,15 +142,67 @@ def test_reject_is_remembered_and_saves_no_alias(db: sqlite3.Connection) -> None
         accounts.confirm_holder_name(db, a.id)
 
 
-def test_confirm_that_hits_an_alias_conflict_changes_nothing(db: sqlite3.Connection) -> None:
+@pytest.mark.parametrize("has_other_alias", [False, True])
+def test_confirm_claims_an_auto_alias_and_its_payee_rows(db: sqlite3.Connection, has_other_alias: bool) -> None:
+    old = parties.create_party(db, "merchant", "Test User One")
+    alias = parties.add_alias(db, old.id, "name", "test user one", "auto")
+    handle = parties.add_alias(db, old.id, "vpa", "test@bank", "auto") if has_other_alias else None
+    a, b = make(db), make(db, name="Test Savings Two")
+    txn_ids = [add_txn(db, account.id) for account in (a, b)]
+    for txn_id in txn_ids:
+        assert transactions.set_auto_party(db, txn_id, old.id)
+    accounts.suggest_holder_name(db, a.id, "Test User One")
+
+    confirmed = accounts.confirm_holder_name(db, a.id)
+
+    assert confirmed is not None and confirmed.holder_name_status == "confirmed"
+    self_id = parties.get_self_party(db).id
+    assert parties.find_alias(db, "name", "TEST USER ONE") == parties.Alias(
+        alias.id, self_id, "name", "test user one", "manual")
+    rows = transactions.get_transactions(db, txn_ids)
+    assert set(rows) == set(txn_ids)
+    assert all((row.party_id, row.party_source) == (self_id, "auto") for row in rows.values())
+    if handle is not None:
+        assert parties.get_party(db, old.id) == old
+        assert parties.list_aliases(db, old.id) == [handle]
+    else:
+        assert parties.get_party(db, old.id) is None
+
+
+def test_confirm_preserves_a_party_linked_as_a_person(db: sqlite3.Connection) -> None:
+    old = parties.create_party(db, "person", "Test User One")
+    parties.add_alias(db, old.id, "name", "test user one", "auto")
+    a = make(db)
+    txn_id = add_txn(db, a.id)
+    assert transactions.set_auto_party(db, txn_id, old.id)
+    transactions.set_linked_person(db, txn_id, old.id)
+    accounts.suggest_holder_name(db, a.id, "Test User One")
+
+    accounts.confirm_holder_name(db, a.id)
+
+    row = transactions.get_transaction(db, txn_id)
+    assert row is not None and (row.party_id, row.person_id) == (parties.get_self_party(db).id, old.id)
+    assert parties.get_party(db, old.id) == old
+
+
+def test_confirm_that_hits_a_manual_alias_conflict_changes_nothing(db: sqlite3.Connection) -> None:
     other = parties.create_party(db, "person", "Test Person Two")
-    parties.add_alias(db, other.id, "name", "test user one", "auto")
+    parties.add_alias(db, other.id, "name", "test user one", "manual")
     a = make(db)
     accounts.suggest_holder_name(db, a.id, "Test User One")
     with pytest.raises(parties.AliasConflict):
         accounts.confirm_holder_name(db, a.id)
     assert holder(db, a.id) == ("Test User One", "suggested")  # still open: the user can reject it
     assert own_alias(db, "Test User One") == other
+
+
+def test_confirm_makes_an_existing_self_alias_manual(db: sqlite3.Connection) -> None:
+    self_id = parties.get_self_party(db).id
+    alias = parties.add_alias(db, self_id, "name", "Test User One", "auto")
+    a = make(db)
+    accounts.suggest_holder_name(db, a.id, "Test User One")
+    accounts.confirm_holder_name(db, a.id)
+    assert parties.list_aliases(db, self_id) == [parties.Alias(alias.id, self_id, alias.kind, alias.value, "manual")]
 
 
 def test_second_account_with_the_same_name_confirms_to_the_same_alias(db: sqlite3.Connection) -> None:

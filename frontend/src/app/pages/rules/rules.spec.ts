@@ -280,6 +280,21 @@ describe('Rules page', () => {
     expect(flat(section('Draft'))).toContain('None open');
   });
 
+  it('runs the active rules even with an open draft', () => {
+    const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    show({ draft: ruleset({ rules: COMMON.slice(1) }), view: 'in-use' });
+    click(section('In use'), 'Run rules');
+    http.expectOne({ method: 'POST', url: '/api/rules/3/dry-run?scope=active' }).flush({
+      run: run(9, { ruleset_id: 3, from_ruleset_id: 3 }),
+      changed: 1,
+      skipped_manual: 0,
+      aggregate_only: false,
+      moves: [],
+      unknown_key_rows: 0,
+    });
+    expect(go).toHaveBeenCalledWith(['/rules', 'preview', 9]);
+  });
+
   it('previews the draft and goes to the preview', () => {
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     show({ draft: ruleset({ rules: COMMON.slice(1) }) });
