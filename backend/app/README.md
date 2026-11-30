@@ -8,7 +8,8 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 |---|---|
 | `parsers.py` | Entry point `parse_file()`: dispatches by type; generic column detection for banks with no profile |
 | `sheets.py` | Spreadsheets read with a bank profile (`backend/banks/*.yaml`): rows, footer controls, checks |
-| `pdf_layout.py` | PDFs read by column position from pdfplumber word boxes |
+| `pdf_layout.py` | PDFs read by column position from positioned words |
+| `pdf_ocr.py` | LiteParse fallback for PDF text and local OCR |
 | `header.py` | Holder name, masked account number, period, SBI MOD balance from the header block |
 | `chain.py`, `checks.py` | Row order from the running balance; balance breaks and row flags. Every path compares to the paisa: frames without integer paise (a ruled-table PDF, a bank with no profile) have their rupee floats turned into paise first, so a 1-paisa break is found there too |
 | `money.py` | Cell text to integer paise via `Decimal`, refusing an amount above `MAX_PAISE` (10^13); Indian and plain formatting |
@@ -35,7 +36,7 @@ Pure parsing and rules for bank statements. No database access and no HTTP here;
 | `logs.py` | Log setup (console and a rotating file in `logs/`; `FINTRACK_LOG_LEVEL`, `FINTRACK_LOG_DIR`) and the access middleware: one line per `/api` request with the path but never the query string, a request id also sent as `X-Request-Id` and quoted by a 500. Every other line a request causes carries the same id in square brackets (`request_id_var`; `-` outside a request, and in a thread a request starts for itself), so a failed step is tied to its request. uvicorn's own access log is off because it prints `?q=` |
 
 ## Import flow
-1. `parsers.parse_file()`: a PDF goes to `pdf_layout` (the ruled-table reader only if that finds no rows). A PDF whose pages hold no text at all (a scan or a photo) raises `NoText`, shown as code `no_text` with a message to download a PDF, Excel or CSV from the bank instead; there is no OCR.
+1. `parsers.parse_file()`: a PDF goes to `pdf_layout` (the ruled-table reader only if that finds no rows). If these readers cannot read the PDF or find any transactions, LiteParse tries to recover words and their positions, using locally installed OCR models when available. The recovered words go through `pdf_layout` and the usual preview checks. A scan or photo with no recoverable rows returns `no_text`.
    A spreadsheet goes to `sheets.read_statement()`. If no profile matches, the generic reader takes over.
    When it does but the header text still hits a profile's `detect` patterns, the frame carries
    `attrs["layout_changed"]` (that bank's name) and the preview warns that the bank's columns have changed.

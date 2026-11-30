@@ -1,8 +1,12 @@
 """Counting a PDF's pages and reporting progress while it is read. Invented PDFs."""
 
-import pytest
+from pathlib import Path
 
-from app import parsers
+import pandas as pd
+import pytest
+from pdfplumber.utils.exceptions import PdfminerException
+
+from app import config, parsers
 from tests.fixtures.make import PW
 
 
@@ -38,3 +42,24 @@ def test_too_many_pages_is_still_refused_before_any_page_is_read(fx: dict[str, b
     with pytest.raises(parsers.TooManyPages):
         parsers.parse_file("s.pdf", fx["hdfc.pdf"], None, 0, lambda done, of: seen.append((done, of)))
     assert seen == []
+
+
+@pytest.mark.parametrize("primary_error", [True, False])
+def test_liteparse_recovers_transactions_when_the_primary_reader_fails(
+    fx: dict[str, bytes], monkeypatch: pytest.MonkeyPatch, tmp_path: Path, primary_error: bool,
+) -> None:
+    source = fx["hdfc.pdf"]
+    expected, expected_bank = parsers.parse_file("statement.pdf", source)
+
+    def unreadable(*args: object):
+        if primary_error:
+            raise PdfminerException("could not extract words")
+        return pd.DataFrame(columns=parsers.COLS), None
+
+    monkeypatch.setattr(parsers, "_read_pdf", unreadable)
+    monkeypatch.setattr(config, "PDF_OCR_BACKEND", "tesseract")
+    monkeypatch.setenv("TESSDATA_PREFIX", str(tmp_path))
+    recovered, bank = parsers.parse_file("statement.pdf", source)
+    money = ["txn_date", "debit_paise", "credit_paise", "balance_paise"]
+    assert bank == expected_bank
+    assert recovered[money].equals(expected[money])

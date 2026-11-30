@@ -73,6 +73,11 @@ STAGING_DIR = Path(os.environ.get("FINTRACK_STAGING_DIR", Path(__file__).resolve
 # The rotating log file (app/logs.py). FINTRACK_LOG_LEVEL picks the level (default INFO). Git-ignored.
 LOG_DIR = Path(os.environ.get("FINTRACK_LOG_DIR", Path(__file__).resolve().parents[2] / "logs"))
 
+# Select a locally installed OCR engine for the PDF fallback.
+PDF_OCR_BACKEND = os.environ.get("FINTRACK_PDF_OCR_BACKEND", "auto").strip().lower()
+if PDF_OCR_BACKEND not in ("auto", "ocria-nano", "tesseract"):
+    raise ValueError("FINTRACK_PDF_OCR_BACKEND must be auto, ocria-nano or tesseract")
+
 # Import limits. Read at call time, so tests can lower them.
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 MAX_BODY_BYTES = 1024 * 1024  # any other request body: the largest legitimate one is a few thousand ids

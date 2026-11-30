@@ -287,17 +287,36 @@ def pdf_page_count(data: bytes, password: str | None = None) -> int:
 
 def parse_pdf(data: bytes, password: str | None = None, max_pages: int | None = None,
               progress: Callable[[int, int], None] | None = None):
-    """Rows by column position (pdf_layout); the ruled-table reader only when no such rows exist.
-    More than `max_pages` pages raises TooManyPages before any page is read. `progress(done, total)` is
-    called after each page is read. A stream inflating past the limit raises `StreamTooLarge`."""
-    from pdfplumber.utils.exceptions import PdfminerException
+    """Read transactions by column position or ruled tables, with LiteParse as a fallback."""
+    from pdfminer.psexceptions import PSException
+    from pdfplumber.utils.exceptions import MalformedPDFException, PdfminerException
 
+    from . import pdf_ocr
+
+    pages_reported = 0
+
+    def report(done: int, total: int) -> None:
+        nonlocal pages_reported
+        # A second pass can revisit pages already displayed by the preview job.
+        pages_reported = min(total, max(pages_reported, done))
+        if progress is not None:
+            progress(pages_reported, total)
+
+    report_page = report if progress is not None else None
     try:
-        return _read_pdf(data, password, max_pages, progress)
-    except PdfminerException as e:  # pdfplumber wraps what pdfminer raised
-        if e.args and isinstance(e.args[0], StreamTooLarge):
+        result = _read_pdf(data, password, max_pages, report_page)
+    except (NoText, PdfminerException, MalformedPDFException, PSException, zlib.error) as e:
+        if isinstance(e, PdfminerException) and e.args and isinstance(e.args[0], StreamTooLarge):
             raise e.args[0] from None
-        raise
+        if (statement := pdf_ocr.read_statement(data, password, max_pages, report_page)) is None:
+            raise
+    else:
+        if not result[0].empty:
+            return result
+        statement = pdf_ocr.read_statement(data, password, max_pages, report_page)
+        if statement is None:
+            return result
+    return statement.frame(), statement.bank or None
 
 
 def _read_pdf(data: bytes, password: str | None, max_pages: int | None, progress: Callable[[int, int], None] | None):
