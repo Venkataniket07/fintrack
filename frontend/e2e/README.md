@@ -12,6 +12,39 @@ Checks cover the login redirect, exact saved dates/amounts/directions, active/un
 retention of the original file, removal of transactions, reload persistence and browser errors.
 Browser interactions use Chrome DevTools Protocol with Node's built-in WebSocket.
 
+## Playwright specs (`npm run test:ui`)
+
+`playwright.config.ts` runs `*.pw.ts` files in this folder with Chromium only, dark colour scheme,
+reduced motion, `en-IN`, `Asia/Kolkata`, one worker and no parallelism (every spec shares one seeded
+server). Vitest never sees them: they are not `*.spec.ts` and live outside `src/`. The Angular
+`tsconfig`s do not include this folder and Playwright does not type-check, so the config is plain `.ts`.
+
+- `global-setup.ts` starts `server.py` the way `smoke.mjs` does (new temp folder, repo `.venv` or
+  `FINTRACK_E2E_PYTHON`, `FINTRACK_BREACH_CHECK=off`), runs `node e2e/seed.mjs <url> --self-check`
+  (setup fails if that fails), logs in once and saves the cookie to `storage-state.json` in the temp folder.
+  The address and that file reach the specs through `FINTRACK_E2E_BASE_URL` and
+  `FINTRACK_E2E_STORAGE_STATE`. Teardown stops the server (whole process tree on Windows) and deletes
+  the folder, also after a failed setup or a killed runner. Nothing is kept on failure; the server log is
+  printed.
+- The built UI is `FINTRACK_E2E_UI` (relative paths resolve from the working directory), default
+  `dist/frontend/browser`. Setup prints the folder, warns that the default may be stale (run
+  `npm run build` first) and fails if there is no `index.html`.
+- Browser: `FINTRACK_E2E_BROWSER` (an executable, the same variable as the smoke test), else
+  `FINTRACK_E2E_CHANNEL` (`chrome`, `msedge`), else Playwright's bundled Chromium, which CI downloads.
+  Nothing here downloads a browser. Checked on Windows with Playwright 1.65.1: both an installed Chrome
+  through `executablePath` and the `chrome` and `msedge` channels work with no download; the bundled
+  Chromium is not installed on this machine, so the default fails to launch until it is.
+- `fixtures.ts` is what specs import. Its `test` takes the address and the saved login from setup (a spec may
+  override `storageState`; use `{ cookies: [], origins: [] }` for logged out) and fixes `Date` at
+  2026-11-30 10:00 +05:30 with `context.clock.setFixedTime` (timers keep running), so the Dashboard shows
+  November 2026. It also exports `appUrl(path)` and `openRoute(page, path)`, which waits for network idle and
+  for the loading placeholders (`.skeleton`, "Loading…" status) to go.
+- Projects: `harness` (`harness.pw.ts`, proves setup, login, clock and the login form), `layout`, `a11y`
+  and `smoke` (one file each, `layout.pw.ts` and so on). `visual` (`visual.pw.ts`) exists only on CI or with
+  `FINTRACK_E2E_VISUAL=1`, and only when `e2e/__screenshots__/visual` exists or `FINTRACK_E2E_UPDATE=1`.
+  Baselines go to `e2e/__screenshots__/{project}/{spec file}/{name}`.
+- Reports and traces: `frontend/playwright-report` and `frontend/test-results` (git-ignored); traces on first retry.
+
 ## Fixture seeding
 
 `seed.mjs` loads the invented statements in [fixtures](fixtures/README.md) into a fresh scratch
