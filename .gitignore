@@ -21,6 +21,16 @@ staging/
 docs/*
 !docs/adr/
 !docs/upgrades/
+!docs/ui-redesign/
+# working papers, operational inventories and per-phase evidence stay local
+docs/ui-redesign/audit-validation.md
+docs/ui-redesign/design-directions.md
+docs/ui-redesign/task-breakdown.md
+docs/ui-redesign/model-allocation.md
+docs/ui-redesign/prototypes/
+docs/ui-redesign/screens/
+docs/ui-redesign/evidence/
+docs/ui-redesign/baseline/
 
 # Local planning files (not shared)
 plan/
