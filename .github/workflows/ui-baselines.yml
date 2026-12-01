@@ -1,0 +1,50 @@
+# Run by hand (Actions tab, "Run workflow"); nothing triggers it. It renders the screenshot baselines
+# on the CI runner, where the fonts match later CI runs, and uploads them as the artifact
+# "ui-baselines". It never commits, pushes or opens a pull request: a person downloads the artifact,
+# looks at every image, and only then commits the ones they accept under frontend/e2e/__screenshots__.
+name: ui-baselines
+
+on:
+  workflow_dispatch:
+
+jobs:
+  update-baselines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-lock.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: python -m pip install -r backend/requirements-lock.txt
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      # The browser build is fixed by the exact-pinned @playwright/test in package-lock.json.
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      # FINTRACK_E2E_UPDATE makes the visual project exist before any baseline does.
+      - name: Write baselines
+        run: npx playwright test -c e2e/playwright.config.ts --project=visual --update-snapshots
+        working-directory: frontend
+        env:
+          FINTRACK_E2E_PYTHON: python
+          FINTRACK_E2E_UI: ${{ github.workspace }}/frontend/dist/frontend/browser
+          FINTRACK_E2E_VISUAL: "1"
+          FINTRACK_E2E_UPDATE: "1"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-baselines
+          path: frontend/e2e/__screenshots__
+          if-no-files-found: error
+          retention-days: 14
