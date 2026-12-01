@@ -1,10 +1,14 @@
 import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 const frontend = resolve(__dirname, '..');
 const ci = !!process.env['CI'];
-const snapshots = join(__dirname, '__screenshots__');
+// A local determinism run writes its images to a scratch folder instead of the repository.
+const snapshotDir = process.env['FINTRACK_E2E_SNAPSHOT_DIR'] || undefined;
+if (snapshotDir && !isAbsolute(snapshotDir))
+  throw new Error(`FINTRACK_E2E_SNAPSHOT_DIR must be an absolute path, got "${snapshotDir}"`);
+const snapshots = snapshotDir ?? join(__dirname, '__screenshots__');
 
 // Baselines are made on CI only (the font rendering must match); locally the project is absent
 // unless asked for, and then only when baselines exist or are being written.
@@ -21,7 +25,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: '*.pw.ts',
   outputDir: join(frontend, 'test-results'),
-  snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFileName}/{arg}{ext}',
+  snapshotPathTemplate: `${snapshotDir ? snapshotDir.replace(/\\/g, '/') : '{testDir}/__screenshots__'}/{projectName}/{testFileName}/{arg}{ext}`,
   globalSetup: './global-setup.ts',
   fullyParallel: false,
   workers: 1,
@@ -50,6 +54,21 @@ export default defineConfig({
     { name: 'known-defects', testMatch: 'known-defects.pw.ts' },
     { name: 'a11y', testMatch: 'a11y.pw.ts' },
     { name: 'smoke', testMatch: 'smoke.pw.ts' },
-    ...(visualWanted && visualReady ? [{ name: 'visual', testMatch: 'visual.pw.ts' }] : []),
+    ...(visualWanted && visualReady
+      ? [
+          {
+            name: 'visual',
+            testMatch: 'visual.pw.ts',
+            expect: {
+              toHaveScreenshot: {
+                maxDiffPixelRatio: 0.002,
+                threshold: 0.2,
+                animations: 'disabled' as const,
+                caret: 'hide' as const,
+              },
+            },
+          },
+        ]
+      : []),
   ],
 });

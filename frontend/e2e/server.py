@@ -26,8 +26,10 @@ def main() -> None:
     import uvicorn
 
     with TestClient(app, base_url="http://127.0.0.1") as client:
-        response = client.post("/api/auth/setup", json={"password": "browser-test-password"})
-        assert response.status_code == 200, response.text
+        # The Setup screen is only reachable while no password exists.
+        if os.environ.get("FINTRACK_E2E_NO_PASSWORD") != "1":
+            response = client.post("/api/auth/setup", json={"password": "browser-test-password"})
+            assert response.status_code == 200, response.text
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]

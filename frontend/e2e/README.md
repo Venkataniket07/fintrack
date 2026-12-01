@@ -45,6 +45,19 @@ server). Vitest never sees them: they are not `*.spec.ts` and live outside `src/
   Baselines go to `e2e/__screenshots__/{project}/{spec file}/{name}`.
 - Reports and traces: `frontend/playwright-report` and `frontend/test-results` (git-ignored); traces on first retry.
 
+## Visual specs
+
+`visual.pw.ts` takes the 900px-high viewport of 12 screens at 390, 820 and 1440 (36 tests, `[X-1] <screen> @<width>`),
+with the clock fixed, animations off and fonts awaited. Only text that depends on the server's own clock is masked
+(Rules "since" date, History and Jobs times, Recurring states and their tallies, "Last checked", "Last changed"); no payee,
+category, data date or other money figure is. `maxDiffPixelRatio` 0.002 and `threshold` 0.2 are set for the project in the
+config. The Setup screen needs a server without a password, so its tests start a second scratch server with
+`FINTRACK_E2E_NO_PASSWORD=1` (read by `server.py`).
+
+Baselines come from CI only (font rendering differs between machines). To check determinism locally, set
+`FINTRACK_E2E_VISUAL=1`, `FINTRACK_E2E_UPDATE=1` and `FINTRACK_E2E_SNAPSHOT_DIR=<absolute scratch folder outside the
+repo>`, run with `--update-snapshots`, then run again without the update variable against the same folder.
+
 ## Known layout defects
 
 `known-defects.json` lists today's failing layout tests one by one: `id`, `route`, `width`, `check`,
