@@ -40,7 +40,7 @@ Run from the repository root; they pick a suitable Node for their own run.
 - `.\tasks.ps1 build-ui`: production build into `dist/frontend/browser`, which `run` serves.
 - `.\tasks.ps1 test-frontend [name]`: all specs, or `**/<name>*.spec.ts`.
 - Format with Prettier (`.prettierrc`); there is no lint target.
-- From `frontend/`, `npm run build` then `npm run test:e2e`: real-browser login/import/undo smoke test with synthetic data and an isolated server. Requires Node 24 and Chrome/Chromium/Edge; see [e2e/README.md](e2e/README.md) for executable overrides and failure artifacts.
+- From `frontend/`, `npm run build` then `npm run test:e2e`: real-browser login/import/undo smoke test with synthetic data and an isolated server. Requires Node 24 and Chrome/Chromium/Edge; see [e2e/README.md](e2e/README.md) for executable overrides and failure artifacts. `npm run test:smoke` runs the same test as a Playwright spec, and `npm run test:ui` runs all Playwright projects (layout, accessibility, known defects, smoke).
 
 ## Conventions and gotchas
 - **Money is integer paise.** Show it with `formatInr` / the `inr` pipe (`shared/inr.ts`) or the `money` component (`shared/money.ts`); do not convert to floats for arithmetic.

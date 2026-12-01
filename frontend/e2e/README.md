@@ -12,6 +12,16 @@ Checks cover the login redirect, exact saved dates/amounts/directions, active/un
 retention of the original file, removal of transactions, reload persistence and browser errors.
 Browser interactions use Chrome DevTools Protocol with Node's built-in WebSocket.
 
+### Smoke test: where the two versions stand
+
+The same smoke test also exists as a Playwright spec, `smoke.pw.ts` (`npm run test:smoke`). It has parity with
+`smoke.mjs`: the same flow, the same exact values and data reads, on its own fresh scratch server and browser
+profile, and it additionally fails on failed requests, HTTP errors and any request that leaves the scratch
+server. Until a CI run has passed it, `smoke.mjs`, `npm run test:e2e` and the CI `browser` job stay as they
+are. After the first green CI run of `ui-checks`, the cutover is: point `test:e2e` at `test:smoke`, remove the
+`browser` job in the same commit, and delete `smoke.mjs`. If parity is ever lost, the boundary is CDP for the
+smoke only and Playwright for everything else.
+
 ## Playwright specs (`npm run test:ui`)
 
 `playwright.config.ts` runs `*.pw.ts` files in this folder with Chromium only, dark colour scheme,
