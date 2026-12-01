@@ -19,7 +19,7 @@ the machine without the owner's approval of the exact payload. User-facing docs:
 ## Commands (PowerShell: `.\tasks.ps1 <target>`; `make <target>` has the same)
 - Setup: `setup` (venv, pip, npm; picks a Node 22.22.3+, 24.15+ or 26+ from PATH for its own run).
 - Build: `build-ui`. Run: `run` (builds the UI, serves UI + API on :8000). Dev: `dev-api`, `dev-ui` (:4300).
-- Test: `test`; `test-backend [core|importers|fuzz|repo|api|tools]`; `test-impact <files>`; `test-frontend [name]`; `test-real` (golden files from `test-data/`, git-ignored). Browser smoke test (not in `test`; CI runs it): `npm run build` then `npm run test:e2e` in `frontend/`, Node 24 ([frontend/e2e](frontend/e2e/README.md)).
+- Test: `test`; `test-backend [core|importers|fuzz|repo|api|tools]`; `test-impact <files>`; `test-frontend [name]`; `test-real` (golden files from `test-data/`, git-ignored). Browser tests (not in `test`; CI runs them): `npm run build`, then in `frontend/` with Node 24 `npm run test:e2e` (CDP smoke), `npm run test:ui` (Playwright: layout, a11y, known defects, smoke; the `visual` project only on CI or with `FINTRACK_E2E_VISUAL=1`), `npm run test:smoke` and `npm run check:contrast` ([frontend/e2e](frontend/e2e/README.md)).
 - Lint: no lint target. Format the frontend with Prettier (`frontend/.prettierrc`); Pylance settings in `pyrightconfig.json`.
 
 ## Conventions
