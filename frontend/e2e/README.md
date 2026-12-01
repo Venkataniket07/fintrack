@@ -12,6 +12,21 @@ Checks cover the login redirect, exact saved dates/amounts/directions, active/un
 retention of the original file, removal of transactions, reload persistence and browser errors.
 Browser interactions use Chrome DevTools Protocol with Node's built-in WebSocket.
 
+## Fixture seeding
+
+`seed.mjs` loads the invented statements in [fixtures](fixtures/README.md) into a fresh scratch
+server through its public API and, with `--self-check`, compares what the app reports with
+`fixtures/expected.json`. It uses Node built-ins only, refuses any address that is not
+`http` on `127.0.0.1`, `localhost` or `[::1]`, and refuses a server that already has accounts.
+It is not part of `npm run test:e2e`.
+
+```
+node e2e/seed.mjs <baseUrl> [--password <pw>] [--self-check] [--check-only]
+```
+
+The password defaults to the one `server.py` sets. Start the scratch server with
+`FINTRACK_BREACH_CHECK=off` in its environment so setting the password makes no online lookup.
+
 Optional environment overrides:
 
 - `FINTRACK_E2E_PYTHON`: Python executable (defaults to the repo `.venv`).

@@ -1,0 +1,386 @@
+{
+  "note": "Typed in from fixture-spec sections 1, 6 and 9, not computed from the CSVs. Money is integer paise. Row ids, timestamps and the server-clock-dependent recurring states are not asserted.",
+  "range": { "from": "2026-05-01", "to": "2026-11-30" },
+  "imports": [
+    {
+      "file": "demo-hdfc-savings.csv",
+      "bank": "HDFC",
+      "kind": "savings",
+      "name": "Demo Savings (HDFC)",
+      "rows": 84
+    },
+    {
+      "file": "demo-sbi-savings.csv",
+      "bank": "SBI",
+      "kind": "savings",
+      "name": "Demo Savings (SBI)",
+      "rows": 41
+    },
+    {
+      "file": "demo-indian-bank-current.csv",
+      "bank": "Indian Bank",
+      "kind": "current",
+      "name": "Demo Current (Indian Bank)",
+      "rows": 29
+    }
+  ],
+  "accounts": {
+    "Demo Savings (HDFC)": {
+      "kind": "savings",
+      "bank": "HDFC",
+      "rows": 84,
+      "debit_paise": 29721659,
+      "credit_paise": 73085065,
+      "opening_paise": 6000000,
+      "closing_paise": 49363406,
+      "spend_paise": 23717278,
+      "income_paise": 73085065,
+      "invested_paise": 3500000,
+      "snapshot": { "date": "2026-11-30", "balance_paise": 49363406 },
+      "statements": {
+        "from": "2026-05-01",
+        "to": "2026-11-30",
+        "balance_check": "pass",
+        "behind": false
+      },
+      "holder_name_status": "suggested"
+    },
+    "Demo Savings (SBI)": {
+      "kind": "savings",
+      "bank": "SBI",
+      "rows": 41,
+      "debit_paise": 10890355,
+      "credit_paise": 31008308,
+      "opening_paise": 2500000,
+      "closing_paise": 22617953,
+      "spend_paise": 9690355,
+      "income_paise": 28408308,
+      "invested_paise": 0,
+      "snapshot": { "date": "2026-11-30", "balance_paise": 22617953 },
+      "statements": {
+        "from": "2026-05-01",
+        "to": "2026-11-30",
+        "balance_check": "pass",
+        "behind": false
+      },
+      "holder_name_status": null
+    },
+    "Demo Current (Indian Bank)": {
+      "kind": "current",
+      "bank": "Indian Bank",
+      "rows": 29,
+      "debit_paise": 9244525,
+      "credit_paise": 49791791,
+      "opening_paise": 3000000,
+      "closing_paise": 43547266,
+      "spend_paise": 9244525,
+      "income_paise": 49791791,
+      "invested_paise": 0,
+      "snapshot": null,
+      "statements": {
+        "from": "2026-05-06",
+        "to": "2026-11-15",
+        "balance_check": "pass",
+        "behind": true
+      },
+      "holder_name_status": "suggested"
+    }
+  },
+  "headline": {
+    "spend_paise": 42652158,
+    "spend_count": 115,
+    "income_paise": 151285164,
+    "income_count": 26,
+    "invested_paise": 3500000,
+    "invested_count": 7,
+    "redeemed_paise": 0,
+    "left_out_debit_paise": 3704381,
+    "left_out_credit_paise": 2600000,
+    "left_out_count": 6,
+    "left_over_paise": 105133006,
+    "pending": { "count": 1, "amount_paise": 1500000 },
+    "spend_by_category": {
+      "Rent": [12600000, 7],
+      "Loans": [4375000, 7],
+      "Bills": [3745125, 21],
+      "Insurance": [3735000, 3],
+      "Grocery": [2809828, 15],
+      "Travel": [1614050, 5],
+      "Fund transfers": [1500000, 1],
+      "Food and drinks": [1097340, 15],
+      "Health and wellness": [636090, 3],
+      "Professional services": [350000, 1],
+      "Education": [329900, 1],
+      "Transport": [240000, 7],
+      "Bank charges": [64900, 3],
+      "Untagged": [9554925, 26]
+    },
+    "income_by_category": {
+      "Salary": [73000000, 8],
+      "Refund": [225000, 1],
+      "Interest": [85065, 2],
+      "Untagged": [77975099, 15]
+    },
+    "left_out": [
+      {
+        "reason": "confirmed_transfer",
+        "key": null,
+        "count": 2,
+        "debit_paise": 2000000,
+        "credit_paise": 2000000
+      },
+      {
+        "reason": "category",
+        "key": "cash_withdrawal",
+        "count": 2,
+        "debit_paise": 1700000,
+        "credit_paise": 0
+      },
+      {
+        "reason": "category",
+        "key": "cash_deposit",
+        "count": 1,
+        "debit_paise": 0,
+        "credit_paise": 600000
+      },
+      { "reason": "category", "key": "tax_tds", "count": 1, "debit_paise": 4381, "credit_paise": 0 }
+    ],
+    "coverage": {
+      "Demo Savings (HDFC)": [],
+      "Demo Savings (SBI)": [],
+      "Demo Current (Indian Bank)": [
+        ["2026-05-01", "2026-05-05"],
+        ["2026-11-16", "2026-11-30"]
+      ]
+    }
+  },
+  "november": {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "spend_paise": 7295370,
+    "spend_count": 18,
+    "income_paise": 19999999,
+    "income_count": 4,
+    "invested_paise": 500000,
+    "left_over_paise": 12204629,
+    "spend_by_category": {
+      "Rent": [1800000, 1],
+      "Fund transfers": [1500000, 1],
+      "Insurance": [1245000, 1],
+      "Loans": [625000, 1],
+      "Bills": [525260, 3],
+      "Grocery": [320470, 2],
+      "Travel": [221000, 1],
+      "Food and drinks": [143190, 2],
+      "Transport": [30000, 1],
+      "Bank charges": [2950, 1],
+      "Untagged": [882500, 4]
+    },
+    "income_by_category": { "Salary": [8500000, 1], "Untagged": [11499999, 3] },
+    "left_out": { "count": 1, "debit_paise": 1200000, "credit_paise": 0 },
+    "pending": { "count": 1, "amount_paise": 1500000 },
+    "coverage_missing_for_indian_bank": [["2026-11-16", "2026-11-30"]],
+    "change_from_october": {
+      "spend_paise": 1439865,
+      "income_paise": -13500001,
+      "invested_paise": 0
+    }
+  },
+  "october": {
+    "from": "2026-10-01",
+    "to": "2026-10-31",
+    "spend_paise": 5855505,
+    "income_paise": 33500000,
+    "invested_paise": 500000,
+    "left_out": { "count": 0, "debit_paise": 0, "credit_paise": 0 },
+    "pending": { "count": 0, "amount_paise": 0 },
+    "spend_amount_by_category": {
+      "Rent": 1800000,
+      "Loans": 625000,
+      "Bills": 518825,
+      "Grocery": 373215,
+      "Food and drinks": 273500,
+      "Transport": 45000,
+      "Untagged": 2219965
+    }
+  },
+  "monthly": [
+    {
+      "month": "2026-05",
+      "spend_paise": 6613844,
+      "income_paise": 18800000,
+      "invested_paise": 500000
+    },
+    {
+      "month": "2026-06",
+      "spend_paise": 5569485,
+      "income_paise": 19866380,
+      "invested_paise": 500000
+    },
+    {
+      "month": "2026-07",
+      "spend_paise": 4623110,
+      "income_paise": 19400000,
+      "invested_paise": 500000
+    },
+    {
+      "month": "2026-08",
+      "spend_paise": 6840139,
+      "income_paise": 18399900,
+      "invested_paise": 500000
+    },
+    {
+      "month": "2026-09",
+      "spend_paise": 5854705,
+      "income_paise": 21318885,
+      "invested_paise": 500000
+    },
+    {
+      "month": "2026-10",
+      "spend_paise": 5855505,
+      "income_paise": 33500000,
+      "invested_paise": 500000
+    },
+    {
+      "month": "2026-11",
+      "spend_paise": 7295370,
+      "income_paise": 19999999,
+      "invested_paise": 500000
+    }
+  ],
+  "transactions": [
+    { "query": "", "total": 154, "amount_paise": 203741703 },
+    { "query": "direction=debit", "total": 126, "amount_paise": 49856539 },
+    { "query": "direction=credit", "total": 28, "amount_paise": 153885164 },
+    { "query": "uncategorised=true", "total": 41, "amount_paise": 87530024 },
+    { "query": "flagged=true", "total": 1, "amount_paise": 84500 },
+    { "query": "kind=spend", "total": 115, "amount_paise": 42652158 },
+    { "query": "kind=income", "total": 26, "amount_paise": 151285164 },
+    { "query": "kind=invest", "total": 7, "amount_paise": 3500000 },
+    { "query": "kind=transfer", "total": 6, "amount_paise": 6304381 },
+    { "query": "kind=review", "total": 42, "amount_paise": 89030024 },
+    { "query": "transfer=confirmed", "total": 2, "amount_paise": 4000000 },
+    { "query": "transfer=suggested", "total": 2, "amount_paise": 3000000 },
+    { "query": "date_from=2026-11-01&date_to=2026-11-30", "total": 24, "amount_paise": 28995369 },
+    { "query": "q=sunrise", "total": 1, "amount_paise": 299900 },
+    { "query": "q=DEMO0009001", "total": 1, "amount_paise": 13500000 }
+  ],
+  "special_rows": {
+    "flagged": {
+      "narration_starts": "UPI-DEMO LONG NOTE MERCHANT",
+      "flags": ["long-narration"],
+      "narration_length": 1000,
+      "amount_paise": 84500
+    },
+    "manual_category": {
+      "narration_starts": "UPI-DEMO TUTOR PERSON TWO",
+      "category_key": "professional_services",
+      "category_source": "manual",
+      "amount_paise": 350000
+    },
+    "long_payee": {
+      "payee_name": "Sunrise Neighbourhood Welfare And Cultural Association Of Demopur North Ward Residents Trust"
+    },
+    "uncategorised_debits": 26,
+    "uncategorised_credits": 15
+  },
+  "transfers": {
+    "counts": { "suggested": 1, "confirmed": 1, "rejected": 0 },
+    "confirmed": {
+      "amount_paise": 2000000,
+      "score": 80,
+      "debit_account": "Demo Savings (HDFC)",
+      "credit_account": "Demo Savings (SBI)"
+    },
+    "suggested": {
+      "amount_paise": 1500000,
+      "score": 95,
+      "debit_account": "Demo Savings (SBI)",
+      "credit_account": "Demo Current (Indian Bank)"
+    }
+  },
+  "recurring": {
+    "total": 7,
+    "series": [
+      {
+        "party": "Demo Nobroker Rentals",
+        "account": "Demo Savings (HDFC)",
+        "direction": "debit",
+        "cadence": "monthly",
+        "due_day": 5,
+        "amount_paise": 1800000,
+        "occurrences": 7,
+        "score": 91,
+        "status": "confirmed"
+      },
+      {
+        "party": "Demo Mutual Fund Sip",
+        "account": "Demo Savings (HDFC)",
+        "direction": "debit",
+        "cadence": "monthly",
+        "due_day": 10,
+        "amount_paise": 500000,
+        "occurrences": 7,
+        "score": 91,
+        "status": "suggested"
+      },
+      {
+        "party": "Demo Broadband Services",
+        "account": "Demo Savings (HDFC)",
+        "direction": "debit",
+        "cadence": "monthly",
+        "due_day": 18,
+        "amount_paise": 79900,
+        "occurrences": 7,
+        "score": 91,
+        "status": "suggested"
+      },
+      {
+        "party": "Demo Insurance Co",
+        "account": "Demo Savings (HDFC)",
+        "direction": "debit",
+        "cadence": "quarterly",
+        "due_day": 20,
+        "amount_paise": 1245000,
+        "occurrences": 3,
+        "score": 79,
+        "status": "suggested"
+      },
+      {
+        "party": "Demo Salary Payroll Pvt Ltd",
+        "account": "Demo Savings (HDFC)",
+        "direction": "credit",
+        "cadence": "monthly",
+        "due_day": 1,
+        "amount_paise": 8500000,
+        "occurrences": 7,
+        "score": 91,
+        "status": "suggested"
+      },
+      {
+        "party": "Demo Home Loan Emi",
+        "account": "Demo Savings (SBI)",
+        "direction": "debit",
+        "cadence": "monthly",
+        "due_day": 3,
+        "amount_paise": 625000,
+        "occurrences": 7,
+        "score": null,
+        "status": "dismissed"
+      },
+      {
+        "party": "Demo Broadband Services",
+        "account": "Demo Current (Indian Bank)",
+        "direction": "debit",
+        "cadence": "monthly",
+        "due_day": null,
+        "amount_paise": 250000,
+        "occurrences": 7,
+        "score": 71,
+        "status": "suggested"
+      }
+    ]
+  },
+  "waiting": { "recurring": 5, "transfers": 1, "people": 0 },
+  "people": [{ "name": "Demo Person Alpha", "count": 6 }]
+}
