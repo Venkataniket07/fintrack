@@ -1,0 +1,344 @@
+[
+  {
+    "id": "KD-001",
+    "route": "/dashboard",
+    "width": 320,
+    "check": "T-1",
+    "criterion": "T-1",
+    "reason": "KPI amounts clipped: span.kv \"₹1,99,999.99\" is 116px wide with 162px of content, and \"₹5,000.00\" 103px with 123px.",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-002",
+    "route": "/dashboard",
+    "width": 360,
+    "check": "T-1",
+    "criterion": "T-1",
+    "reason": "KPI amount clipped: span.kv \"₹1,99,999.99\" is 136px wide with 162px of content.",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-003",
+    "route": "/dashboard",
+    "width": 390,
+    "check": "T-1",
+    "criterion": "T-1",
+    "reason": "KPI amount clipped: span.kv \"₹1,99,999.99\" is 151px wide with 162px of content.",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-004",
+    "route": "/recurring",
+    "width": 320,
+    "check": "T-1",
+    "criterion": "T-1",
+    "reason": "Amount clipped: div.kd \"₹18,000.00\" in the section.card strip is 62px wide with 75px of content.",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-005",
+    "route": "/transactions",
+    "width": 320,
+    "check": "T-2",
+    "criterion": "T-2",
+    "reason": "All 50 rows unreadable: the payee box is 7.6px wide (14 characters needed), category 4.5px and account 3.8px.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-006",
+    "route": "/transactions",
+    "width": 360,
+    "check": "T-2",
+    "criterion": "T-2",
+    "reason": "All 50 rows unreadable: the payee box is 26.8px wide (shows 2 of 14 characters), category 15.8px and account 13.4px.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-007",
+    "route": "/transactions",
+    "width": 390,
+    "check": "T-2",
+    "criterion": "T-2",
+    "reason": "All 50 rows unreadable: the payee box is 41.1px wide (shows 3 of 14 characters), category 24.3px and account 20.6px.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-008",
+    "route": "/transactions",
+    "width": 414,
+    "check": "T-2",
+    "criterion": "T-2",
+    "reason": "All 50 rows unreadable: the payee box is 52.6px wide (shows 4 of 14 characters) and the account box 26.3px.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-009",
+    "route": "/",
+    "width": 320,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 353 > 320: the category table (app-dash-categories .table, to 352.7) and the six-month table (app-dash-trend details.tbl, 355.8px wide, to 387.8) end beyond the viewport (/ redirects to /dashboard).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-010",
+    "route": "/",
+    "width": 768,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 856 > 768: app-dashboard header.head > div.head-tools is 816.2px wide and ends at 856.2, beyond the 768px viewport (/ redirects to /dashboard).",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-011",
+    "route": "/",
+    "width": 820,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 856 > 820: app-dashboard header.head > div.head-tools is 816.2px wide and ends at 856.2, beyond the 820px viewport (/ redirects to /dashboard).",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-012",
+    "route": "/dashboard",
+    "width": 320,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 353 > 320: the category table (app-dash-categories .table, to 352.7) and the six-month table (app-dash-trend details.tbl, 355.8px wide, to 387.8) end beyond the viewport.",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-013",
+    "route": "/dashboard",
+    "width": 768,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 856 > 768: app-dashboard header.head > div.head-tools is 816.2px wide and ends at 856.2, beyond the 768px viewport.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-014",
+    "route": "/dashboard",
+    "width": 820,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 856 > 820: app-dashboard header.head > div.head-tools is 816.2px wide and ends at 856.2, beyond the 820px viewport.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-015",
+    "route": "/rules",
+    "width": 320,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 589 > 320: app-rules div.stack > section.card is 572.5px wide and ends at 588.5.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-016",
+    "route": "/rules",
+    "width": 360,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 589 > 360: app-rules div.stack > section.card is 572.5px wide and ends at 588.5.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-017",
+    "route": "/rules",
+    "width": 390,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 589 > 390: app-rules div.stack > section.card is 572.5px wide and ends at 588.5.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-018",
+    "route": "/rules",
+    "width": 414,
+    "check": "V-1",
+    "criterion": "V-1",
+    "reason": "Document scrollWidth 589 > 414: app-rules div.stack > section.card is 572.5px wide and ends at 588.5.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-019",
+    "route": "/dashboard",
+    "width": 844,
+    "check": "V-2",
+    "criterion": "V-2",
+    "reason": "Document scrollWidth 856 > 844 in landscape: app-dashboard header.head > div.head-tools is 816.2px wide and ends at 856.2, beyond the 844px viewport.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-020",
+    "route": "/dashboard",
+    "width": 320,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The category table (app-dash-categories .table, to 352.7) and the six-month table (app-dash-trend details.tbl, 355.8px wide, to 387.8) end beyond the 320px viewport.",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-021",
+    "route": "/dashboard",
+    "width": 360,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The six-month table (app-dash-trend details.tbl, 355.8px wide, to 387.8) ends beyond the 360px viewport.",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-022",
+    "route": "/dashboard",
+    "width": 768,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "app-dashboard header.head > div.head-tools is 816.2px wide and ends at 856.2, beyond the 768px viewport.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-023",
+    "route": "/dashboard",
+    "width": 820,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "app-dashboard header.head > div.head-tools is 816.2px wide and ends at 856.2, beyond the 820px viewport.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-024",
+    "route": "/jobs",
+    "width": 320,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The jobs table is 385.3px wide and ends at 422.3, beyond the 320px viewport, inside an unlabelled overflow-x:auto scroller (div.table-scroll).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-025",
+    "route": "/jobs",
+    "width": 360,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The jobs table is 385.3px wide and ends at 422.3, beyond the 360px viewport, inside an unlabelled overflow-x:auto scroller (div.table-scroll).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-026",
+    "route": "/jobs",
+    "width": 390,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The jobs table is 385.3px wide and ends at 422.3, beyond the 390px viewport, inside an unlabelled overflow-x:auto scroller (div.table-scroll).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-027",
+    "route": "/jobs",
+    "width": 414,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The jobs table is 385.3px wide and ends at 422.3, beyond the 414px viewport, inside an unlabelled overflow-x:auto scroller (div.table-scroll).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-028",
+    "route": "/jobs/schedules",
+    "width": 320,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The schedules table is 398.3px wide and ends at 435.3, beyond the 320px viewport, inside an unlabelled overflow-x:auto scroller (div.table-scroll).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-029",
+    "route": "/jobs/schedules",
+    "width": 360,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The schedules table is 398.3px wide and ends at 435.3, beyond the 360px viewport, inside an unlabelled overflow-x:auto scroller (div.table-scroll).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-030",
+    "route": "/jobs/schedules",
+    "width": 390,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The schedules table is 398.3px wide and ends at 435.3, beyond the 390px viewport, inside an unlabelled overflow-x:auto scroller (div.table-scroll).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-031",
+    "route": "/jobs/schedules",
+    "width": 414,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The schedules table is 398.3px wide and ends at 435.3, beyond the 414px viewport, inside an unlabelled overflow-x:auto scroller (div.table-scroll).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-032",
+    "route": "/people",
+    "width": 320,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The people table (table.ft-table) is 359.1px wide and ends at 396.1, beyond the 320px viewport, inside an unlabelled overflow-x:auto scroller (section.people.card > div.wrap).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-033",
+    "route": "/people",
+    "width": 360,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The people table (table.ft-table) is 359.1px wide and ends at 396.1, beyond the 360px viewport, inside an unlabelled overflow-x:auto scroller (section.people.card > div.wrap).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-034",
+    "route": "/people",
+    "width": 390,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "The people table (table.ft-table) is 359.1px wide and ends at 396.1, beyond the 390px viewport, inside an unlabelled overflow-x:auto scroller (section.people.card > div.wrap).",
+    "fixedIn": "unassigned"
+  },
+  {
+    "id": "KD-035",
+    "route": "/rules",
+    "width": 320,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "app-rules div.stack > section.card is 572.5px wide and ends at 588.5, beyond the 320px viewport.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-036",
+    "route": "/rules",
+    "width": 360,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "app-rules div.stack > section.card is 572.5px wide and ends at 588.5, beyond the 360px viewport.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-037",
+    "route": "/rules",
+    "width": 390,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "app-rules div.stack > section.card is 572.5px wide and ends at 588.5, beyond the 390px viewport.",
+    "fixedIn": "P1"
+  },
+  {
+    "id": "KD-038",
+    "route": "/rules",
+    "width": 414,
+    "check": "V-4",
+    "criterion": "V-4",
+    "reason": "app-rules div.stack > section.card is 572.5px wide and ends at 588.5, beyond the 414px viewport.",
+    "fixedIn": "P1"
+  }
+]

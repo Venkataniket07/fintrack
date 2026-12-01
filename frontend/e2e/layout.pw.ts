@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, openRoute, test } from './fixtures';
+import { applyKnownDefect } from './known-defects';
 import {
   HEIGHT,
   LANDSCAPE,
@@ -26,6 +27,13 @@ import {
 
 // Layout checks over every route at ten widths against the seeded server. One test per check, route
 // and width; the title is `[<check>] <route> @<width>` and is the key the known-defect list uses.
+
+// A defect written down in known-defects.json is an expected failure: the run stays green while it is
+// there, and turns red as soon as it is fixed (until the entry is removed) or any other test fails.
+test.beforeEach(({}, testInfo) => {
+  const known = applyKnownDefect(testInfo);
+  if (known) test.fail(true, `${known.id}: ${known.reason}`);
+});
 
 function run<T>(page: Page, job: ProbeJob): Promise<T> {
   return page.evaluate(probe, job) as Promise<T>;

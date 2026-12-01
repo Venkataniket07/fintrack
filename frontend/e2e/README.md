@@ -39,11 +39,31 @@ server). Vitest never sees them: they are not `*.spec.ts` and live outside `src/
   2026-11-30 10:00 +05:30 with `context.clock.setFixedTime` (timers keep running), so the Dashboard shows
   November 2026. It also exports `appUrl(path)` and `openRoute(page, path)`, which waits for network idle and
   for the loading placeholders (`.skeleton`, "Loading…" status) to go.
-- Projects: `harness` (`harness.pw.ts`, proves setup, login, clock and the login form), `layout`, `a11y`
-  and `smoke` (one file each, `layout.pw.ts` and so on). `visual` (`visual.pw.ts`) exists only on CI or with
+- Projects: `harness` (`harness.pw.ts`, proves setup, login, clock and the login form), `layout`, `known-defects`,
+  `a11y` and `smoke` (one file each, `layout.pw.ts` and so on). `visual` (`visual.pw.ts`) exists only on CI or with
   `FINTRACK_E2E_VISUAL=1`, and only when `e2e/__screenshots__/visual` exists or `FINTRACK_E2E_UPDATE=1`.
   Baselines go to `e2e/__screenshots__/{project}/{spec file}/{name}`.
 - Reports and traces: `frontend/playwright-report` and `frontend/test-results` (git-ignored); traces on first retry.
+
+## Known layout defects
+
+`known-defects.json` lists today's failing layout tests one by one: `id`, `route`, `width`, `check`,
+`criterion`, `reason`, `fixedIn`. No pattern, range or list is allowed in `route`, `width` or `check`; the
+V-2 test is written as width 844. `layout.pw.ts` has one `beforeEach` that calls `test.fail` when the running
+test's title (`[check] route @width`, V-2 `@844x390`) is exactly equal to the title built from an entry
+(`known-defects.ts`). A listed defect keeps the run green; a defect that gets fixed fails with "expected to
+fail, but passed" until its entry is deleted, and any test that is not listed fails as usual. The file is
+meant to be empty after the first responsive-fix phase.
+
+`known-defects.pw.ts` (project `known-defects`) guards the file: every field is set, ids are unique, entries
+are sorted by check, route, width, routes exist in `app.routes.ts`, no pattern characters; every entry matches
+exactly one title from `playwright test --project=layout --list` (run from inside the spec, so the list is
+what Playwright registers) and the number of titles that would get `test.fail` equals the number of entries;
+the lookup is exact string equality; and a negative test injects an overflow into `/accounts` at 390 and
+checks that the layout checks see it and no entry suppresses it.
+
+K-8 (touch targets) only reports and never fails, so it cannot be an expected failure. The measured gaps are in
+`known-report-only.json`, which the same spec checks for shape only.
 
 ## Fixture seeding
 

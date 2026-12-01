@@ -47,6 +47,7 @@ export default defineConfig({
   projects: [
     { name: 'harness', testMatch: 'harness.pw.ts' },
     { name: 'layout', testMatch: 'layout.pw.ts' },
+    { name: 'known-defects', testMatch: 'known-defects.pw.ts' },
     { name: 'a11y', testMatch: 'a11y.pw.ts' },
     { name: 'smoke', testMatch: 'smoke.pw.ts' },
     ...(visualWanted && visualReady ? [{ name: 'visual', testMatch: 'visual.pw.ts' }] : []),
