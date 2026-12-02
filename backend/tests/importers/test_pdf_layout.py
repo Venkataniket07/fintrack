@@ -321,3 +321,23 @@ def test_pdf_without_statement_rows_is_empty_not_an_error():
     c.save()
     df, _ = parsers.parse_file("letter.pdf", buf.getvalue())
     assert df.empty
+
+
+def test_closing_balance_line_is_not_a_transaction_without_an_amount():
+    """A dated 'Closing Balance' line carries only a balance, like the opening line: neither is an issue."""
+    def line(top, date, label, *figures):
+        words = [pdf_layout.Word(date, 20, 70, top, 8), pdf_layout.Word(label, 90, 150, top, 8)]
+        words += [pdf_layout.Word(text, x1 - 8 * len(text) / 2, x1, top, 8) for text, x1 in figures]
+        return words
+
+    bal = 470
+    page = (line(10, "01-11-2026", "Opening Balance", ("1,000.00", bal))
+            + line(30, "02-11-2026", "Salary", ("5,000.00", 400), ("6,000.00", bal))
+            + line(50, "03-11-2026", "Rent", ("2,000.00", 330), ("4,000.00", bal))
+            + line(70, "30-11-2026", "Closing Balance", ("4,000.00", bal)))
+    st = pdf_layout.read_statement([page])
+    assert st is not None
+    assert st.issues == []
+    assert [(r["txn_date"], r["debit_paise"], r["credit_paise"]) for r in st.rows] == [
+        ("2026-11-02", 0, 500000), ("2026-11-03", 200000, 0)]
+    assert all(c["ok"] for c in st.checks)
