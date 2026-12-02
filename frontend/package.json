@@ -7,7 +7,10 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false",
-    "test:e2e": "node e2e/smoke.mjs"
+    "test:e2e": "node e2e/smoke.mjs",
+    "test:smoke": "playwright test -c e2e/playwright.config.ts --project=smoke",
+    "test:ui": "playwright test -c e2e/playwright.config.ts",
+    "check:contrast": "node scripts/contrast.mjs"
   },
   "private": true,
   "packageManager": "npm@11.19.0",
@@ -28,6 +31,8 @@
     "@angular/build": "^22.2.3",
     "@angular/cli": "^22.2.3",
     "@angular/compiler-cli": "^22.2.0",
+    "@playwright/test": "1.65.1",
+    "axe-core": "4.14.1",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
