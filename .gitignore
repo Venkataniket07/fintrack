@@ -35,3 +35,12 @@ docs/ui-redesign/baseline/
 # Local planning files (not shared)
 plan/
 logs/
+
+# Third-party design skills stay local (D-UI-13). The project's own skills and agents are tracked.
+# Skill frontmatter can declare hooks, so a skill is never committed unreviewed.
+.claude/skills/*
+!.claude/skills/financial-invariants/
+!.claude/skills/verify-change/
+skills-lock.json
+.claude/settings.local.json
+.taste-skill/
