@@ -7,6 +7,17 @@ export interface WaitingCounts {
   people: number; // payees offered for a merge and not kept apart
 }
 
+/** The count of suggestions that wait on a page, 0 for a page that has none. */
+export function waitingFor(counts: WaitingCounts, path: string): number {
+  return path === 'recurring'
+    ? counts.recurring
+    : path === 'transfers'
+      ? counts.transfers
+      : path === 'people'
+        ? counts.people
+        : 0;
+}
+
 const NONE: WaitingCounts = { recurring: 0, transfers: 0, people: 0 };
 
 // What waits for a decision, for the sidebar. Only the app shell starts it, so the services that call `load` after

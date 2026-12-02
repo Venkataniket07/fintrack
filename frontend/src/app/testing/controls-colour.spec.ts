@@ -46,10 +46,6 @@ describe('where the accent colour is used', () => {
     }
   });
 
-  it('keeps the active navigation icon neutral', () => {
-    expect(read('app/shared/nav-links.ts')).not.toContain('--ft-accent');
-  });
-
   it('draws a score bar by how strong the score is, in one place and not in the yellow', () => {
     const controls = read('styles/_controls.scss');
     expect(controls).toMatch(/\[data-strength='high'\]\s*\{[^}]*--ft-income/);
@@ -122,9 +118,6 @@ describe('the shape of a button', () => {
     expect(radius('styles/_dropdown.scss', '.sel-btn')).toBe(PILL);
     expect(radius('styles/_dropdown.scss', '.sel-search')).toBe(PILL);
     expect(radius('styles/_dropdown.scss', '.opt')).toBe(PILL);
-    expect(radius('app/shared/nav-links.ts', 'button')).toBe(PILL);
-    expect(radius('app/app.scss', '.menu-btn', '.menu-btn')).toBe(PILL); // the second: the first is the group it shares with .profile
-    expect(radius('app/app.scss', '.profile-menu', 'button')).toBe(PILL);
     expect(radius('app/pages/dashboard/dash-categories.scss', '.linkbtn')).toBe(PILL);
     expect(radius('app/pages/dashboard/dash-left-out.scss', '.linkbtn')).toBe(PILL);
   });

@@ -6,6 +6,11 @@ sits under 0.1.0.
 
 ## 0.1.0 (not released)
 
+### New application shell (UI redesign, phase 3)
+- A 64 px icon-only navigation rail replaces the labelled sidebar from 760 px up; names show as tooltips on hover and keyboard focus, and Overview is now an item. The top bar has the search box (Ctrl K focuses it), an Import statement button and the account menu.
+- On a phone there is a bottom bar (Overview, Transactions, Rules, More); More opens a bottom sheet with the other pages, Import statement, Settings, Log out and the API status. Search is now available on a phone too.
+- Waiting-suggestion counts show on the rail icons and in the More sheet.
+
 ### Design tokens (UI redesign, phase 2; no visible change)
 - The colour, type, space and radius tokens are split into primitives, semantic names and the legacy names the current screens use (`frontend/src/styles/tokens/`). Every old name keeps its value; the new semantic names, the six chart category colours and the SCSS breakpoint variables are there for the redesigned screens.
 - `categoryColour(key)` maps a spending category to one of six colour families, or Other; a spec compares the table with `backend/categories.yaml`.

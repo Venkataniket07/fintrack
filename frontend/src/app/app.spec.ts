@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './auth.service';
@@ -38,37 +39,62 @@ describe('App shell', () => {
     return fixture;
   }
 
+  // The accessible name of each link; the tooltip repeats it for the eye.
   const names = (nav: Element | null | undefined) =>
-    [...(nav?.querySelectorAll('a') ?? [])].map((a) => a.textContent?.trim());
+    [...(nav?.querySelectorAll('a') ?? [])].map((a) => a.querySelector('.sr-only')?.textContent?.trim());
 
-  it('lists the four pages and the set-up items in two labelled navs, with no Dashboard item', () => {
+  it('lists Overview and four pages, a divider and the three set-up pages in the rail', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
-    const navs = [...root.querySelectorAll('nav')];
-    expect(navs.map((n) => n.getAttribute('aria-label'))).toEqual(['Main', 'Set up']);
-    expect(names(navs[0])).toEqual(['Transactions', 'Recurring', 'Transfers', 'People']);
-    expect(names(navs[1])).toEqual(['Accounts', 'Rules', 'Jobs']);
-    expect([...navs[1].querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
-      'Import a statement',
+    const nav = root.querySelector('app-rail nav[aria-label="Main"]');
+    expect(names(nav)).toEqual([
+      'Overview', 'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts', 'Rules', 'Jobs',
     ]);
+    expect([...nav!.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/dashboard', '/transactions', '/recurring', '/transfers', '/people', '/accounts', '/rules', '/jobs',
+    ]);
+    expect(nav!.querySelectorAll('.sep').length).toBe(1);
     http.expectOne('/api/health');
   });
 
-  it('sends each set-up link to the page that does the job', () => {
+  it('shows the rail tooltips as text for the eye only, and the name once to a screen reader', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
-    const hrefs = [...root.querySelectorAll('nav[aria-label="Set up"] a')].map((a) => a.getAttribute('href'));
-    expect(hrefs).toEqual(['/accounts', '/rules', '/jobs']);
+    const first = root.querySelector('app-rail nav a')!;
+    expect(first.querySelector('.tip')?.getAttribute('aria-hidden')).toBe('true');
+    expect(first.querySelector('.tip')?.textContent).toBe('Overview');
     http.expectOne('/api/health');
   });
 
-  it('opens the Import popup from the sidebar, as a popup over the page and not a page of its own', () => {
+  it('puts Overview, Transactions and Rules in the bottom bar, then a More button that opens a dialog', () => {
+    const fixture = render();
+    const bar = (fixture.nativeElement as HTMLElement).querySelector('nav.tabs')!;
+    expect([...bar.querySelectorAll('a')].map((a) => a.textContent?.trim())).toEqual(['Overview', 'Transactions', 'Rules']);
+    const more = bar.querySelector('button')!;
+    expect(more.textContent?.trim()).toBe('More');
+    expect(more.getAttribute('aria-haspopup')).toBe('dialog');
+    http.expectOne('/api/health');
+  });
+
+  it('marks the page on screen in the rail and the bottom bar', async () => {
+    const fixture = render();
+    http.expectOne('/api/health');
+    await TestBed.inject(Router).navigateByUrl('/rules/history');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const current = (sel: string) =>
+      [...root.querySelectorAll(sel)].filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.getAttribute('href'));
+    expect(current('app-rail nav a')).toEqual(['/rules']);
+    expect(current('nav.tabs a')).toEqual(['/rules']);
+    expect(root.querySelector('.page-title')?.textContent).toBe('Rules');
+    http.match(() => true);
+  });
+
+  it('opens the Import popup from the top bar, as a popup over the page and not a page of its own', () => {
     const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
     const fixture = render();
     http.expectOne('/api/health');
-    [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('nav[aria-label="Set up"] button')]
-      .find((b) => b.textContent?.trim() === 'Import a statement')!
-      .click();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('header button.import')!.click();
     expect(opens).toHaveBeenCalledTimes(1);
   });
 
@@ -109,7 +135,7 @@ describe('App shell', () => {
     auth.status.set({ password_set: true, logged_in: true });
     fixture.detectChanges();
     expect(root.querySelector('header.top')).toBeNull();
-    expect(root.querySelector('aside.sidebar')).toBeNull();
+    expect(root.querySelector('app-rail')).toBeNull();
     expect(root.classList.contains('bare')).toBe(true);
   });
 
@@ -130,18 +156,19 @@ describe('App shell', () => {
     expect(root.classList.contains('bare')).toBe(false);
   });
 
-  it('has a top bar whose logo goes to the Dashboard', () => {
+  it('has a logo in the rail and in the phone top bar, both going to the Dashboard', () => {
     const fixture = render();
     const root = fixture.nativeElement as HTMLElement;
-    const logo = root.querySelector('header .brand');
-    expect(logo?.textContent).toContain('FinTrack');
-    expect(logo?.getAttribute('href')).toBe('/');
+    for (const logo of [root.querySelector('app-rail .mark'), root.querySelector('header .mark')]) {
+      expect(logo?.getAttribute('aria-label')).toBe('FinTrack, Overview');
+      expect(logo?.getAttribute('href')).toBe('/');
+    }
     http.expectOne('/api/health');
   });
 
   describe('waiting counts', () => {
     const link = (root: HTMLElement, label: string) =>
-      [...root.querySelectorAll('nav[aria-label="Main"] a')].find((a) => a.textContent?.includes(label))!;
+      [...root.querySelectorAll('app-rail nav a')].find((a) => a.querySelector('.sr-only')?.textContent?.trim() === label)!;
 
     it('are asked for once logged in, and shown beside Recurring, Transfers and People only when above 0', () => {
       const fixture = render();
@@ -194,7 +221,7 @@ describe('App shell', () => {
     it('is a labelled box in the top bar', () => {
       const fixture = render();
       const root = fixture.nativeElement as HTMLElement;
-      expect(box(root).placeholder).toBe('Search payee or note');
+      expect(box(root).placeholder).toBe('Search payee or note…');
       expect(root.querySelector('header [role="search"] label')?.textContent).toContain('Search transactions');
       http.expectOne('/api/health');
     });
@@ -205,6 +232,33 @@ describe('App shell', () => {
 
     it('does nothing for blank text', () => {
       expect(search('   ')).not.toHaveBeenCalled();
+    });
+
+    it('takes focus on Ctrl K, until there is a command menu', async () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      document.body.appendChild(root);
+      const press = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true });
+      document.dispatchEvent(press);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(press.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(box(root));
+      root.remove();
+      http.expectOne('/api/health');
+    });
+
+    it('opens from the search button on a phone, and closes again on Escape', () => {
+      const fixture = render();
+      const root = fixture.nativeElement as HTMLElement;
+      const top = root.querySelector('header.top')!;
+      root.querySelector<HTMLButtonElement>('header .search-btn')!.click();
+      fixture.detectChanges();
+      expect(top.classList.contains('searching')).toBe(true);
+      root.querySelector('header [role="search"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(top.classList.contains('searching')).toBe(false);
+      http.expectOne('/api/health');
     });
   });
 
@@ -307,36 +361,47 @@ describe('App shell', () => {
     });
   });
 
-  describe('menu sheet for narrow screens', () => {
-    const menuButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('header .menu-btn')!;
+  describe('More sheet for narrow screens', () => {
+    const moreButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('nav.tabs button')!;
     const sheet = () => document.querySelector('app-nav-sheet');
+    const item = (label: string) =>
+      [...sheet()!.querySelectorAll<HTMLElement>('a, button.item')].find((e) => e.textContent?.includes(label))!;
 
     afterEach(() => sheet()?.closest('.cdk-overlay-pane')?.remove());
 
-    it('opens a dialog with the same items, in order', () => {
+    it('opens a dialog with the pages the bottom bar has no room for, then the account actions, in order', () => {
       const fixture = render();
       const root = fixture.nativeElement as HTMLElement;
-      expect(menuButton(root).getAttribute('aria-label')).toBe('Open menu');
-      menuButton(root).click();
+      moreButton(root).click();
       tick();
-      expect(sheet()?.closest('[role="dialog"]')?.getAttribute('aria-label')).toBe('Menu');
-      const sheetNames = [...sheet()!.querySelectorAll('a')].map((a) => a.textContent?.trim());
-      expect(sheetNames).toEqual([
-        'Transactions', 'Recurring', 'Transfers', 'People', 'Accounts', 'Rules', 'Jobs',
+      expect(sheet()?.closest('[role="dialog"]')?.getAttribute('aria-label')).toBe('More');
+      expect([...sheet()!.querySelectorAll('a')].map((a) => a.textContent?.trim())).toEqual([
+        'Recurring', 'Transfers', 'People', 'Accounts', 'Jobs',
       ]);
-      expect([...sheet()!.querySelectorAll('nav[aria-label="Set up"] button')].map((b) => b.textContent?.trim())).toEqual([
-        'Import a statement',
+      expect([...sheet()!.querySelectorAll('button.item')].map((b) => b.textContent?.trim())).toEqual([
+        'Import statement', 'Settings', 'Log out',
       ]);
       http.expectOne('/api/health');
     });
 
-    it('closes on Escape and returns focus to the menu button', async () => {
+    it('shows the count of suggestions waiting beside a page, with the words for a screen reader', () => {
+      const fixture = render();
+      http.expectOne('/api/waiting').flush({ recurring: 3, transfers: 0, people: 0 });
+      http.expectOne('/api/health');
+      moreButton(fixture.nativeElement as HTMLElement).click();
+      tick();
+      expect(item('Recurring').querySelector('.cnt')?.textContent?.trim()).toBe('3');
+      expect(item('Recurring').textContent).toContain('waiting for a decision');
+      expect(item('Transfers').querySelector('.cnt')).toBeNull();
+    });
+
+    it('closes on Escape and returns focus to the More button', async () => {
       const fixture = render();
       const root = fixture.nativeElement as HTMLElement;
       document.body.appendChild(root);
-      menuButton(root).style.display = 'grid'; // jsdom ignores the media query that shows it, and cannot focus a hidden button
-      menuButton(root).focus();
-      menuButton(root).click();
+      root.querySelector<HTMLElement>('nav.tabs')!.style.display = 'grid'; // jsdom ignores the media query that shows it, and cannot focus a hidden button
+      moreButton(root).focus();
+      moreButton(root).click();
       tick();
       // The CDK reads the key code, not the key name.
       sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
@@ -344,27 +409,52 @@ describe('App shell', () => {
       await fixture.whenStable();
       await new Promise((resolve) => setTimeout(resolve));
       expect(sheet()).toBeNull();
-      expect(document.activeElement).toBe(menuButton(root));
+      expect(document.activeElement).toBe(moreButton(root));
       root.remove();
       http.expectOne('/api/health');
     });
 
-    it('closes when an item is chosen and goes to its page', async () => {
+    it('closes when a page is chosen and goes to it', async () => {
       const fixture = render();
       http.expectOne('/api/health');
-      menuButton(fixture.nativeElement as HTMLElement).click();
+      moreButton(fixture.nativeElement as HTMLElement).click();
       tick();
-      [...sheet()!.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Transfers')!.click();
+      item('Transfers').click();
       await fixture.whenStable();
       tick();
       expect(TestBed.inject(Router).url).toBe('/transfers');
       expect(sheet()).toBeNull();
     });
 
+    it('opens the Import popup from the sheet once it has closed', () => {
+      const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
+      const fixture = render();
+      http.expectOne('/api/health');
+      moreButton(fixture.nativeElement as HTMLElement).click();
+      tick();
+      item('Import statement').click();
+      tick();
+      expect(sheet()).toBeNull();
+      expect(opens).toHaveBeenCalledTimes(1);
+    });
+
+    it('logs out from the sheet', () => {
+      const logout = vi.spyOn(TestBed.inject(AuthService), 'logout').mockReturnValue(of(undefined));
+      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const fixture = render();
+      http.expectOne('/api/health');
+      moreButton(fixture.nativeElement as HTMLElement).click();
+      tick();
+      item('Log out').click();
+      tick();
+      expect(sheet()).toBeNull();
+      expect(logout).toHaveBeenCalledTimes(1);
+    });
+
     it('still shows whether the local API answers, and checks again when pressed', () => {
       const fixture = render();
       http.expectOne('/api/health').flush({ status: 'ok' });
-      menuButton(fixture.nativeElement as HTMLElement).click();
+      moreButton(fixture.nativeElement as HTMLElement).click();
       tick();
       const chip = sheet()!.querySelector<HTMLButtonElement>('.api-status')!;
       expect(chip.textContent).toContain('API: ok');
@@ -385,16 +475,16 @@ describe('App shell', () => {
     const fixture = render();
     http.expectOne('/api/health').flush({ status: 'ok' });
     fixture.detectChanges();
-    const chip = (fixture.nativeElement as HTMLElement).querySelector('.api-status');
-    expect(chip?.textContent).toContain('API: ok');
+    const chip = (fixture.nativeElement as HTMLElement).querySelector('app-rail .api-status');
+    expect(chip?.textContent).toContain('API ok');
   });
 
   it('shows API: down when the health check fails', async () => {
     const fixture = render();
     http.expectOne('/api/health').flush('err', { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
-    const chip = (fixture.nativeElement as HTMLElement).querySelector('.api-status');
-    expect(chip?.textContent).toContain('API: down');
+    const chip = (fixture.nativeElement as HTMLElement).querySelector('app-rail .api-status');
+    expect(chip?.textContent).toContain('API down');
     expect(chip?.classList.contains('down')).toBe(true);
   });
 

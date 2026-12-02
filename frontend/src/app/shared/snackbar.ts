@@ -51,7 +51,7 @@ export class Snackbar {
     .snack {
       position: fixed;
       left: 16px;
-      bottom: 16px;
+      bottom: calc(16px + var(--ft-bar-h, 0px)); // above the bottom bar on a phone
       z-index: 1100;
       display: flex;
       align-items: center;

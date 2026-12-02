@@ -1,25 +1,44 @@
 <a class="skip" href="#main">Skip to main content</a>
 
 @if (showShell()) {
-  <header class="top">
-    <a class="brand" routerLink="/" aria-label="FinTrack, dashboard">
-      <span class="mark" aria-hidden="true">&#8377;</span>
-      <span>FinTrack</span>
-    </a>
+  <app-rail (settings)="openSettings($event)" />
 
-    <form class="search" role="search" (submit)="search($event, box)">
+  <header class="top" [class.searching]="searching()">
+    <a class="mark sm" routerLink="/" aria-label="FinTrack, Overview">&#8377;</a>
+    <span class="page-title" aria-hidden="true">{{ pageTitle() }}</span>
+
+    <form
+      class="search"
+      role="search"
+      (submit)="search($event, box)"
+      (keydown.escape)="searching.set(false)"
+      (focusout)="searching.set(false)"
+    >
       <label for="top-search" class="sr-only">Search transactions</label>
       <app-icon name="search" />
       <input
         #box
         id="top-search"
         type="search"
-        placeholder="Search payee or note"
+        placeholder="Search payee or note…"
         autocomplete="off"
       />
+      <kbd aria-hidden="true">Ctrl K</kbd>
     </form>
 
     <div class="top-right">
+      <button
+        type="button"
+        class="search-btn"
+        aria-label="Search transactions"
+        (click)="openSearch(box)"
+      >
+        <app-icon name="search" />
+      </button>
+      <button type="button" class="primary import" (click)="importStatement($event)">
+        <app-icon name="upload" />
+        <span>Import statement</span>
+      </button>
       <div #profile class="profile-wrap" (keydown.escape)="closeProfile()">
         <button
           #profileButton
@@ -30,7 +49,7 @@
           [attr.aria-expanded]="profileOpen()"
           (click)="profileOpen.set(!profileOpen())"
         >
-          <app-icon name="people" />
+          <app-icon name="user" />
         </button>
         @if (profileOpen()) {
           <div class="profile-menu" role="menu">
@@ -39,16 +58,21 @@
           </div>
         }
       </div>
-      <button type="button" class="menu-btn" aria-label="Open menu" (click)="openSheet($event)">
-        <app-icon name="menu" />
-      </button>
     </div>
   </header>
 
-  <aside class="sidebar">
-    <app-nav-links />
-    <app-api-status class="status" />
-  </aside>
+  <nav class="tabs" aria-label="Main">
+    @for (item of tabs; track item.path) {
+      <a [routerLink]="'/' + item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
+        <app-icon [name]="item.icon" />
+        <span>{{ item.label }}</span>
+      </a>
+    }
+    <button type="button" aria-haspopup="dialog" (click)="openSheet($event)">
+      <app-icon name="menu" />
+      <span>More</span>
+    </button>
+  </nav>
 
   <app-session-warning (logoutNow)="logout()" (expired)="ended()" />
   <app-snackbar />

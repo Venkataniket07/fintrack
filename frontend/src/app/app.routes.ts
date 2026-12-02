@@ -8,8 +8,10 @@ export interface NavItem {
   icon: IconName;
 }
 
-// The logo is the way to the Dashboard, so it has no item here. Pages load lazily.
+// The rail lists these, then a divider, then the set-up items. The bottom bar on a phone has Overview, Transactions
+// and Rules, and the rest are in its More sheet. Pages load lazily.
 export const NAV: readonly NavItem[] = [
+  { path: 'dashboard', label: 'Overview', icon: 'dashboard' },
   { path: 'transactions', label: 'Transactions', icon: 'transactions' },
   { path: 'recurring', label: 'Recurring', icon: 'recurring' },
   { path: 'transfers', label: 'Transfers', icon: 'transfers' },

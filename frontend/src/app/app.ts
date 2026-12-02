@@ -5,7 +5,9 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -14,20 +16,21 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NAV, NAV_SETUP } from './app.routes';
 import { AuthService, safeNext } from './auth.service';
 import { CategoriesService } from './categories.service';
 import { HealthService } from './health.service';
-import { NavSheet } from './nav-sheet';
+import { NavSheet, SheetAction } from './nav-sheet';
 import { ReloginService } from './relogin';
 import { SessionEvent, SessionSync } from './session-sync';
 import { SessionWarning } from './session-warning';
-import { ApiStatus } from './shared/api-status';
 import { Icon } from './shared/icon';
-import { NavLinks } from './shared/nav-links';
+import { ImportLauncher } from './shared/open-import';
 import { openSettings } from './shared/open-settings';
 import { Snackbar, SnackbarHost } from './shared/snackbar';
 import { WaitingService } from './waiting.service';
+import { Rail } from './rail';
 import { ImportsService } from './imports.service';
 
 // A tab hidden for less than this has not slept; a short look away is not worth a request.
@@ -35,11 +38,19 @@ const WAKE_AFTER_MS = 30_000;
 
 const isAuthPage = (url: string) => /^\/(login|setup)(?:[/?#]|$)/.test(url);
 
+// The name of the page on screen, for the top bar on a phone.
+const titleFor = (url: string) =>
+  [...NAV, ...NAV_SETUP].find((i) => url.split(/[/?#]/)[1] === i.path)?.label ?? '';
+
 @Component({
-  imports: [RouterOutlet, RouterLink, Icon, SessionWarning, NavLinks, ApiStatus, SnackbarHost],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, SessionWarning, Rail, SnackbarHost],
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.bare]': '!showShell()', '(document:click)': 'outside($event)' },
+  host: {
+    '[class.bare]': '!showShell()',
+    '(document:click)': 'outside($event)',
+    '(document:keydown)': 'shortcut($event)',
+  },
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
@@ -54,11 +65,16 @@ export class App implements OnInit {
   private readonly dialog = inject(Dialog);
   private readonly bar = inject(Snackbar);
   private readonly doc = inject(DOCUMENT);
+  private readonly importer = inject(ImportLauncher);
+  private readonly injector = inject(Injector);
   private readonly profile = viewChild<ElementRef<HTMLElement>>('profile');
   private readonly profileButton = viewChild<ElementRef<HTMLButtonElement>>('profileButton');
   private hiddenAt: number | null = null;
 
+  protected readonly tabs = [NAV[0], NAV[1], NAV_SETUP[1]]; // Overview, Transactions, Rules; the rest are in More
   protected readonly profileOpen = signal(false);
+  protected readonly searching = signal(false); // on a phone the search box takes the top bar
+  protected readonly pageTitle = signal(titleFor(this.router.url));
   private readonly onAuthPage = signal(isAuthPage(this.router.url));
   protected readonly showShell = computed(() => this.auth.loggedIn() && !this.onAuthPage());
 
@@ -78,13 +94,16 @@ export class App implements OnInit {
     this.router.events.pipe(takeUntilDestroyed()).subscribe((e) => {
       if (e instanceof NavigationEnd) {
         this.onAuthPage.set(isAuthPage(e.urlAfterRedirects));
+        this.pageTitle.set(titleFor(e.urlAfterRedirects));
         this.waiting.load(true);
       }
     });
     inject(SessionSync).listen((event) => this.heard(event));
     const onVisibility = () => this.visibility();
     this.doc.addEventListener('visibilitychange', onVisibility);
-    inject(DestroyRef).onDestroy(() => this.doc.removeEventListener('visibilitychange', onVisibility));
+    inject(DestroyRef).onDestroy(() =>
+      this.doc.removeEventListener('visibilitychange', onVisibility),
+    );
   }
 
   // Timers in a hidden tab are slowed or stopped, and a sleeping computer stops them, so on waking this tab asks
@@ -139,25 +158,54 @@ export class App implements OnInit {
     this.health.check();
   }
 
+  // The bottom bar's More sheet holds the pages it has no room for. What it asks for happens once it has closed, so
+  // focus is back on the More button first.
   protected openSheet(e: Event) {
-    this.dialog.open(NavSheet, {
-      panelClass: 'ft-dialog',
+    const opener = e.currentTarget as HTMLElement;
+    const ref = this.dialog.open<SheetAction | undefined>(NavSheet, {
+      panelClass: ['ft-dialog', 'ft-sheet'],
       backdropClass: 'ft-dialog-backdrop',
-      ariaLabel: 'Menu',
-      restoreFocus: e.currentTarget instanceof HTMLElement ? e.currentTarget : true,
+      ariaLabel: 'More',
+      restoreFocus: opener,
     });
+    ref.closed.subscribe((action) => {
+      if (action === 'import') void this.importer.open(opener);
+      else if (action === 'settings') void openSettings(this.dialog, this.bar, 'security', opener);
+      else if (action === 'logout') this.logout();
+    });
+  }
+
+  // Import is a popup over the page on screen, not a page of its own.
+  protected importStatement(e: Event) {
+    void this.importer.open(e.currentTarget as HTMLElement);
   }
 
   // Enter opens Transactions with the words typed; blank text does nothing.
   protected search(event: Event, box: HTMLInputElement) {
     event.preventDefault();
     const q = box.value.trim();
+    this.searching.set(false);
     if (q) void this.router.navigate(['/transactions'], { queryParams: { q } });
   }
 
-  // The popup loads when first wanted. Focus goes back to the profile button, which stays on screen after the menu closes.
-  protected async openSettings() {
-    const button = this.profileButton()?.nativeElement;
+  protected openSearch(box: HTMLInputElement) {
+    this.searching.set(true);
+    afterNextRender(() => box.focus(), { injector: this.injector });
+  }
+
+  // Ctrl K goes to the search box until there is a command menu. A key with a modifier is exempt from the
+  // single-key rule.
+  protected shortcut(event: KeyboardEvent) {
+    if (!this.showShell() || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k')
+      return;
+    event.preventDefault();
+    const box = this.doc.getElementById('top-search');
+    if (box instanceof HTMLInputElement) this.openSearch(box);
+  }
+
+  // The popup loads when first wanted. Focus goes back to the button that opened it, which stays on screen.
+  protected async openSettings(from?: HTMLElement) {
+    const button = from ?? this.profileButton()?.nativeElement;
     this.profileOpen.set(false);
     await openSettings(this.dialog, this.bar, 'security', button);
   }
