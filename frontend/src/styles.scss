@@ -103,6 +103,7 @@ html {
   --ft-radius-nested: 12px;
   --ft-radius-control: 999px;
   --ft-control-height: 36px;
+  --ft-touch-min: 0px; // 44px on a touch screen, see styles/_controls.scss
 
   // Motion is feedback: nothing runs longer than --ft-dur-slow, and only opacity and transform move.
   --ft-dur-fast: 120ms;

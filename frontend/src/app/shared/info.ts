@@ -140,8 +140,8 @@ export const INFO: Readonly<Record<InfoTopic, Info>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     button {
-      width: 36px;
-      min-height: 36px;
+      width: max(36px, var(--ft-touch-min));
+      min-height: max(36px, var(--ft-touch-min));
       padding: 0;
       justify-content: center;
       border-color: transparent;

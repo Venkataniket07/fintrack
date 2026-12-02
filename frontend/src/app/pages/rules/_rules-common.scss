@@ -26,7 +26,7 @@
 .btn {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: max(40px, var(--ft-touch-min));
   padding: 0 16px;
   border: 1px solid var(--ft-control);
   border-radius: var(--ft-radius-control);
@@ -161,7 +161,7 @@ tr:last-child td {
 }
 
 .quiet {
-  min-height: 32px;
+  min-height: max(32px, var(--ft-touch-min));
   padding: 0 10px;
   border-color: transparent;
   color: var(--ft-text-2);

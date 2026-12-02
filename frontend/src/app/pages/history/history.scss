@@ -122,7 +122,7 @@ tr.undone > * {
 }
 
 button {
-  min-height: 36px;
+  min-height: max(36px, var(--ft-touch-min));
 
   &.danger {
     border-color: var(--ft-expense);

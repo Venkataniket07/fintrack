@@ -26,7 +26,7 @@
 
 .link {
   align-self: flex-start;
-  min-height: 32px;
+  min-height: max(32px, var(--ft-touch-min));
   padding: 0;
   border-color: transparent;
   color: var(--ft-text-2);

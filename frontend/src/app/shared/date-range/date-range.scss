@@ -10,8 +10,8 @@
 
 .step {
   justify-content: center;
-  width: 40px;
-  min-height: 40px;
+  width: max(40px, var(--ft-touch-min));
+  min-height: max(40px, var(--ft-touch-min));
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -25,7 +25,7 @@
 .range-btn {
   width: 364px;
   max-width: calc(100vw - 32px - 2 * 40px - 4px);
-  min-height: 40px;
+  min-height: max(40px, var(--ft-touch-min));
   padding: 0 14px;
   border-radius: var(--ft-radius-control);
   gap: var(--ft-space-2);

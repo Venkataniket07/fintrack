@@ -83,7 +83,7 @@
 a.btn {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: max(40px, var(--ft-touch-min));
   padding: 0 16px;
   border: 1px solid var(--ft-control);
   border-radius: var(--ft-radius-control);

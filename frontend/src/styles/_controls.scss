@@ -289,6 +289,7 @@ details.fold {
   border-radius: 12px;
   background: var(--ft-card);
   box-shadow: 0 16px 48px rgb(0 0 0 / 50%);
+  overscroll-behavior: contain;
 }
 
 // The CDK pane carries max-height: 100% read after the rule above, which would fill the screen edge to edge.
@@ -459,5 +460,42 @@ input[type='file'] {
       color: var(--ft-text);
       font-variant-numeric: tabular-nums;
     }
+  }
+}
+
+// No double-tap zoom delay on a control.
+button,
+a,
+summary,
+select,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+// A finger needs 44px: the control height token and every control follow it on a touch screen.
+@media (pointer: coarse) {
+  :root {
+    --ft-control-height: 44px;
+    --ft-touch-min: 44px;
+  }
+
+  button,
+  a.btn,
+  summary,
+  select,
+  textarea,
+  input:not([type='checkbox'], [type='radio'], [type='hidden']) {
+    min-height: 44px;
+  }
+
+  button {
+    min-width: 44px;
+  }
+
+  // A checkbox cannot grow its tap area without a label around it; 24px is the WCAG 2.2 AA minimum.
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 24px;
+    height: 24px;
   }
 }
