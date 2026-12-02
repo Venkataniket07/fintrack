@@ -212,3 +212,24 @@ def test_a_month_agrees_with_the_summary_coverage_of_the_same_days(client: TestC
         for gap in acc["missing"]:
             lacking.update(f"2026-10-{d:02d}" for d in range(int(gap["date_from"][-2:]), int(gap["date_to"][-2:]) + 1))
     assert m["covered_days"] == m["days"] - len(lacking) and m["coverage"] == "partial"
+
+
+def test_the_number_of_queries_does_not_grow_with_the_months_or_the_accounts(db: sqlite3.Connection) -> None:
+    def queries(date_from: date, date_to: date) -> int:
+        seen: list[str] = []
+        db.set_trace_callback(seen.append)
+        try:
+            reports.monthly(db, date_from, date_to)
+        finally:
+            db.set_trace_callback(None)
+        return len(seen)
+
+    first = add_account(db)
+    statement(db, first, "2026-09-01", "2026-09-30")
+    reports.monthly(db, date(2026, 9, 1), date(2026, 9, 30))  # the rules are read once and kept: not what is counted
+    one_account_one_month = queries(date(2026, 9, 1), date(2026, 9, 30))
+    for n in range(4):
+        other = add_account(db, "current", f"Test Current {n}", "indian_bank")
+        statement(db, other, "2025-01-01", "2026-09-30")
+        row(db, other, "debit", 100, "2026-02-10", "groceries")
+    assert queries(date(2024, 10, 1), date(2026, 9, 30)) == one_account_one_month  # five accounts, 24 months

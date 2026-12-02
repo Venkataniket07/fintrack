@@ -294,8 +294,10 @@ describe('App shell', () => {
         button(root).click();
         fixture.detectChanges();
         settingsItem(root).click();
-        // The popup's code loads on first use.
-        await vi.waitFor(() => expect(popup()).not.toBeNull());
+        // The popup's code loads on first use. In a full run the first import of it was seen to take 1.5 s on a busy
+        // machine, past the 1 s default of waitFor; when the wait gave up, the load finished after the test was torn down
+        // and the popup's `Dialog.open` threw NG0205 in whichever test ran next.
+        await vi.waitFor(() => expect(popup()).not.toBeNull(), { timeout: 10_000 });
         tick();
         http.expectOne('/api/health');
         return { fixture, root };

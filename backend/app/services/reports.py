@@ -13,7 +13,7 @@ Every row of the period is in exactly one line.
 
 import calendar
 from dataclasses import dataclass, replace
-from datetime import date, timedelta
+from datetime import date
 
 from app import coverage
 from app.categorize import Categories
@@ -258,18 +258,24 @@ def _month_coverage(scope: list[tuple[int, str, tuple[coverage.Range, ...]]], fi
     scope has a statement for it, so one account's missing statement makes the month partial however complete the
     others are; none is when no account has a statement for any of the days (or there is no account)."""
     days = (last - first).days + 1
-    lacking: set[date] = set()  # the days at least one account has no statement for
+    gaps: list[tuple[int, int]] = []  # the days (as ordinals) some account has no statement for
     any_covered = False
     for _, _, ranges in scope:
         gone = 0
         for r in coverage.uncovered(ranges, first.isoformat(), last.isoformat()):
-            start, end = date.fromisoformat(r.period_from), date.fromisoformat(r.period_to)
-            gone += (end - start).days + 1
-            lacking.update(start + timedelta(days=n) for n in range((end - start).days + 1))
+            start, end = date.fromisoformat(r.period_from).toordinal(), date.fromisoformat(r.period_to).toordinal()
+            gaps.append((start, end))
+            gone += end - start + 1
         any_covered = any_covered or gone < days
     if not any_covered:
         return days, 0, "none"
-    return days, days - len(lacking), "full" if not lacking else "partial"
+    lacking, edge = 0, first.toordinal() - 1  # the union of the gaps, counted once; `edge` is the last day counted
+    for start, end in sorted(gaps):
+        start = max(start, edge + 1)
+        if end >= start:
+            lacking += end - start + 1
+            edge = end
+    return days, days - lacking, "full" if lacking == 0 else "partial"
 
 
 def summary(conn: Connection, date_from: date | None = None, date_to: date | None = None,

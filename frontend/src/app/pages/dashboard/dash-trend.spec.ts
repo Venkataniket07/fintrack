@@ -376,16 +376,26 @@ describe('DashTrend (the months chart)', () => {
       expect(cols()[1].getAttribute('aria-label')).toBe('Aug 2026: ₹3,000.00, incomplete');
     });
 
-    it('leaves a month with no statement out of the lowest and the average, and says so', () => {
+    it('counts only fully covered months in the highest, lowest and average, and says how many it left out', () => {
       show('spend', gapped());
       const said = flat(root().querySelector('.summary'));
-      expect(said).toContain('highest in Aug 2026 (₹3,000.00)');
+      // July (₹1,000) and October (₹1,500, the part month so far) are the covered ones; August's ₹3,000 is incomplete
+      expect(said).toContain('highest in Oct 2026 (₹1,500.00)');
       expect(said).toContain('lowest in Jul 2026 (₹1,000.00)');
-      expect(said).toContain('1 month has no statement and is not counted.');
-      expect(said).toContain('1 month is incomplete');
-      expect(said).not.toContain('Sep 2026 (₹0');
-      // the average is of the whole months with every day covered: July alone
-      expect(flat(root().querySelector('.chart .pill text'))).toBe('avg ₹1,000');
+      expect(said).toContain('2 months are not counted: 1 with no statement and 1 with statements missing for some days.');
+      expect(said).not.toContain('Aug 2026 (₹3,000');
+      expect(flat(root().querySelector('.chart .pill text'))).toBe('avg ₹1,000'); // July alone: October is part of a month
+    });
+
+    it('says there is no highest, lowest or average when no month is fully covered', () => {
+      show('spend', {
+        before: [month('2026-08', '2026-08-01', '2026-08-31', 300_000, 0, 0, 'partial', 20)],
+        within: [month('2026-09', '2026-09-01', '2026-09-30', 0, 0, 0, 'none')],
+      });
+      expect(flat(root().querySelector('.summary'))).toBe(
+        'No month here is fully covered by statements, so there is no highest, lowest or average.',
+      );
+      expect(root().querySelector('.chart line.avg')).toBeNull();
     });
 
     it('says in the callout and under the chart which statements are missing for the chosen month', () => {

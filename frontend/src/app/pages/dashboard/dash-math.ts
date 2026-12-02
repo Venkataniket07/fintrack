@@ -192,11 +192,14 @@ export function coverOf(s: ReportSummary): PeriodCover {
 }
 
 // Whether a change against the period before can be read as better or worse. It cannot when either period lacks
-// statements (a lower spend may only be a missing statement) or the two are not the same number of days.
+// statements (a lower spend may only be a missing statement) or the two are not the same number of days. Whole calendar
+// months are the exception: October against November is a month against a month, whatever their lengths.
 export interface Comparison {
   kind: 'clean' | 'qualified' | 'unavailable';
   note: string; // why it is qualified or unavailable, in words for the page
 }
+
+const wholeMonths = (from: string, to: string): boolean => parts(from)[2] === 1 && parts(addDays(to, 1))[2] === 1;
 
 export function compare(now: ReportSummary, before: ReportSummary | null, label: string): Comparison | null {
   if (!before) return null;
@@ -207,7 +210,11 @@ export function compare(now: ReportSummary, before: ReportSummary | null, label:
   const why: string[] = [];
   if (a.state === 'partial') why.push('statements are missing for part of this period');
   if (b.state === 'partial') why.push(`statements are missing for part of ${label}`);
-  if (a.days !== b.days) why.push(`${a.days} days against ${b.days}`);
+  const monthForMonth =
+    wholeMonths(now.date_from, now.date_to) &&
+    wholeMonths(before.date_from, before.date_to) &&
+    monthsTouched(now.date_from, now.date_to) === monthsTouched(before.date_from, before.date_to);
+  if (a.days !== b.days && !monthForMonth) why.push(`${a.days} days against ${b.days}`);
   if (!why.length) return { kind: 'clean', note: '' };
   const text = why.join('; ');
   return { kind: 'qualified', note: `Not like for like: ${text}` };

@@ -541,6 +541,34 @@ describe('Dashboard page', () => {
         expect(income - spent - invested).toBe(left);
       });
 
+      it.each([
+        ['a surplus', 13_500_000, 4_000_000, 1_000_000],
+        ['a deficit', 13_500_000, 12_950_000, 2_500_000],
+        ['no income', 0, 1_240_000, 0],
+      ])('keeps the categories at 100%% of the spends, and the tiles consistent, for %s', (_n, inc, spent, invd) => {
+        start(
+          summary({
+            income: inc ? group([{ key: 'salary', label: 'Salary', count: 1, amount_paise: inc }]) : group(),
+            expense: group([
+              { key: 'rent', label: 'Rent', count: 1, amount_paise: Math.round(spent * 0.6) },
+              { key: 'groceries', label: 'Groceries', count: 2, amount_paise: spent - Math.round(spent * 0.6) },
+            ]),
+            investment: {
+              invested: { ...group(invd ? [{ key: 'investments', label: 'Investments', count: 1, amount_paise: invd }] : []), payees: [] },
+              redeemed: group(),
+            },
+          }),
+        );
+        const rows = [...root().querySelectorAll('app-dash-categories .rr')];
+        expect(rows.map((r) => paise(flat(r.querySelector('.am')))).reduce((a, b) => a + b, 0)).toBe(spent);
+        expect(Math.abs(rows.map((r) => parseFloat(flat(r.querySelector('.pc')))).reduce((a, b) => a + b, 0) - 100)).toBeLessThanOrEqual(0.2);
+        const kv = (k: string) => paise(flat(root().querySelector(`app-dash-kpis [data-kind="${k}"] .kv`)));
+        // Left over is income less what went out when positive, and the deficit (as an amount) when not
+        expect(kv('left')).toBe(Math.abs(inc - spent - invd));
+        expect(kv('income')).toBe(inc);
+        expect(paise(flat(hero().querySelector('.figure')))).toBe(spent);
+      });
+
       it('shows the excluded totals as the lines hold them, and keeps them out of the headline', () => {
         const s = summary();
         start(s);

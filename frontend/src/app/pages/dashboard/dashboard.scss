@@ -90,8 +90,14 @@
   margin: 0 0 16px;
   padding: 10px 14px;
   border: 1px solid color-mix(in srgb, var(--ft-warn) 45%, transparent);
-  border-radius: var(--ft-radius-control);
-  background: color-mix(in srgb, var(--ft-warn) 8%, transparent);
+  border-radius: var(--ft-radius-nested);
+  background:
+    linear-gradient(color-mix(in srgb, var(--ft-warn) 10%, transparent), color-mix(in srgb, var(--ft-warn) 10%, transparent)),
+    var(--ft-card);
+  // It stays in view under the top bar: a reload that failed after a change made far down the page must not go unseen.
+  position: sticky;
+  top: 64px;
+  z-index: 4;
 
   p {
     margin: 0;

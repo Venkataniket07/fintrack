@@ -122,6 +122,44 @@ describe('splitOf (every share is of income)', () => {
   });
 });
 
+describe('the shares of income reconcile in each case', () => {
+  const pct = (t: string) => parseFloat(t);
+  const shares = (income: number, spend: number, invested: number) => {
+    const sp = splitOf(income, spend, invested)!;
+    return { sp, parts: sp.parts.map((p) => pct(share(p.paise, sp.income))), used: pct(share(sp.out, sp.income)) };
+  };
+
+  it('surplus: the parts are the whole income, so their shares add to 100% within the rounding of one decimal', () => {
+    for (const [income, spend, invested] of [[13_500_000, 9_333_333, 1_111_111], [100, 33, 33], [7, 3, 2]]) {
+      const { sp, parts } = shares(income, spend, invested);
+      expect(sp.over).toBe(0);
+      expect(sp.parts.reduce((t, p) => t + p.paise, 0)).toBe(income);
+      expect(Math.abs(parts.reduce((t, p) => t + p, 0) - 100)).toBeLessThanOrEqual(0.1 * parts.length);
+    }
+  });
+
+  it('deficit: the shares are not 100%; they add to what went out as a share of income, which is past 100%', () => {
+    const { sp, parts, used } = shares(13_500_000, 12_950_000, 2_500_000);
+    expect(parts.reduce((t, p) => t + p, 0)).toBeCloseTo(used, 0);
+    expect(used).toBeGreaterThan(100);
+    expect(sp.over).toBe(sp.out - sp.income);
+    expect(used - 100).toBeCloseTo((sp.over / sp.income) * 100, 0);
+  });
+
+  it('exactly spent: 100%, no excess and no left over part', () => {
+    const { sp, used } = shares(100_000, 70_000, 30_000);
+    expect(used).toBe(100);
+    expect(sp.over).toBe(0);
+    expect(sp.parts.map((p) => p.name)).toEqual(['Spends', 'Invested']);
+  });
+
+  it('zero income: no share is available and the deficit is what went out', () => {
+    const sp = splitOf(0, 800_000, 200_000)!;
+    expect(sp.parts.map((p) => share(p.paise, sp.income))).toEqual(['—', '—']);
+    expect(sp.over).toBe(1_000_000);
+  });
+});
+
 describe('coverOf (what the statements cover of a summary’s range)', () => {
   const cover = (...missing: [string, string][][]) =>
     missing.map((m, i) => ({
@@ -169,6 +207,26 @@ describe('compare (when a change can be read as better or worse)', () => {
 
   it('is clean for two complete periods of the same length', () => {
     expect(compare(s('2026-10-01', '2026-10-26'), s('2026-09-01', '2026-09-26'), 'Sep')).toEqual({ kind: 'clean', note: '' });
+  });
+
+  it('is clean for a whole calendar month against a whole month of another length', () => {
+    expect(compare(s('2026-11-01', '2026-11-30'), s('2026-10-01', '2026-10-31'), 'Oct')).toEqual({ kind: 'clean', note: '' });
+    expect(compare(s('2026-03-01', '2026-03-31'), s('2026-02-01', '2026-02-28'), 'Feb')).toEqual({ kind: 'clean', note: '' });
+  });
+
+  it('is clean for three whole months against the three before, and qualified when the counts of months differ', () => {
+    expect(compare(s('2026-07-01', '2026-09-30'), s('2026-04-01', '2026-06-30'), 'Apr–Jun')?.kind).toBe('clean');
+    expect(compare(s('2026-07-01', '2026-09-30'), s('2026-05-01', '2026-06-30'), 'May–Jun')?.kind).toBe('qualified');
+  });
+
+  it('is still qualified for a whole month against a month so far or clamped to a shorter month', () => {
+    expect(compare(s('2026-03-01', '2026-03-30'), s('2026-02-01', '2026-02-28'), 'Feb')?.note).toBe('Not like for like: 30 days against 28');
+    expect(compare(s('2026-11-01', '2026-11-30'), s('2026-10-01', '2026-10-26'), 'Oct')?.kind).toBe('qualified');
+  });
+
+  it('is qualified, not clean, for whole months of different lengths when a statement is missing', () => {
+    const c = compare(s('2026-11-01', '2026-11-30', [['2026-11-20', '2026-11-30']]), s('2026-10-01', '2026-10-31'), 'Oct')!;
+    expect(c.note).toBe('Not like for like: statements are missing for part of this period');
   });
 
   it('is qualified, with the day counts, when the periods are not the same length', () => {

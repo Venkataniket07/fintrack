@@ -106,27 +106,28 @@ export class DashTrend {
       (this.months().some((m) => m.coverage !== 'full') ? ' · hatched: statements missing' : ''),
   );
 
-  // Months the statements do not cover at all are not data: they are not drawn as ₹0 and are left out of the highest,
-  // the lowest and the average. A month covered in part is drawn and flagged, and counts only as a floor.
+  // Months the statements do not cover at all are not data: they are not drawn as ₹0. Neither they nor months covered in
+  // part count in the highest, the lowest or the average; a partial month is drawn and flagged.
   protected readonly gaps = computed(() => this.months().some((m) => m.coverage !== 'full'));
 
   protected readonly summary = computed(() => {
     const ms = this.months();
     const vals = this.values();
-    // The highest of the months that have statements; the lowest of those with every day covered, since a month
-    // with days missing is low for that reason.
-    const best = (ok: (m: TrendMonth) => boolean, pick: (a: number, b: number) => boolean) =>
-      vals.reduce((at, v, i) => (ok(ms[i]) && (at < 0 || pick(v, vals[at])) ? i : at), -1);
-    const hi = best((m) => m.coverage !== 'none', (a, b) => a > b);
-    const lo = best((m) => m.coverage === 'full', (a, b) => a < b);
+    // Highest, lowest and average are of the months every day of which is covered: a month with days missing is low for
+    // that reason, and one with none is not data.
+    const best = (pick: (a: number, b: number) => boolean) =>
+      vals.reduce((at, v, i) => (ms[i].coverage === 'full' && (at < 0 || pick(v, vals[at])) ? i : at), -1);
+    const hi = best((a, b) => a > b);
+    const lo = best((a, b) => a < b);
     const n = this.names();
     const last = ms[ms.length - 1];
     const avg = this.average();
     const when = (i: number) => `${ms[i].label} ${ms[i].y}`;
     if (ms.length === 0) return '';
-    if (hi < 0) return 'No statement covers these months, so there is nothing to show.';
+    if (hi < 0) return 'No month here is fully covered by statements, so there is no highest, lowest or average.';
     const missing = ms.filter((m) => m.coverage === 'none').length;
     const partial = ms.filter((m) => m.coverage === 'partial').length;
+    const left = missing + partial;
     return (
       `${n.name} ${n.verb} highest in ${when(hi)} (${formatInr(vals[hi])})` +
       (lo >= 0 && lo !== hi ? ` and lowest in ${when(lo)} (${formatInr(vals[lo])}).` : '.') +
@@ -134,8 +135,9 @@ export class DashTrend {
         ? ` ${last.part.from}–${last.part.to} ${last.label}: ${formatInr(vals[vals.length - 1])}.`
         : '') +
       (avg !== null ? ` The dotted line is the average of the full months, ${formatInr(avg)}.` : '') +
-      (missing ? ` ${missing} ${missing === 1 ? 'month has' : 'months have'} no statement and ${missing === 1 ? 'is' : 'are'} not counted.` : '') +
-      (partial ? ` ${partial} ${partial === 1 ? 'month is' : 'months are'} incomplete: its figure is at least what is shown.` : '')
+      (left
+        ? ` ${left} ${left === 1 ? 'month is' : 'months are'} not counted: ${[missing ? `${missing} with no statement` : '', partial ? `${partial} with statements missing for some days` : ''].filter(Boolean).join(' and ')}.`
+        : '')
     );
   });
 
@@ -242,7 +244,7 @@ export class DashTrend {
     const callout = { l: tipX, r: tipX + tipW, t: tipY, b: tipY + tipH + 6 };
     const average =
       avg === null ? null : { l: pillX, r: pillX + pillW, t: y(avg) - 12, b: y(avg) + 12 };
-    const high = vals.reduce((best, v, i) => (!cols[i].missing && v > vals[best] ? i : best), 0);
+    const high = vals.reduce((best, v, i) => (ms[i].coverage === 'full' && v > vals[best] ? i : best), 0);
     const boxes: { l: number; r: number; t: number; b: number }[] = [callout];
     if (average) boxes.push(average);
     const labels: { key: string; x: number; y: number; text: string }[] = [];
