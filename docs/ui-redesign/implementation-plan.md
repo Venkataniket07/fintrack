@@ -141,6 +141,8 @@ Fixes in today's visual style so they ship before any identity work. They change
 
 ### P2. Dark-mode design foundations
 
+**Status (2026-12-02): done on `ui/p2-design-foundations`; merge into `main` approved once CI is green.** Token tiers (primitive, semantic, legacy; legacy values frozen, `--ft-text-2` and `--ft-warn` switch when their consumers migrate), category colour module, per-sheet reduced motion, SCSS breakpoint variables and `check:contrast` for the semantic tokens are in. IBM Plex Serif 400 is adopted for hero figures and summary headings (D-UI-11); palette and category families are provisional until the Dashboard redesign (D-UI-19). Not done, by decision: `styles/base/*` split, `@layer`, rewriting existing media queries to the breakpoint variables.
+
 - **Work.** Split `styles.scss` into a primitive and a semantic tier, **dark only**, with aliases for every old name (no component tier until a component needs one). Add the semantic names in [design-system.md](design-system.md#1-token-architecture). Replace the global reduced-motion kill with per-property rules. Add SCSS breakpoint variables. Add the category-colour table and palette module (frontend only; D-UI-19). Evaluate the display serif (D-UI-11) as a bounded task outside the app; adopt only on a pass. Optional: introduce `@layer` only if the specificity workaround in `_controls.scss` blocks P3.
 - **Files.** `styles.scss`, new `styles/tokens/*`, `styles/base/*`, `charts/palette.ts` (or `shared/category-colour.ts`) with its spec, `angular.json` only if a font is added.
 - **New libraries.** None.
