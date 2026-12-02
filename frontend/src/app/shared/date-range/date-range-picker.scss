@@ -116,6 +116,10 @@
   app-icon {
     color: var(--ft-muted);
     transition: transform var(--ft-dur-fast);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
 
   &[aria-expanded='true'] app-icon {

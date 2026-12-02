@@ -1,0 +1,5 @@
+// Viewport widths for the shell only; what is inside the page answers to its own container.
+// SCSS variables because a CSS custom property cannot be used in a media query.
+$bp-phone: 480px;
+$bp-tablet: 760px;
+$bp-desktop: 1180px;

@@ -1,0 +1,109 @@
+// What a value is for. Components and pages use these names, and never a primitive or a hex.
+@use 'breakpoints' as *;
+
+html {
+  // Surfaces step lighter with elevation; only overlays cast a shadow.
+  --ft-surface-canvas: var(--ft-p-neutral-950);
+  --ft-surface-1: var(--ft-p-neutral-900);
+  --ft-surface-2: var(--ft-p-neutral-800);
+  --ft-surface-3: var(--ft-p-neutral-700);
+  --ft-line: var(--ft-p-neutral-600); // decorative separation only
+  --ft-edge: var(--ft-p-neutral-400); // the edge of a control, 3:1 or better
+
+  --ft-text-1: var(--ft-p-paper-50);
+  --ft-text-3: var(--ft-p-paper-400);
+  --ft-placeholder: var(--ft-p-paper-400);
+  --ft-focus: var(--ft-p-paper-50);
+
+  // One job per colour: gold is the brand, the action and the current period, nothing else.
+  --ft-action: var(--ft-p-gold-400);
+  --ft-action-hover: var(--ft-p-gold-500);
+  --ft-action-on: var(--ft-p-gold-950);
+  --ft-action-tint: var(--ft-p-gold-900);
+  --ft-action-edge: var(--ft-p-gold-700);
+  --ft-pos: var(--ft-p-green-400);
+  --ft-neg: var(--ft-p-red-400);
+
+  // These two names are also in use today, so they keep today's value until the old names go; the
+  // approved values are #c2beb5 (--ft-p-paper-200) and #f59e5b (--ft-p-orange-300).
+  --ft-text-2: #bcbcbc;
+  --ft-warn: #f07a4a;
+
+  // The three kinds of figure, in one lightness band so none shouts.
+  --ft-kind-income: #7ca6f4;
+  --ft-kind-invest: #f0a98a;
+  --ft-kind-spend: #c99af2;
+
+  // Categorical chart colours: fixed slots, never cycled. Slot for a category: shared/category-colour.ts.
+  --ft-cat-1: var(--ft-p-blue-500);
+  --ft-cat-2: var(--ft-p-orange-600);
+  --ft-cat-3: var(--ft-p-aqua-500);
+  --ft-cat-4: var(--ft-p-yellow-600);
+  --ft-cat-5: var(--ft-p-magenta-500);
+  --ft-cat-6: var(--ft-p-violet-400);
+  --ft-cat-other: var(--ft-p-neutral-400);
+  --ft-chart-neutral: var(--ft-p-neutral-400); // a past month's bar
+
+  // One face. IBM Plex Sans has equal-width digits; Plex Mono is for IDs and narrations only.
+  // The display face (Plex Serif 400, latin and latin-ext for the rupee sign) is for hero figures and prominent
+  // summary headings only; tables, forms, transaction amounts and navigation stay in Plex Sans.
+  --ft-font: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --ft-font-display: 'IBM Plex Serif', Georgia, serif;
+  --ft-font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
+  --ft-fw-regular: 400;
+  --ft-fw-medium: 500;
+  --ft-fw-strong: 600;
+
+  // Type roles, size and line height. Money is never set with clamp().
+  --ft-type-hero-size: 56px;
+  --ft-type-hero-line: 64px;
+  --ft-type-hero-weight: 400;
+  --ft-type-title-size: 28px;
+  --ft-type-title-line: 36px;
+  --ft-type-figure-size: 28px;
+  --ft-type-figure-line: 36px;
+  --ft-type-section-size: 17px;
+  --ft-type-section-line: 24px;
+  --ft-type-body-size: 15px;
+  --ft-type-body-line: 22px;
+  --ft-type-label-size: 13px;
+  --ft-type-label-line: 18px;
+  --ft-type-small-size: 12px;
+  --ft-type-small-line: 16px;
+  --ft-type-mono-size: 13px;
+  --ft-type-mono-line: 18px;
+
+  // Space is a 4 px grid whose step number is the pixels over 4; 2 px and 64 px are the two ends.
+  --ft-space-half: 2px;
+  --ft-space-1: 4px;
+  --ft-space-2: 8px;
+  --ft-space-3: 12px;
+  --ft-space-4: 16px;
+  --ft-space-5: 20px;
+  --ft-space-6: 24px;
+  --ft-space-8: 32px;
+  --ft-space-10: 40px;
+  --ft-space-12: 48px;
+  --ft-space-16: 64px;
+
+  // One radius per nesting level.
+  --ft-r-chip: 6px;
+  --ft-r-control: 10px;
+  --ft-r-card: 14px;
+  --ft-r-pill: 999px;
+  --ft-touch-min: 0px; // 44px on a touch screen; a control is max(40px, var(--ft-touch-min)), see styles/_controls.scss
+  --ft-shadow-overlay: 0 16px 48px rgb(0 0 0 / 0.5);
+
+  // Motion is feedback: nothing runs longer than --ft-dur-slow, and only opacity and transform move.
+  --ft-dur-fast: 120ms;
+  --ft-dur-base: 200ms;
+  --ft-dur-slow: 300ms;
+  --ft-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (max-width: $bp-phone) {
+  html {
+    --ft-type-hero-size: 38px;
+    --ft-type-hero-line: 46px;
+  }
+}

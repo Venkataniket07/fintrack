@@ -1,0 +1,32 @@
+// Raw values, no meaning. Only _semantic.scss reads these; components never do.
+// Dark only: a theme would be another mapping of these into the semantic names.
+html {
+  --ft-p-neutral-950: #0a0b0d;
+  --ft-p-neutral-900: #121316;
+  --ft-p-neutral-800: #1a1c20;
+  --ft-p-neutral-700: #23262b;
+  --ft-p-neutral-600: #2b2e34;
+  --ft-p-neutral-400: #767b84;
+
+  --ft-p-paper-50: #f3f1ec;
+  --ft-p-paper-200: #c2beb5;
+  --ft-p-paper-400: #9a968d;
+
+  --ft-p-gold-400: #f2b84b;
+  --ft-p-gold-500: #dda23a;
+  --ft-p-gold-700: #5c4720;
+  --ft-p-gold-900: #2a2212;
+  --ft-p-gold-950: #1a1405;
+
+  --ft-p-green-400: #5fd38d;
+  --ft-p-red-400: #ff7a7d;
+  --ft-p-orange-300: #f59e5b;
+
+  // The six chart hues, validated together as a set on the three dark surfaces.
+  --ft-p-blue-500: #338ced;
+  --ft-p-orange-600: #e76624;
+  --ft-p-aqua-500: #00a888;
+  --ft-p-yellow-600: #d28e05;
+  --ft-p-magenta-500: #e24d8b;
+  --ft-p-violet-400: #9887ef;
+}

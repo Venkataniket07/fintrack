@@ -42,6 +42,10 @@
     stroke-linecap: round;
     stroke-linejoin: round;
     transition: transform var(--ft-dur-base) var(--ft-ease);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
 
   &:hover:not(:disabled) {

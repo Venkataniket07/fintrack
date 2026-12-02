@@ -381,7 +381,7 @@ def read_statement(pages: list[list[Word]]) -> sheets.Statement | None:
             continue
         desc, refs = _split_lead(c, ref_first)
         if not (debit or credit or side):
-            if not re.search(r"opening bal", " ".join(d.text for d in desc), re.I):  # that line is the opening balance
+            if not re.search(r"(?:opening|closing) bal", " ".join(d.text for d in desc), re.I):  # a balance line, not a transaction
                 issues.append(f"page {c.line.page + 1}: no amount on the line of {c.iso}")
             continue
         rows.append(Row(c, debit or 0, credit or 0, bal, [" ".join(d.text for d in desc)] if desc else [],
