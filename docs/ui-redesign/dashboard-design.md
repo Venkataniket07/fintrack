@@ -1,5 +1,7 @@
 # Dashboard redesign (P3-05)
 
+> Revised by [dashboard-review.md](dashboard-review.md): section order on tablet and phone, collapsed cards, the incomplete-coverage line, terminology (Suggested transfers, Confirmed transfers, Untagged, Recurring payments) and the financial findings. Where they differ, the review wins. The "Credit card bill" example in the Left-out card was wrong and is gone.
+
 Mockup for approval. Rendered at 1440, 820 and 390, with loading and empty states, from the built tokens and the approved shell. Local files in `docs/ui-redesign/prototypes/dashboard/` (git-ignored; `build.mjs` regenerates them). All figures are invented. Nothing in the app has changed. Status: **waiting for visual approval (G-DASH-M)**.
 
 ## What the page is for
