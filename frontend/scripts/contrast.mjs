@@ -105,6 +105,7 @@ const PAIRS = [
   { name: 'on-accent on accent', fg: 'on-accent', on: ['accent'], min: TEXT },
   { name: 'pill negative', fg: 'pill-neg-ink', on: ['pill-neg-bg'], min: TEXT },
   { name: 'control edge', fg: 'control', on: SURFACES, min: EDGE },
+  { name: 'chart neutral', fg: 'chart-neutral', on: ['card'], min: EDGE },
   { name: 'focus ring (text token)', fg: 'text', on: SURFACES, min: EDGE },
 ];
 
@@ -116,21 +117,11 @@ const EXPECTED_FAIL = new Map([['expense|selected', 4.25]]);
 // Colours that are not token pairs, so they are listed and not computed.
 const MANUAL = [
   [
-    'past-month bar, default',
-    'src/app/pages/dashboard/dash-trend.scss `.bar` (color-mix of control 55% and card)',
-  ],
-  ['past-month bar, `.before`', 'src/app/pages/dashboard/dash-trend.scss `.bar.before` (selected)'],
-  ['past-month bar, `.part`', 'src/app/pages/dashboard/dash-trend.scss `.bar.part` (opacity 0.6)'],
-  [
     'category ring and bar steps',
     'src/app/pages/dashboard/dash-categories.ts (color-mix of a kind colour and card)',
   ],
   ['spend split segments', 'src/app/pages/dashboard/dash-kpis.ts (kind and control tokens)'],
   ['pill inks other than negative', 'set per component (accounts, recurring, rules, tx-list scss)'],
-  [
-    'placeholder of inputs without a ::placeholder rule',
-    'only the dropdown search sets one (styles/_dropdown.scss); every other input uses the browser default, so measure its computed colour in the browser spec',
-  ],
   [
     'kind and category colours',
     'src/styles.scss --ft-kind-*, --ft-cat-*, --ft-other (charts, not text)',

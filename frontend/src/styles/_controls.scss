@@ -122,6 +122,12 @@ textarea {
   font: inherit;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--ft-muted);
+  opacity: 1;
+}
+
 textarea {
   padding: 8px 12px;
   border-radius: var(--ft-radius-nested);

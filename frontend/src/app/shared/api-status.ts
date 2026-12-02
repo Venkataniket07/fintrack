@@ -45,11 +45,11 @@ import { HealthService } from '../health.service';
       type="button"
       class="api-status"
       [class.down]="health.status() === 'down'"
-      aria-label="Check the local API again"
+      [attr.aria-label]="'Local only API: ' + health.status() + '. Check the local API again'"
       (click)="health.check()"
     >
       <span class="dot" aria-hidden="true"></span>
-      <span class="line">Local only</span>
+      <span class="line">Local only</span>&ngsp;
       <span class="line sub" aria-live="polite">API: {{ health.status() }}</span>
     </button>
   `,
