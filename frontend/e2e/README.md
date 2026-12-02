@@ -2,7 +2,7 @@
 
 From `frontend/`, run `npm run build` then `npm run test:e2e` using Node 24,
 the installed backend requirements and Chrome, Chromium or Edge. No extra npm or Python dependency.
-CI runs this against the production build on Ubuntu; local Windows runs use the repo virtualenv.
+The `ui-checks` CI job is configured to run this against the production build on Ubuntu (not yet run there); local Windows runs use the repo virtualenv.
 
 The runner starts its own loopback server on an OS-assigned port, with a new temporary
 database, uploads, staging, logs and browser profile. It never connects to an existing

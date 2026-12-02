@@ -30,6 +30,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   forbidOnly: ci,
+  // A retry that passes hides a flake; the smoke and known-defect projects must pass first time.
   retries: ci ? 1 : 0,
   timeout: 30_000,
   expect: { timeout: 10_000 },
@@ -51,9 +52,9 @@ export default defineConfig({
   projects: [
     { name: 'harness', testMatch: 'harness.pw.ts' },
     { name: 'layout', testMatch: 'layout.pw.ts' },
-    { name: 'known-defects', testMatch: 'known-defects.pw.ts' },
+    { name: 'known-defects', testMatch: 'known-defects.pw.ts', retries: 0 },
     { name: 'a11y', testMatch: 'a11y.pw.ts' },
-    { name: 'smoke', testMatch: 'smoke.pw.ts' },
+    { name: 'smoke', testMatch: 'smoke.pw.ts', retries: 0 },
     ...(visualWanted && visualReady
       ? [
           {

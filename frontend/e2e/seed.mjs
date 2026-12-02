@@ -37,6 +37,9 @@ function parseArgs(argv) {
     throw new Error(
       `Refusing ${url.origin}: only http on 127.0.0.1, localhost or [::1] is allowed`,
     );
+  // 8000 is where `tasks run` serves the real app; the scratch server never uses it.
+  if (url.port === '8000')
+    throw new Error('Refusing port 8000: that is the real app, not the scratch server');
   options.origin = url.origin;
   return options;
 }
