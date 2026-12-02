@@ -5,8 +5,10 @@
   container-type: inline-size;
 }
 
-$columns: 40px minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 132px;
-$columns-one-account: 40px minmax(0, 2.2fr) minmax(0, 1.3fr) 132px;
+// The amount column grows to its text, so an amount is never cut at any font or size.
+$amount: minmax(132px, max-content);
+$columns: 40px minmax(0, 2.2fr) minmax(0, 1.3fr) minmax(0, 1.1fr) $amount;
+$columns-one-account: 40px minmax(0, 2.2fr) minmax(0, 1.3fr) $amount;
 
 .list {
   padding: var(--ft-space-2);
@@ -231,5 +233,66 @@ ul {
   .error {
     flex-basis: 100%;
     margin: 0;
+  }
+}
+
+// Below 640px the five columns no longer fit: the row becomes two lines, the payee on the full width
+// and the category, account and amount under it. Below 420px the account takes a third line.
+@container (max-width: 640px) {
+  .txhead {
+    display: none;
+  }
+
+  .row,
+  .no-account .row {
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'av main main main'
+      'av cat acct amt';
+    gap: 4px 10px;
+    align-items: start;
+  }
+
+  .no-account .row {
+    grid-template-areas:
+      'av main main main'
+      'av cat cat amt';
+  }
+
+  .av {
+    grid-area: av;
+    align-self: center;
+  }
+
+  .rmain {
+    grid-area: main;
+  }
+
+  .category {
+    grid-area: cat;
+  }
+
+  .acct {
+    grid-area: acct;
+  }
+
+  .ra {
+    grid-area: amt;
+  }
+}
+
+@container (max-width: 420px) {
+  .row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'av main main'
+      'av cat amt'
+      'av acct acct';
+  }
+
+  .no-account .row {
+    grid-template-areas:
+      'av main main'
+      'av cat amt';
   }
 }

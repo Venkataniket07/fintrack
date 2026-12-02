@@ -74,6 +74,13 @@
     fill: transparent;
   }
 
+  // The month names and the figure sit beside the column buttons, not in them, so a button's accessible
+  // name is its own label and carries the visible text; pointer events pass through to the column.
+  .mon,
+  .tip {
+    pointer-events: none;
+  }
+
   .mon {
     fill: var(--ft-muted);
     font-family: var(--ft-font);
@@ -82,19 +89,16 @@
     text-transform: uppercase;
   }
 
-  .on .mon {
+  .mon.on {
     fill: var(--ft-text);
   }
 
   .bar {
-    fill: color-mix(in srgb, var(--ft-control) 55%, var(--ft-card));
-
-    &.before {
-      fill: var(--ft-selected);
-    }
+    fill: var(--ft-chart-neutral);
 
     &.part {
-      opacity: 0.6;
+      stroke: var(--ft-text-2);
+      stroke-dasharray: 3 2;
     }
   }
 
@@ -206,6 +210,10 @@ details.tbl {
     color: var(--ft-text-2);
     font-weight: var(--ft-fw-medium);
     cursor: pointer;
+  }
+
+  .scroll {
+    overflow-x: auto;
   }
 
   table {

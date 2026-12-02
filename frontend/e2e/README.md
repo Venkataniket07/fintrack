@@ -68,8 +68,9 @@ at the images, commit them under `e2e/__screenshots__`.
 ## Known layout defects
 
 `KNOWN_DEFECTS` at the top of `layout.pw.ts` maps a test title (`[check] route @width`) to a reason; those tests are
-skipped with `test.fixme`. It is the to-do list for the fix phase: fixing a defect means deleting its line. Anything
-not listed fails the run. A few entries fail on CI (Linux fonts) only and say so. K-8 (touch targets) only reports.
+skipped with `test.fixme`. It is empty after P1: add a line only for a defect that cannot be fixed yet, and delete it
+when it is. Anything not listed fails the run. K-8 (touch targets) only reports. `a11y-known.json` works the same way
+for axe findings and is empty too.
 
 ## Fixture seeding
 

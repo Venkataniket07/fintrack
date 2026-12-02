@@ -51,10 +51,6 @@
                     [style.fill]="s.fill"
                   />
                 }
-                <g class="tip">
-                  <path [attr.d]="chart().tip.path" />
-                  <text [attr.x]="chart().tip.x" [attr.y]="chart().tip.y" text-anchor="middle">{{ chart().tip.text }}</text>
-                </g>
               } @else {
                 <rect
                   class="bar"
@@ -66,8 +62,18 @@
                   [attr.height]="c.height"
                 />
               }
-              <text class="mon" [attr.x]="c.cx" [attr.y]="chart().labelY" text-anchor="middle">{{ c.label }}</text>
             </g>
+          }
+          @for (c of chart().cols; track c.key) {
+            <text class="mon" [class.on]="c.on" [attr.x]="c.cx" [attr.y]="chart().labelY" text-anchor="middle">{{ c.label }}</text>
+          }
+          @for (c of chart().cols; track c.key) {
+            @if (c.on) {
+              <g class="tip">
+                <path [attr.d]="chart().tip.path" />
+                <text [attr.x]="chart().tip.x" [attr.y]="chart().tip.y" text-anchor="middle">{{ chart().tip.text }}</text>
+              </g>
+            }
           }
           @if (chart().avgY !== null && chart().pill; as p) {
             <line class="avg" [attr.x1]="chart().left" [attr.x2]="chart().right" [attr.y1]="chart().avgY" [attr.y2]="chart().avgY" />
@@ -91,6 +97,7 @@
     }
     <details class="tbl">
       <summary>Table</summary>
+      <div class="scroll" role="region" aria-label="Monthly totals" tabindex="0">
       <table>
         <thead>
           <tr>
@@ -118,6 +125,7 @@
           }
         </tbody>
       </table>
+      </div>
     </details>
   }
 }

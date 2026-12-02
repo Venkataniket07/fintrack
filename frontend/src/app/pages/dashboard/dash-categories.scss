@@ -127,6 +127,7 @@ tr.go {
 
 .catname {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
@@ -142,6 +143,8 @@ tr.go {
 
 .linkbtn {
   min-height: var(--ft-control-height);
+  white-space: normal;
+  text-align: left;
   padding: 0 4px;
   border: 0;
   border-radius: var(--ft-radius-control);

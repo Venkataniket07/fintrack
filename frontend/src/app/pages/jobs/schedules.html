@@ -29,7 +29,7 @@
       @if (items().length === 0) {
         <p class="muted">Nothing is scheduled.</p>
       } @else {
-        <div class="table-scroll">
+        <div class="table-scroll" role="region" aria-label="Schedules table" tabindex="0">
           <table>
             <thead>
               <tr>

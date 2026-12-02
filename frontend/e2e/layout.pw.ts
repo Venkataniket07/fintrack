@@ -27,38 +27,9 @@ import {
 // Layout checks over every route at four widths against the seeded server. One test per check, route
 // and width; the title is `[<check>] <route> @<width>`.
 
-// Layout defects that exist today, keyed by test title. Each is skipped with `test.fixme` until the
-// phase that fixes it; fixing one means deleting its line, so this list is the to-do list for P1.
-const KNOWN_DEFECTS: Record<string, string> = {
-  '[V-1] / @320': 'Dashboard overflows the viewport on phones.',
-  '[V-1] / @820': 'Dashboard overflows the viewport on a tablet (856 px).',
-  '[V-1] /dashboard @320': 'Dashboard overflows the viewport on phones.',
-  '[V-1] /dashboard @820': 'Dashboard overflows the viewport on a tablet (856 px).',
-  '[V-1] /rules @320': 'Rules table pushes the page to 589 px.',
-  '[V-1] /rules @390': 'Rules table pushes the page to 589 px.',
-  '[V-2] /dashboard @844x390': 'Dashboard overflows in phone landscape (856 px).',
-  '[V-4] /dashboard @320': 'Dashboard toolbar and tables end beyond a 320 px viewport.',
-  '[V-4] /dashboard @820': 'Two Dashboard elements end beyond an 820 px viewport.',
-  '[V-4] /people @320': 'People table ends beyond the viewport.',
-  '[V-4] /people @390': 'People table ends beyond the viewport.',
-  '[V-4] /rules @320': 'Rules table ends beyond the viewport.',
-  '[V-4] /rules @390': 'Rules table ends beyond the viewport.',
-  '[V-4] /jobs @320': 'Jobs table ends beyond a 320 px viewport.',
-  '[V-4] /jobs/schedules @320': 'Schedules table ends beyond the viewport.',
-  '[V-4] /jobs/schedules @390': 'Schedules table ends beyond the viewport.',
-  '[V-4] /dashboard @390':
-    'Fails on CI (Linux) only; the detail was not captured. Look at the CI log when fixing.',
-  '[T-1] /dashboard @320': 'KPI amounts are clipped.',
-  '[T-1] /dashboard @390': 'A KPI amount is clipped.',
-  '[T-1] /recurring @320': 'An amount in the month strip is clipped.',
-  '[T-1] /transactions @320':
-    'Fails on CI (Linux) only: an amount is clipped by 1 px (132 px box, 133 px of text).',
-  '[T-1] /transactions @390': 'Fails on CI (Linux) only: an amount is clipped by 1 px.',
-  '[T-1] /transactions @820': 'Fails on CI (Linux) only: an amount is clipped by 1 px.',
-  '[T-1] /transactions @1440': 'Fails on CI (Linux) only: an amount is clipped by 1 px.',
-  '[T-2] /transactions @320': 'Transaction rows are unreadable on phones.',
-  '[T-2] /transactions @390': 'Transaction rows are unreadable on phones.',
-};
+// Known layout defects, keyed by test title with the reason. Each is skipped with `test.fixme` until it is
+// fixed; fixing one means deleting its line. Empty since P1.
+const KNOWN_DEFECTS: Record<string, string> = {};
 
 test.beforeEach(({}, testInfo) => {
   const reason = KNOWN_DEFECTS[testInfo.title];

@@ -58,3 +58,78 @@
 .walking {
   margin-bottom: 16px;
 }
+
+// The table keeps the grid under the card-sized breakpoint: each rule is a card with the sentence on the first
+// line and its order, category and actions under it. The raw ID stays in the Change and Edit labels.
+@media (max-width: 760px) {
+  table,
+  tbody {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tr.in-use,
+  tr.draft-row {
+    display: grid;
+    gap: 8px 12px;
+    align-items: center;
+    padding: 12px 0;
+    border-top: 1px solid var(--ft-border);
+
+    > td {
+      display: block;
+      min-width: 0;
+      height: auto;
+      padding: 0;
+      border: 0;
+    }
+
+    > td.ref {
+      display: none;
+    }
+
+    > td.when {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+
+    > td.num {
+      color: var(--ft-muted);
+      font-size: var(--ft-fs-small);
+
+      &::before {
+        content: 'Order ';
+      }
+    }
+
+    > td.act {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+  }
+
+  tr.in-use {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+
+    > td:nth-child(4) {
+      grid-column: 2;
+    }
+  }
+
+  tr.draft-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+
+    > td:nth-child(5) {
+      grid-column: 3;
+    }
+  }
+}
