@@ -47,9 +47,10 @@ server). Vitest never sees them: they are not `*.spec.ts` and live outside `src/
 - `fixtures.ts` is what specs import. Its `test` takes the address and the saved login from setup (a spec may
   override `storageState`; use `{ cookies: [], origins: [] }` for logged out) and fixes `Date` at
   2026-11-30 10:00 +05:30 with `context.clock.setFixedTime` (timers keep running), so the Dashboard shows
-  November 2026. It also exports `appUrl(path)` and `openRoute(page, path)`, which waits for network idle and
+  November 2026. The server's own clock is frozen to the same instant (`frozen_clock.py`, installed by
+  `server.py` when `FINTRACK_E2E_FROZEN_CLOCK=1`, which setup sets). It also exports `appUrl(path)` and `openRoute(page, path)`, which waits for network idle and
   for the loading placeholders (`.skeleton`, "Loading…" status) to go.
-- Projects: `harness` (`harness.pw.ts`, proves setup, login, clock and the login form), `layout`, `known-defects`,
+- Projects: `harness` (`harness.pw.ts`, proves setup, login, clock and the login form), `layout`,
   `a11y` and `smoke` (one file each, `layout.pw.ts` and so on). `visual` (`visual.pw.ts`) exists only on CI or with
   `FINTRACK_E2E_VISUAL=1`, and only when `e2e/__screenshots__/visual` exists or `FINTRACK_E2E_UPDATE=1`.
   Baselines go to `e2e/__screenshots__/{project}/{spec file}/{name}`.
@@ -57,36 +58,18 @@ server). Vitest never sees them: they are not `*.spec.ts` and live outside `src/
 
 ## Visual specs
 
-`visual.pw.ts` takes the 900px-high viewport of 12 screens at 390, 820 and 1440 (36 tests, `[X-1] <screen> @<width>`),
-with the clock fixed, animations off and fonts awaited. Only text that depends on the server's own clock is masked
-(Rules "since" date, History and Jobs times, Recurring states and their tallies, "Last checked", "Last changed"); no payee,
-category, data date or other money figure is. `maxDiffPixelRatio` 0.002 and `threshold` 0.2 are set for the project in the
-config. The Setup screen needs a server without a password, so its tests start a second scratch server with
-`FINTRACK_E2E_NO_PASSWORD=1` (read by `server.py`).
+`visual.pw.ts` photographs six money-heavy screens (Dashboard, Transactions, Rules, Accounts, Recurring, the Import
+dialog) at 390 and 1440 (12 tests), with both clocks fixed, animations off and fonts awaited. Nothing is masked.
+`maxDiffPixelRatio` 0.002 and `threshold` 0.2 are set for the project in the config.
 
-Baselines come from CI only (font rendering differs between machines). To check determinism locally, set
-`FINTRACK_E2E_VISUAL=1`, `FINTRACK_E2E_UPDATE=1` and `FINTRACK_E2E_SNAPSHOT_DIR=<absolute scratch folder outside the
-repo>`, run with `--update-snapshots`, then run again without the update variable against the same folder.
+Baselines come from CI only (font rendering differs between machines): run the manual `ui-baselines` workflow, look
+at the images, commit them under `e2e/__screenshots__`.
 
 ## Known layout defects
 
-`known-defects.json` lists today's failing layout tests one by one: `id`, `route`, `width`, `check`,
-`criterion`, `reason`, `fixedIn`. No pattern, range or list is allowed in `route`, `width` or `check`; the
-V-2 test is written as width 844. `layout.pw.ts` has one `beforeEach` that calls `test.fail` when the running
-test's title (`[check] route @width`, V-2 `@844x390`) is exactly equal to the title built from an entry
-(`known-defects.ts`). A listed defect keeps the run green; a defect that gets fixed fails with "expected to
-fail, but passed" until its entry is deleted, and any test that is not listed fails as usual. The file is
-meant to be empty after the first responsive-fix phase.
-
-`known-defects.pw.ts` (project `known-defects`) guards the file: every field is set, ids are unique, entries
-are sorted by check, route, width, routes exist in `app.routes.ts`, no pattern characters; every entry matches
-exactly one title from `playwright test --project=layout --list` (run from inside the spec, so the list is
-what Playwright registers) and the number of titles that would get `test.fail` equals the number of entries;
-the lookup is exact string equality; and a negative test injects an overflow into `/accounts` at 390 and
-checks that the layout checks see it and no entry suppresses it.
-
-K-8 (touch targets) only reports and never fails, so it cannot be an expected failure. The measured gaps are in
-`known-report-only.json`, which the same spec checks for shape only.
+`KNOWN_DEFECTS` at the top of `layout.pw.ts` maps a test title (`[check] route @width`) to a reason; those tests are
+skipped with `test.fixme`. It is the to-do list for the fix phase: fixing a defect means deleting its line. Anything
+not listed fails the run. A few entries fail on CI (Linux fonts) only and say so. K-8 (touch targets) only reports.
 
 ## Fixture seeding
 

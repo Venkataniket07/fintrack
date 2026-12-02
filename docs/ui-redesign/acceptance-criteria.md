@@ -20,7 +20,7 @@ Revised 2026-12-01 for D-UI-1 to D-UI-13 ([decisions.md](decisions.md) wins on a
 | V-3 | **200% text zoom** and **400% zoom at 1280 wide** (equals a 320px reflow) show no horizontal page scroll and no clipped controls (WCAG 1.4.4 and 1.4.10) | `layout.pw.ts` with a larger root font size and a 320px viewport (Playwright has no page-zoom call; a 400% zoom at 1280 equals a 320 CSS px viewport) |
 | V-4 | No element inside `main` has `getBoundingClientRect().right` beyond the viewport, except inside an element that is intentionally scrollable and labelled (`role="region"` with `aria-label` and `tabindex="0"`) | `layout.pw.ts`; allow-list reviewed in the commit |
 | V-5 | *Advisory.* Prose, cards and tables stay within a 1280px column at 1920; the Transactions workspace may use up to 1600px | `layout.pw.ts` |
-| V-6 | **Today's known failures are named and fixed**: mobile Transactions columns, mobile Rules overflow (589 vs 390), dashboard toolbar at 820 (856 vs 820) | `known-defects.json` is empty after P1 |
+| V-6 | **Today's known failures are named and fixed**: mobile Transactions columns, mobile Rules overflow (589 vs 390), dashboard toolbar at 820 (856 vs 820) | `KNOWN_DEFECTS` in `layout.pw.ts` is empty after P1 |
 
 ## 3. Transaction information at every width
 
@@ -41,7 +41,7 @@ Revised 2026-12-01 for D-UI-1 to D-UI-13 ([decisions.md](decisions.md) wins on a
 | C-1 | Body, secondary, muted, label and placeholder text: **4.5:1** against every surface they appear on (canvas, surface-1, surface-2, surface-3) | contrast script over the token table |
 | C-2 | Large text (24px or 19px bold) and UI boundaries (control edge, focus ring, chart marks): **3:1** | contrast script |
 | C-3 | The focus ring is 3:1 against both its background and the element it surrounds | contrast script |
-| C-4 | **Today's failures closed**: placeholder (4.35 on canvas, 3.74 on card), past-month bars (1.34, 2.24, 1.18) | P1 (`known-defects.json`, `check:contrast`) |
+| C-4 | **Today's failures closed**: placeholder (4.35 on canvas, 3.74 on card), past-month bars (1.34, 2.24, 1.18) | P1 (`KNOWN_DEFECTS`, `check:contrast`) |
 | C-5 | The categorical palette passes the dataviz validator for each dark surface (`validate_palette.py`, adjacent pairs): lightness band, chroma floor, colour-vision ΔE of 8 or more as the target (6 to 8 only with a secondary encoding), normal-vision ΔE of 15 or more | validator output saved |
 | C-6 | *Removed with the light theme (D-UI-3).* | n/a |
 | C-7 | **Meaning is never colour-only**: every status, flag, sign and chart series has a word, icon, sign or pattern | spec per component plus a grayscale screenshot review (judgement, capped) |
