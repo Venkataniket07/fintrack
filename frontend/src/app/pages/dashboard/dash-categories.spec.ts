@@ -10,16 +10,11 @@ const line = (
   label: string,
   count: number,
   amount_paise: number,
-): ReportLine => ({
-  key,
-  label,
-  count,
-  amount_paise,
-  pending_count: 0,
-  pending_paise: 0,
-});
+  pending_count = 0,
+  pending_paise = 0,
+): ReportLine => ({ key, label, count, amount_paise, pending_count, pending_paise });
 
-describe('DashCategories (the ring and the table of the chosen figure)', () => {
+describe('DashCategories (the ranked lines of the chosen figure)', () => {
   let fixture: ComponentFixture<DashCategories>;
   let opened: OpenLine[];
   let waitingOpened: number;
@@ -37,240 +32,212 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
   }
 
   const root = () => fixture.nativeElement as HTMLElement;
-  const rows = () => [...root().querySelectorAll('tbody tr:not(.fold)')];
-  const cells = (r: Element) => [...r.querySelectorAll('td')].map((c) => flat(c));
-  const arcs = () => root().querySelectorAll('.ring circle[data-len]');
+  const rows = () => [...root().querySelectorAll<HTMLElement>('.rr')];
+  const cells = (r: Element) => [r.querySelector('.name'), r.querySelector('.pc'), r.querySelector('.am')].map((c) => flat(c));
+  const tabs = () => [...root().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const widths = () => rows().map((r) => parseFloat((r.querySelector('.bar i') as HTMLElement).style.width));
+  const paise = (text: string) => Math.round(parseFloat(text.replace(/[₹,]/g, '')) * 100);
 
-  it('says what it is by the chosen figure, with the range beside it', () => {
+  const nine = () =>
+    summary({
+      expense: group([
+        line('groceries', 'Groceries', 5, 400000),
+        line('rent', 'Rent', 1, 300000),
+        line('travel', 'Travel', 2, 200000),
+        line('fuel', 'Fuel', 2, 150000),
+        line('food_dining', 'Food & Dining', 4, 100000),
+        line('shopping', 'Shopping', 3, 90000),
+        line('health', 'Health', 1, 80000),
+        line('bills', 'Bills', 2, 70000),
+        line('gifts', 'Gifts', 1, 60000),
+        line('fees', 'Fees', 1, 50000),
+      ]),
+    });
+
+  it('says what it is by the chosen figure', () => {
     show('spend');
     expect(flat(root().querySelector('h2'))).toBe('Spends by category');
-    expect(flat(root().querySelector('.meta'))).toBe('Oct 2026');
     show('income');
     expect(flat(root().querySelector('h2'))).toBe('Income by source');
     show('invest');
     expect(flat(root().querySelector('h2'))).toBe('Invested by payee');
-    expect(flat(root().querySelector('th'))).toBe('Payee');
+  });
+
+  describe('the choice of figure', () => {
+    it('is a list of three tabs, Spends first and chosen, with one stop for the keyboard', () => {
+      show();
+      expect(tabs().map((t) => flat(t))).toEqual(['Spends', 'Income', 'Invested']);
+      expect(tabs().map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+      expect(tabs().map((t) => t.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+    });
+
+    it('chooses with a press and moves with the arrow keys, round the ends', () => {
+      show();
+      tabs()[1].click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.kind()).toBe('income');
+      tabs()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      tabs()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.kind()).toBe('invest');
+    });
   });
 
   describe('spends', () => {
     beforeEach(() => show('spend'));
 
-    it('lists the categories largest first with share, rows and amount', () => {
+    it('lists the categories largest first with share and amount', () => {
       expect(rows().map(cells)).toEqual([
-        ['Groceries', '60.0%', '3', '₹3,000.00'],
-        ['Food & Dining', '20.0%', '1', '₹1,000.00'],
-        ['Untagged Set categories', '20.0%', '2', '₹1,000.00'],
+        ['Groceries', '60.0%', '₹3,000'],
+        ['Food & Dining', '20.0%', '₹1,000'],
+        ['Untagged', '20.0%', '₹1,000'],
       ]);
     });
 
-    it('draws a ring of the parts, and says the total and the rows in the middle', () => {
-      expect(arcs().length).toBe(3);
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹5,000spends · 6 rows');
-      expect(root().querySelector('.ring')?.getAttribute('role')).toBe('img');
-      expect(root().querySelector('.ring')?.getAttribute('aria-label')).toBe(
-        'Spends by category: Groceries ₹3,000.00, Food & Dining ₹1,000.00, Untagged ₹1,000.00',
-      );
+    it('draws each bar as the line’s share of the whole, on a scale of 0 to 100', () => {
+      expect(widths()).toEqual([60, 20, 20]);
     });
 
-    it('opens the rows of a category by its name', () => {
-      root().querySelector<HTMLButtonElement>('tbody tr button')!.click();
-      expect(opened.map((o) => [o.kind, o.line.label])).toEqual([['spend', 'Groceries']]);
+    it('says what the bars are and that a line opens its transactions', () => {
+      expect(flat(root().querySelector('.foot'))).toContain('Bars show each line');
     });
 
-    it('offers to set categories on the untagged line, which opens its rows too', () => {
-      const set = [...root().querySelectorAll<HTMLButtonElement>('button')].find(
-        (b) => b.textContent?.trim() === 'Set categories',
-      )!;
-      set.click();
-      expect(opened.map((o) => [o.kind, o.line.key, o.line.label])).toEqual([
-        ['spend', null, 'Untagged'],
-      ]);
+    it('opens the rows behind a line when its name is pressed', () => {
+      root().querySelector<HTMLButtonElement>('.rr .name')!.click();
+      expect(opened).toHaveLength(1);
+      expect(opened[0].kind).toBe('spend');
+      expect(opened[0].line.key).toBe('groceries');
+    });
+
+    it('hatches the untagged line and offers it like any other', () => {
+      const untagged = rows()[2];
+      expect(untagged.querySelector('.sw.hatch')).not.toBeNull();
+      untagged.querySelector<HTMLButtonElement>('.name')!.click();
+      expect(opened[0].line.key).toBeNull();
     });
   });
 
-  describe('a suggested transfer that waits', () => {
-    const waiting = (kind: 'expense' | 'income') =>
-      summary({
-        [kind]: group([
-          {
-            key: 'a',
-            label: 'Groceries',
-            count: 3,
-            amount_paise: 300_000,
-            pending_count: 1,
-            pending_paise: 100_000,
-          },
-          { key: 'b', label: 'Food & Dining', count: 1, amount_paise: 100_000 },
-        ]),
-      });
-
-    it('is a part of its own in amber, last, and the categories show what is left once it is taken out', () => {
-      show('spend', waiting('expense'));
-      expect(rows().map(cells)).toEqual([
-        ['Groceries', '50.0%', '2', '₹2,000.00'],
-        ['Food & Dining', '25.0%', '1', '₹1,000.00'],
-        ['Possible transfer waiting', '25.0%', '1', '₹1,000.00'],
-      ]);
-      const drawn = [...arcs()] as SVGElement[];
-      expect(drawn.length).toBe(3);
-      expect(drawn[2].style.stroke).toBe('var(--ft-warn)');
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹4,000spends · 4 rows');
-      expect(root().querySelector('.ring')?.getAttribute('aria-label')).toContain(
-        'Possible transfer ₹1,000.00',
-      );
+  describe('the lines reconcile with the headline', () => {
+    it('adds the lines to the figure the headline and tiles show, for each of the three figures', () => {
+      const s = summary();
+      const total = { spend: s.expense.total_paise, income: s.income.total_paise, invest: s.investment.invested.total_paise };
+      for (const kind of ['spend', 'income', 'invest'] as const) {
+        show(kind, s);
+        const lines = rows().map((r) => paise(flat(r.querySelector('.am'))));
+        expect(lines.reduce((a, b) => a + b, 0), kind).toBe(total[kind] ?? 0);
+      }
     });
 
-    it('is on the income side too, and opens the Transfers page rather than rows of a category', () => {
-      show('income', waiting('income'));
-      expect(rows().map(cells)[2][0]).toBe('Possible transfer waiting');
-      [...root().querySelectorAll<HTMLButtonElement>('tbody button')]
-        .find((b) => b.textContent?.includes('Possible transfer'))!
-        .click();
+    it('adds the lines to the headline when Other is open, and when suggested transfers are shown apart', () => {
+      const s = nine();
+      s.expense = group([...s.expense.lines.slice(0, 2), line('travel', 'Travel', 2, 200000, 1, 50000), ...s.expense.lines.slice(3)]);
+      show('spend', s);
+      fixture.componentInstance['expanded'].set(true);
+      fixture.detectChanges();
+      const listed = rows().filter((r) => !r.querySelector('[aria-expanded]')); // Other itself stands for its children
+      const sum = listed.map((r) => paise(flat(r.querySelector('.am')))).reduce((a, b) => a + b, 0);
+      expect(sum).toBe(s.expense.total_paise);
+    });
+
+    it('has shares that add up to 100 within the rounding of one decimal', () => {
+      show('spend', nine());
+      fixture.componentInstance['expanded'].set(true);
+      fixture.detectChanges();
+      const shares = rows()
+        .filter((r) => !r.querySelector('[aria-expanded]'))
+        .map((r) => parseFloat(flat(r.querySelector('.pc'))));
+      const sum = shares.reduce((a, b) => a + b, 0);
+      expect(Math.abs(sum - 100)).toBeLessThanOrEqual(0.1 * shares.length);
+    });
+  });
+
+  describe('many categories', () => {
+    beforeEach(() => show('spend', nine()));
+
+    it('lists the largest seven and the rest as Other, which is closed', () => {
+      expect(rows()).toHaveLength(8);
+      const other = rows()[7];
+      expect(flat(other.querySelector('.name'))).toBe('Other (3)');
+      expect(other.querySelector('[aria-expanded]')?.getAttribute('aria-expanded')).toBe('false');
+      expect(cells(other)).toEqual(['Other (3)', '12.0%', '₹1,800']);
+    });
+
+    it('opens Other in place to list its lines under it, and groups them again', () => {
+      rows()[7].querySelector<HTMLButtonElement>('.name')!.click();
+      fixture.detectChanges();
+      expect(rows().map((r) => flat(r.querySelector('.name')))).toEqual([
+        'Groceries',
+        'Rent',
+        'Travel',
+        'Fuel',
+        'Food & Dining',
+        'Shopping',
+        'Health',
+        'Other (3)',
+        'Bills',
+        'Gifts',
+        'Fees',
+      ]);
+      expect(rows().filter((r) => r.classList.contains('child'))).toHaveLength(3);
+      const fewer = [...root().querySelectorAll<HTMLButtonElement>('.fold button')].find((b) => flat(b) === 'Show fewer')!;
+      fewer.click();
+      fixture.detectChanges();
+      expect(rows()).toHaveLength(8);
+    });
+
+    it('offers all the lines on a narrow card, five to begin with', () => {
+      const more = rows().filter((r) => r.classList.contains('more'));
+      expect(more).toHaveLength(3);
+      const button = root().querySelector<HTMLButtonElement>('.narrow-only button')!;
+      expect(flat(button)).toBe('Show all 8 lines');
+      button.click();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).classList.contains('all')).toBe(true);
+      expect(flat(root().querySelector('.narrow-only button'))).toBe('Show fewer');
+    });
+  });
+
+  describe('suggested transfers', () => {
+    it('are taken out of their lines and listed apart in amber, and open the Transfers page', () => {
+      const s = summary({
+        expense: group([line('groceries', 'Groceries', 3, 300000, 1, 50000), line('rent', 'Rent', 1, 200000, 1, 200000)]),
+      });
+      show('spend', s);
+      expect(rows().map(cells)).toEqual([
+        ['Groceries', '50.0%', '₹2,500'],
+        ['Suggested transfers', '50.0%', '₹2,500'],
+      ]);
+      rows()[1].querySelector<HTMLButtonElement>('.name')!.click();
       expect(waitingOpened).toBe(1);
       expect(opened).toEqual([]);
-    });
-
-    it('leaves room for it in the ring: four categories, then Other', () => {
-      const lines = ['A', 'B', 'C', 'D', 'E'].map((k, i) => ({
-        key: k,
-        label: k,
-        count: 1,
-        amount_paise: 500_000 - i * 10_000,
-        pending_count: i === 0 ? 1 : 0,
-        pending_paise: i === 0 ? 100_000 : 0,
-      }));
-      show('spend', summary({ expense: group(lines) }));
-      expect(rows().map((r) => cells(r)[0].replace(' waiting', ''))).toEqual([
-        'B',
-        'C',
-        'D',
-        'E',
-        'Other (1)▾',
-        'Possible transfer',
-      ]);
-      expect(arcs().length).toBe(6);
-    });
-
-    it('is not shown for money put into investments, which is by payee, nor when nothing waits', () => {
-      show('invest');
-      expect(root().textContent).not.toContain('Possible transfer');
-      show('spend');
-      expect(root().textContent).not.toContain('Possible transfer');
-    });
-  });
-
-  describe('income', () => {
-    it('lists the sources, a refund among them', () => {
-      show('income');
-      expect(rows().map(cells)).toEqual([
-        ['Salary', '98.9%', '1', '₹90,000.00'],
-        ['Refund', '1.1%', '1', '₹1,000.00'],
-      ]);
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹91,000income · 2 rows');
     });
   });
 
   describe('invested', () => {
-    it('lists the payees, and one with no payee as such', () => {
-      show(
-        'invest',
-        summary({
-          investment: {
-            invested: investedGroup(
-              [line('investments', 'Investments', 3, 3_000_000)],
-              [
-                { party_id: 7, name: 'Test Fund One', count: 2, amount_paise: 2_000_000 },
-                { party_id: null, name: null, count: 1, amount_paise: 1_000_000 },
-              ],
-            ),
-            redeemed: group(),
-          },
-        }),
-      );
+    it('lists the payees, and a payee with no name as No payee', () => {
+      const s = summary({
+        investment: {
+          invested: investedGroup(
+            [line('investments', 'Investments', 3, 700000)],
+            [
+              { party_id: 7, name: 'Test Fund One', count: 2, amount_paise: 500000 },
+              { party_id: null, name: null, count: 1, amount_paise: 200000 },
+            ],
+          ),
+          redeemed: group(),
+        },
+      });
+      show('invest', s);
       expect(rows().map(cells)).toEqual([
-        ['Test Fund One', '66.7%', '2', '₹20,000.00'],
-        ['No payee', '33.3%', '1', '₹10,000.00'],
+        ['Test Fund One', '71.4%', '₹5,000'],
+        ['No payee', '28.6%', '₹2,000'],
       ]);
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹30,000invested · 3 rows');
-    });
-
-    it('opens a payee by its name, and a row with no payee as that', () => {
-      show('invest');
-      root().querySelector<HTMLButtonElement>('tbody tr button')!.click();
-      expect(opened[0]).toMatchObject({
-        kind: 'invest',
-        line: { label: 'Test Fund One', key: '7' },
-      });
     });
   });
 
-  describe('many lines', () => {
-    const many = () =>
-      summary({
-        expense: group([
-          line('a', 'A', 1, 700_000),
-          line('b', 'B', 1, 600_000),
-          line('c', 'C', 1, 500_000),
-          line('d', 'D', 1, 400_000),
-          line('e', 'E', 1, 300_000),
-          line('f', 'F', 2, 200_000),
-          line('g', 'G', 3, 100_000),
-        ]),
-      });
-
-    it('groups all after the fifth as Other, with a part of the ring and a button that opens it', () => {
-      show('spend', many());
-      expect(arcs().length).toBe(6);
-      const last = rows()[5];
-      expect(cells(last)).toEqual(['Other (2)▾', '10.7%', '5', '₹3,000.00']);
-      expect(last.querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
-      expect(root().querySelector('.more-row')).toBeNull();
-    });
-
-    it('lists the lines in the place of Other when it is pressed, and groups them again on the fold row', () => {
-      show('spend', many());
-      rows()[5].querySelector<HTMLButtonElement>('button')!.click();
-      fixture.detectChanges();
-      expect(rows().map((r) => flat(r.querySelector('td')))).toEqual([
-        'A',
-        'B',
-        'C',
-        'D',
-        'E',
-        'F',
-        'G',
-      ]);
-      expect(root().querySelector('tbody .other')).toBeNull();
-      expect(arcs().length).toBe(6); // the ring keeps its five parts and Other
-      const fold = root().querySelector<HTMLButtonElement>('tr.fold button')!;
-      expect(flat(fold)).toBe('Group the small ones▴');
-      fold.click();
-      fixture.detectChanges();
-      expect(rows().length).toBe(6);
-      expect(root().querySelector('tr.fold')).toBeNull();
-    });
-
-    it('opens the rows of a line listed in the place of Other, and a press on the Other row opens the list', () => {
-      show('spend', many());
-      (rows()[5] as HTMLElement).click();
-      fixture.detectChanges();
-      rows()[5].querySelector<HTMLButtonElement>('button')!.click();
-      expect(opened[0]).toMatchObject({ kind: 'spend', line: { label: 'F' } });
-      expect(rows().length).toBe(7);
-    });
-
-    it('has no Other to open when there are five lines or fewer', () => {
-      show('spend');
-      expect(root().querySelector('tbody .other')).toBeNull();
-    });
-  });
-
-  describe('nothing in the range', () => {
-    it('says so, with an empty ring', () => {
-      show('spend', summary({ expense: group() }));
-      expect(flat(root().querySelector('tbody'))).toBe('No spends in this range.');
-      expect(arcs().length).toBe(0);
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹0spends · 0 rows');
-    });
+  it('says when there is nothing in the range', () => {
+    show('income', summary({ income: group() }));
+    expect(rows()).toHaveLength(0);
+    expect(flat(root())).toContain('No income in this range.');
   });
 });

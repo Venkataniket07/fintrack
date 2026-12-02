@@ -1,0 +1,118 @@
+:host {
+  display: block;
+  container-type: inline-size;
+}
+
+p {
+  margin: 0;
+}
+
+// A hero metric label: one of the few places tracked capitals are allowed.
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ft-text-3);
+  font-size: var(--ft-type-small-size);
+  font-weight: var(--ft-fw-medium);
+  letter-spacing: 0.08em;
+  line-height: var(--ft-type-small-line);
+  text-transform: uppercase;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ft-kind-spend);
+}
+
+.figure {
+  margin-top: 6px;
+  font-family: var(--ft-font-display);
+  font-size: var(--ft-type-hero-size);
+  font-weight: var(--ft-type-hero-weight);
+  letter-spacing: -0.01em;
+  line-height: var(--ft-type-hero-line);
+  white-space: nowrap;
+}
+
+.incomplete {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 60ch;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--ft-warn) 45%, transparent);
+  border-radius: var(--ft-radius-nested);
+  background: color-mix(in srgb, var(--ft-warn) 8%, transparent);
+  color: var(--ft-text-2);
+  font-size: var(--ft-type-small-size);
+  line-height: var(--ft-type-small-line);
+
+  b {
+    color: var(--ft-text-1);
+    font-weight: var(--ft-fw-strong);
+  }
+
+  .mark {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--ft-warn);
+  }
+
+  .linkish {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ft-touch-min);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ft-action);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.lede {
+  max-width: 60ch;
+  min-height: calc(2 * var(--ft-type-body-line));
+  margin-top: 10px;
+  color: var(--ft-text-2);
+  font-size: var(--ft-type-body-size);
+  line-height: var(--ft-type-body-line);
+  text-wrap: pretty;
+
+  b {
+    color: var(--ft-text-1);
+    font-weight: var(--ft-fw-strong);
+  }
+
+  a {
+    color: var(--ft-action);
+    text-underline-offset: 3px;
+  }
+}
+
+// A long amount steps down a size on a phone instead of being cut, by how many characters it has.
+@container (max-width: 520px) {
+  .figure[data-len='m'] {
+    font-size: var(--ft-type-hero-size);
+    line-height: var(--ft-type-hero-line);
+  }
+
+  .figure[data-len='l'] {
+    font-size: calc(var(--ft-type-hero-size) * 0.84);
+    line-height: calc(var(--ft-type-hero-line) * 0.84);
+  }
+
+  .figure[data-len='xl'] {
+    font-size: calc(var(--ft-type-hero-size) * 0.66);
+    line-height: calc(var(--ft-type-hero-line) * 0.66);
+  }
+}

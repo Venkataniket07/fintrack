@@ -1,102 +1,114 @@
 :host {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  display: block;
+  container-type: inline-size;
 }
 
 .card-h {
   display: flex;
   align-items: center;
-  min-height: 28px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
 
   h2 {
     margin: 0;
-    font-size: var(--ft-fs-section);
-    line-height: var(--ft-lh-section);
+    font-size: var(--ft-type-section-size);
+    line-height: var(--ft-type-section-line);
   }
 }
 
 .fill {
-  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .line-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  align-items: baseline;
-  padding: 12px 0;
-  border-top: 1px solid var(--ft-border);
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--ft-line);
 
   &:first-child {
-    padding-top: 0;
     border-top: 0;
   }
 
+  .lt {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 4px;
+    min-width: 0;
+  }
+
+  small {
+    flex: 1 0 100%;
+    color: var(--ft-text-3);
+    font-size: var(--ft-type-label-size);
+    line-height: var(--ft-type-label-line);
+  }
+
   .amt {
-    font-size: var(--ft-fs-section);
+    font-weight: var(--ft-fw-medium);
     text-align: right;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
   .faint {
-    color: var(--ft-muted);
+    color: var(--ft-text-3);
   }
+}
 
-  p {
-    grid-column: 1 / -1;
-    margin: 0;
-    color: var(--ft-text-2);
-    font-size: var(--ft-fs-label);
-  }
+.label {
+  font-weight: var(--ft-fw-medium);
 }
 
 .linkbtn {
+  font-weight: var(--ft-fw-medium);
   min-height: var(--ft-control-height);
-  padding: 0 4px;
+  padding: 0;
   border: 0;
   border-radius: var(--ft-radius-control);
   background: transparent;
-  font-weight: var(--ft-fw-regular);
+  color: var(--ft-text-1);
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--ft-edge);
+  text-underline-offset: 3px;
 
   &:hover:not(:disabled) {
     background: transparent;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--ft-text);
-    outline-offset: 2px;
+    text-decoration-color: var(--ft-text-1);
   }
 }
 
-.card-foot {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 16px;
+.disc {
+  display: none;
 }
 
-a.btn {
-  display: inline-flex;
-  align-items: center;
-  min-height: max(40px, var(--ft-touch-min));
-  padding: 0 16px;
-  border: 1px solid var(--ft-control);
-  border-radius: var(--ft-radius-control);
-  color: var(--ft-text);
-  font-weight: var(--ft-fw-medium);
-  text-decoration: none;
-
-  &:hover {
-    background: var(--ft-raised);
+// A phone folds the card under one line.
+@media (max-width: 640px) {
+  .card-h {
+    margin-bottom: 0;
   }
-}
 
-button.quiet {
-  border-color: transparent;
-  color: var(--ft-text-2);
+  .disc {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: var(--ft-touch-min);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ft-text-2);
+    font: inherit;
+    text-align: left;
+  }
+
+  .fill.shut {
+    display: none;
+  }
 }

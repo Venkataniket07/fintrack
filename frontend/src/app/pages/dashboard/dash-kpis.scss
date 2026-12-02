@@ -1,104 +1,79 @@
 :host {
   display: block;
+  container-type: inline-size;
 }
 
-// The three figures; the first is the lead, with more room and larger type.
-.kpis {
-  position: relative;
+// Income, Invested and Left over side by side, with a hairline between them.
+.cols {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.kpi {
-  display: block;
-  min-height: 0;
-  padding: 4px 22px 18px;
-  border: 0;
-  border-left: 1px solid var(--ft-border);
-  border-radius: 0;
-  background: transparent;
-  text-align: left;
-  font-weight: var(--ft-fw-regular);
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 20px;
+  border-left: 1px solid var(--ft-line);
 
   &:first-child {
     padding-left: 0;
     border-left: 0;
   }
 
-  &:hover:not(:disabled) {
-    background: transparent;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--ft-text);
-    outline-offset: 2px;
-  }
-
   .kl {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--ft-text-2);
+    color: var(--ft-text-3);
+    font-size: var(--ft-type-label-size);
     font-weight: var(--ft-fw-medium);
-    transition: color var(--ft-dur-fast);
-  }
-
-  &:hover .kl,
-  &[aria-selected='true'] .kl {
-    color: var(--ft-text);
+    line-height: var(--ft-type-label-line);
   }
 
   .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
     background: var(--ft-kind-income);
-
-    &[data-kind='spend'] {
-      background: var(--ft-kind-spend);
-    }
 
     &[data-kind='invest'] {
       background: var(--ft-kind-invest);
     }
+
+    &[data-kind='left'] {
+      border: 1px solid var(--ft-text-3);
+      background: repeating-linear-gradient(45deg, var(--ft-text-3) 0 2px, transparent 2px 5px);
+    }
   }
 
   .kv {
-    display: block;
-    margin-top: 6px;
-    font-size: var(--ft-fs-kpi);
-    line-height: var(--ft-lh-kpi);
-    font-variant-numeric: tabular-nums;
-  }
-
-  &.lead .kv {
-    font-size: var(--ft-fs-lead);
-    line-height: var(--ft-lh-lead);
-    letter-spacing: var(--ft-track-lead);
-  }
-
-  &[aria-selected='true'] .kv {
+    font-size: var(--ft-type-figure-size);
     font-weight: var(--ft-fw-medium);
+    line-height: var(--ft-type-figure-line);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .kd {
-    display: block;
-    min-height: 16px;
-    margin-top: 4px;
-    font-size: var(--ft-fs-small);
-    color: var(--ft-muted);
+    min-height: 18px;
+    color: var(--ft-text-3);
+    font-size: var(--ft-type-label-size);
+    line-height: var(--ft-type-label-line);
   }
 
   .good {
-    color: var(--ft-income);
+    color: var(--ft-pos);
   }
 
   .bad {
-    color: var(--ft-expense);
+    color: var(--ft-neg);
   }
 
-  .faint {
-    color: var(--ft-muted);
+  .faint,
+  .neutral {
+    color: var(--ft-text-3);
   }
 
   .arrow {
@@ -106,39 +81,27 @@
   }
 }
 
-.tab-ink {
-  position: absolute;
-  left: 0;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--ft-text);
-  transition:
-    transform var(--ft-dur-slow) var(--ft-ease),
-    width var(--ft-dur-slow) var(--ft-ease);
-}
-
 .split {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid var(--ft-border);
+}
 
-  h2 {
-    margin: 0;
-    color: var(--ft-text-2);
-    font-size: var(--ft-fs-body);
-    font-weight: var(--ft-fw-medium);
-  }
+.cmp {
+  margin: 8px 0 0;
+  color: var(--ft-text-2);
+  font-size: var(--ft-type-label-size);
+  line-height: var(--ft-type-label-line);
 }
 
 .sbar {
+  position: relative;
   display: flex;
   height: 14px;
   gap: 2px;
   overflow: hidden;
-  border-radius: 999px;
-  background: var(--ft-raised);
+  border-radius: 7px;
+  background: var(--ft-surface-2);
 
   i {
     display: block;
@@ -148,76 +111,129 @@
   }
 }
 
+// What is left over, or the excess when the income was passed, is hatched: it is not a kind of figure.
+.hatch {
+  background: repeating-linear-gradient(45deg, var(--ft-text-3) 0 2px, transparent 2px 5px);
+}
+
+.sbar .hatch {
+  opacity: 0.8;
+}
+
+// Past the income line the bar is the excess: hatched in the loss colour, with the line itself drawn across.
+.excess {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(45deg, var(--ft-neg) 0 2px, transparent 2px 5px);
+}
+
+.line {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ft-text-1);
+}
+
 .skey {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 20px;
+  gap: 6px 22px;
   color: var(--ft-text-2);
-  font-size: var(--ft-fs-label);
+  font-size: var(--ft-type-label-size);
+  line-height: var(--ft-type-label-line);
 
   b {
-    color: var(--ft-text);
-    font-weight: var(--ft-fw-medium);
+    color: var(--ft-text-1);
+    font-weight: var(--ft-fw-strong);
     font-variant-numeric: tabular-nums;
   }
 }
 
+.excess-sw {
+  border: 1px solid var(--ft-neg);
+  background: repeating-linear-gradient(45deg, var(--ft-neg) 0 2px, transparent 2px 4px);
+  box-sizing: border-box;
+}
+
 .sw {
   display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
-  vertical-align: 1px;
-}
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border-radius: 3px;
+  vertical-align: -1px;
 
-// On a phone Spends has a row of its own, and Income and Invested share the one below it.
-@media (max-width: 640px) {
-  .kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .kpi {
-    padding: 4px 12px 14px;
-
-    &.lead {
-      grid-column: 1 / -1;
-      padding-left: 0;
-      border-left: 0;
-    }
-
-    &:nth-child(2) {
-      padding-left: 0;
-      border-left: 0;
-    }
-
-    .kv {
-      font-size: var(--ft-fs-kpi);
-      line-height: var(--ft-lh-kpi);
-    }
+  &.hatch {
+    border: 1px solid var(--ft-text-3);
+    box-sizing: border-box;
   }
 }
 
-// A figure such as ₹1,99,999.99 is wider than half of a small phone, so below 480px each has a row.
-@media (max-width: 480px) {
-  .kpis {
+// One figure to a row: the name and the change on the left, the figure on the right. It is how a phone shows them, and
+// how a wide card shows them when a figure is too long for a third of it (₹1,99,999.99 is 176px, a column here is 155).
+@mixin rows {
+  .cols {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .kpi,
-  .kpi:nth-child(2) {
-    padding-left: 0;
+  .col {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name figure'
+      'change figure';
+    column-gap: 12px;
+    padding: 10px 0;
     border-left: 0;
-  }
+    border-top: 1px solid var(--ft-line);
 
-  .kpi + .kpi {
-    border-top: 1px solid var(--ft-border);
-    padding-top: 12px;
+    &:first-child {
+      padding-top: 0;
+      border-top: 0;
+    }
+
+    .kl {
+      grid-area: name;
+    }
+
+    .kv {
+      grid-area: figure;
+      align-self: center;
+    }
+
+    .kd {
+      grid-area: change;
+    }
+
+    // A figure of 13 characters or more would crowd its name, so it drops under it instead of beside it.
+    &.long {
+      .kv {
+        font-size: calc(var(--ft-type-figure-size) * 0.8);
+        line-height: calc(var(--ft-type-figure-line) * 0.8);
+      }
+
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'name'
+        'figure'
+        'change';
+    }
   }
 }
 
+@container (max-width: 520px) {
+  @include rows;
+}
+
+:host(.stack) {
+  @include rows;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tab-ink,
   .sbar i {
     transition: none;
   }

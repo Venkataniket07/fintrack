@@ -1,15 +1,6 @@
-<div class="kpis" role="tablist" aria-label="What to show below" (keydown)="keydown($event)">
-  @for (t of tabs(); track t.id; let i = $index) {
-    <button
-      type="button"
-      role="tab"
-      class="kpi"
-      [class.lead]="i === 0"
-      [attr.data-kind]="t.id"
-      [attr.aria-selected]="kind() === t.id"
-      [attr.tabindex]="kind() === t.id ? 0 : -1"
-      (click)="choose(t.id)"
-    >
+<div class="cols">
+  @for (t of tiles(); track t.id; let i = $index) {
+    <div class="col" [attr.data-kind]="t.id" [class.long]="money(t.paise).length >= 13">
       <span class="kl"><span class="dot" [attr.data-kind]="t.id" aria-hidden="true"></span>{{ t.name }}</span>
       <span class="kv">{{ money(t.paise) }}</span>
       <span class="kd">
@@ -27,31 +18,44 @@
           }
         }
       </span>
-    </button>
+    </div>
   }
-  <span
-    class="tab-ink"
-    aria-hidden="true"
-    [style.width.px]="inkW()"
-    [style.top.px]="inkY()"
-    [style.transform]="'translateX(' + inkX() + 'px)'"
-  ></span>
 </div>
+@if (comparison(); as c) {
+  @if (c.kind !== 'clean') {
+    <p class="cmp" data-test="comparison-note">{{ c.note }}.</p>
+  }
+}
 
 <div class="split">
-  <h2>{{ splitTitle() }}</h2>
-  @if (split()) {
-    <div class="sbar" role="img" [attr.aria-label]="splitLabel()">
-      @for (p of splitParts(); track p.name) {
-        <i [style.flex-grow]="p.paise" [style.background]="p.colour" [attr.title]="p.name + ' ' + p.money"></i>
-      }
-    </div>
-    <div class="skey">
-      @for (p of splitParts(); track p.name) {
-        <span><i class="sw" [style.background]="p.colour"></i>{{ p.name }} <b>{{ p.money }}</b> · {{ p.share }}</span>
-      }
-    </div>
+  <h2 class="sr-only">{{ splitTitle() }}</h2>
+  @if (split(); as sp) {
+    @if (sp.income > 0) {
+      <div class="sbar" role="img" [attr.aria-label]="splitLabel()">
+        @for (p of splitParts(); track p.name) {
+          <i [class.hatch]="p.hatch" [style.flex-grow]="p.paise" [style.background]="p.colour" [attr.title]="p.name + ' ' + p.money"></i>
+        }
+        @if (line(); as at) {
+          <i class="excess" [style.left.%]="at" aria-hidden="true"></i>
+          <b class="line" [style.left.%]="at" aria-hidden="true"></b>
+        }
+      </div>
+      <div class="skey">
+        @for (p of splitParts(); track p.name) {
+          <span><i class="sw" [class.hatch]="p.hatch" [style.background]="p.colour"></i>{{ p.name }} <b>{{ p.money }}</b> · {{ p.share }}</span>
+        }
+        @if (used(); as u) {
+          <span data-test="over-income"><i class="sw excess-sw"></i><b>{{ u.share }}</b> of income went out · <b>{{ u.over }}</b> over</span>
+        }
+      </div>
+    } @else {
+      <div class="skey" data-test="no-income">
+        <span>No income in this range, so shares of income are not available.</span>
+        <span><i class="sw" style="background: var(--ft-kind-spend)"></i>Spends <b>{{ money(sp.parts[0].paise) }}</b></span>
+        <span><i class="sw" style="background: var(--ft-kind-invest)"></i>Invested <b>{{ money(sp.parts[1].paise) }}</b></span>
+      </div>
+    }
   } @else {
-    <div class="skey"><span>No income in this range.</span></div>
+    <div class="skey"><span>Nothing was spent, invested or received in this range.</span></div>
   }
 </div>

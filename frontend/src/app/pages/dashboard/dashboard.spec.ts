@@ -29,6 +29,9 @@ const month = (m: string, from: string, to: string, spend: number): MonthTotals 
   invested_paise: 0,
   invested_count: 0,
   accounts: [],
+  days: Number(to.slice(8)) - Number(from.slice(8)) + 1,
+  covered_days: Number(to.slice(8)) - Number(from.slice(8)) + 1,
+  coverage: 'full',
 });
 
 describe('Dashboard page', () => {
@@ -158,27 +161,29 @@ describe('Dashboard page', () => {
   describe('the page', () => {
     beforeEach(() => start());
 
-    it('has the title with its info icon, and the dates and Import statement at the top', () => {
-      expect(flat(root().querySelector('h1'))).toBe('Dashboard');
-      expect(root().querySelector('button[aria-label="About the Dashboard"]')).not.toBeNull();
+    it('has the title with its info icon, and the account and dates at the top, with no Import button of its own', () => {
+      expect(flat(root().querySelector('h1'))).toBe('Overview');
+      expect(root().querySelector('button[aria-label="About the Overview"]')).not.toBeNull();
       expect(
         root().querySelector('app-date-range button[aria-label^="1–26 Oct 2026"]'),
       ).not.toBeNull();
-      expect(button('Import statement')).toBeDefined();
+      expect(button('Import statement')).toBeUndefined();
     });
 
-    it('says in one line what was spent and how it compares with the month before', () => {
-      expect(flat(root().querySelector('.sub'))).toBe(
-        'You spent ₹5,000.00 in 1–26 Oct 2026, the same as 1–26 Sep.',
-      );
+    it('says what was spent, and how it compares with the month before, in the hero', () => {
+      expect(flat(root().querySelector('app-dash-hero .eyebrow'))).toBe('Spent in 1–26 Oct 2026');
+      expect(flat(root().querySelector('app-dash-hero .figure'))).toBe('₹5,000');
+      expect(flat(root().querySelector('app-dash-hero .lede'))).toContain('The same as 1–26 Sep.');
     });
 
-    it('lists the figures, the categories, the months, what is left out and the statements, in that order', () => {
+    it('lists the summary, what needs you, the breakdown, what is left out, the months and the statements, in that order', () => {
       const order = [
+        'app-dash-hero',
         'app-dash-kpis',
+        'app-dash-needs',
         'app-dash-categories',
-        'app-dash-trend',
         'app-dash-left-out',
+        'app-dash-trend',
         'app-dash-coverage',
       ];
       const all = [...root().querySelectorAll(order.join(','))].map((e) => e.tagName.toLowerCase());
@@ -194,39 +199,50 @@ describe('Dashboard page', () => {
     });
   });
 
-  describe('the sentence under the title', () => {
+  describe('the sentence under the figure', () => {
+    const lede = () => flat(root().querySelector('app-dash-hero .lede'));
+
     it('says how much more or less than the month before', () => {
       start(
         summary(),
         summary({
+          expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 400_000 }]),
+        }),
+      );
+      expect(lede()).toContain('₹1,000.00 more than 1–26 Sep.');
+    });
+
+    it('counts the suggested transfers in the spends by the lines own amounts, not the links', () => {
+      start(
+        summary({
+          pending: { count: 3, amount_paise: 900_000 }, // links: a link counts once whichever leg is in the range
           expense: group([
-            { key: 'groceries', label: 'Groceries', count: 1, amount_paise: 400_000 },
+            { key: 'groceries', label: 'Groceries', count: 3, amount_paise: 300_000, pending_count: 2, pending_paise: 200_000 },
           ]),
         }),
       );
-      expect(flat(root().querySelector('.sub'))).toBe(
-        'You spent ₹5,000.00 in 1–26 Oct 2026, ₹1,000.00 more than 1–26 Sep.',
-      );
-    });
-
-    it('says how many suggested transfers wait, with the amount', () => {
-      start(summary({ pending: { count: 2, amount_paise: 450_000 } }));
-      expect(flat(root().querySelector('.sub'))).toContain(
-        '₹4,500.00 of it is 2 possible transfers waiting for you.',
-      );
+      expect(lede()).toContain('2 suggested transfers (₹2,000.00) are counted until you decide.');
+      expect(lede()).not.toContain('9,000');
     });
 
     it('says it in the singular for one', () => {
-      start(summary({ pending: { count: 1, amount_paise: 100_000 } }));
-      expect(flat(root().querySelector('.sub'))).toContain(
-        '₹1,000.00 of it is 1 possible transfer waiting for you.',
+      start(
+        summary({
+          expense: group([
+            { key: 'groceries', label: 'Groceries', count: 1, amount_paise: 100_000, pending_count: 1, pending_paise: 100_000 },
+          ]),
+        }),
       );
+      expect(lede()).toContain('1 suggested transfer (₹1,000.00) is counted');
     });
 
-    it('says what was spent alone when the month before cannot be read', () => {
+    it('says only the figure when the month before cannot be read, and says why', () => {
       start(summary(), null);
-      expect(flat(root().querySelector('.sub'))).toBe('You spent ₹5,000.00 in 1–26 Oct 2026.');
+      expect(lede()).not.toContain('The same as');
       expect(root().querySelector('.kd .faint')).toBeNull();
+      expect(flat(root().querySelector('[data-test="comparison-note"]'))).toBe(
+        '1–26 Sep could not be loaded, so there is nothing to compare with.',
+      );
     });
   });
 
@@ -252,7 +268,7 @@ describe('Dashboard page', () => {
       root().querySelector<HTMLButtonElement>('[role="tab"][data-kind="income"]')!.click();
       fixture.detectChanges();
       expect(flat(root().querySelector('app-dash-categories h2'))).toBe('Income by source');
-      expect(flat(root().querySelector('app-dash-trend h2'))).toBe('Income history');
+      expect(flat(root().querySelector('app-dash-trend h2'))).toBe('Income by month');
       noSummaryAsk();
       noMonthsAsk();
     });
@@ -310,7 +326,7 @@ describe('Dashboard page', () => {
     const openMoved = () =>
       openLine(
         root().querySelector('app-dash-left-out')!,
-        'Moved between your own accounts',
+        'Confirmed transfers',
         '&transfer=confirmed',
         2,
       );
@@ -366,10 +382,10 @@ describe('Dashboard page', () => {
       });
     });
 
-    it('opens the untagged spends from Set categories, in the ring card and in the left-out card', () => {
+    it('opens the untagged spends from the untagged line and from Needs you', () => {
       const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      nameButton(root().querySelector('app-dash-categories')!, 'Set categories').click();
-      nameButton(root().querySelector('app-dash-left-out')!, 'Set categories').click();
+      nameButton(root().querySelector('app-dash-categories')!, 'Untagged').click();
+      nameButton(root().querySelector('app-dash-needs')!, 'Set categories').click();
       const untagged = { queryParams: { ...RANGE, kind: 'spend', category: '@uncategorised' } };
       expect(go.mock.calls).toEqual([
         [['/transactions'], untagged],
@@ -422,10 +438,10 @@ describe('Dashboard page', () => {
         }),
       );
       fixture.detectChanges();
-      expect(flat(root().querySelector('app-dash-kpis .kv'))).toBe('₹2,000');
+      expect(flat(root().querySelector('app-dash-hero .figure'))).toBe('₹2,000');
     });
 
-    it('keeps the totals when the quiet reload fails', () => {
+    it('keeps the totals when the quiet reload fails, and says from when they are and for what', () => {
       openMoved();
       saveNoteOnFirstRow();
       TestBed.inject(Dialog).closeAll();
@@ -436,8 +452,27 @@ describe('Dashboard page', () => {
       });
       monthsAsks()[0].flush('down', { status: 500, statusText: 'Server Error' }); // the other ask is cancelled with it
       fixture.detectChanges();
-      expect(root().querySelector('[role="alert"]')).toBeNull();
-      expect(flat(root().querySelector('app-dash-kpis .kv'))).toBe('₹5,000');
+      expect(flat(root().querySelector('app-dash-hero .figure'))).toBe('₹5,000');
+      expect(flat(root().querySelector('[data-test="stale"]'))).toBe(
+        'Could not refresh. These figures were loaded at 12:00 for 1–26 Oct 2026, all accounts.Retry',
+      );
+      expect(root().querySelector('[data-test="load-error"]')).toBeNull();
+    });
+
+    it('reads again in place from Retry on the note, and the note goes when it works', () => {
+      openMoved();
+      saveNoteOnFirstRow();
+      TestBed.inject(Dialog).closeAll();
+      tick();
+      summaryAsk('2026-10-01', '2026-10-26').flush('down', { status: 500, statusText: 'Server Error' });
+      monthsAsks()[0].flush('down', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+      buttonIn(root().querySelector('[data-test="stale"]')!, 'Retry')!.click();
+      summaryAsk('2026-10-01', '2026-10-26').flush(summary());
+      monthsAsks().forEach((m) => m.flush({ months: [month('2026-10', '2026-10-01', '2026-10-26', 150_000)] }));
+      fixture.detectChanges();
+      expect(root().querySelector('[data-test="stale"]')).toBeNull();
+      expect(root().querySelector('[role="status"]')).toBeNull();
     });
   });
 
@@ -458,19 +493,220 @@ describe('Dashboard page', () => {
     );
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const open = [
-      ...root().querySelectorAll<HTMLButtonElement>('app-dash-categories tbody button'),
-    ].find((b) => b.textContent?.includes('Possible transfer'))!;
-    expect(flat(open.closest('tr'))).toContain('waiting');
+      ...root().querySelectorAll<HTMLButtonElement>('app-dash-categories .name'),
+    ].find((b) => b.textContent?.includes('Suggested transfers'))!;
+    expect(flat(open.closest('li'))).toContain('waiting');
     open.click();
     expect(go).toHaveBeenCalledWith(['/transfers']);
   });
 
-  it('opens the Import popup from the button at the top', () => {
-    start();
-    expect(button('Import statement')).toBeDefined();
-    const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
-    button('Import statement')!.click();
-    expect(opens).toHaveBeenCalledTimes(1);
+  describe('financial correctness', () => {
+    const gap = (name: string, ...missing: [string, string][]) => ({
+      account_id: 1,
+      account_name: name,
+      last_covered: null,
+      missing: missing.map(([date_from, date_to]) => ({ date_from, date_to })),
+    });
+    const hero = () => root().querySelector('app-dash-hero')!;
+    const warning = () => flat(root().querySelector('[data-test="coverage-warning"]'));
+
+    describe('the headline, the categories, the tiles and what is left out agree', () => {
+      const paise = (t: string) => Math.round(parseFloat(t.replace(/[₹,]/g, '')) * 100);
+
+      it('adds the category lines to the headline figure, and their shares to 100%', () => {
+        start(
+          summary({
+            expense: group([
+              { key: 'groceries', label: 'Groceries', count: 3, amount_paise: 1_295_000 },
+              { key: 'rent', label: 'Rent', count: 1, amount_paise: 1_000_000 },
+              { key: null, label: 'Untagged', count: 2, amount_paise: 333_333 },
+            ]),
+          }),
+        );
+        const headline = paise(flat(hero().querySelector('.figure')));
+        const rows = [...root().querySelectorAll('app-dash-categories .rr')];
+        expect(rows.map((r) => paise(flat(r.querySelector('.am')))).reduce((a, b) => a + b, 0)).toBe(headline);
+        const shares = rows.map((r) => parseFloat(flat(r.querySelector('.pc'))));
+        expect(Math.abs(shares.reduce((a, b) => a + b, 0) - 100)).toBeLessThanOrEqual(0.1 * rows.length);
+        expect(root().querySelector('app-dash-kpis')).not.toBeNull();
+      });
+
+      it('has the tiles add up: income less spends less invested is the left over figure', () => {
+        start(summary());
+        const f = (sel: string) => paise(flat(root().querySelector(sel)!.querySelector('.kv')));
+        const income = f('app-dash-kpis [data-kind="income"]');
+        const invested = f('app-dash-kpis [data-kind="invest"]');
+        const left = f('app-dash-kpis [data-kind="left"]');
+        const spent = paise(flat(hero().querySelector('.figure')));
+        expect(income - spent - invested).toBe(left);
+      });
+
+      it('shows the excluded totals as the lines hold them, and keeps them out of the headline', () => {
+        const s = summary();
+        start(s);
+        const excluded = s.excluded.lines.reduce((t, l) => t + Math.max(l.debit_paise, l.credit_paise), 0);
+        expect(flat(root().querySelector('app-dash-left-out .amt'))).toBe('₹2,500.00');
+        expect(excluded).toBe(250_000);
+        expect(paise(flat(hero().querySelector('.figure')))).toBe(s.expense.total_paise);
+      });
+    });
+
+    describe('the warning near the figure and the statements card say the same', () => {
+      it('names the account and days in both, from the same data', () => {
+        start(summary({ coverage: [gap('Test Savings', ['2026-10-20', '2026-10-26'])] }));
+        expect(warning()).toContain('Not complete: no statement for Test Savings 20–26 Oct.');
+        expect(flat(root().querySelector('app-dash-coverage .finding'))).toContain('Test Savings 20–26 Oct');
+        expect(flat(root().querySelector('app-dash-needs [data-need="gaps"]'))).toContain('20–26 Oct');
+      });
+
+      it('is not there when every day is covered, and the card says so', () => {
+        start(summary());
+        expect(root().querySelector('[data-test="coverage-warning"]')).toBeNull();
+        expect(root().querySelector('[data-test="coverage-complete"]')).not.toBeNull();
+        expect(root().querySelector('app-dash-needs [data-need="gaps"]')).toBeNull();
+      });
+
+      it('says a figure of zero is no data when no statement covers the range', () => {
+        start(summary({ coverage: [gap('Test Savings', ['2026-10-01', '2026-10-26'])] }));
+        expect(warning()).toContain('No statement covers this range.');
+        expect(warning()).toContain('means no data, not no spending');
+      });
+
+      it('opens the statements card from See statements', () => {
+        start(summary({ coverage: [gap('Test Savings', ['2026-10-20', '2026-10-26'])] }));
+        expect(root().querySelector('app-dash-coverage .disc')?.getAttribute('aria-expanded')).toBe('false');
+        buttonIn(hero(), 'See statements')!.click();
+        fixture.detectChanges();
+        expect(root().querySelector('app-dash-coverage .disc')?.getAttribute('aria-expanded')).toBe('true');
+      });
+    });
+
+    describe('a comparison that is not like for like', () => {
+      it('says why, and draws no change as good or bad, when the earlier month lacks statements', () => {
+        start(
+          summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 100_000 }]) }),
+          summary({ date_from: '2026-09-01', date_to: '2026-09-26', coverage: [gap('Test Savings', ['2026-09-01', '2026-09-10'])] }),
+        );
+        expect(flat(hero().querySelector('.lede'))).toContain('Not like for like: statements are missing for part of 1–26 Sep.');
+        expect(root().querySelector('app-dash-kpis .kd .good, app-dash-kpis .kd .bad')).toBeNull();
+        expect(root().querySelector('[data-test="comparison-note"]')).not.toBeNull();
+      });
+
+      it('does not compare with an earlier period that has no statements: its zero is no data', () => {
+        start(summary(), summary({ date_from: '2026-09-01', date_to: '2026-09-26', coverage: [gap('Test Savings', ['2026-09-01', '2026-09-26'])] }));
+        expect(flat(hero().querySelector('.lede'))).toContain('No statements cover 1–26 Sep');
+        expect(flat(hero().querySelector('.lede'))).not.toContain('less than');
+        expect(flat(hero().querySelector('.lede'))).not.toContain('more than');
+        expect([...root().querySelectorAll('app-dash-kpis .kd')].map((e) => flat(e))).toEqual(['', '', '']);
+      });
+    });
+
+    describe('what needs you says what it counted', () => {
+      it('says an all-clear for the range and account on show, and what it did not check by them', () => {
+        start(summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 100_000 }]) }));
+        const clear = flat(root().querySelector('[data-test="all-clear"]'));
+        expect(clear).toContain('All clear for 1–26 Oct 2026');
+        expect(clear).toContain('across all accounts and dates');
+      });
+
+      it('names the account in the all-clear when the page is narrowed to one', () => {
+        start(summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 100_000 }]) }));
+        const field = root().querySelector<HTMLSelectElement>('select[aria-label="Account"]')!;
+        field.value = '1';
+        field.dispatchEvent(new Event('change'));
+        http.match((r) => r.url.startsWith('/api/reports/')).forEach((r) =>
+          r.flush(r.request.url.endsWith('monthly') ? { months: [] } : summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 100_000 }]) })),
+        );
+        fixture.detectChanges();
+        expect(flat(root().querySelector('[data-test="all-clear"]'))).toContain('in Test Savings');
+      });
+    });
+
+    describe('a range with nothing recorded', () => {
+      const empty = () =>
+        summary({
+          expense: group(),
+          income: group(),
+          excluded: { count: 0, debit_paise: 0, credit_paise: 0, lines: [] },
+          investment: { invested: { ...group(), payees: [] }, redeemed: group() },
+          coverage: [{ account_id: 1, account_name: 'Test Savings', last_covered: '2026-09-27', missing: [{ date_from: '2026-10-01', date_to: '2026-10-26' }] }],
+        });
+
+      it('says where the last statement ends, offers that month and the import, and shows no figures', () => {
+        start(empty());
+        const card = flat(root().querySelector('[data-test="empty-period"]'));
+        expect(card).toContain('Nothing recorded for 1–26 Oct 2026');
+        expect(card).toContain('Your latest statement ends on 27 Sep 2026');
+        expect(card).toContain('Show Sep 2026');
+        expect(root().querySelector('app-dash-hero')).toBeNull();
+        expect(root().querySelector('app-dash-left-out')).toBeNull();
+        expect(root().querySelector('app-dash-coverage')).not.toBeNull();
+      });
+    });
+
+    describe('failures', () => {
+      it('shows only the failure, no figures and no claim about earlier ones, when the first load fails', () => {
+        http.expectOne('/api/accounts').flush([]);
+        summaryAsk('2026-10-01', '2026-10-26').flush('down', { status: 500, statusText: 'Server Error' });
+        fixture.detectChanges();
+        expect(root().querySelector('[data-test="load-error"]')).not.toBeNull();
+        expect(root().querySelector('[data-test="stale"]')).toBeNull();
+        expect(text()).not.toContain('loaded at');
+        expect(root().querySelector('.skeleton')).toBeNull();
+        expect(root().querySelector('app-dash-hero')).toBeNull();
+        http.match((r) => r.url.startsWith('/api/reports/'));
+      });
+
+      it('shows no figures from the range before when a changed range fails to load', () => {
+        start();
+        root().querySelector<HTMLButtonElement>('button[aria-label="Earlier dates"]')!.click();
+        fixture.detectChanges();
+        summaryAsk('2026-09-01', '2026-09-30').flush('down', { status: 500, statusText: 'Server Error' });
+        fixture.detectChanges();
+        expect(root().querySelector('[data-test="load-error"]')).not.toBeNull();
+        expect(root().querySelector('app-dash-hero')).toBeNull();
+        expect(root().querySelector('[data-test="stale"]')).toBeNull();
+        http.match((r) => r.url.startsWith('/api/reports/'));
+      });
+
+      it('keeps the totals and says the comparison is missing when only the earlier period fails', () => {
+        start(summary(), null);
+        expect(root().querySelector('app-dash-hero')).not.toBeNull();
+        expect(root().querySelector('[data-test="load-error"]')).toBeNull();
+        expect(root().querySelector('app-dash-trend .chart g.col')).not.toBeNull();
+      });
+
+      it('leaves no loading placeholder behind when the months fail', () => {
+        http.expectOne('/api/accounts').flush([]);
+        summaryAsk('2026-10-01', '2026-10-26').flush(summary());
+        summaryAsk('2026-09-01', '2026-09-26').flush(summary());
+        const [within, before] = monthsAsks();
+        within.flush({ months: [] });
+        before.flush('down', { status: 500, statusText: 'Server Error' });
+        fixture.detectChanges();
+        expect(root().querySelector('.skeleton')).toBeNull();
+        expect(root().querySelector('app-dash-hero')).not.toBeNull();
+      });
+    });
+
+    describe('a slow answer for an earlier choice', () => {
+      it('never replaces the figures of the range asked for since', () => {
+        http.expectOne('/api/accounts').flush([]);
+        const first = summaryAsk('2026-10-01', '2026-10-26');
+        summaryAsk('2026-09-01', '2026-09-26');
+        monthsAsks();
+        root().querySelector<HTMLButtonElement>('button[aria-label="Earlier dates"]')!.click();
+        fixture.detectChanges();
+        expect(first.cancelled).toBe(true);
+        summaryAsk('2026-09-01', '2026-09-30').flush(
+          summary({ date_from: '2026-09-01', date_to: '2026-09-30', expense: group([{ key: 'rent', label: 'Rent', count: 1, amount_paise: 700_000 }]) }),
+        );
+        summaryAsk('2026-08-01', '2026-08-31').flush(summary({ date_from: '2026-08-01' }));
+        monthsAsks().forEach((m) => m.flush({ months: [] }));
+        fixture.detectChanges();
+        expect(flat(hero().querySelector('.figure'))).toBe('₹7,000');
+      });
+    });
   });
 
   describe('the account filter', () => {

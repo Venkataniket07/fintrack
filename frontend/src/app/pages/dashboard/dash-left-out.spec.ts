@@ -1,24 +1,19 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
 import { ExcludedLine, ReportSummary } from '../../models/report';
 import { flat } from '../../testing/dialog-helpers';
 import { group, investedGroup, summary } from '../../testing/report-fixture';
 import { DashLeftOut } from './dash-left-out';
 
-describe('DashLeftOut (what is left out, and what waits for you)', () => {
+describe('DashLeftOut (what the totals leave out)', () => {
   let fixture: ComponentFixture<DashLeftOut>;
   let excluded: ExcludedLine[];
-  let untagged: number;
 
-  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
-
-  function show(s: ReportSummary = summary()) {
+  function show(s: ReportSummary = summary(), filtered = false) {
     excluded = [];
-    untagged = 0;
     fixture = TestBed.createComponent(DashLeftOut);
     fixture.componentRef.setInput('summary', s);
+    fixture.componentRef.setInput('filtered', filtered);
     fixture.componentInstance.openExcluded.subscribe((l) => excluded.push(l));
-    fixture.componentInstance.openUntagged.subscribe(() => untagged++);
     fixture.detectChanges();
   }
 
@@ -37,104 +32,53 @@ describe('DashLeftOut (what is left out, and what waits for you)', () => {
     ...over,
   });
 
-  it('is named for what it holds', () => {
-    show();
-    expect(flat(root().querySelector('h2'))).toBe('Left out, or waiting for you');
+  const marked = (): ExcludedLine => ({
+    reason: 'category',
+    key: 'self_transfer',
+    label: 'Self transfer',
+    count: 3,
+    debit_paise: 300_000,
+    credit_paise: 0,
   });
 
-  describe('moved between your own accounts', () => {
+  it('is named for what it holds', () => {
+    show();
+    expect(flat(root().querySelector('h2'))).toBe('Left out of these totals');
+  });
+
+  describe('confirmed transfers', () => {
     it('shows the amount that moved, and says it is left out', () => {
       show();
       expect(items()[0]).toBe(
-        'Moved between your own accounts₹2,500.002 confirmed transfer rows. Left out of spends and income.',
+        'Confirmed transfers2 rows of money moved between your own accounts. Left out of spends and income.₹2,500.00',
       );
     });
 
     it('says one row in the singular, and none when there are none', () => {
       show(summary({ excluded: { count: 1, debit_paise: 100, credit_paise: 0, lines: [transfer({ count: 1, debit_paise: 100, credit_paise: 0 })] } }));
-      expect(items()[0]).toContain('1 confirmed transfer row. Left out');
+      expect(items()[0]).toContain('1 row of money moved');
       show(summary({ excluded: { count: 0, debit_paise: 0, credit_paise: 0, lines: [] } }));
-      expect(items()[0]).toBe('Moved between your own accounts₹0.00None confirmed in this range.');
+      expect(items()[0]).toBe('Confirmed transfersNone confirmed in this range.₹0.00');
+    });
+
+    it('says it has only the side in this account when the page is narrowed to one account', () => {
+      show(summary(), true);
+      expect(items()[0]).toContain('the side in this account only');
+      show(summary(), false);
+      expect(items()[0]).not.toContain('only');
     });
 
     it('opens its rows by its name', () => {
       show();
-      button('Moved between your own accounts')!.click();
+      button('Confirmed transfers')!.click();
       expect(excluded).toEqual([transfer()]);
     });
   });
 
-  describe('suggested transfers', () => {
-    it('says none wait, with a dash of an amount', () => {
-      show();
-      expect(items()[1]).toBe('Possible transfers waiting₹0.00Nothing waiting in this range.');
-    });
-
-    it('counts them, with the amount, and says they still count', () => {
-      show(summary({ pending: { count: 2, amount_paise: 450_000 } }));
-      expect(items()[1]).toBe(
-        'Possible transfers waiting₹4,500.002 suggested transfers. Counted in spends and income until you decide.',
-      );
-      show(summary({ pending: { count: 1, amount_paise: 100 } }));
-      expect(items()[1]).toContain('1 suggested transfer. Counted');
-    });
-
-    it('links to the suggestions only when there are some', () => {
-      show();
-      expect(root().querySelector('a[href="/transfers?status=suggested"]')).toBeNull();
-      expect(button('Review transfers')?.disabled).toBe(true);
-      show(summary({ pending: { count: 1, amount_paise: 100 } }));
-      expect(root().querySelector('a[href="/transfers?status=suggested"]')?.textContent?.trim()).toBe('Review transfers');
-    });
-  });
-
-  describe('untagged spends', () => {
-    it('shows the rows with no category, still in spends but in no category total', () => {
-      show();
-      expect(items()[2]).toBe(
-        'Untagged spends waiting₹1,000.002 rows. In spends, but not in any category total.',
-      );
-    });
-
-    it('leaves out the rows of a suggested transfer, which are listed on their own line above', () => {
-      show(
-        summary({
-          expense: group([
-            { key: null, label: 'Untagged', count: 3, amount_paise: 500_000, pending_count: 1, pending_paise: 300_000 },
-          ]),
-        }),
-      );
-      expect(items()[2]).toBe(
-        'Untagged spends waiting₹2,000.002 rows. In spends, but not in any category total.',
-      );
-    });
-
-    it('says every spend has a category when none is untagged', () => {
-      show(summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 100 }]) }));
-      expect(items()[2]).toBe('Untagged spends waiting₹0.00Every spend has a category.');
-      expect(button('Set categories')?.disabled).toBe(true);
-    });
-
-    it('opens the untagged rows to set their categories', () => {
-      show();
-      button('Set categories')!.click();
-      expect(untagged).toBe(1);
-    });
-  });
-
   describe('a category marked as not spending', () => {
-    const marked = (): ExcludedLine => ({
-      reason: 'category',
-      key: 'self_transfer',
-      label: 'Self transfer',
-      count: 3,
-      debit_paise: 300_000,
-      credit_paise: 0,
-    });
-
     it('is a line of its own, by its label, with its rows opening', () => {
       show(summary({ excluded: { count: 5, debit_paise: 550_000, credit_paise: 250_000, lines: [transfer(), marked()] } }));
-      expect(items()[3]).toBe('Self transfer₹3,000.003 rows. Left out of spends and income.');
+      expect(items()[1]).toBe('Self transfer3 rows. Left out of spends and income.₹3,000.00');
       button('Self transfer')!.click();
       expect(excluded).toEqual([marked()]);
     });
@@ -158,18 +102,13 @@ describe('DashLeftOut (what is left out, and what waits for you)', () => {
 
     it('is flagged as waiting, by its key, and says it is in no total', () => {
       show(summary({ unknown_category: [gone()] }));
-      expect(items()[3]).toBe('Unknown category: old_cash waiting₹1,500.002 rows. In no total: this category is not in the category file.');
+      expect(items()[1]).toBe('Unknown category: old_cash waiting2 rows. In no total: this category is not in the category file.₹1,500.00');
     });
 
     it('opens the rows behind it', () => {
       show(summary({ unknown_category: [gone()] }));
       button('Unknown category: old_cash')!.click();
       expect(excluded).toEqual([gone()]);
-    });
-
-    it('says both sides when it has debits and credits', () => {
-      show(summary({ unknown_category: [gone({ credit_paise: 40_000 })] }));
-      expect(items()[3]).toContain('2 rows · debit ₹1,500.00 · credit ₹400.00. In no total');
     });
 
     it('is not listed when every category is known', () => {
@@ -181,12 +120,42 @@ describe('DashLeftOut (what is left out, and what waits for you)', () => {
   describe('money taken out of investments', () => {
     it('is a line of its own that says it is not income, after the others', () => {
       show();
-      expect(items().at(-1)).toBe('Taken out of investments₹5,000.001 row. Not counted as income.');
+      expect(items().at(-1)).toBe('Taken out of investments1 row. Not counted as income.₹5,000.00');
     });
 
     it('is not listed when nothing was taken out', () => {
       show(summary({ investment: { invested: investedGroup(), redeemed: group() } }));
       expect(items().some((i) => i.startsWith('Taken out of investments'))).toBe(false);
     });
+  });
+
+  describe('the one line a folded card shows', () => {
+    it('counts the lines and the money they hold, debits and credits not netted', () => {
+      show(summary({ excluded: { count: 5, debit_paise: 550_000, credit_paise: 250_000, lines: [transfer(), marked()] } }));
+      // 2,500 confirmed transfers, 3,000 self transfer, 5,000 taken out of investments
+      expect(flat(root().querySelector('.disc'))).toBe('3 lines · ₹10,500 not counted');
+    });
+
+    it('is closed until it is pressed, and says so for a screen reader', () => {
+      show();
+      const disc = root().querySelector<HTMLButtonElement>('.disc')!;
+      expect(disc.getAttribute('aria-expanded')).toBe('false');
+      expect(root().querySelector('.fill')?.classList.contains('shut')).toBe(true);
+      disc.click();
+      fixture.detectChanges();
+      expect(disc.getAttribute('aria-expanded')).toBe('true');
+      expect(root().querySelector('.fill')?.classList.contains('shut')).toBe(false);
+    });
+
+    it('says nothing is left out when nothing is', () => {
+      show(summary({ excluded: { count: 0, debit_paise: 0, credit_paise: 0, lines: [] }, investment: { invested: investedGroup(), redeemed: group() } }));
+      expect(flat(root().querySelector('.disc'))).toBe('Nothing left out');
+    });
+  });
+
+  it('is built from a summary whose excluded totals are the sum of its lines', () => {
+    const s = summary({ excluded: { count: 5, debit_paise: 550_000, credit_paise: 250_000, lines: [transfer(), marked()] } });
+    const sum = (k: 'count' | 'debit_paise' | 'credit_paise') => s.excluded.lines.reduce((t, l) => t + l[k], 0);
+    expect([sum('count'), sum('debit_paise'), sum('credit_paise')]).toEqual([s.excluded.count, s.excluded.debit_paise, s.excluded.credit_paise]);
   });
 });

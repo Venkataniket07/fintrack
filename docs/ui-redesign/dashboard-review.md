@@ -94,3 +94,33 @@ Unchanged from [dashboard-design.md](dashboard-design.md), plus: hero gains the 
 
 - The twelve visual baselines on `main` predate the shell and the Dashboard; the CI `visual` job fails until they are regenerated with the manual `ui-baselines` workflow, reviewed image by image and committed once. Not touched here.
 - Nothing is pushed.
+
+## 9. Built Dashboard (implementation gate)
+
+The mockups were approved with the corrections below. Screenshots of the built page, from the scratch server with report calls answered by internally consistent fixtures, are in `prototypes/dashboard/built/` (local; `shots.pw.ts` regenerates them).
+
+### Decisions applied
+- **D-DASH-2:** every share is of income. Over income: spends 95.9 %, invested 18.5 %, "114.4 % of income went out · ₹19,500 over"; the bar is what went out with a line at 100 % of income and the excess hatched past it, not a third part. Zero income: the absolute deficit is the tile ("Over income ₹12,400"); only the percentages are unavailable.
+- **D-DASH-4 option B:** `GET /api/reports/monthly` returns `days`, `covered_days` and `coverage` (`full`, `partial`, `none`) per month, from the same coverage ranges as the summary's `coverage`. A day is covered when **every** statement account has a statement for it, so one account's gap makes the month `partial`; `none` is no account covering any day (or no statement account). The chart hatches a `none` month, flags a `partial` one, and leaves `none` out of the highest, lowest and average (a partial month can be the highest but not the lowest; the average takes full months only).
+- **D-DASH-1:** the hero counts suggested transfers by the lines' `pending_paise`; Needs you keeps the link amount and says how many there are in all accounts and dates when that differs.
+- **Comparisons:** a change is coloured good or bad only when both periods are fully covered and have the same number of days; otherwise it is neutral with the reason ("Not like for like: …"), and when the earlier period has no statement it is not shown. Money put in is never coloured. This follows "unequal period lengths" literally, so **a whole month against a whole month of another length (Nov 30 days against Oct 31) is always neutral**; exempting whole calendar months is a one-line change if you prefer.
+- **Bars:** a true 0 to 100 scale of the figure's total, with the share beside each.
+- **Scopes:** Needs you says which counts are of the range and account on show (untagged, suggested transfers, gaps) and which are global (recurring payments, payee pairs); the all-clear names what it was checked against. D-DASH-7 wording is in Left out.
+- **Failure states:** a failed first or changed-range load shows only the failure (no figures, no claim about earlier ones, no skeleton); a failed reload keeps the figures and says when and for what they were loaded; a failed earlier period or months request is local to its card or the comparison note.
+- D-DASH-6 hint (card bills count as spends) is in Needs you; the fix is not. The stale test comment is corrected.
+
+### Defects found in the app, and fixed
+1. A month with no statement was drawn and averaged as ₹0 (API had no coverage; fixed by option B).
+2. Over-income shares added to 112.6 % (fixed by D-DASH-2).
+3. The hero overstated the suggested-transfer amount (D-DASH-1).
+4. Tile amounts of 12 or more characters (`₹1,99,999.99`) were clipped at 1440 by the layout test; such figures now get a row each.
+5. Phone: the stacked sections shrank to their content (a flex `align-items` left from the grid), found in the screenshots.
+
+### Mockup fixture inconsistencies (not app defects)
+The negative-surplus mockup used outgoing amounts as the denominator, and the all-clear and negative mockups had category lines that did not add up to the headline. The built-page fixtures are generated so that lines add to the headline, tiles add to income, and shares add to 100 % within a decimal; specs assert it (`dashboard.spec.ts` "the headline, the categories, the tiles and what is left out agree", `dash-categories.spec.ts`, `dash-left-out.spec.ts`, `dash-kpis.spec.ts`).
+
+### Deviations and limits
+- Amounts step down in fixed sizes on a phone, and a stacked tile figure is 80 % size, so a long amount is never clipped (needs your approval; the hero steps are 38, 32 and 25 px by length).
+- Whole-month comparisons are neutral (above).
+- A coverage "account lifecycle" is as the summary has it: an account is missing every day before its first statement, so an account opened later makes earlier months `partial`. There is no account-opened date to do otherwise.
+- The refresh-failure note has unit and service tests but no screenshot: it needs a failed reload after a change made in the rows dialog.

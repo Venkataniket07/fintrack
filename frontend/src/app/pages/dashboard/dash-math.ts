@@ -1,4 +1,4 @@
-import { MissingRange, MonthAccountTotals, MonthTotals, ReportLine } from '../../models/report';
+import { MissingRange, MonthAccountTotals, MonthTotals, ReportLine, ReportSummary } from '../../models/report';
 import { Period, parts, toIso } from '../../shared/period';
 import { addDays, daysIn, rangeLabel } from '../../shared/range';
 
@@ -53,45 +53,46 @@ export function share(amount: number, total: number): string {
 }
 
 export interface Delta {
-  tone: 'none' | 'same' | 'good' | 'bad';
+  tone: 'none' | 'same' | 'good' | 'bad' | 'neutral';
   paise: number;
   sign: '+' | '−' | '';
 }
 
 // The change from the earlier period. Colour says good or bad, not up or down: more income is good, more spend is not.
-export function deltaOf(goodUp: boolean, now: number, before: number): Delta {
+// `goodUp` null is a figure with no good direction (what was invested: more is not better unless there is a target).
+export function deltaOf(goodUp: boolean | null, now: number, before: number): Delta {
   if (now === 0 && before === 0) return { tone: 'none', paise: 0, sign: '' };
   const d = now - before;
   if (d === 0) return { tone: 'same', paise: 0, sign: '' };
-  const good = goodUp ? d > 0 : d < 0;
-  return { tone: good ? 'good' : 'bad', paise: Math.abs(d), sign: d > 0 ? '+' : '−' };
+  const good = goodUp === null ? null : goodUp ? d > 0 : d < 0;
+  return { tone: good === null ? 'neutral' : good ? 'good' : 'bad', paise: Math.abs(d), sign: d > 0 ? '+' : '−' };
 }
 
 export interface SplitPart {
-  name: 'Spends' | 'Invested' | 'Left over' | 'Over income';
+  name: 'Spends' | 'Invested' | 'Left over';
   paise: number;
 }
 
 export interface Split {
-  parts: SplitPart[];
-  base: number; // what the shares are of: income, or what went out when that was more
-  over: boolean;
+  parts: SplitPart[]; // Spends, Invested and, when there is any, what was left over
+  income: number; // the base of every share; 0 when there was none
+  out: number; // spends and invested together
+  over: number; // what went out beyond income; 0 when it did not
 }
 
-// Where the income went. When spends and investments passed it, the third part is the excess and the shares are of
-// what went out.
+// Where the income went. Every share is of income, so each period reads against the same base; when spends and
+// investments passed it, the excess is not a part of its own: it is `over`, the portion beyond the 100% income line.
+// With no income only the amounts are known (shares read "—") and what went out is the whole deficit.
 export function splitOf(income: number, spend: number, invested: number): Split | null {
-  if (income <= 0) return null;
-  const left = income - spend - invested;
-  return {
-    parts: [
-      { name: 'Spends', paise: spend },
-      { name: 'Invested', paise: invested },
-      { name: left >= 0 ? 'Left over' : 'Over income', paise: Math.abs(left) },
-    ],
-    base: left >= 0 ? income : spend + invested,
-    over: left < 0,
-  };
+  const out = spend + invested;
+  if (income <= 0 && out <= 0) return null;
+  const base = Math.max(0, income);
+  const parts: SplitPart[] = [
+    { name: 'Spends', paise: spend },
+    { name: 'Invested', paise: invested },
+  ];
+  if (base - out > 0) parts.push({ name: 'Left over', paise: base - out });
+  return { parts, income: base, out, over: Math.max(0, out - base) };
 }
 
 export interface RingPart extends ReportLine {
@@ -158,6 +159,60 @@ export function trendWindow(from: string, to: string): TrendWindow {
   return { within: { from, to }, before: { from: start, to: monthEnd(py, pm) } };
 }
 
+export type Cover = 'full' | 'partial' | 'none';
+
+export interface PeriodCover {
+  state: Cover;
+  days: number;
+  missingDays: number; // days at least one account has no statement for
+}
+
+// What the statements cover of a summary's range, from the same per-account missing dates the coverage card draws.
+// `none`: no account has a statement for any day, or there is no account to have one; the zeros are then no data.
+export function coverOf(s: ReportSummary): PeriodCover {
+  const days = daysIn(s.date_from, s.date_to);
+  let any = false;
+  const gaps: { from: string; to: string }[] = [];
+  for (const a of s.coverage) {
+    const mine = a.missing
+      .map((m) => ({ from: m.date_from < s.date_from ? s.date_from : m.date_from, to: m.date_to > s.date_to ? s.date_to : m.date_to }))
+      .filter((g) => g.from <= g.to);
+    if (mine.reduce((t, g) => t + daysIn(g.from, g.to), 0) < days) any = true;
+    gaps.push(...mine);
+  }
+  gaps.sort((a, b) => (a.from < b.from ? -1 : 1));
+  let missingDays = 0;
+  let cursor = '';
+  for (const g of gaps) {
+    const start = g.from > cursor ? g.from : addDays(cursor, 1);
+    if (g.to >= start) missingDays += daysIn(start, g.to);
+    if (g.to > cursor) cursor = g.to;
+  }
+  return { days, missingDays, state: !any ? 'none' : missingDays === 0 ? 'full' : 'partial' };
+}
+
+// Whether a change against the period before can be read as better or worse. It cannot when either period lacks
+// statements (a lower spend may only be a missing statement) or the two are not the same number of days.
+export interface Comparison {
+  kind: 'clean' | 'qualified' | 'unavailable';
+  note: string; // why it is qualified or unavailable, in words for the page
+}
+
+export function compare(now: ReportSummary, before: ReportSummary | null, label: string): Comparison | null {
+  if (!before) return null;
+  const a = coverOf(now);
+  const b = coverOf(before);
+  if (b.state === 'none') return { kind: 'unavailable', note: `No statements cover ${label}, so there is nothing to compare with` };
+  if (a.state === 'none') return { kind: 'unavailable', note: 'No statements cover this period, so there is nothing to compare' };
+  const why: string[] = [];
+  if (a.state === 'partial') why.push('statements are missing for part of this period');
+  if (b.state === 'partial') why.push(`statements are missing for part of ${label}`);
+  if (a.days !== b.days) why.push(`${a.days} days against ${b.days}`);
+  if (!why.length) return { kind: 'clean', note: '' };
+  const text = why.join('; ');
+  return { kind: 'qualified', note: `Not like for like: ${text}` };
+}
+
 export interface CoverageBars {
   covered: { left: number; width: number }[]; // percent of the range
   coveredDays: number;
@@ -202,10 +257,13 @@ export interface TrendMonth {
   income: number;
   invested: number;
   accounts: MonthAccountTotals[];
+  coverage: Cover; // none: no statement covers the month, so its figures are missing, not zero
+  days: number;
+  coveredDays: number;
 }
 
 // The months chart's bars: the months before (whole, outside the range, none of them empty before the first with
-// anything in it) and then the months of the range, a first or last month holding only its days in the range.
+// anything in it or a statement) and then the months of the range, a first or last month holding only its days in the range.
 export function trendMonths(series: { before: MonthTotals[]; within: MonthTotals[] }): TrendMonth[] {
   const row = (t: MonthTotals, inRange: boolean): TrendMonth => {
     const [y, m] = parts(`${t.month}-01`);
@@ -224,9 +282,12 @@ export function trendMonths(series: { before: MonthTotals[]; within: MonthTotals
       income: t.income_paise,
       invested: t.invested_paise,
       accounts: t.accounts,
+      coverage: t.coverage,
+      days: t.days,
+      coveredDays: t.covered_days,
     };
   };
-  const filled = (t: MonthTotals) => t.spend_count + t.income_count + t.invested_count > 0;
+  const filled = (t: MonthTotals) => t.spend_count + t.income_count + t.invested_count > 0 || t.coverage !== 'none';
   const first = series.before.findIndex(filled);
   const before = first < 0 ? [] : series.before.slice(first);
   return [...before.map((t) => row(t, false)), ...series.within.map((t) => row(t, true))];

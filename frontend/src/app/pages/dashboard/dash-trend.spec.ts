@@ -13,6 +13,8 @@ const month = (
   spend: number,
   income = 0,
   invested = 0,
+  coverage: MonthTotals['coverage'] = 'full',
+  covered?: number,
 ): MonthTotals => ({
   month: m,
   date_from: from,
@@ -24,6 +26,10 @@ const month = (
   invested_paise: invested,
   invested_count: invested ? 1 : 0,
   accounts: [],
+  days: Number(to.slice(8)) - Number(from.slice(8)) + 1,
+  covered_days:
+    covered ?? (coverage === 'none' ? 0 : Number(to.slice(8)) - Number(from.slice(8)) + 1),
+  coverage,
 });
 
 // Three whole months before, and the range itself: 1 to 26 October.
@@ -91,11 +97,11 @@ describe('DashTrend (the months chart)', () => {
 
   it('is named by the chosen figure', () => {
     show('spend');
-    expect(flat(root().querySelector('h2'))).toBe('Spends history');
+    expect(flat(root().querySelector('h2'))).toBe('Spends by month');
     show('income');
-    expect(flat(root().querySelector('h2'))).toBe('Income history');
+    expect(flat(root().querySelector('h2'))).toBe('Income by month');
     show('invest');
-    expect(flat(root().querySelector('h2'))).toBe('Investment history');
+    expect(flat(root().querySelector('h2'))).toBe('Invested by month');
   });
 
   it('has a column for each month, and the last month of the range is the one chosen to begin with', () => {
@@ -344,5 +350,76 @@ describe('DashTrend (the months chart)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  describe('statement coverage of a month', () => {
+    // July is covered, August in part, September not at all, and October (the range) is covered.
+    const gapped = (): typeof SERIES => ({
+      before: [
+        SERIES.before[0],
+        month('2026-08', '2026-08-01', '2026-08-31', 300_000, 800_000, 70_000, 'partial', 20),
+        month('2026-09', '2026-09-01', '2026-09-30', 0, 0, 0, 'none'),
+      ],
+      within: SERIES.within,
+    });
+
+    it('draws a month with no statement as a hatched placeholder, not as a bar of zero', () => {
+      show('spend', gapped());
+      expect(root().querySelectorAll('.chart rect.nodata')).toHaveLength(1);
+      expect(bars()).toHaveLength(2); // Jul and Aug are bars, Sep has none, Oct is the chosen month
+      expect(cols()[2].getAttribute('aria-label')).toBe('Sep 2026: no statement');
+    });
+
+    it('draws a month covered in part as a bar flagged incomplete', () => {
+      show('spend', gapped());
+      expect(root().querySelectorAll('.chart rect.bar.incomplete')).toHaveLength(1);
+      expect(cols()[1].getAttribute('aria-label')).toBe('Aug 2026: ₹3,000.00, incomplete');
+    });
+
+    it('leaves a month with no statement out of the lowest and the average, and says so', () => {
+      show('spend', gapped());
+      const said = flat(root().querySelector('.summary'));
+      expect(said).toContain('highest in Aug 2026 (₹3,000.00)');
+      expect(said).toContain('lowest in Jul 2026 (₹1,000.00)');
+      expect(said).toContain('1 month has no statement and is not counted.');
+      expect(said).toContain('1 month is incomplete');
+      expect(said).not.toContain('Sep 2026 (₹0');
+      // the average is of the whole months with every day covered: July alone
+      expect(flat(root().querySelector('.chart .pill text'))).toBe('avg ₹1,000');
+    });
+
+    it('says in the callout and under the chart which statements are missing for the chosen month', () => {
+      show('spend', gapped());
+      click(2);
+      expect(tip()).toBe('No statement');
+      expect(flat(root().querySelector('[data-test="month-coverage"]'))).toBe(
+        'Sep 2026: no statement covers it, so no figure is shown rather than ₹0.',
+      );
+      click(1);
+      expect(flat(root().querySelector('[data-test="month-coverage"]'))).toBe(
+        'Aug 2026: statements cover 20 of 31 days, so this figure is incomplete.',
+      );
+    });
+
+    it('cannot open the transactions of a month with no statement', () => {
+      show('spend', gapped());
+      click(2);
+      expect(link().disabled).toBe(true);
+    });
+
+    it('says No statement in the table, not zero, and flags a month covered in part', () => {
+      show('spend', gapped());
+      const rows = [...root().querySelectorAll('tbody tr')].map((r) => flat(r));
+      expect(rows[2]).toContain('No statement');
+      expect(rows[2]).not.toContain('₹0');
+      expect(rows[1]).toContain('incomplete');
+    });
+
+    it('explains the hatching in the legend only when a month needs it', () => {
+      show('spend', SERIES);
+      expect(root().querySelector('.nodata-key')).toBeNull();
+      show('spend', gapped());
+      expect(root().querySelector('.nodata-key')).not.toBeNull();
+    });
   });
 });

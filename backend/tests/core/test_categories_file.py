@@ -35,7 +35,8 @@ def test_shipped_spend_exclusions() -> None:
 
 
 def test_a_credit_card_bill_is_spend() -> None:
-    """Card statements are not imported, so the bill paid from the bank is the only record of that spend."""
+    """The bill paid from the bank is spend, so the card's own purchases are not counted twice only while the card
+    statement is not imported or the payment is linked to the card account."""
     cats = {c.key: c for c in load_categories().items}
     assert not cats["credit_card_payment"].exclude_from_spend
 

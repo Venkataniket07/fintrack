@@ -1,100 +1,64 @@
 <div class="card-h">
   <h2>{{ names().title }}</h2>
-  <span class="meta">{{ rangeLabel() }}</span>
-</div>
-<div class="cat-wrap">
-  <div class="ring" role="img" [attr.aria-label]="ringLabel()">
-    <svg viewBox="0 0 200 200" aria-hidden="true">
-      <circle class="track" cx="100" cy="100" r="86" fill="none" stroke-width="12" />
-      @for (a of ring(); track $index) {
-        <circle
-          cx="100"
-          cy="100"
-          r="86"
-          fill="none"
-          stroke-width="12"
-          [attr.data-len]="a.dash"
-          [attr.stroke-dasharray]="a.dash"
-          [attr.stroke-dashoffset]="a.offset"
-          [style.stroke]="a.colour"
-        >
-          <title>{{ a.label }}: {{ a.money }}</title>
-        </circle>
-      }
-    </svg>
-    <div class="mid">
-      <b>{{ whole(total()) }}</b><span>{{ names().word }} · {{ count() }} {{ count() === 1 ? 'row' : 'rows' }}</span>
-    </div>
-  </div>
-  <div class="table">
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">{{ names().head }}</th>
-          <th scope="col" class="n">Share</th>
-          <th scope="col" class="n">Rows</th>
-          <th scope="col" class="n">Amount</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of rows(); track r.label) {
-          <tr
-            class="go"
-            (click)="r.group ? toggleOther() : r.waiting ? openWaiting.emit() : go(r)"
-          >
-            <td>
-              <span class="catname">
-                <i class="sw" [style.background]="r.colour"></i>
-                @if (r.group) {
-                  <button
-                    type="button"
-                    class="linkbtn other"
-                    aria-expanded="false"
-                    (click)="toggleOther(); $event.stopPropagation()"
-                  >
-                    {{ r.label }}<span class="chev" aria-hidden="true">▾</span>
-                  </button>
-                } @else if (r.waiting) {
-                  <button type="button" class="linkbtn" (click)="openWaiting.emit(); $event.stopPropagation()">
-                    {{ r.label }}
-                  </button>
-                  &ngsp;<app-badge tone="warn">waiting</app-badge>
-                } @else {
-                  <button
-                    type="button"
-                    class="linkbtn"
-                    [attr.aria-label]="'Show the ' + r.count + (r.count === 1 ? ' row' : ' rows') + ' of ' + r.label"
-                    (click)="go(r); $event.stopPropagation()"
-                  >
-                    {{ r.label }}
-                  </button>
-                }
-                @if (r.untagged) {
-                  &ngsp;<button type="button" class="quiet small set" (click)="go(r); $event.stopPropagation()">
-                    Set categories
-                  </button>
-                }
-              </span>
-            </td>
-            <td class="n">{{ r.share }}</td>
-            <td class="n faint">{{ r.count }}</td>
-            <td class="n">{{ money(r.amount_paise) }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="4" class="faint">No {{ names().word }} in this range.</td>
-          </tr>
-        }
-        @if (folded()) {
-          <tr class="fold">
-            <td colspan="4">
-              <button type="button" class="quiet" aria-expanded="true" (click)="toggleOther()">
-                Group the small ones<span class="chev" aria-hidden="true">▴</span>
-              </button>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+  <div class="seg" role="tablist" aria-label="What to show" (keydown)="keydown($event)">
+    @for (t of tabs; track t.id) {
+      <button
+        type="button"
+        role="tab"
+        [attr.data-kind]="t.id"
+        [attr.aria-selected]="kind() === t.id"
+        [attr.tabindex]="kind() === t.id ? 0 : -1"
+        (click)="choose(t.id)"
+      >
+        {{ t.name }}
+      </button>
+    }
   </div>
 </div>
+
+@if (rows().length) {
+  <ol class="rows">
+    @for (r of rows(); track r.key + r.label; let i = $index) {
+      <li class="rr" [class.child]="r.child" [class.more]="i >= FIRST" (click)="press(r)">
+        <span class="nm">
+          <i class="sw" [class.hatch]="r.untagged" [style.background]="r.colour" aria-hidden="true"></i>
+          @if (r.group) {
+            <button type="button" class="name" [attr.aria-expanded]="expanded()" (click)="press(r); $event.stopPropagation()">
+              <app-icon [name]="expanded() ? 'down' : 'right'" />{{ r.label }}
+            </button>
+          } @else if (r.waiting) {
+            <button type="button" class="name" (click)="press(r); $event.stopPropagation()">{{ r.label }}</button>
+            <app-badge tone="warn">waiting</app-badge>
+          } @else {
+            <button
+              type="button"
+              class="name"
+              [attr.aria-label]="'Show the ' + r.count + (r.count === 1 ? ' row' : ' rows') + ' of ' + r.label"
+              (click)="press(r); $event.stopPropagation()"
+            >
+              {{ r.label }}
+            </button>
+          }
+        </span>
+        <span class="bar" aria-hidden="true"><i [style.width.%]="r.width" [class.hatch]="r.untagged" [style.background]="r.colour"></i></span>
+        <span class="pc">{{ r.share }}</span>
+        <span class="am">{{ money(r.amount_paise) }}</span>
+      </li>
+    }
+  </ol>
+  @if (rows().length > FIRST) {
+    <p class="fold narrow-only">
+      <button type="button" class="quiet" [attr.aria-expanded]="all()" (click)="toggleAll()">
+        {{ all() ? 'Show fewer' : 'Show all ' + rows().length + ' lines' }}
+      </button>
+    </p>
+  }
+  @if (folded()) {
+    <p class="fold"><button type="button" class="quiet" (click)="toggleOther()">Show fewer</button></p>
+  }
+  @if (kind() === 'spend') {
+    <p class="foot">Bars show each line's share of all spends. Colour groups similar categories. Select a line to see its transactions.</p>
+  }
+} @else {
+  <p class="faint">No {{ names().word }} in this range.</p>
+}

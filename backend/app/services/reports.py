@@ -13,7 +13,7 @@ Every row of the period is in exactly one line.
 
 import calendar
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import date, timedelta
 
 from app import coverage
 from app.categorize import Categories
@@ -128,6 +128,9 @@ class Month:
     invested_paise: int  # money put in
     invested_count: int
     accounts: tuple[MonthAccount, ...]  # the same figures by account, those with none left out
+    days: int  # the days of the month the range holds
+    covered_days: int  # of them, those every statement account has a statement for
+    coverage: str  # full | partial | none: none means no account has a statement for any of the days
 
 
 @dataclass(frozen=True)
@@ -235,17 +238,38 @@ def _unknown(groups: list[RowGroup]) -> tuple[ExcludedLine, ...]:
     return tuple(sorted(lines, key=lambda ln: (-(ln.debit_paise + ln.credit_paise), ln.label)))
 
 
-def _coverage(conn: Connection, date_from: str, date_to: str, account_id: int | None) -> tuple[AccountGap, ...]:
+def _statement_accounts(conn: Connection, account_id: int | None) -> list[tuple[int, str, tuple[coverage.Range, ...]]]:
+    """The accounts a statement can be missing for (one when narrowed), each with the ranges its statements cover."""
     covered = {c.account_id: c for c in history.account_coverage(conn)}
-    out: list[AccountGap] = []
-    for a in accounts.list_accounts(conn):
-        if a.kind not in _STATEMENT_KINDS or (account_id is not None and a.id != account_id):
-            continue
-        c = covered.get(a.id)
-        ranges = () if c is None else c.ranges
-        out.append(AccountGap(a.id, a.name, max((r.period_to for r in ranges), default=None),
-                              coverage.uncovered(ranges, date_from, date_to)))
-    return tuple(out)
+    return [(a.id, a.name, () if a.id not in covered else covered[a.id].ranges)
+            for a in accounts.list_accounts(conn)
+            if a.kind in _STATEMENT_KINDS and (account_id is None or a.id == account_id)]
+
+
+def _coverage(conn: Connection, date_from: str, date_to: str, account_id: int | None) -> tuple[AccountGap, ...]:
+    return tuple(AccountGap(i, name, max((r.period_to for r in ranges), default=None),
+                            coverage.uncovered(ranges, date_from, date_to))
+                 for i, name, ranges in _statement_accounts(conn, account_id))
+
+
+def _month_coverage(scope: list[tuple[int, str, tuple[coverage.Range, ...]]], first: date,
+                    last: date) -> tuple[int, int, str]:
+    """(days, covered days, full | partial | none) of a stretch of days. A day is covered when every account in
+    scope has a statement for it, so one account's missing statement makes the month partial however complete the
+    others are; none is when no account has a statement for any of the days (or there is no account)."""
+    days = (last - first).days + 1
+    lacking: set[date] = set()  # the days at least one account has no statement for
+    any_covered = False
+    for _, _, ranges in scope:
+        gone = 0
+        for r in coverage.uncovered(ranges, first.isoformat(), last.isoformat()):
+            start, end = date.fromisoformat(r.period_from), date.fromisoformat(r.period_to)
+            gone += (end - start).days + 1
+            lacking.update(start + timedelta(days=n) for n in range((end - start).days + 1))
+        any_covered = any_covered or gone < days
+    if not any_covered:
+        return days, 0, "none"
+    return days, days - len(lacking), "full" if not lacking else "partial"
 
 
 def summary(conn: Connection, date_from: date | None = None, date_to: date | None = None,
@@ -301,13 +325,15 @@ def _month_span(start: date, end: date) -> int:
 def monthly(conn: Connection, date_from: date, date_to: date, account_id: int | None = None) -> tuple[Month, ...]:
     """Spends, income and money put in for each calendar month from `date_from` to `date_to`, a month the range
     cuts short counting only its days in the range. The rules are the summary's: a month's totals are what the
-    summary of the same days gives."""
+    summary of the same days gives. Each month also says how much of it the imported statements cover, so a month
+    with no statement is not read as a month with no spending."""
     if date_from > date_to:
         raise BadRange("The start date is after the end date.")
     if _month_span(date_from, date_to) > _MAX_MONTHS:
         raise RangeTooLong("Choose up to two years.")
     _known(conn, account_id)
     cats = active_rules.categories(conn)
+    scope = _statement_accounts(conn, account_id)
     sums: dict[str, dict[str, list[int]]] = {}
     by_account: dict[str, dict[int, dict[str, int]]] = {}  # month, account, side: paise
     names: dict[int, str] = {}
@@ -331,6 +357,6 @@ def monthly(conn: Connection, date_from: date, date_to: date, account_id: int | 
             MonthAccount(i, names[i], a.get("expense", 0), a.get("income", 0), a.get("invested", 0))
             for i, a in sorted(by_account.get(f"{y:04d}-{m:02d}", {}).items()))
         out.append(Month(f"{y:04d}-{m:02d}", first.isoformat(), last.isoformat(), sp[1], sp[0], inc[1], inc[0],
-                         inv[1], inv[0], accounts))
+                         inv[1], inv[0], accounts, *_month_coverage(scope, first, last)))
         y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     return tuple(out)

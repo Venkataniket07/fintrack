@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, model, output, signal } from '@angular/core';
 import { ReportLine, ReportSummary } from '../../models/report';
 import { Badge } from '../../shared/badge';
+import { categoryColour } from '../../shared/category-colour';
+import { Icon } from '../../shared/icon';
 import { formatInr } from '../../shared/inr';
 import { whole } from './dash-money';
-import { RING_PARTS, RingPart, ringParts, share, waitingSplit } from './dash-math';
+import { RingPart, ringParts, share, waitingSplit } from './dash-math';
 import { Kind } from './dash-kpis';
 
 export interface OpenLine {
@@ -15,8 +17,10 @@ interface Row extends RingPart {
   colour: string;
   share: string;
   group: boolean;
+  child: boolean; // a line that stands behind Other, listed in its place
   untagged: boolean;
   waiting: boolean; // the suggested transfers that wait for a decision, as a part of their own
+  width: number; // the line's share of the whole, as a percent: the bars are on a true 0 to 100 scale
 }
 
 const NAMES: Record<Kind, { title: string; word: string; head: string }> = {
@@ -25,40 +29,53 @@ const NAMES: Record<Kind, { title: string; word: string; head: string }> = {
   invest: { title: 'Invested by payee', word: 'invested', head: 'Payee' },
 };
 
-// The base of each figure's ring; the parts step down in strength from it.
+const TABS: { id: Kind; name: string }[] = [
+  { id: 'spend', name: 'Spends' },
+  { id: 'income', name: 'Income' },
+  { id: 'invest', name: 'Invested' },
+];
+
+// The base of an income or investment line's colour; the lines step down in strength from it. Spends take the colour of
+// the family their category belongs to.
 const BASE: Record<Kind, string> = {
   spend: 'var(--ft-kind-spend)',
   income: 'var(--ft-kind-income)',
   invest: 'var(--ft-kind-invest)',
 };
-const STEPS = [1, 0.74, 0.54, 0.38, 0.26];
-const OTHER = 'var(--ft-other)';
+const STEPS = [1, 0.8, 0.66, 0.56, 0.46, 0.38, 0.3];
+const SHOWN = 7;
+const FIRST = 5; // the lines a narrow card shows before "Show all"
+const OTHER = 'var(--ft-cat-other)';
 const WAITING = 'var(--ft-warn)';
-const RADIUS = 86;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
-const SEAM = 3;
 
-// The category (or source, or payee) breakdown of the chosen figure: a ring of five parts and the rest as Other, which
-// opens in the table to list them in its place, and a table with the same numbers, and the suggested transfers that wait as a part
-// of their own in amber. A name opens the rows behind it; the waiting part opens the Transfers page, where they are
-// decided.
+// The breakdown of the chosen figure, as ranked bars: the largest seven lines and the rest as Other, which opens in
+// place to list them, and the suggested transfers that wait as a line of their own in amber. A name opens the rows
+// behind it; the waiting line opens the Transfers page, where they are decided. Spends, Income and Invested are a
+// choice made here, and the months below follow it.
 @Component({
   selector: 'app-dash-categories',
-  imports: [Badge],
+  imports: [Badge, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.all]': 'all()' },
   styleUrl: './dash-categories.scss',
   templateUrl: './dash-categories.html',
 })
 export class DashCategories {
   readonly summary = input.required<ReportSummary>();
-  readonly kind = input.required<Kind>();
+  readonly kind = model<Kind>('spend');
   readonly rangeLabel = input('');
   readonly open = output<OpenLine>();
   readonly openWaiting = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   // Other is open: the lines it stands for are listed in its place.
   protected readonly expanded = signal(false);
+  // On a narrow card only the first lines show until this is pressed.
+  protected readonly all = signal(false);
+  protected readonly FIRST = FIRST;
 
+  protected readonly tabs = TABS;
   protected readonly names = computed(() => NAMES[this.kind()]);
 
   private readonly lines = computed<ReportLine[]>(() => {
@@ -80,11 +97,21 @@ export class DashCategories {
     }
   });
 
-  protected readonly total = computed(() => this.lines().reduce((t, l) => t + l.amount_paise, 0));
-  protected readonly count = computed(() => this.lines().reduce((t, l) => t + l.count, 0));
+  // The figure's own total, the one the headline and tiles show; the lines add up to it, so the shares do too.
+  protected readonly total = computed(() => {
+    const s = this.summary();
+    switch (this.kind()) {
+      case 'spend':
+        return s.expense.total_paise;
+      case 'income':
+        return s.income.total_paise;
+      default:
+        return s.investment.invested.total_paise;
+    }
+  });
 
-  // The lines less the suggested transfers that wait, which are drawn and listed apart. Money put into investments is
-  // by payee, so none of it waits.
+  // The lines less the suggested transfers that wait, which are listed apart. Money put into investments is by payee, so
+  // none of it waits.
   private readonly split = computed(() =>
     this.kind() === 'invest'
       ? { lines: this.lines(), waiting: { count: 0, amount_paise: 0 } }
@@ -95,7 +122,7 @@ export class DashCategories {
     return w.amount_paise > 0
       ? {
           key: '@waiting',
-          label: 'Possible transfer',
+          label: 'Suggested transfers',
           count: w.count,
           amount_paise: w.amount_paise,
           pending_count: 0,
@@ -103,56 +130,33 @@ export class DashCategories {
         }
       : null;
   });
-  private readonly parts = computed(() =>
-    ringParts(this.split().lines, this.waiting() ? RING_PARTS - 1 : RING_PARTS),
-  );
-  // What the ring draws: the parts, then the one that waits.
-  private readonly drawn = computed(() => [
-    ...this.parts(),
-    ...(this.waiting() ? [this.waiting()!] : []),
-  ]);
+  private readonly parts = computed(() => ringParts(this.split().lines, SHOWN));
 
-  // The ring's parts with their colours; a part's share is of the whole figure.
-  protected readonly ring = computed(() => {
-    const total = this.total();
-    const parts = this.drawn();
-    const seam = parts.length > 1 ? SEAM : 0;
-    let offset = 0;
-    return parts.map((p, i) => {
-      const len = total > 0 ? (p.amount_paise / total) * CIRCUMFERENCE : 0;
-      const arc = {
-        label: p.label,
-        money: whole(p.amount_paise),
-        colour: p === this.waiting() ? WAITING : this.colour(p, i),
-        dash: `${Math.max(0, len - seam).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}`,
-        offset: (-offset).toFixed(2),
-      };
-      offset += len;
-      return arc;
-    });
-  });
-
-  private colour(p: RingPart, i: number): string {
-    return p.group
-      ? OTHER
-      : `color-mix(in srgb, ${BASE[this.kind()]} ${STEPS[i] * 100}%, var(--ft-card))`;
+  private colour(l: ReportLine, i: number): string {
+    return this.kind() === 'spend'
+      ? l.key === null
+        ? 'transparent'
+        : categoryColour(l.key).colour
+      : `color-mix(in srgb, ${BASE[this.kind()]} ${STEPS[Math.min(i, STEPS.length - 1)] * 100}%, var(--ft-surface-1))`;
   }
 
   protected readonly rows = computed<Row[]>(() => {
     const total = this.total();
-    const out: Row[] = [];
+    const out: Omit<Row, 'width'>[] = [];
     this.parts().forEach((p, i) => {
-      const colour = this.colour(p, i);
-      const make = (l: RingPart, group: boolean): Row => ({
+      const make = (l: RingPart, group: boolean, child: boolean, at: number): Omit<Row, 'width'> => ({
         ...l,
-        colour,
+        colour: group ? OTHER : this.colour(l, at),
         group,
+        child,
         untagged: !group && l.key === null && this.kind() === 'spend',
         waiting: false,
         share: share(l.amount_paise, total),
       });
-      if (p.group && this.expanded()) out.push(...(p.members ?? []).map((m) => make(m, false)));
-      else out.push(make(p, !!p.group));
+      out.push(make(p, !!p.group, false, i));
+      if (p.group && this.expanded()) {
+        (p.members ?? []).forEach((m, k) => out.push(make(m, false, true, SHOWN + k)));
+      }
     });
     const w = this.waiting();
     if (w) {
@@ -160,26 +164,24 @@ export class DashCategories {
         ...w,
         colour: WAITING,
         group: false,
+        child: false,
         untagged: false,
         waiting: true,
         share: share(w.amount_paise, total),
       });
     }
-    return out;
+    return out.map((r) => ({ ...r, width: total > 0 ? Math.max(0.5, (r.amount_paise / total) * 100) : 0 }));
   });
 
-  // Other is open, so the table ends with the way to group the small ones again.
+  // Other is open, so the list ends with the way to group the small ones again.
   protected readonly folded = computed(() => this.expanded() && this.parts().some((p) => p.group));
 
-  protected readonly money = formatInr;
-  protected readonly whole = whole;
-  protected readonly ringLabel = computed(
-    () =>
-      `${this.names().title}: ` +
-      this.drawn()
-        .map((p) => `${p.label} ${formatInr(p.amount_paise)}`)
-        .join(', '),
-  );
+  protected readonly money = whole;
+  protected readonly exact = formatInr;
+
+  protected toggleAll() {
+    this.all.update((v) => !v);
+  }
 
   protected toggleOther() {
     this.expanded.update((v) => !v);
@@ -187,5 +189,32 @@ export class DashCategories {
 
   protected go(line: ReportLine) {
     this.open.emit({ kind: this.kind(), line });
+  }
+
+  // The row's own opening, for a press anywhere on it; a name is a button for the keyboard.
+  protected press(r: Row) {
+    if (r.group) this.toggleOther();
+    else if (r.waiting) this.openWaiting.emit();
+    else this.go(r);
+  }
+
+  protected choose(id: Kind, focus = false) {
+    this.kind.set(id);
+    this.expanded.set(false);
+    this.all.set(false);
+    if (focus) {
+      queueMicrotask(() =>
+        this.host.nativeElement.querySelector<HTMLElement>(`[role="tab"][data-kind="${id}"]`)?.focus(),
+      );
+    }
+  }
+
+  protected keydown(e: KeyboardEvent) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const ids = TABS.map((t) => t.id);
+    const at = ids.indexOf((e.target as HTMLElement).getAttribute('data-kind') as Kind);
+    if (at < 0) return;
+    e.preventDefault();
+    this.choose(ids[(at + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length], true);
   }
 }

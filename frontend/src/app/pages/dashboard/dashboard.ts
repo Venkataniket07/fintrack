@@ -1,5 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { ExcludedLine } from '../../models/report';
@@ -9,20 +9,28 @@ import { DateRange } from '../../shared/date-range/date-range';
 import { EmptyState } from '../../shared/empty-state';
 import { InfoButton } from '../../shared/info';
 import { formatInr } from '../../shared/inr';
-import { Period, thisMonth, todayIso } from '../../shared/period';
+import { Period, parts, thisMonth, todayIso, toIso } from '../../shared/period';
 import { UNCATEGORISED } from '../../transactions.service';
 import { rangeLabel } from '../../shared/range';
 import { DashCategories, OpenLine } from './dash-categories';
 import { DashCoverage } from './dash-coverage';
+import { DashHero } from './dash-hero';
 import { DashKpis, Kind } from './dash-kpis';
 import { DashLeftOut } from './dash-left-out';
-import { previousLabel, previousPeriod, trendWindow } from './dash-math';
+import { DashNeeds } from './dash-needs';
+import { Comparison, compare, previousLabel, previousPeriod, trendWindow } from './dash-math';
 import { DashTrend, OpenMonth } from './dash-trend';
 import { Dropdown } from '../../shared/dropdown';
 import { excludedLineFilter } from './line-filter';
 import { LineRows, LineRowsData } from './line-rows';
 import { ImportLauncher } from '../../shared/open-import';
 import { LoadFailure } from '../../shared/load-failure';
+
+// The whole month a date is in.
+function monthOf(iso: string): Period {
+  const [y, m] = parts(iso);
+  return { from: toIso(y, m, 1), to: toIso(y, m, new Date(Date.UTC(y, m, 0)).getUTCDate()) };
+}
 
 // The range, as figures that choose what the cards below show: where the money went by category, by month, what the
 // totals leave out or are waiting for, and which statements are imported. One range and one chosen figure drive
@@ -33,8 +41,10 @@ import { LoadFailure } from '../../shared/load-failure';
     LoadFailure,
     DashCategories,
     DashCoverage,
+    DashHero,
     DashKpis,
     DashLeftOut,
+    DashNeeds,
     DashTrend,
     DateRange,
     Dropdown,
@@ -51,6 +61,7 @@ export class Dashboard implements OnInit {
   protected readonly accounts = inject(AccountsService);
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   protected readonly today = todayIso();
   protected readonly from = signal('');
@@ -65,25 +76,47 @@ export class Dashboard implements OnInit {
   protected readonly range = computed(() => rangeLabel(this.from(), this.to(), this.today));
   protected readonly earlier = computed(() => previousLabel(this.from(), this.to(), this.today));
 
-  // One line under the title: what was spent, against the period before when that is known, and the suggested
-  // transfers that wait, whose money is in the figure until they are decided.
-  protected readonly finding = computed(() => {
+  // How the earlier period compares: not at all while it loads, as unavailable when it could not be read, and otherwise
+  // as like for like or with the reason it is not.
+  protected readonly comparison = computed<Comparison | null>(() => {
     const s = this.svc.summary();
-    if (!s || !s.has_imports) return '';
-    const now = s.expense.total_paise;
-    const before = this.svc.previous()?.expense.total_paise;
-    const name = this.accountName();
-    let text = `You spent ${formatInr(now)} in ${this.range()}${name ? ` from ${name}` : ''}`;
-    if (before !== undefined) {
-      const d = now - before;
-      text += d === 0 ? `, the same as ${this.earlier()}` : `, ${formatInr(Math.abs(d))} ${d > 0 ? 'more' : 'less'} than ${this.earlier()}`;
+    if (!s) return null;
+    if (this.svc.previousState() === 'error') {
+      return { kind: 'unavailable', note: `${this.earlier()} could not be loaded, so there is nothing to compare with` };
     }
-    text += '.';
-    const n = s.pending.count;
-    if (n > 0) {
-      text += ` ${formatInr(s.pending.amount_paise)} of it is ${n} possible ${n === 1 ? 'transfer' : 'transfers'} waiting for you.`;
-    }
-    return text;
+    return compare(s, this.svc.previous(), this.earlier());
+  });
+
+  // The statement cards fold on a narrow screen; "See statements" under the figure opens the one that explains it.
+  protected readonly coverageOpen = signal(false);
+  protected readonly leftOutOpen = signal(false);
+
+  // After a reload failed with figures still on screen: they are older than the page looks, so say from when and for
+  // what, with the same filters they were read with.
+  protected readonly stale = computed(() => {
+    const l = this.svc.loaded();
+    if (!l || !(this.svc.refreshFailed() || this.svc.monthsRefreshFailed())) return '';
+    const name = l.account === null ? 'all accounts' : (this.accounts.accounts().find((a) => a.id === l.account)?.name ?? 'one account');
+    return `Could not refresh. These figures were loaded at ${l.at} for ${rangeLabel(l.from, l.to, this.today)}, ${name}.`;
+  });
+
+  // A range with statements but nothing recorded in it: say where the last statement ends and offer that month.
+  protected readonly quiet = computed(() => {
+    const s = this.svc.summary();
+    if (!s || !s.has_imports) return null;
+    const empty =
+      s.expense.lines.length + s.income.lines.length + s.investment.invested.lines.length === 0 &&
+      s.excluded.count === 0 &&
+      s.investment.redeemed.count === 0;
+    if (!empty) return null;
+    const last = s.coverage.map((a) => a.last_covered).filter((d): d is string => d !== null).sort().pop() ?? null;
+    const month = last ? monthOf(last) : null;
+    return {
+      last,
+      lastLabel: last ? formatIsoDate(last) : '',
+      lastMonth: month,
+      monthLabel: month ? rangeLabel(month.from, month.to, this.today) : '',
+    };
   });
 
   ngOnInit() {
@@ -122,6 +155,22 @@ export class Dashboard implements OnInit {
 
   protected retry() {
     this.apply();
+  }
+
+  // Read again in place, keeping what is on screen, when a refresh failed.
+  protected refresh() {
+    this.apply(true);
+  }
+
+  protected showMonth(p: Period) {
+    this.pick(p);
+  }
+
+  protected seeStatements() {
+    this.coverageOpen.set(true);
+    requestAnimationFrame(() =>
+      this.host.nativeElement.querySelector('#statements')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }),
+    );
   }
 
   protected retryMonths() {

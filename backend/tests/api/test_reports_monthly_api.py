@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.services import reports
-from tests.api.test_reports_api import row, summary
+from tests.api.test_reports_api import row, statement, summary
 from tests.repo.conftest import add_account, add_link
 
 TODAY = date(2026, 10, 26)
@@ -127,3 +127,88 @@ def test_it_asks_for_both_dates_in_order_and_two_years_at_most(client: TestClien
     assert code(date_from="2026-03-01", date_to="2026-02-01") == (400, "bad_range")
     assert code(date_from="2024-10-01", date_to="2026-10-26") == (400, "range_too_long")
     assert code(date_from="2025-01-01", date_to="2026-12-31")[0] == 200
+
+
+# Statement coverage of each month: a month with no statement is not a month with no spending.
+
+def cover(client: TestClient, date_from: str, date_to: str, **params: Any) -> list[tuple[str, int, int, str]]:
+    r = client.get("/api/reports/monthly", params={"date_from": date_from, "date_to": date_to, **params})
+    assert r.status_code == 200, r.text
+    return [(m["month"], m["days"], m["covered_days"], m["coverage"]) for m in r.json()["months"]]
+
+
+def test_a_month_with_no_statement_is_none_a_quiet_covered_month_is_full(
+        client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    statement(db, acc, "2026-09-01", "2026-09-30")  # September held no spending: a real zero
+    assert cover(client, "2026-08-01", "2026-09-30") == [("2026-08", 31, 0, "none"), ("2026-09", 30, 30, "full")]
+    assert [m["spend_paise"] for m in client.get(
+        "/api/reports/monthly", params={"date_from": "2026-08-01", "date_to": "2026-09-30"}).json()["months"]] == [0, 0]
+
+
+def test_a_statement_that_ends_inside_a_month_makes_it_partial(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    statement(db, acc, "2026-09-01", "2026-10-20")
+    assert cover(client, "2026-09-01", "2026-10-26") == [("2026-09", 30, 30, "full"), ("2026-10", 26, 20, "partial")]
+
+
+def test_a_range_that_cuts_a_month_short_counts_only_its_days(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    statement(db, acc, "2026-09-01", "2026-09-30")
+    assert cover(client, "2026-09-10", "2026-10-05") == [("2026-09", 21, 21, "full"), ("2026-10", 5, 0, "none")]
+
+
+def test_overlapping_statements_are_not_counted_twice(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    statement(db, acc, "2026-09-01", "2026-09-20")
+    statement(db, acc, "2026-09-15", "2026-09-30")
+    assert cover(client, "2026-09-01", "2026-09-30") == [("2026-09", 30, 30, "full")]
+
+
+def test_a_gap_between_statements_makes_the_month_partial(client: TestClient, db: sqlite3.Connection) -> None:
+    acc = add_account(db)
+    first = statement(db, acc, "2026-09-01", "2026-09-10")
+    second = statement(db, acc, "2026-09-21", "2026-09-30")
+    for imp, opening, closing in ((first, 100, 200), (second, 500, 600)):
+        db.execute('UPDATE "import" SET footer_opening_paise = ?, footer_closing_paise = ? WHERE id = ?',
+                   (opening, closing, imp))
+    assert cover(client, "2026-09-01", "2026-09-30") == [("2026-09", 30, 20, "partial")]
+
+
+def test_one_account_without_a_statement_makes_the_month_partial_and_filtering_to_the_other_makes_it_full(
+        client: TestClient, db: sqlite3.Connection) -> None:
+    a = add_account(db)
+    b = add_account(db, "current", "Test Current", "indian_bank")
+    statement(db, a, "2026-09-01", "2026-09-30")
+    assert cover(client, "2026-09-01", "2026-09-30") == [("2026-09", 30, 0, "partial")]
+    assert cover(client, "2026-09-01", "2026-09-30", account_id=a) == [("2026-09", 30, 30, "full")]
+    assert cover(client, "2026-09-01", "2026-09-30", account_id=b) == [("2026-09", 30, 0, "none")]
+
+
+def test_an_account_whose_statements_start_later_is_missing_the_months_before(
+        client: TestClient, db: sqlite3.Connection) -> None:
+    a = add_account(db)
+    b = add_account(db, "current", "Test Current", "indian_bank")
+    statement(db, a, "2026-08-01", "2026-09-30")
+    statement(db, b, "2026-09-01", "2026-09-30")
+    assert cover(client, "2026-08-01", "2026-09-30") == [("2026-08", 31, 0, "partial"), ("2026-09", 30, 30, "full")]
+
+
+def test_no_statement_account_means_nothing_is_covered(client: TestClient, db: sqlite3.Connection) -> None:
+    assert cover(client, "2026-09-01", "2026-09-30") == [("2026-09", 30, 0, "none")]
+    add_account(db, "cash", "Test Cash", None)  # a cash account has no statement to miss
+    assert cover(client, "2026-09-01", "2026-09-30") == [("2026-09", 30, 0, "none")]
+
+
+def test_a_month_agrees_with_the_summary_coverage_of_the_same_days(client: TestClient, db: sqlite3.Connection) -> None:
+    a = add_account(db)
+    b = add_account(db, "current", "Test Current", "indian_bank")
+    statement(db, a, "2026-10-01", "2026-10-20")
+    statement(db, b, "2026-10-05", "2026-10-31")
+    (m,) = [m for m in client.get("/api/reports/monthly", params={"date_from": "2026-10-01", "date_to": "2026-10-26"})
+            .json()["months"]]
+    lacking: set[str] = set()
+    for acc in summary(client, date_from="2026-10-01", date_to="2026-10-26")["coverage"]:
+        for gap in acc["missing"]:
+            lacking.update(f"2026-10-{d:02d}" for d in range(int(gap["date_from"][-2:]), int(gap["date_to"][-2:]) + 1))
+    assert m["covered_days"] == m["days"] - len(lacking) and m["coverage"] == "partial"

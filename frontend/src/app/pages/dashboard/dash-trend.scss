@@ -114,6 +114,21 @@
     }
   }
 
+  .bar.incomplete,
+  .seg.incomplete {
+    stroke: var(--ft-warn);
+    stroke-dasharray: 4 3;
+  }
+
+  // A month with no statement: hatched, not a bar of zero.
+  .nodata {
+    color: var(--ft-text-3);
+    fill: url(#ft-gap);
+    stroke: var(--ft-text-3);
+    stroke-dasharray: 3 3;
+    stroke-opacity: 0.6;
+  }
+
   .col:hover .bar {
     fill: var(--ft-control);
   }
@@ -270,4 +285,15 @@ details.tbl {
   .faint {
     color: var(--ft-muted);
   }
+}
+
+.nodata-key {
+  background: repeating-linear-gradient(45deg, var(--ft-text-3) 0 1.5px, transparent 1.5px 4px);
+}
+
+.cover-note {
+  margin: 8px 0 0;
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-small);
+  text-align: center;
 }

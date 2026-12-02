@@ -93,6 +93,9 @@ class MonthOut(BaseModel):
     invested_paise: int  # money put in
     invested_count: int
     accounts: list[MonthAccountOut]  # the same figures by account, those with none left out
+    days: int  # the days of the month the range holds
+    covered_days: int  # of them, those every statement account has a statement for
+    coverage: str  # full | partial | none; none: no statement covers any of the days, so zeros are not data
 
 
 class MonthlyOut(BaseModel):

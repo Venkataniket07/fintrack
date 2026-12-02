@@ -1,4 +1,7 @@
+import { summary } from '../../testing/report-fixture';
 import {
+  compare,
+  coverOf,
   coverageBars,
   deltaOf,
   previousLabel,
@@ -70,11 +73,16 @@ describe('deltaOf', () => {
   it('counts a first figure after nothing as a change', () => {
     expect(deltaOf(true, 700, 0)).toEqual({ tone: 'good', paise: 700, sign: '+' });
   });
+
+  it('is neutral, in either direction, for a figure with no good direction', () => {
+    expect(deltaOf(null, 1200, 1000)).toEqual({ tone: 'neutral', paise: 200, sign: '+' });
+    expect(deltaOf(null, 800, 1000)).toEqual({ tone: 'neutral', paise: 200, sign: '−' });
+  });
 });
 
-describe('splitOf', () => {
-  it('has no split without income', () => {
-    expect(splitOf(0, 100, 0)).toBeNull();
+describe('splitOf (every share is of income)', () => {
+  it('has no split when nothing came in and nothing went out', () => {
+    expect(splitOf(0, 0, 0)).toBeNull();
   });
 
   it('splits income into spends, invested and what is left', () => {
@@ -84,15 +92,105 @@ describe('splitOf', () => {
       ['Invested', 15_000],
       ['Left over', 25_000],
     ]);
-    expect(s.base).toBe(100_000);
-    expect(s.over).toBe(false);
+    expect(s.income).toBe(100_000);
+    expect(s.over).toBe(0);
+    expect(s.parts.reduce((t, p) => t + p.paise, 0)).toBe(s.income);
   });
 
-  it('says so when spends and investments passed income, and shares by what went out', () => {
-    const s = splitOf(100_000, 90_000, 30_000)!;
-    expect(s.parts[2]).toMatchObject({ name: 'Over income', paise: 20_000 });
-    expect(s.over).toBe(true);
-    expect(s.base).toBe(120_000);
+  it('has no third part when spends and investments passed income: the excess is `over`', () => {
+    // Income 1,35,000, spends 1,29,500, invested 25,000.
+    const s = splitOf(13_500_000, 12_950_000, 2_500_000)!;
+    expect(s.parts.map((p) => p.name)).toEqual(['Spends', 'Invested']);
+    expect(s.over).toBe(1_950_000);
+    expect(s.out).toBe(15_450_000);
+    expect(share(s.parts[0].paise, s.income)).toBe('95.9%');
+    expect(share(s.parts[1].paise, s.income)).toBe('18.5%');
+    expect(share(s.out, s.income)).toBe('114.4%');
+  });
+
+  it('has no left over part when the two exactly use the income', () => {
+    const s = splitOf(100, 60, 40)!;
+    expect(s.parts.map((p) => p.name)).toEqual(['Spends', 'Invested']);
+    expect(s.over).toBe(0);
+  });
+
+  it('keeps the deficit as an amount, and no base to take a share of, when there is no income', () => {
+    const s = splitOf(0, 1_240_000, 0)!;
+    expect(s.income).toBe(0);
+    expect(s.over).toBe(1_240_000);
+    expect(share(s.parts[0].paise, s.income)).toBe('—');
+  });
+});
+
+describe('coverOf (what the statements cover of a summary’s range)', () => {
+  const cover = (...missing: [string, string][][]) =>
+    missing.map((m, i) => ({
+      account_id: i + 1,
+      account_name: `Test ${i + 1}`,
+      last_covered: null,
+      missing: m.map(([date_from, date_to]) => ({ date_from, date_to })),
+    }));
+  const of = (coverage: ReturnType<typeof cover>, from = '2026-10-01', to = '2026-10-26') =>
+    coverOf(summary({ date_from: from, date_to: to, coverage }));
+
+  it('is full when no account is missing a day', () => {
+    expect(of(cover([]))).toEqual({ state: 'full', days: 26, missingDays: 0 });
+  });
+
+  it('is partial when an account is missing some days, counted once across accounts', () => {
+    const c = of(cover([['2026-10-20', '2026-10-26']], [['2026-10-22', '2026-10-30']]));
+    expect(c).toEqual({ state: 'partial', days: 26, missingDays: 7 });
+  });
+
+  it('is none when every account is missing every day', () => {
+    expect(of(cover([['2026-10-01', '2026-10-26']], [['2026-09-20', '2026-11-30']])).state).toBe('none');
+  });
+
+  it('is partial, not none, while one account has any day covered', () => {
+    expect(of(cover([['2026-10-01', '2026-10-26']], [['2026-10-02', '2026-10-02']])).state).toBe('partial');
+  });
+
+  it('is none when there is no account that has statements to miss', () => {
+    expect(of([]).state).toBe('none');
+  });
+});
+
+describe('compare (when a change can be read as better or worse)', () => {
+  const s = (from: string, to: string, missing: [string, string][] = []) =>
+    summary({
+      date_from: from,
+      date_to: to,
+      coverage: [{ account_id: 1, account_name: 'Test Savings', last_covered: null, missing: missing.map(([date_from, date_to]) => ({ date_from, date_to })) }],
+    });
+
+  it('has nothing to say while the earlier period is unknown', () => {
+    expect(compare(s('2026-10-01', '2026-10-31'), null, 'Sep')).toBeNull();
+  });
+
+  it('is clean for two complete periods of the same length', () => {
+    expect(compare(s('2026-10-01', '2026-10-26'), s('2026-09-01', '2026-09-26'), 'Sep')).toEqual({ kind: 'clean', note: '' });
+  });
+
+  it('is qualified, with the day counts, when the periods are not the same length', () => {
+    const c = compare(s('2026-03-01', '2026-03-30'), s('2026-02-01', '2026-02-28'), 'Feb')!;
+    expect(c.kind).toBe('qualified');
+    expect(c.note).toBe('Not like for like: 30 days against 28');
+  });
+
+  it('is qualified when this period is missing statements', () => {
+    const c = compare(s('2026-10-01', '2026-10-26', [['2026-10-20', '2026-10-26']]), s('2026-09-01', '2026-09-26'), 'Sep')!;
+    expect(c).toEqual({ kind: 'qualified', note: 'Not like for like: statements are missing for part of this period' });
+  });
+
+  it('is qualified when the earlier period is missing statements', () => {
+    const c = compare(s('2026-10-01', '2026-10-26'), s('2026-09-01', '2026-09-26', [['2026-09-01', '2026-09-10']]), 'Sep')!;
+    expect(c.note).toBe('Not like for like: statements are missing for part of Sep');
+  });
+
+  it('is unavailable when the earlier period has no statements at all: its zero is no data', () => {
+    const c = compare(s('2026-10-01', '2026-10-26'), s('2026-09-01', '2026-09-26', [['2026-09-01', '2026-09-26']]), 'Sep')!;
+    expect(c.kind).toBe('unavailable');
+    expect(c.note).toContain('No statements cover Sep');
   });
 });
 
@@ -221,6 +319,9 @@ describe('trendMonths', () => {
     invested_paise: invested,
     invested_count: invested ? 1 : 0,
     accounts: [],
+    days: 30,
+    covered_days: 30,
+    coverage: spend || income || invested ? ('full' as const) : ('none' as const), // a month with nothing in it had no statement
   });
 
   it('marks the months of the range, and the days a month holds when the range cuts it short', () => {
@@ -319,5 +420,46 @@ describe('ringParts with a part that waits', () => {
     }));
     const parts = ringParts(lines, 4);
     expect(parts.map((p) => p.label)).toEqual(['A', 'B', 'C', 'D', 'Other (1)']);
+  });
+});
+
+describe('trendMonths and statement coverage', () => {
+  const m = (month: string, from: string, to: string, spend: number, coverage: 'full' | 'partial' | 'none', covered: number) => ({
+    month,
+    date_from: from,
+    date_to: to,
+    spend_paise: spend,
+    spend_count: spend ? 1 : 0,
+    income_paise: 0,
+    income_count: 0,
+    invested_paise: 0,
+    invested_count: 0,
+    accounts: [],
+    days: 30,
+    covered_days: covered,
+    coverage,
+  });
+
+  it('carries each month’s coverage, so a month with no statement is not drawn as a zero', () => {
+    const out = trendMonths({
+      before: [],
+      within: [m('2026-08', '2026-08-01', '2026-08-30', 0, 'none', 0), m('2026-09', '2026-09-01', '2026-09-30', 5000, 'partial', 20)],
+    });
+    expect(out.map((t) => [t.coverage, t.coveredDays, t.days])).toEqual([
+      ['none', 0, 30],
+      ['partial', 20, 30],
+    ]);
+  });
+
+  it('keeps an empty month before the range once statements cover it, but drops those before any statement', () => {
+    const out = trendMonths({
+      before: [
+        m('2026-05', '2026-05-01', '2026-05-30', 0, 'none', 0),
+        m('2026-06', '2026-06-01', '2026-06-30', 0, 'full', 30),
+        m('2026-07', '2026-07-01', '2026-07-30', 0, 'none', 0),
+      ],
+      within: [m('2026-08', '2026-08-01', '2026-08-30', 100, 'full', 30)],
+    });
+    expect(out.map((t) => t.label)).toEqual(['Jun', 'Jul', 'Aug']);
   });
 });

@@ -26,14 +26,14 @@ interface Info {
 // What each page is for, in plain words. It stands in for the sub-headers and explainer paragraphs on the pages.
 export const INFO: Readonly<Record<InfoTopic, Info>> = {
   dashboard: {
-    title: 'About the Dashboard',
+    title: 'About the Overview',
     lead: 'Your money for the dates you pick: what went out, what came in and what you put into investments.',
     steps: [
       'Pick the dates at the top. The arrows move one period back or forward.',
-      'Press Spends, Income or Invested. The ring and the chart below change to match.',
+      'Press Spends, Income or Invested above the list. The list and the months chart change to match.',
       'Press a category to see its transactions.',
     ],
-    note: 'A total is only as complete as the statements you imported. The Statements imported card shows the months that are missing.',
+    note: 'A total is only as complete as the statements you imported. The Statements imported card shows the days that are missing, and a month with no statement is hatched in the chart, not drawn as ₹0.',
   },
   transactions: {
     title: 'About Transactions',

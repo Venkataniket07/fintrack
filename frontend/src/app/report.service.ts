@@ -6,6 +6,20 @@ import { importFailure } from './api-error';
 import { MonthTotals, MonthlyReport, ReportSummary } from './models/report';
 import { Period } from './shared/period';
 
+// "14:32", the local time of a read, for the note that figures on screen are older than the last attempt.
+const clock = (): string => {
+  const t = new Date();
+  return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+};
+
+// What the figures on screen were read for.
+export interface Loaded {
+  from: string;
+  to: string;
+  account: number | null;
+  at: string;
+}
+
 // The dates, and the one account when the dashboard is narrowed to it.
 function range(from: string, to: string, account: number | null): HttpParams {
   const p = new HttpParams().set('date_from', from).set('date_to', to);
@@ -22,15 +36,22 @@ export class ReportService {
   // The API's own words when it refuses the period (bad_range, range_too_long); empty otherwise.
   readonly refusal = signal('');
   private inflight: Subscription | null = null;
+  // When and for what the figures on screen were last read, and whether a reload since then failed. A failed reload
+  // keeps the figures (they are older, not wrong), so the page says when they are from; a first or changed read that
+  // fails keeps nothing, and the page shows the failure alone.
+  readonly loaded = signal<Loaded | null>(null);
+  readonly refreshFailed = signal(false);
 
   // The period just before, for the change under each figure. None while it loads or when it cannot be read: the
   // page shows its figures without a change then.
   readonly previous = signal<ReportSummary | null>(null);
+  readonly previousState = signal<LoadState>('loading');
   private inflightPrevious: Subscription | null = null;
 
   // The months chart: the months of the range, and the whole months before it when it has fewer than six.
   readonly months = signal<{ before: MonthTotals[]; within: MonthTotals[] } | null>(null);
   readonly monthsState = signal<LoadState>('loading');
+  readonly monthsRefreshFailed = signal(false);
   private inflightMonths: Subscription | null = null;
 
   // Totals for `from` to `to` (ISO dates, both included). `quiet` keeps what is on screen while it loads (and
@@ -45,9 +66,16 @@ export class ReportService {
       next: (s) => {
         this.summary.set(s);
         this.state.set('ready');
+        this.refreshFailed.set(false);
+        this.loaded.set({ from, to, account, at: clock() });
       },
       error: (e) => {
-        if (quiet) return;
+        if (quiet) {
+          this.refreshFailed.set(this.summary() !== null);
+          return;
+        }
+        this.loaded.set(null);
+        this.refreshFailed.set(false);
         this.summary.set(null); // never show the totals of another period under a refusal
         if (e.status === 400) {
           this.refusal.set(importFailure(e).message);
@@ -62,10 +90,17 @@ export class ReportService {
   loadPrevious(from: string, to: string, account: number | null = null) {
     this.inflightPrevious?.unsubscribe();
     this.previous.set(null);
+    this.previousState.set('loading');
     const params = range(from, to, account);
     this.inflightPrevious = this.http.get<ReportSummary>('/api/reports/summary', { params }).subscribe({
-      next: (s) => this.previous.set(s),
-      error: () => this.previous.set(null),
+      next: (s) => {
+        this.previous.set(s);
+        this.previousState.set('ready');
+      },
+      error: () => {
+        this.previous.set(null);
+        this.previousState.set('error');
+      },
     });
   }
 
@@ -81,9 +116,14 @@ export class ReportService {
       next: ([w, b]) => {
         this.months.set({ within: w.months, before: b.months });
         this.monthsState.set('ready');
+        this.monthsRefreshFailed.set(false);
       },
       error: () => {
-        if (quiet) return;
+        if (quiet) {
+          this.monthsRefreshFailed.set(this.months() !== null);
+          return;
+        }
+        this.monthsRefreshFailed.set(false);
         this.months.set(null);
         this.monthsState.set('error');
       },

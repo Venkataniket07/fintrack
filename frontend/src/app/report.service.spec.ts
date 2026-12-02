@@ -55,6 +55,48 @@ describe('ReportService', () => {
     expect(service.summary()?.has_imports).toBe(false);
   });
 
+  describe('what the figures on screen were read for', () => {
+    it('keeps when and for what the last good read was, and says no refresh has failed', () => {
+      service.load('2026-10-01', '2026-10-26', false, 2);
+      call().flush(summary());
+      expect(service.loaded()).toMatchObject({ from: '2026-10-01', to: '2026-10-26', account: 2 });
+      expect(service.loaded()?.at).toMatch(/^\d\d:\d\d$/);
+      expect(service.refreshFailed()).toBe(false);
+    });
+
+    it('flags a failed quiet reload, keeps the figures and when they were read, and clears it on the next good read', () => {
+      service.load('2026-10-01', '2026-10-26');
+      call().flush(summary());
+      const at = service.loaded()?.at;
+      service.load('2026-10-01', '2026-10-26', true);
+      call().flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.refreshFailed()).toBe(true);
+      expect(service.summary()).not.toBeNull();
+      expect(service.state()).toBe('ready');
+      expect(service.loaded()?.at).toBe(at);
+      service.load('2026-10-01', '2026-10-26', true);
+      call().flush(summary());
+      expect(service.refreshFailed()).toBe(false);
+    });
+
+    it('holds no figures and no claim about earlier ones when a read for a new range fails', () => {
+      service.load('2026-10-01', '2026-10-26');
+      call().flush(summary());
+      service.load('2026-09-01', '2026-09-30');
+      call().flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.state()).toBe('error');
+      expect(service.summary()).toBeNull();
+      expect(service.loaded()).toBeNull();
+      expect(service.refreshFailed()).toBe(false);
+    });
+
+    it('does not flag a quiet failure when there was nothing on screen to keep', () => {
+      service.load('2026-10-01', '2026-10-26', true);
+      call().flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.refreshFailed()).toBe(false);
+    });
+  });
+
   it('a newer period cancels an older one still in flight', () => {
     service.load('2026-09-01', '2026-09-30');
     const slow = call();
@@ -131,6 +173,18 @@ describe('ReportService', () => {
     });
   });
 
+  describe('the state of the period before', () => {
+    it('is loading, then ready, and error when it cannot be read, so the page can say the comparison is missing', () => {
+      service.loadPrevious('2026-09-01', '2026-09-26');
+      expect(service.previousState()).toBe('loading');
+      call().flush(summary());
+      expect(service.previousState()).toBe('ready');
+      service.loadPrevious('2026-08-01', '2026-08-26');
+      call().flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.previousState()).toBe('error');
+    });
+  });
+
   describe('the months', () => {
     const monthsCall = () => http.match((r) => r.url === '/api/reports/monthly');
     const month = (m: string, spend = 0) => ({
@@ -144,6 +198,9 @@ describe('ReportService', () => {
       invested_paise: 0,
       invested_count: 0,
       accounts: [],
+      days: 28,
+      covered_days: spend ? 28 : 0,
+      coverage: spend ? ('full' as const) : ('none' as const),
     });
 
     it('asks for the range, and the months before it as a second ask when there are any, and keeps both', () => {
@@ -191,6 +248,16 @@ describe('ReportService', () => {
       monthsCall()[0].flush('down', { status: 500, statusText: 'Server Error' });
       expect(service.monthsState()).toBe('ready');
       expect(service.months()?.within[0].spend_paise).toBe(9);
+    });
+
+    it('flags a failed quiet reload of the months and keeps them', () => {
+      service.loadMonths({ from: '2026-11-01', to: '2026-11-04' }, null);
+      monthsCall()[0].flush({ months: [month('2026-11', 500)] });
+      service.loadMonths({ from: '2026-11-01', to: '2026-11-04' }, null, true);
+      monthsCall()[0].flush('down', { status: 500, statusText: 'Server Error' });
+      expect(service.monthsRefreshFailed()).toBe(true);
+      expect(service.months()?.within).toHaveLength(1);
+      expect(service.monthsState()).toBe('ready');
     });
 
     it('a newer ask cancels an older one still in flight', () => {

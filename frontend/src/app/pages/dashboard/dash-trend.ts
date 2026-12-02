@@ -19,10 +19,10 @@ import { Kind } from './dash-kpis';
 import { LoadFailure } from '../../shared/load-failure';
 
 const TITLES: Record<Kind, { title: string; name: string; verb: string; hue: string }> = {
-  spend: { title: 'Spends history', name: 'Spends', verb: 'were', hue: 'var(--ft-kind-spend)' },
-  income: { title: 'Income history', name: 'Income', verb: 'was', hue: 'var(--ft-kind-income)' },
+  spend: { title: 'Spends by month', name: 'Spends', verb: 'were', hue: 'var(--ft-kind-spend)' },
+  income: { title: 'Income by month', name: 'Income', verb: 'was', hue: 'var(--ft-kind-income)' },
   invest: {
-    title: 'Investment history',
+    title: 'Invested by month',
     name: 'Investments',
     verb: 'were',
     hue: 'var(--ft-kind-invest)',
@@ -83,7 +83,7 @@ export class DashTrend {
   private readonly average = computed<number | null>(() => {
     const vals = this.values();
     const whole = this.months()
-      .map((m, i) => (m.part ? null : vals[i]))
+      .map((m, i) => (m.part || m.coverage !== 'full' ? null : vals[i]))
       .filter((v): v is number => v !== null);
     return whole.length ? Math.round(whole.reduce((a, b) => a + b, 0) / whole.length) : null;
   });
@@ -101,28 +101,51 @@ export class DashTrend {
 
   protected readonly meta = computed(
     () =>
-      'Choose a month' + (this.months().some((m) => m.part) ? ' · lighter: part of a month' : ''),
+      'Choose a month' +
+      (this.months().some((m) => m.part) ? ' · lighter: part of a month' : '') +
+      (this.months().some((m) => m.coverage !== 'full') ? ' · hatched: statements missing' : ''),
   );
+
+  // Months the statements do not cover at all are not data: they are not drawn as ₹0 and are left out of the highest,
+  // the lowest and the average. A month covered in part is drawn and flagged, and counts only as a floor.
+  protected readonly gaps = computed(() => this.months().some((m) => m.coverage !== 'full'));
 
   protected readonly summary = computed(() => {
     const ms = this.months();
-    if (ms.length === 0) return '';
     const vals = this.values();
-    const at = (pick: (a: number, b: number) => boolean) =>
-      vals.reduce((best, v, i) => (pick(v, vals[best]) ? i : best), 0);
-    const hi = at((a, b) => a > b);
-    const lo = at((a, b) => a < b);
+    // The highest of the months that have statements; the lowest of those with every day covered, since a month
+    // with days missing is low for that reason.
+    const best = (ok: (m: TrendMonth) => boolean, pick: (a: number, b: number) => boolean) =>
+      vals.reduce((at, v, i) => (ok(ms[i]) && (at < 0 || pick(v, vals[at])) ? i : at), -1);
+    const hi = best((m) => m.coverage !== 'none', (a, b) => a > b);
+    const lo = best((m) => m.coverage === 'full', (a, b) => a < b);
     const n = this.names();
     const last = ms[ms.length - 1];
     const avg = this.average();
     const when = (i: number) => `${ms[i].label} ${ms[i].y}`;
+    if (ms.length === 0) return '';
+    if (hi < 0) return 'No statement covers these months, so there is nothing to show.';
+    const missing = ms.filter((m) => m.coverage === 'none').length;
+    const partial = ms.filter((m) => m.coverage === 'partial').length;
     return (
-      `${n.name} ${n.verb} highest in ${when(hi)} (${formatInr(vals[hi])}) and lowest in ${when(lo)} (${formatInr(vals[lo])}).` +
-      (last.part
+      `${n.name} ${n.verb} highest in ${when(hi)} (${formatInr(vals[hi])})` +
+      (lo >= 0 && lo !== hi ? ` and lowest in ${when(lo)} (${formatInr(vals[lo])}).` : '.') +
+      (last.part && last.coverage !== 'none'
         ? ` ${last.part.from}–${last.part.to} ${last.label}: ${formatInr(vals[vals.length - 1])}.`
         : '') +
-      (avg !== null ? ` The dotted line is the average of the full months, ${formatInr(avg)}.` : '')
+      (avg !== null ? ` The dotted line is the average of the full months, ${formatInr(avg)}.` : '') +
+      (missing ? ` ${missing} ${missing === 1 ? 'month has' : 'months have'} no statement and ${missing === 1 ? 'is' : 'are'} not counted.` : '') +
+      (partial ? ` ${partial} ${partial === 1 ? 'month is' : 'months are'} incomplete: its figure is at least what is shown.` : '')
     );
+  });
+
+  // What the chosen month's statements cover, when it is not all of it.
+  protected readonly coverNote = computed(() => {
+    const m = this.months()[this.selected()];
+    if (!m || m.coverage === 'full') return '';
+    return m.coverage === 'none'
+      ? `${m.label} ${m.y}: no statement covers it, so no figure is shown rather than ₹0.`
+      : `${m.label} ${m.y}: statements cover ${m.coveredDays} of ${m.days} days, so this figure is incomplete.`;
   });
 
   // The chosen month's figure by account, those with none of it left out; the same figure as the column.
@@ -178,7 +201,12 @@ export class DashTrend {
       return {
         key: `${m.y}-${m.m}`,
         label: m.label,
-        aria: `${m.label} ${m.y}: ${formatInr(vals[i])}`,
+        aria:
+          m.coverage === 'none'
+            ? `${m.label} ${m.y}: no statement`
+            : `${m.label} ${m.y}: ${formatInr(vals[i])}${m.coverage === 'partial' ? ', incomplete' : ''}`,
+        missing: m.coverage === 'none',
+        incomplete: m.coverage === 'partial',
         bandX: PAD_X + band * i,
         bandW: band,
         width: bw,
@@ -193,7 +221,7 @@ export class DashTrend {
       };
     });
 
-    const text = whole(vals[sel] ?? 0);
+    const text = ms[sel]?.coverage === 'none' ? 'No statement' : whole(vals[sel] ?? 0);
     const tipW = text.length * 8.4 + 26;
     const tipH = 28;
     const cx = cols[sel]?.cx ?? 0;
@@ -214,13 +242,13 @@ export class DashTrend {
     const callout = { l: tipX, r: tipX + tipW, t: tipY, b: tipY + tipH + 6 };
     const average =
       avg === null ? null : { l: pillX, r: pillX + pillW, t: y(avg) - 12, b: y(avg) + 12 };
-    const high = vals.reduce((best, v, i) => (v > vals[best] ? i : best), 0);
+    const high = vals.reduce((best, v, i) => (!cols[i].missing && v > vals[best] ? i : best), 0);
     const boxes: { l: number; r: number; t: number; b: number }[] = [callout];
     if (average) boxes.push(average);
     const labels: { key: string; x: number; y: number; text: string }[] = [];
     for (const i of new Set([cols.length - 1, high])) {
       const col = cols[i];
-      if (!col || col.on || !(vals[i] > 0)) continue;
+      if (!col || col.on || col.missing || !(vals[i] > 0)) continue;
       const text = whole(vals[i]);
       const half = (text.length * 7.4 + 4) / 2;
       const x = Math.max(PAD_X + half, Math.min(col.cx, w - PAD_X - half));
@@ -252,7 +280,7 @@ export class DashTrend {
     return m
       ? {
           label: `View ${m.label} ${m.y} transactions`,
-          empty: this.figure(m) <= 0,
+          empty: this.figure(m) <= 0 || m.coverage === 'none',
           from: m.from,
           to: m.to,
         }

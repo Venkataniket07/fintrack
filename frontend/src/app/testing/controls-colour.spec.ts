@@ -118,7 +118,7 @@ describe('the shape of a button', () => {
     expect(radius('styles/_dropdown.scss', '.sel-btn')).toBe(PILL);
     expect(radius('styles/_dropdown.scss', '.sel-search')).toBe(PILL);
     expect(radius('styles/_dropdown.scss', '.opt')).toBe(PILL);
-    expect(radius('app/pages/dashboard/dash-categories.scss', '.linkbtn')).toBe(PILL);
+    expect(radius('app/pages/dashboard/dash-categories.scss', '.name')).toBe(PILL);
     expect(radius('app/pages/dashboard/dash-left-out.scss', '.linkbtn')).toBe(PILL);
   });
 

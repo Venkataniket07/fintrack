@@ -2,6 +2,11 @@
   <h2>Statements imported</h2>
   <span class="meta">{{ rangeLabel() }}</span>
 </div>
+<button type="button" class="disc" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+  <span>{{ headline() }}</span>
+  <app-icon [name]="open() ? 'down' : 'right'" />
+</button>
+<div class="body" [class.shut]="!open()">
 <div class="cov">
   @for (r of rows(); track r.id) {
     <div class="cov-row">
@@ -27,6 +32,10 @@
       <span>No statement: {{ f.gaps }}. Spends and income on those days are missing from the totals.</span>
     </p>
   } @else {
-    <p class="finding quiet">Every account has a statement for every day of this range.</p>
+    <p class="finding ok" data-test="coverage-complete">
+      <span class="tick" aria-hidden="true"></span>
+      <span>Every account has a statement for every day of this range.</span>
+    </p>
   }
 }
+</div>

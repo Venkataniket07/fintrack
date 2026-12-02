@@ -1,5 +1,6 @@
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 .card-h {
@@ -8,202 +9,230 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px 12px;
-  min-height: 28px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 
   h2 {
     margin: 0;
-    font-size: var(--ft-fs-section);
-    line-height: var(--ft-lh-section);
-  }
-
-  .meta {
-    color: var(--ft-muted);
-    font-size: var(--ft-fs-small);
+    font-size: var(--ft-type-section-size);
+    line-height: var(--ft-type-section-line);
   }
 }
 
-.cat-wrap {
+// Spends, Income, Invested: one is on at a time.
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--ft-line);
+  border-radius: var(--ft-r-control);
+  background: var(--ft-surface-canvas);
+
+  button {
+    min-height: max(32px, var(--ft-touch-min));
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--ft-r-chip);
+    background: transparent;
+    color: var(--ft-text-2);
+    font-size: var(--ft-type-label-size);
+    font-weight: var(--ft-fw-medium);
+
+    &:hover:not([aria-selected='true']) {
+      background: var(--ft-surface-2);
+      color: var(--ft-text-1);
+    }
+
+    &[aria-selected='true'] {
+      background: var(--ft-surface-3);
+      color: var(--ft-text-1);
+    }
+  }
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rr {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 28px;
-  align-items: start;
-}
-
-.ring {
-  position: relative;
-  width: 200px;
-  height: 200px;
-
-  svg {
-    width: 200px;
-    height: 200px;
-    transform: rotate(-90deg);
-  }
-
-  circle {
-    transition:
-      stroke-dasharray 0.5s var(--ft-ease),
-      stroke-dashoffset 0.5s var(--ft-ease);
-  }
-
-  .track {
-    stroke: var(--ft-raised);
-  }
-
-  .mid {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    text-align: center;
-
-    b {
-      font-size: var(--ft-fs-section);
-      font-weight: var(--ft-fw-medium);
-      font-variant-numeric: tabular-nums;
-    }
-
-    span {
-      color: var(--ft-muted);
-      font-size: var(--ft-fs-small);
-    }
-  }
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th {
-  padding: 0 8px 8px;
-  color: var(--ft-muted);
-  font-size: var(--ft-fs-small);
-  font-weight: var(--ft-fw-regular);
-  text-align: left;
-}
-
-td {
-  height: 44px;
-  padding: 0 8px;
-  border-top: 1px solid var(--ft-border);
-}
-
-td:first-child,
-th:first-child {
-  padding-left: 0;
-}
-
-td:last-child,
-th:last-child {
-  padding-right: 0;
-}
-
-.n {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.faint {
-  color: var(--ft-muted);
-}
-
-tr.go {
+  grid-template-columns: minmax(216px, 1.2fr) 2fr 3.2em 6.5em;
+  align-items: center;
+  gap: 14px;
+  min-height: 36px;
+  padding: 3px 0;
+  border-top: 1px solid var(--ft-line);
   cursor: pointer;
 
-  &:hover td {
-    background: var(--ft-raised);
+  &:first-child {
+    border-top: 0;
   }
 
-  td:first-child {
-    border-radius: 10px 0 0 10px;
-  }
-
-  td:last-child {
-    border-radius: 0 10px 10px 0;
-  }
-}
-
-.catname {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
-.sw {
-  display: inline-block;
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
-}
-
-.linkbtn {
-  min-height: var(--ft-control-height);
-  white-space: normal;
-  text-align: left;
-  padding: 0 4px;
-  border: 0;
-  border-radius: var(--ft-radius-control);
-  background: transparent;
-  font-weight: var(--ft-fw-medium);
-
-  &:hover:not(:disabled) {
-    background: transparent;
+  &:hover .name {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--ft-text);
-    outline-offset: 2px;
+  // A line that stands behind Other: a lighter band across the card, indented.
+  &.child {
+    margin: 0 -22px;
+    padding: 3px 22px;
+    background: var(--ft-surface-2);
+    border-top-color: var(--ft-surface-1);
+
+    .nm {
+      padding-left: 22px;
+    }
   }
 }
 
-tr.fold td {
-  height: 44px;
-  padding-left: 0;
+.nm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
 }
 
-button.quiet {
-  border-color: transparent;
-  color: var(--ft-text-2);
+.sw {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
 
-  &.small {
-    min-height: var(--ft-control-height);
+  &.hatch {
+    border: 1px solid var(--ft-text-3);
+    background: repeating-linear-gradient(45deg, var(--ft-text-3) 0 2px, transparent 2px 5px);
   }
 }
 
-.chev {
-  margin-left: 6px;
-  color: var(--ft-muted);
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--ft-control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--ft-radius-control);
+  background: transparent;
+  color: var(--ft-text-1);
+  font: inherit;
+  text-align: left;
+
+  &:hover:not(:disabled) {
+    background: transparent;
+  }
+
+  app-icon {
+    color: var(--ft-text-3);
+  }
 }
 
-// On a phone the Rows column and the inline Set categories go; the left-out card has the second, and a row opens
-// its rows when pressed.
-@media (max-width: 640px) {
-  th:nth-child(3),
-  td:nth-child(3),
-  .set {
+.bar {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--ft-surface-2);
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    transition: width 0.4s var(--ft-ease);
+
+    &.hatch {
+      background: repeating-linear-gradient(45deg, var(--ft-text-3) 0 2px, transparent 2px 5px);
+    }
+  }
+}
+
+.rr.child .bar {
+  background: var(--ft-surface-1);
+}
+
+.pc {
+  color: var(--ft-text-3);
+  font-size: var(--ft-type-label-size);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.am {
+  font-weight: var(--ft-fw-medium);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.faint,
+.foot {
+  color: var(--ft-text-3);
+}
+
+.foot,
+.fold {
+  margin: 12px 0 0;
+  font-size: var(--ft-type-label-size);
+}
+
+.quiet {
+  min-height: var(--ft-control-height);
+  padding: 0 12px;
+  border-color: var(--ft-edge);
+  border-radius: var(--ft-radius-control);
+  color: var(--ft-text-1);
+  font-size: var(--ft-type-label-size);
+}
+
+.narrow-only {
+  display: none;
+}
+
+// On a phone a line is two rows: the name and the amount, then the bar and the share.
+@container (max-width: 520px) {
+  .narrow-only {
+    display: block;
+  }
+
+  :host(:not(.all)) .rr.more {
     display: none;
   }
 
-  .cat-wrap {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 16px;
-  }
+  .rr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name amount'
+      'bar share';
+    gap: 2px 12px;
+    padding: 6px 0;
 
-  .table {
-    justify-self: stretch;
+    .nm {
+      grid-area: name;
+    }
+
+    .am {
+      grid-area: amount;
+    }
+
+    .bar {
+      grid-area: bar;
+    }
+
+    .pc {
+      grid-area: share;
+      min-width: 3.2em;
+    }
+
+    &.child {
+      margin: 0 -16px;
+      padding: 6px 16px;
+    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ring circle {
+  .bar i {
     transition: none;
   }
 }

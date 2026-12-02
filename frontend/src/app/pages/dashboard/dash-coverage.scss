@@ -1,5 +1,6 @@
 :host {
   display: block;
+  container-type: inline-size;
 }
 
 // What a day with no statement looks like: grey hatching on a dark field.
@@ -71,7 +72,7 @@ $hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width=
     top: 0;
     bottom: 0;
     border-radius: 999px;
-    background: var(--ft-text);
+    background: var(--ft-text-2);
     transition:
       left 0.4s var(--ft-ease),
       width 0.4s var(--ft-ease);
@@ -95,7 +96,7 @@ $hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width=
   }
 
   .have {
-    background: var(--ft-text);
+    background: var(--ft-text-2);
   }
 
   .none {
@@ -110,12 +111,38 @@ $hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width=
 .finding {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   margin: 14px 0 0;
-  font-size: var(--ft-fs-label);
+  font-size: var(--ft-fs-small);
+  line-height: 18px;
 
-  &.quiet {
+  &.ok {
     color: var(--ft-text-2);
+  }
+
+  &:not(.ok) {
+    padding: 10px 12px;
+    border-radius: var(--ft-r-control);
+    background: var(--ft-pill-warn-bg);
+    color: var(--ft-text-2);
+  }
+
+  .tick {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--ft-pos) 22%, transparent);
+    color: var(--ft-pos);
+    font-size: 0.75em;
+    line-height: 1;
+
+    &::before {
+      content: '✓';
+    }
   }
 
   .warn {
@@ -135,6 +162,36 @@ $hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width=
     &::before {
       content: '!';
     }
+  }
+}
+
+.disc {
+  display: none;
+}
+
+// A phone folds the card under one line: the name of the card, and how many accounts are complete.
+@media (max-width: 640px) {
+  .card-h {
+    margin-bottom: 8px;
+  }
+
+  .disc {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: var(--ft-touch-min);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ft-text-2);
+    font: inherit;
+    text-align: left;
+  }
+
+  .body.shut {
+    display: none;
   }
 }
 

@@ -1,11 +1,5 @@
 <header class="head">
-  <div>
-    <div class="ttl">
-      <h1>Dashboard</h1>
-      <app-info topic="dashboard" />
-    </div>
-    <p class="sub" aria-live="polite">{{ finding() }}</p>
-  </div>
+  <h1 class="ttl">Overview</h1>
   <div class="head-tools">
     <select aria-label="Account" data-search="off" (change)="pickAccount($event)">
       <option value="" [selected]="account() === null">All accounts</option>
@@ -14,9 +8,7 @@
       }
     </select>
     <app-date-range [from]="from()" [to]="to()" [today]="today" (changed)="pick($event)" />
-    @if (svc.summary()?.has_imports !== false) {
-      <button type="button" class="primary" (click)="importer.open($any($event.currentTarget))">Import statement</button>
-    }
+    <app-info topic="dashboard" />
   </div>
 </header>
 
@@ -29,7 +21,7 @@
     </div>
   }
   @case ('error') {
-    <div class="state" role="alert">
+    <div class="state" role="alert" data-test="load-error">
       <p><app-load-failure lead="Could not load the totals." /></p>
       <button type="button" (click)="retry()">Retry</button>
     </div>
@@ -37,6 +29,12 @@
   @default {
     @if (svc.refusal()) {
       <p class="problem" role="alert">{{ svc.refusal() }}</p>
+    }
+    @if (stale(); as note) {
+      <div class="stale" role="alert" data-test="stale">
+        <p>{{ note }}</p>
+        <button type="button" (click)="refresh()">Retry</button>
+      </div>
     }
     @if (svc.summary(); as s) {
       @if (!s.has_imports) {
@@ -47,37 +45,88 @@
           actionLabel="Import a statement"
           (action)="importer.open()"
         />
+      } @else if (quiet(); as q) {
+        <div class="card quiet" data-test="empty-period">
+          <h2>Nothing recorded for {{ range() }}</h2>
+          <p>
+            @if (q.last) {
+              Your latest statement ends on {{ q.lastLabel }}.
+            } @else {
+              No statement has been imported for this account.
+            }
+          </p>
+          <div class="acts">
+            @if (q.lastMonth; as m) {
+              <button type="button" (click)="showMonth(m)">Show {{ q.monthLabel }}</button>
+            }
+            <button type="button" class="primary" (click)="importer.open($any($event.currentTarget))">Import statement</button>
+          </div>
+        </div>
+        <div class="card statements" id="statements">
+          <app-dash-coverage [summary]="s" [accounts]="accounts.accounts()" [rangeLabel]="range()" [(open)]="coverageOpen" />
+        </div>
       } @else {
-        <div class="stack">
-          <div class="card">
-            <app-dash-kpis
-              [summary]="s"
-              [previous]="svc.previous()"
-              [previousLabel]="earlier()"
-              [(kind)]="kind"
-            />
-          </div>
-
-          <div class="card">
-            <app-dash-categories [summary]="s" [kind]="kind()" [rangeLabel]="range()" (open)="openLine($event)" (openWaiting)="openWaiting()" />
-          </div>
-
-          <div class="card">
-            <app-dash-trend
-              [kind]="kind()"
-              [series]="svc.months()"
-              [state]="svc.monthsState()"
-              (retry)="retryMonths()"
-              (openMonth)="openMonth($event)"
-            />
-          </div>
-
-          <div class="two">
+        <div class="top2">
+          <div class="lc">
             <div class="card">
-              <app-dash-left-out [summary]="s" (openExcluded)="openExcluded($event)" (openUntagged)="openUntagged()" />
+              <app-dash-hero
+                [summary]="s"
+                [previous]="svc.previous()"
+                [rangeLabel]="range()"
+                [previousLabel]="earlier()"
+                [accountName]="accountName()"
+                [comparison]="comparison()"
+                (seeStatements)="seeStatements()"
+              />
             </div>
             <div class="card">
-              <app-dash-coverage [summary]="s" [accounts]="accounts.accounts()" [rangeLabel]="range()" />
+              <app-dash-kpis [summary]="s" [previous]="svc.previous()" [previousLabel]="earlier()" [comparison]="comparison()" />
+            </div>
+          </div>
+          <div class="card">
+            <app-dash-needs
+              [summary]="s"
+              [accounts]="accounts.accounts()"
+              [rangeLabel]="range()"
+              [accountName]="accountName()"
+              (openUntagged)="openUntagged()"
+              (importStatement)="importer.open()"
+            />
+          </div>
+        </div>
+
+        <div class="lower">
+          <div class="lc">
+            <div class="card">
+              <app-dash-categories
+                [summary]="s"
+                [(kind)]="kind"
+                [rangeLabel]="range()"
+                (open)="openLine($event)"
+                (openWaiting)="openWaiting()"
+              />
+            </div>
+            <div class="card">
+              <app-dash-left-out
+                [summary]="s"
+                [filtered]="account() !== null"
+                [(open)]="leftOutOpen"
+                (openExcluded)="openExcluded($event)"
+              />
+            </div>
+          </div>
+          <div class="lc">
+            <div class="card">
+              <app-dash-trend
+                [kind]="kind()"
+                [series]="svc.months()"
+                [state]="svc.monthsState()"
+                (retry)="retryMonths()"
+                (openMonth)="openMonth($event)"
+              />
+            </div>
+            <div class="card statements" id="statements">
+              <app-dash-coverage [summary]="s" [accounts]="accounts.accounts()" [rangeLabel]="range()" [(open)]="coverageOpen" />
             </div>
           </div>
         </div>

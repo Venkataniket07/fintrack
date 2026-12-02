@@ -1,0 +1,22 @@
+<h2>Needs you</h2>
+@if (needs().length) {
+  <ul>
+    @for (n of needs(); track n.id) {
+      <li [attr.data-need]="n.id">
+        <span class="ni"><app-icon [name]="n.icon" /></span>
+        <span class="nt">
+          <b>{{ n.strong }}</b> {{ n.rest }}@if (n.scope) {
+            <small class="scope"> · {{ n.scope }}</small>
+          }
+        </span>
+        @if (n.link; as l) {
+          <a class="act" [routerLink]="l.path" [queryParams]="l.query">{{ n.action }}</a>
+        } @else {
+          <button type="button" class="act" (click)="act(n)">{{ n.action }}</button>
+        }
+      </li>
+    }
+  </ul>
+} @else {
+  <p class="none" data-test="all-clear">{{ clear() }}</p>
+}

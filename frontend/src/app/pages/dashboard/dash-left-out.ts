@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import { ExcludedLine, ReportSummary } from '../../models/report';
 import { Badge } from '../../shared/badge';
+import { Icon } from '../../shared/icon';
 import { formatInr } from '../../shared/inr';
+import { whole } from './dash-money';
 
 interface Item {
   label: string;
@@ -14,12 +15,12 @@ interface Item {
 
 const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`;
 
-// What the totals leave out, and what waits for the user's say-so: transfers between their own accounts, suggested
-// transfers (still counted until decided), spends with no category, any category marked as not spending, and rows whose
-// category is no longer in the category file (in no total until the user picks another).
+// What the totals leave out: transfers between the user's own accounts, any category marked as not spending, money
+// taken out of investments, and rows whose category is no longer in the category file (in no total until the user picks
+// another). The suggested transfers and the spends with no category are counted, so they are under Needs you.
 @Component({
   selector: 'app-dash-left-out',
-  imports: [Badge, RouterLink],
+  imports: [Badge, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './dash-left-out.scss',
   templateUrl: './dash-left-out.html',
@@ -27,49 +28,26 @@ const rows = (n: number) => `${n} ${n === 1 ? 'row' : 'rows'}`;
 export class DashLeftOut {
   readonly summary = input.required<ReportSummary>();
   readonly openExcluded = output<ExcludedLine>();
-  readonly openUntagged = output<void>();
+  // Narrowed to one account: a transfer between two accounts then has only this account's side in the data.
+  readonly filtered = input(false);
+  // On a narrow card the lines are folded under one line; a wide card always shows them.
+  readonly open = model(false);
 
   protected readonly money = formatInr;
-
-  protected readonly pending = computed(() => this.summary().pending);
-  // A suggested transfer without a category is listed on its own line, so it is not counted here as well.
-  protected readonly untagged = computed(() => {
-    const l = this.summary().expense.lines.find((x) => x.key === null);
-    return l
-      ? { count: l.count - l.pending_count, amount_paise: l.amount_paise - l.pending_paise }
-      : { count: 0, amount_paise: 0 };
-  });
+  protected readonly whole = whole;
 
   protected readonly items = computed<Item[]>(() => {
     const s = this.summary();
     const moved = s.excluded.lines.find((l) => l.reason === 'confirmed_transfer');
-    const p = s.pending;
-    const u = this.untagged();
     const out: Item[] = [
       {
-        label: 'Moved between your own accounts',
+        label: 'Confirmed transfers',
         amount: moved ? Math.max(moved.debit_paise, moved.credit_paise) : 0,
         note: moved
-          ? `${moved.count} confirmed transfer ${moved.count === 1 ? 'row' : 'rows'}. Left out of spends and income.`
+          ? `${rows(moved.count)} of money moved between your own accounts${this.filtered() ? ', the side in this account only' : ''}. Left out of spends and income.`
           : 'None confirmed in this range.',
         waiting: false,
         line: moved ?? null,
-      },
-      {
-        label: 'Possible transfers',
-        amount: p.amount_paise,
-        note: p.count
-          ? `${p.count} suggested ${p.count === 1 ? 'transfer' : 'transfers'}. Counted in spends and income until you decide.`
-          : 'Nothing waiting in this range.',
-        waiting: true,
-        line: null,
-      },
-      {
-        label: 'Untagged spends',
-        amount: u.amount_paise,
-        note: u.count ? `${rows(u.count)}. In spends, but not in any category total.` : 'Every spend has a category.',
-        waiting: true,
-        line: null,
       },
     ];
     for (const l of s.excluded.lines.filter((x) => x.reason === 'category')) {
@@ -103,5 +81,12 @@ export class DashLeftOut {
       });
     }
     return out;
+  });
+
+  // The one line a folded card shows: how many lines and how much they hold, debits and credits not netted.
+  protected readonly headline = computed(() => {
+    const its = this.items().filter((i) => i.amount > 0);
+    if (!its.length) return 'Nothing left out';
+    return `${its.length} ${its.length === 1 ? 'line' : 'lines'} · ${whole(its.reduce((t, i) => t + i.amount, 0))} not counted`;
   });
 }

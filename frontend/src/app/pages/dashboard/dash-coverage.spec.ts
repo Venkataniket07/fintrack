@@ -94,4 +94,41 @@ describe('DashCoverage (which days have a statement)', () => {
     expect(rows().length).toBe(0);
     expect(flat(root())).toContain('No account has a statement to count.');
   });
+
+  it('shows complete coverage as a success, not as a warning', () => {
+    show([cover(1, 'Test Savings', '2026-10-26')]);
+    const ok = root().querySelector('.finding')!;
+    expect(ok.classList.contains('ok')).toBe(true);
+    expect(ok.querySelector('.tick')).not.toBeNull();
+    expect(ok.querySelector('.warn')).toBeNull();
+  });
+
+  describe('the one line a folded card shows', () => {
+    const head = () => flat(root().querySelector('.disc span'));
+
+    it('counts the complete accounts and those with gaps', () => {
+      show([
+        cover(1, 'Test Savings', '2026-10-26'),
+        cover(2, 'Test Current', '2026-10-19', [['2026-10-20', '2026-10-26']]),
+        cover(3, 'Test Card', null, [['2026-10-01', '2026-10-26']]),
+      ]);
+      expect(head()).toBe('1 of 3 accounts complete · 2 with gaps');
+    });
+
+    it('says all are complete when none has a gap', () => {
+      show([cover(1, 'Test Savings', '2026-10-26')]);
+      expect(head()).toBe('All 1 account complete');
+    });
+
+    it('is closed until it is pressed', () => {
+      show([cover(1, 'Test Savings', '2026-10-26')]);
+      const disc = root().querySelector<HTMLButtonElement>('.disc')!;
+      expect(disc.getAttribute('aria-expanded')).toBe('false');
+      expect(root().querySelector('.body')?.classList.contains('shut')).toBe(true);
+      disc.click();
+      fixture.detectChanges();
+      expect(disc.getAttribute('aria-expanded')).toBe('true');
+      expect(root().querySelector('.body')?.classList.contains('shut')).toBe(false);
+    });
+  });
 });

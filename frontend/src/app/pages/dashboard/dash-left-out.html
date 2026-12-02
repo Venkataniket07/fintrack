@@ -1,31 +1,25 @@
 <div class="card-h">
-  <h2>Left out, or waiting for you</h2>
+  <h2>Left out of these totals</h2>
 </div>
-<div class="fill">
+<button type="button" class="disc" [attr.aria-expanded]="open()" (click)="open.set(!open())">
+  <span>{{ headline() }}</span>
+  <app-icon [name]="open() ? 'down' : 'right'" />
+</button>
+<ul class="fill" [class.shut]="!open()">
   @for (it of items(); track it.label) {
-    <div class="line-item">
-      <span>
+    <li class="line-item">
+      <span class="lt">
         @if (it.line; as l) {
           <button type="button" class="linkbtn" (click)="openExcluded.emit(l)">{{ it.label }}</button>
         } @else {
-          <span>{{ it.label }}</span>
+          <span class="label">{{ it.label }}</span>
         }
         @if (it.waiting) {
           &ngsp;<app-badge tone="warn">waiting</app-badge>
         }
+        <small>{{ it.note }}</small>
       </span>
       <span class="amt" [class.faint]="it.amount === 0">{{ money(it.amount) }}</span>
-      <p>{{ it.note }}</p>
-    </div>
+    </li>
   }
-</div>
-<div class="card-foot">
-  @if (pending().count > 0) {
-    <a class="btn" routerLink="/transfers" [queryParams]="{ status: 'suggested' }">Review transfers</a>
-  } @else {
-    <button type="button" disabled>Review transfers</button>
-  }
-  <button type="button" class="quiet" [disabled]="untagged().count === 0" (click)="openUntagged.emit()">
-    Set categories
-  </button>
-</div>
+</ul>

@@ -21,6 +21,11 @@
     <div class="chart">
       @if (months().length) {
         <svg [attr.viewBox]="'0 0 ' + chart().w + ' ' + height" role="group" [attr.aria-label]="chart().label">
+          <defs>
+            <pattern id="ft-gap" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" stroke-width="1.5" />
+            </pattern>
+          </defs>
           @for (x of chart().guides; track $index) {
             <line class="guide" [attr.x1]="x" [attr.x2]="x" y1="6" [attr.y2]="chart().baseY + 22" />
           }
@@ -38,10 +43,13 @@
               (keydown.space)="choose(c.key, $event)"
             >
               <rect class="hit" [attr.x]="c.bandX" y="6" [attr.width]="c.bandW" [attr.height]="chart().baseY + 18" />
-              @if (c.on) {
+              @if (c.missing) {
+                <rect class="nodata" [attr.x]="c.x" [attr.y]="chart().baseY - 26" [attr.width]="c.width" height="26" />
+              } @else if (c.on) {
                 @for (s of c.segs; track $index) {
                   <rect
                     class="seg"
+                    [class.incomplete]="c.incomplete"
                     [class.part]="c.part"
                     [attr.data-account]="s.name || null"
                     [attr.x]="c.x"
@@ -54,6 +62,7 @@
               } @else {
                 <rect
                   class="bar"
+                  [class.incomplete]="c.incomplete"
                   [class.before]="c.before"
                   [class.part]="c.part"
                   [attr.x]="c.x"
@@ -92,7 +101,13 @@
       @for (l of legend(); track l.name) {
         <span><i [style.background]="l.fill"></i>{{ l.name }}</span>
       }
+      @if (gaps()) {
+        <span><i class="nodata-key"></i>No statement or incomplete</span>
+      }
     </div>
+    @if (coverNote(); as n) {
+      <p class="cover-note" data-test="month-coverage">{{ n }}</p>
+    }
     @if (view(); as v) {
       <div class="go">
         <button type="button" class="view" [disabled]="v.empty" (click)="open()">{{ v.label }}</button>
@@ -121,9 +136,13 @@
                   &ngsp;<span class="faint">· before</span>
                 }
               </td>
-              <td class="n" [class.sel]="kind() === 'spend'">{{ money(m.spend) }}</td>
-              <td class="n" [class.sel]="kind() === 'income'">{{ money(m.income) }}</td>
-              <td class="n" [class.sel]="kind() === 'invest'">{{ money(m.invested) }}</td>
+              @if (m.coverage === 'none') {
+                <td class="n faint" colspan="3">No statement</td>
+              } @else {
+                <td class="n" [class.sel]="kind() === 'spend'">{{ money(m.spend) }}@if (m.coverage === 'partial') { <span class="faint"> · incomplete</span> }</td>
+                <td class="n" [class.sel]="kind() === 'income'">{{ money(m.income) }}</td>
+                <td class="n" [class.sel]="kind() === 'invest'">{{ money(m.invested) }}</td>
+              }
             </tr>
           }
         </tbody>

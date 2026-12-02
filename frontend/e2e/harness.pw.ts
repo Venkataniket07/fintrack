@@ -5,8 +5,8 @@ import { expect, test, FIXED_NOW_ISO, openRoute } from './fixtures';
 test('a logged-in visit to / shows the seeded November 2026 dashboard', async ({ page }) => {
   await openRoute(page, '/');
 
-  await expect(page).toHaveTitle('Dashboard');
-  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+  await expect(page).toHaveTitle('Overview');
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
 
   // The clock is fixed, so the default range is the whole of November 2026.
   expect(await page.evaluate(() => new Date().toISOString())).toBe(FIXED_NOW_ISO);
