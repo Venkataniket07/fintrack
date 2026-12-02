@@ -25,6 +25,10 @@ button {
 
   &:active:not(:disabled) {
     transform: translateY(1px);
+
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
   }
 
   &:disabled {

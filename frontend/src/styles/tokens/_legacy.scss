@@ -1,0 +1,62 @@
+// The names the screens use today. Where the new semantic tier has the same value, the name is an alias of
+// it; the rest keep their own value, so a screen that has not been redone does not change. They are deleted
+// when the last screen moves to the semantic names, and the new values take over then.
+html {
+  --ft-ground: #080808;
+  --ft-sidebar: var(--ft-ground);
+  --ft-card: #1b1b1b;
+  --ft-raised: #262626;
+  --ft-selected: #323232;
+  --ft-border: #383838;
+  --ft-control: #808080; // the edge of a button or field, 3.5:1 on the card
+
+  --ft-text: #f2f2f2;
+  --ft-muted: #a1a1a1;
+
+  --ft-accent: var(--ft-action);
+  --ft-on-accent: var(--ft-action-on);
+  --ft-accent-hover: var(--ft-action-hover);
+  --ft-accent-tint: #2b2312;
+  --ft-accent-edge: var(--ft-action-edge);
+
+  // Orange is "needs your decision", grey is "no statement", green is money in and done, red is money out
+  // and missed.
+  --ft-income: #4ade80;
+  --ft-expense: #f57174;
+  --ft-healthy: var(--ft-income);
+  --ft-transfer: var(--ft-text-2);
+  --ft-neutral: var(--ft-text-2);
+  --ft-other: #6e6e6e; // the rest of a ring, drawn quieter than any named part
+
+  // A pill is a lighter ink on a dark tint of the same colour.
+  --ft-pill-pos-bg: #12261b;
+  --ft-pill-neg-bg: #2b1a1e;
+  --ft-pill-neg-ink: #f77f82;
+  --ft-pill-warn-bg: #2e1a12;
+  --ft-pill-neutral-bg: var(--ft-raised);
+  --ft-pill-neutral-ink: var(--ft-text);
+
+  // Text sizes with their line heights (a 4 px grid), by the job the text does.
+  --ft-fs-small: 13px;
+  --ft-lh-small: 16px;
+  --ft-fs-label: 14px;
+  --ft-lh-label: 20px;
+  --ft-fs-body: 16px;
+  --ft-lh-body: 24px;
+  --ft-fs-section: 18px;
+  --ft-lh-section: 24px;
+  --ft-fs-title: 22px;
+  --ft-lh-title: 28px;
+  --ft-fs-kpi: 26px;
+  --ft-lh-kpi: 32px;
+  --ft-fs-lead: 34px;
+  --ft-lh-lead: 40px;
+  // Large text is set a little tighter; small text never is.
+  --ft-track-title: -0.01em;
+  --ft-track-lead: -0.02em;
+
+  --ft-radius-card: 20px;
+  --ft-radius-nested: 12px;
+  --ft-radius-control: 999px;
+  --ft-control-height: 36px;
+}

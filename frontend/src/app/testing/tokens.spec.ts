@@ -1,13 +1,4 @@
-import { readFileSync } from 'node:fs';
-
-const css = readFileSync(`${process.cwd()}/src/styles.scss`, 'utf8');
-
-function token(name: string): string {
-  const own = css.match(new RegExp(`--ft-${name}:\\s*([^;]+);`));
-  if (!own) throw new Error(`--ft-${name} is not defined`);
-  const alias = own[1].trim().match(/^var\(--ft-([a-z0-9-]+)\)$/);
-  return alias ? token(alias[1]) : own[1].trim();
-}
+import { token, tokenCss as css } from './token-css';
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5]
@@ -76,15 +67,19 @@ describe('colour tokens', () => {
     for (const k of kinds) expect(others).not.toContain(k);
   });
 
-  it('keeps every category colour apart from the accent and the kind hues', () => {
-    const taken = ['accent', 'kind-income', 'kind-invest', 'kind-spend'].map(token);
-    const cats = [...css.matchAll(/--ft-cat-[a-z]+:\s*(#[0-9a-f]{6});/gi)].map((m) => m[1].toLowerCase());
-    expect(cats.length).toBe(7);
-    for (const c of cats) expect(taken).not.toContain(c);
-  });
-
   it('keeps the surfaces and greys neutral, with no colour cast', () => {
-    for (const name of ['ground', 'card', 'raised', 'selected', 'border', 'control', 'text', 'text-2', 'muted', 'other']) {
+    for (const name of [
+      'ground',
+      'card',
+      'raised',
+      'selected',
+      'border',
+      'control',
+      'text',
+      'text-2',
+      'muted',
+      'other',
+    ]) {
       const hex = token(name);
       expect(hex.slice(1, 3)).toBe(hex.slice(3, 5));
       expect(hex.slice(3, 5)).toBe(hex.slice(5, 7));

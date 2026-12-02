@@ -1,8 +1,9 @@
 // Contrast check for the dark --ft-* tokens: WCAG 2.x ratios, no dependencies.
+// Reads styles.scss and styles/tokens/*.scss, and follows var(--ft-…) aliases to a hex.
 // Usage: node scripts/contrast.mjs [--self-test] [--styles <path to styles.scss>]
 // Exit 0: every pair passes or is a listed known failure. Exit 1: a new failure, a listed failure that
 // now passes, a missing token or a failed self-test.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -58,29 +59,53 @@ function selfTest() {
   return bad === 0;
 }
 
-// The first html or :root rule is the dark theme; the app has no other.
-function darkBlock(scss) {
+// Every html or :root rule: the app is dark only, so they all define the one theme.
+function darkBlocks(scss) {
   const text = scss.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  const open = /(?:^|\n)\s*(?:html|:root)\s*\{/.exec(text);
-  if (!open) throw new Error('no html or :root block found');
-  let depth = 1;
-  let i = open.index + open[0].length;
-  const start = i;
-  for (; i < text.length && depth > 0; i++) {
-    if (text[i] === '{') depth++;
-    else if (text[i] === '}') depth--;
+  const blocks = [];
+  const open = /(?:^|\n)\s*(?:html|:root)\s*\{/g;
+  let m;
+  while ((m = open.exec(text))) {
+    let depth = 1;
+    let i = open.lastIndex;
+    const start = i;
+    for (; i < text.length && depth > 0; i++) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}') depth--;
+    }
+    blocks.push(text.slice(start, i - 1));
+    open.lastIndex = i;
   }
-  return text.slice(start, i - 1);
+  if (blocks.length === 0) throw new Error('no html or :root block found');
+  return blocks;
 }
 
-// name -> { value, hex } where hex is null when the value is not a plain hex.
+// name -> { value, hex }; hex follows var(--ft-…) aliases and is null when the end is not a plain hex.
 export function parseTokens(scss) {
-  const tokens = new Map();
-  for (const m of darkBlock(scss).matchAll(/(--ft-[\w-]+)\s*:\s*([^;]+);/g)) {
-    const value = m[2].trim();
-    tokens.set(m[1].slice(5), { value, hex: parseHex(value) ? value : null });
+  const raw = new Map();
+  for (const block of darkBlocks(scss)) {
+    for (const m of block.matchAll(/(--ft-[\w-]+)\s*:\s*([^;]+);/g))
+      raw.set(m[1].slice(5), m[2].trim());
   }
+  const resolve = (name, seen = new Set()) => {
+    const value = raw.get(name);
+    if (value === undefined || seen.has(name)) return null;
+    const alias = /^var\(--ft-([\w-]+)\)$/.exec(value);
+    return alias ? resolve(alias[1], seen.add(name)) : parseHex(value) ? value : null;
+  };
+  const tokens = new Map();
+  for (const [name, value] of raw) tokens.set(name, { value, hex: resolve(name) });
   return tokens;
+}
+
+// styles.scss and every file in styles/tokens, as one source.
+function tokenSource(stylesPath) {
+  const dir = join(dirname(stylesPath), 'styles', 'tokens');
+  const parts = [readFileSync(stylesPath, 'utf8')];
+  for (const file of readdirSync(dir).sort()) {
+    if (file.endsWith('.scss')) parts.push(readFileSync(join(dir, file), 'utf8'));
+  }
+  return parts.join('\n');
 }
 
 // The ::placeholder rule decides which token the placeholder uses.
@@ -109,6 +134,32 @@ const PAIRS = [
   { name: 'focus ring (text token)', fg: 'text', on: SURFACES, min: EDGE },
 ];
 
+// The semantic tier (design-system section 9), on its four surfaces.
+const SEMANTIC_SURFACES = ['surface-canvas', 'surface-1', 'surface-2', 'surface-3'];
+const SEMANTIC_PAIRS = [
+  { name: 'text-1', fg: 'text-1', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'text-2', fg: 'text-2', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'text-2 approved value', fg: 'p-paper-200', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'warn', fg: 'warn', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'warn approved value', fg: 'p-orange-300', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'text-3', fg: 'text-3', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'placeholder', fg: 'placeholder', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'action as text', fg: 'action', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'action-on on action', fg: 'action-on', on: ['action'], min: TEXT },
+  { name: 'pos', fg: 'pos', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'neg', fg: 'neg', on: SEMANTIC_SURFACES, min: TEXT },
+  { name: 'edge', fg: 'edge', on: SEMANTIC_SURFACES, min: EDGE },
+  { name: 'focus ring', fg: 'focus', on: SEMANTIC_SURFACES, min: EDGE },
+  { name: 'chart neutral (semantic)', fg: 'chart-neutral', on: ['surface-1'], min: EDGE },
+  ...[1, 2, 3, 4, 5, 6].map((n) => ({
+    name: `category slot ${n}`,
+    fg: `cat-${n}`,
+    on: SEMANTIC_SURFACES.slice(0, 3),
+    min: EDGE,
+  })),
+  { name: 'category other', fg: 'cat-other', on: SEMANTIC_SURFACES.slice(0, 3), min: EDGE },
+];
+
 // Known failures, keyed "foreground|background", with the ratio measured when listed. None today.
 const EXPECTED_FAIL = new Map();
 
@@ -120,10 +171,7 @@ const MANUAL = [
   ],
   ['spend split segments', 'src/app/pages/dashboard/dash-kpis.ts (kind and control tokens)'],
   ['pill inks other than negative', 'set per component (accounts, recurring, rules, tx-list scss)'],
-  [
-    'kind and category colours',
-    'src/styles.scss --ft-kind-*, --ft-cat-*, --ft-other (charts, not text)',
-  ],
+  ['kind and category colours', 'styles/tokens --ft-kind-*, --ft-other (charts, not text)'],
 ];
 
 function parseArgs(argv) {
@@ -149,7 +197,7 @@ function table(rows) {
 }
 
 function check(stylesPath) {
-  const tokens = parseTokens(readFileSync(stylesPath, 'utf8'));
+  const tokens = parseTokens(tokenSource(stylesPath));
   const problems = [];
   const unresolved = new Map();
   const rows = [['pair', 'foreground', 'background', 'ratio', 'threshold', 'result']];
@@ -162,7 +210,7 @@ function check(stylesPath) {
     // reported below as a missing placeholder rule
   }
   const placeholder = placeholderToken(dropdown);
-  const pairs = [...PAIRS];
+  const pairs = [...PAIRS, ...SEMANTIC_PAIRS];
   if (placeholder) pairs.push({ name: 'placeholder', fg: placeholder, on: SURFACES, min: TEXT });
   else problems.push('no ::placeholder colour found in styles/_dropdown.scss');
 

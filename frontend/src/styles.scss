@@ -1,8 +1,11 @@
-// Dark theme: neutral black and grey surfaces, one step lighter per card; the logo yellow is the brand, the primary
-// action and the current period; income, investments and spends each have their own hue. Each colour has one job.
-// The hex values live only in this file; components use the variables.
+// Dark only. The tokens are in styles/tokens: primitives (raw values), semantic (what a value is for) and
+// legacy (today's names, until the last screen moves). Components use the semantic and legacy names; the hex
+// values live only in those files.
 // Fonts are bundled from @fontsource (see angular.json): the app makes no network calls.
 @use '@angular/cdk' as cdk;
+@use 'styles/tokens/primitives';
+@use 'styles/tokens/semantic';
+@use 'styles/tokens/legacy';
 @use 'styles/controls';
 @use 'styles/dropdown';
 
@@ -11,105 +14,6 @@
 
 html {
   height: 100%;
-
-  // Surfaces, darkest to lightest. A card is one step lighter than the page, not outlined.
-  --ft-ground: #080808;
-  --ft-sidebar: var(--ft-ground);
-  --ft-card: #1b1b1b;
-  --ft-raised: #262626;
-  --ft-selected: #323232;
-  --ft-border: #383838;
-  --ft-control: #808080; // the edge of a button or field, 3.5:1 on the card
-  --ft-chart-neutral: #767b84; // a past month's bar, 3:1 on the card
-
-  // Text (contrast on the card: 16.0, 9.4, 6.9).
-  --ft-text: #f2f2f2;
-  --ft-text-2: #bcbcbc;
-  --ft-muted: #a1a1a1;
-
-  // One job per colour. Yellow is the brand, the action and the current period, and never a kind of figure.
-  // Orange is "needs your decision", grey is "no statement", green is money in and done, red is money out and missed.
-  --ft-accent: #f2b84b;
-  --ft-on-accent: #1a1405;
-  --ft-accent-hover: #dda23a;
-  --ft-accent-tint: #2b2312;
-  --ft-accent-edge: #5c4720;
-  // The three kinds of figure, in one lightness band so none shouts.
-  --ft-kind-income: #7ca6f4;
-  --ft-kind-invest: #f0a98a;
-  --ft-kind-spend: #c99af2;
-  --ft-warn: #f07a4a;
-  --ft-income: #4ade80;
-  --ft-expense: #f57174;
-  --ft-healthy: var(--ft-income);
-  --ft-transfer: var(--ft-text-2);
-  --ft-neutral: var(--ft-text-2);
-  --ft-other: #6e6e6e; // the rest of a ring, drawn quieter than any named part
-
-  // A pill is a lighter ink on a dark tint of the same colour.
-  --ft-pill-pos-bg: #12261b;
-  --ft-pill-neg-bg: #2b1a1e;
-  --ft-pill-neg-ink: #f77f82;
-  --ft-pill-warn-bg: #2e1a12;
-  --ft-pill-neutral-bg: var(--ft-raised);
-  --ft-pill-neutral-ink: var(--ft-text);
-
-  // Category ramp, kept apart from the income and expense colours.
-  --ft-cat-rent: #6fb7c9;
-  --ft-cat-insurance: #9bd18b;
-  --ft-cat-groceries: #b8cf6a;
-  --ft-cat-food: #f08fa8;
-  --ft-cat-shopping: #d8c49a;
-  --ft-cat-transport: #5db89e;
-  --ft-cat-other: #8e8e8e;
-
-  // One face. IBM Plex Sans has equal-width digits; Plex Mono is for IDs and narrations only.
-  --ft-font: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
-  --ft-font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
-
-  // Text sizes with their line heights (a 4 px grid), by the job the text does.
-  --ft-fs-small: 13px;
-  --ft-lh-small: 16px;
-  --ft-fs-label: 14px;
-  --ft-lh-label: 20px;
-  --ft-fs-body: 16px;
-  --ft-lh-body: 24px;
-  --ft-fs-section: 18px;
-  --ft-lh-section: 24px;
-  --ft-fs-title: 22px;
-  --ft-lh-title: 28px;
-  --ft-fs-kpi: 26px;
-  --ft-lh-kpi: 32px;
-  --ft-fs-lead: 34px;
-  --ft-lh-lead: 40px;
-  --ft-fw-regular: 400;
-  --ft-fw-medium: 500;
-  --ft-fw-strong: 600;
-  // Large text is set a little tighter; small text never is.
-  --ft-track-title: -0.01em;
-  --ft-track-lead: -0.02em;
-
-  --ft-space-1: 4px;
-  --ft-space-2: 8px;
-  --ft-space-3: 12px;
-  --ft-space-4: 16px;
-  --ft-space-5: 20px;
-  --ft-space-6: 24px;
-  --ft-space-8: 32px;
-  --ft-space-10: 40px;
-  --ft-space-12: 48px;
-
-  --ft-radius-card: 20px;
-  --ft-radius-nested: 12px;
-  --ft-radius-control: 999px;
-  --ft-control-height: 36px;
-  --ft-touch-min: 0px; // 44px on a touch screen, see styles/_controls.scss
-
-  // Motion is feedback: nothing runs longer than --ft-dur-slow, and only opacity and transform move.
-  --ft-dur-fast: 120ms;
-  --ft-dur-base: 200ms;
-  --ft-dur-slow: 300ms;
-  --ft-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 body {
@@ -165,14 +69,5 @@ router-outlet + * {
 @media (max-width: 760px) {
   .table-scroll {
     overflow-x: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    transition-duration: 0.001ms !important;
   }
 }
