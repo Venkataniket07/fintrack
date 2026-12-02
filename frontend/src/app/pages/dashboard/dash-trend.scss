@@ -77,8 +77,20 @@
   // The month names and the figure sit beside the column buttons, not in them, so a button's accessible
   // name is its own label and carries the visible text; pointer events pass through to the column.
   .mon,
+  .val,
   .tip {
     pointer-events: none;
+  }
+
+  // The figure over a bar, with a halo of the card colour so it stays readable over a guide or the average line.
+  .val {
+    fill: var(--ft-text-2);
+    stroke: var(--ft-card);
+    stroke-width: 3px;
+    paint-order: stroke;
+    font-family: var(--ft-font);
+    font-size: var(--ft-fs-small);
+    font-variant-numeric: tabular-nums;
   }
 
   .mon {

@@ -14,7 +14,9 @@
       }
     </select>
     <app-date-range [from]="from()" [to]="to()" [today]="today" (changed)="pick($event)" />
-    <button type="button" class="primary" (click)="importer.open($any($event.currentTarget))">Import statement</button>
+    @if (svc.summary()?.has_imports !== false) {
+      <button type="button" class="primary" (click)="importer.open($any($event.currentTarget))">Import statement</button>
+    }
   </div>
 </header>
 

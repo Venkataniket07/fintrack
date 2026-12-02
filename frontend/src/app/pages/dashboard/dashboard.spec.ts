@@ -1,6 +1,10 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpTestingController,
+  TestRequest,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -56,17 +60,28 @@ describe('Dashboard page', () => {
 
   const summaryAsk = (from: string, to: string): TestRequest =>
     http.expectOne(
-      (r) => r.url === '/api/reports/summary' && r.params.get('date_from') === from && r.params.get('date_to') === to,
+      (r) =>
+        r.url === '/api/reports/summary' &&
+        r.params.get('date_from') === from &&
+        r.params.get('date_to') === to,
     );
   const noSummaryAsk = () => http.expectNone((r) => r.url === '/api/reports/summary');
   const monthsAsks = () => http.match((r) => r.url === '/api/reports/monthly');
   const noMonthsAsk = () => http.expectNone((r) => r.url === '/api/reports/monthly');
-  const dates = (r: TestRequest) => `${r.request.params.get('date_from')}..${r.request.params.get('date_to')}`;
+  const dates = (r: TestRequest) =>
+    `${r.request.params.get('date_from')}..${r.request.params.get('date_to')}`;
 
   // Answers what the page asks for when it opens: the accounts, the totals, the same days of the month before, and the
   // months (this one so far, and the five before it).
-  function start(now: ReportSummary = summary(), before: ReportSummary | null = summary({ date_from: '2026-09-01' })) {
-    http.expectOne('/api/accounts').flush([account({ id: 1, name: 'Test Savings', bank: 'HDFC', account_no_masked: 'XXXX0001' })]);
+  function start(
+    now: ReportSummary = summary(),
+    before: ReportSummary | null = summary({ date_from: '2026-09-01' }),
+  ) {
+    http
+      .expectOne('/api/accounts')
+      .flush([
+        account({ id: 1, name: 'Test Savings', bank: 'HDFC', account_no_masked: 'XXXX0001' }),
+      ]);
     summaryAsk('2026-10-01', '2026-10-26').flush(now);
     const prev = summaryAsk('2026-09-01', '2026-09-26');
     if (before) prev.flush(before);
@@ -92,16 +107,31 @@ describe('Dashboard page', () => {
       start(summary({ has_imports: false }));
       expect(text()).toContain('Import your first statement');
       const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
-      [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
+      [...root().querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Import a statement')!
+        .click();
       expect(opens).toHaveBeenCalled();
       expect(root().querySelector('app-dash-kpis')).toBeNull();
     });
 
+    it('has one Import action when nothing is imported: the header button waits for the first statement', () => {
+      start(summary({ has_imports: false }));
+      expect(button('Import statement')).toBeUndefined();
+      expect(
+        [...root().querySelectorAll('button')].filter((b) => b.textContent?.includes('Import')),
+      ).toHaveLength(1);
+    });
+
     it('shows a plain error with a working retry', () => {
       http.expectOne('/api/accounts').flush([]);
-      summaryAsk('2026-10-01', '2026-10-26').flush('down', { status: 500, statusText: 'Server Error' });
+      summaryAsk('2026-10-01', '2026-10-26').flush('down', {
+        status: 500,
+        statusText: 'Server Error',
+      });
       fixture.detectChanges();
-      expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not load the totals');
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain(
+        'Could not load the totals',
+      );
       button('Retry')!.click();
       summaryAsk('2026-10-01', '2026-10-26').flush(summary());
       fixture.detectChanges();
@@ -117,7 +147,9 @@ describe('Dashboard page', () => {
         { status: 400, statusText: 'Bad Request' },
       );
       fixture.detectChanges();
-      expect(root().querySelector('[role="alert"]')?.textContent).toContain('Choose up to one year.');
+      expect(root().querySelector('[role="alert"]')?.textContent).toContain(
+        'Choose up to one year.',
+      );
       expect(root().querySelector('app-dash-kpis')).toBeNull();
       http.match((r) => r.url === '/api/reports/summary' || r.url === '/api/reports/monthly');
     });
@@ -129,7 +161,9 @@ describe('Dashboard page', () => {
     it('has the title with its info icon, and the dates and Import statement at the top', () => {
       expect(flat(root().querySelector('h1'))).toBe('Dashboard');
       expect(root().querySelector('button[aria-label="About the Dashboard"]')).not.toBeNull();
-      expect(root().querySelector('app-date-range button[aria-label^="1–26 Oct 2026"]')).not.toBeNull();
+      expect(
+        root().querySelector('app-date-range button[aria-label^="1–26 Oct 2026"]'),
+      ).not.toBeNull();
       expect(button('Import statement')).toBeDefined();
     });
 
@@ -140,7 +174,13 @@ describe('Dashboard page', () => {
     });
 
     it('lists the figures, the categories, the months, what is left out and the statements, in that order', () => {
-      const order = ['app-dash-kpis', 'app-dash-categories', 'app-dash-trend', 'app-dash-left-out', 'app-dash-coverage'];
+      const order = [
+        'app-dash-kpis',
+        'app-dash-categories',
+        'app-dash-trend',
+        'app-dash-left-out',
+        'app-dash-coverage',
+      ];
       const all = [...root().querySelectorAll(order.join(','))].map((e) => e.tagName.toLowerCase());
       expect(all).toEqual(order);
     });
@@ -158,19 +198,29 @@ describe('Dashboard page', () => {
     it('says how much more or less than the month before', () => {
       start(
         summary(),
-        summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 400_000 }]) }),
+        summary({
+          expense: group([
+            { key: 'groceries', label: 'Groceries', count: 1, amount_paise: 400_000 },
+          ]),
+        }),
       );
-      expect(flat(root().querySelector('.sub'))).toBe('You spent ₹5,000.00 in 1–26 Oct 2026, ₹1,000.00 more than 1–26 Sep.');
+      expect(flat(root().querySelector('.sub'))).toBe(
+        'You spent ₹5,000.00 in 1–26 Oct 2026, ₹1,000.00 more than 1–26 Sep.',
+      );
     });
 
     it('says how many suggested transfers wait, with the amount', () => {
       start(summary({ pending: { count: 2, amount_paise: 450_000 } }));
-      expect(flat(root().querySelector('.sub'))).toContain('₹4,500.00 of it is 2 possible transfers waiting for you.');
+      expect(flat(root().querySelector('.sub'))).toContain(
+        '₹4,500.00 of it is 2 possible transfers waiting for you.',
+      );
     });
 
     it('says it in the singular for one', () => {
       start(summary({ pending: { count: 1, amount_paise: 100_000 } }));
-      expect(flat(root().querySelector('.sub'))).toContain('₹1,000.00 of it is 1 possible transfer waiting for you.');
+      expect(flat(root().querySelector('.sub'))).toContain(
+        '₹1,000.00 of it is 1 possible transfer waiting for you.',
+      );
     });
 
     it('says what was spent alone when the month before cannot be read', () => {
@@ -217,7 +267,9 @@ describe('Dashboard page', () => {
       within.flush({ months: [] });
       before.flush('down', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
-      expect(root().querySelector('app-dash-trend [role="alert"]')?.textContent).toContain('Could not load the months');
+      expect(root().querySelector('app-dash-trend [role="alert"]')?.textContent).toContain(
+        'Could not load the months',
+      );
       expect(root().querySelector('app-dash-kpis')).not.toBeNull();
       buttonIn(root().querySelector('app-dash-trend')!, 'Retry')!.click();
       noSummaryAsk();
@@ -229,7 +281,9 @@ describe('Dashboard page', () => {
     const TX = '/api/transactions?limit=50&offset=0&date_from=2026-10-01&date_to=2026-10-26';
     const dialog = () => document.querySelector('app-line-rows') as HTMLElement | null;
     const nameButton = (scope: ParentNode, label: string) =>
-      [...scope.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label)!;
+      [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent?.trim() === label,
+      )!;
     const RANGE = { from: '2026-10-01', to: '2026-10-26' };
 
     beforeEach(() => start());
@@ -238,7 +292,9 @@ describe('Dashboard page', () => {
     function listArrives(query: string, count: number) {
       http.expectOne('/api/accounts').flush([account()]);
       http.expectOne('/api/categories').flush([category({ key: 'groceries', label: 'Groceries' })]);
-      const items = Array.from({ length: count }, (_, i) => txn({ id: i + 1, description: 'Test Shop ' + (i + 1) }));
+      const items = Array.from({ length: count }, (_, i) =>
+        txn({ id: i + 1, description: 'Test Shop ' + (i + 1) }),
+      );
       http.expectOne(TX + query).flush(page(items, { total: count }));
       tick();
       fixture.detectChanges();
@@ -252,16 +308,25 @@ describe('Dashboard page', () => {
 
     // Opens the rows of the left-out line for money moved between own accounts.
     const openMoved = () =>
-      openLine(root().querySelector('app-dash-left-out')!, 'Moved between your own accounts', '&transfer=confirmed', 2);
+      openLine(
+        root().querySelector('app-dash-left-out')!,
+        'Moved between your own accounts',
+        '&transfer=confirmed',
+        2,
+      );
 
     // Saves a note on the first row of the open dialog: a change the dashboard has to hear about.
     function saveNoteOnFirstRow() {
       dialog()!.querySelector<HTMLButtonElement>('.list .row')!.click();
       http.expectOne('/api/people').flush({ items: [] });
-      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
+      http
+        .match((r) => r.url.startsWith('/api/people/row-suggestions'))
+        .forEach((r) => r.flush({ items: [] }));
       tick();
       typeInto(document.querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
-      document.querySelector<HTMLButtonElement>('app-tx-detail button[aria-label="Close"]')!.click();
+      document
+        .querySelector<HTMLButtonElement>('app-tx-detail button[aria-label="Close"]')!
+        .click();
       tick();
       http.expectOne('/api/transactions/1').flush(txn({ id: 1, note: 'Test note text' }));
       tick();
@@ -283,7 +348,8 @@ describe('Dashboard page', () => {
 
     it('opens Transactions on the days of a month of the history chart, for its figure', () => {
       const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const trend = fixture.debugElement.query(By.directive(DashTrend)).componentInstance as DashTrend;
+      const trend = fixture.debugElement.query(By.directive(DashTrend))
+        .componentInstance as DashTrend;
       trend.openMonth.emit({ kind: 'income', from: '2026-09-01', to: '2026-09-30' });
       expect(go).toHaveBeenCalledWith(['/transactions'], {
         queryParams: { from: '2026-09-01', to: '2026-09-30', kind: 'income' },
@@ -348,9 +414,15 @@ describe('Dashboard page', () => {
       fixture.detectChanges();
       expect(root().querySelector('[role="status"]')).toBeNull(); // the totals stay on screen while it loads
       expect(root().querySelector('.chart rect.bar')).not.toBeNull();
-      r.flush(summary({ expense: group([{ key: 'groceries', label: 'Groceries', count: 2, amount_paise: 200_000 }]) }));
+      r.flush(
+        summary({
+          expense: group([
+            { key: 'groceries', label: 'Groceries', count: 2, amount_paise: 200_000 },
+          ]),
+        }),
+      );
       fixture.detectChanges();
-      expect(flat(root().querySelector('app-dash-kpis .kv'))).toBe('₹2,000.00');
+      expect(flat(root().querySelector('app-dash-kpis .kv'))).toBe('₹2,000');
     });
 
     it('keeps the totals when the quiet reload fails', () => {
@@ -358,11 +430,14 @@ describe('Dashboard page', () => {
       saveNoteOnFirstRow();
       TestBed.inject(Dialog).closeAll();
       tick();
-      summaryAsk('2026-10-01', '2026-10-26').flush('down', { status: 500, statusText: 'Server Error' });
+      summaryAsk('2026-10-01', '2026-10-26').flush('down', {
+        status: 500,
+        statusText: 'Server Error',
+      });
       monthsAsks()[0].flush('down', { status: 500, statusText: 'Server Error' }); // the other ask is cancelled with it
       fixture.detectChanges();
       expect(root().querySelector('[role="alert"]')).toBeNull();
-      expect(flat(root().querySelector('app-dash-kpis .kv'))).toBe('₹5,000.00');
+      expect(flat(root().querySelector('app-dash-kpis .kv'))).toBe('₹5,000');
     });
   });
 
@@ -370,14 +445,21 @@ describe('Dashboard page', () => {
     start(
       summary({
         expense: group([
-          { key: 'groceries', label: 'Groceries', count: 3, amount_paise: 300_000, pending_count: 1, pending_paise: 100_000 },
+          {
+            key: 'groceries',
+            label: 'Groceries',
+            count: 3,
+            amount_paise: 300_000,
+            pending_count: 1,
+            pending_paise: 100_000,
+          },
         ]),
       }),
     );
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const open = [...root().querySelectorAll<HTMLButtonElement>('app-dash-categories tbody button')].find((b) =>
-      b.textContent?.includes('Possible transfer'),
-    )!;
+    const open = [
+      ...root().querySelectorAll<HTMLButtonElement>('app-dash-categories tbody button'),
+    ].find((b) => b.textContent?.includes('Possible transfer'))!;
     expect(flat(open.closest('tr'))).toContain('waiting');
     open.click();
     expect(go).toHaveBeenCalledWith(['/transfers']);
@@ -424,7 +506,11 @@ describe('Dashboard page', () => {
 
     it('offers all accounts and each account, with all chosen to begin with', () => {
       open();
-      expect([...field().options].map((o) => o.textContent?.trim())).toEqual(['All accounts', 'Test Savings', 'Test Card']);
+      expect([...field().options].map((o) => o.textContent?.trim())).toEqual([
+        'All accounts',
+        'Test Savings',
+        'Test Card',
+      ]);
       expect(field().value).toBe('');
     });
 
@@ -444,7 +530,8 @@ describe('Dashboard page', () => {
       choose('2');
       answerFor('2');
       const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-      const trend = fixture.debugElement.query(By.directive(DashTrend)).componentInstance as DashTrend;
+      const trend = fixture.debugElement.query(By.directive(DashTrend))
+        .componentInstance as DashTrend;
       trend.openMonth.emit({ kind: 'spend', from: '2026-10-01', to: '2026-10-26' });
       expect(go).toHaveBeenCalledWith(['/transactions'], {
         queryParams: { from: '2026-10-01', to: '2026-10-26', kind: 'spend', account: '2' },

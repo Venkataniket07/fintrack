@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { ReportSummary } from '../../models/report';
 import { formatInr } from '../../shared/inr';
+import { whole } from './dash-money';
 import { deltaOf, share, splitOf } from './dash-math';
 
 export type Kind = 'spend' | 'income' | 'invest';
@@ -60,7 +61,11 @@ export class DashKpis {
   private readonly earlier = computed(() => {
     const p = this.previous();
     return p
-      ? { spend: p.expense.total_paise, income: p.income.total_paise, invest: p.investment.invested.total_paise }
+      ? {
+          spend: p.expense.total_paise,
+          income: p.income.total_paise,
+          invest: p.investment.invested.total_paise,
+        }
       : null;
   });
 
@@ -93,11 +98,15 @@ export class DashKpis {
   protected readonly splitParts = computed(() => {
     const sp = this.split();
     if (!sp) return [];
-    const colours = ['var(--ft-kind-spend)', 'var(--ft-kind-invest)', sp.over ? 'var(--ft-expense)' : 'var(--ft-control)'];
+    const colours = [
+      'var(--ft-kind-spend)',
+      'var(--ft-kind-invest)',
+      sp.over ? 'var(--ft-expense)' : 'var(--ft-control)',
+    ];
     return sp.parts.map((p, i) => ({
       ...p,
       colour: colours[i],
-      money: formatInr(p.paise),
+      money: whole(p.paise),
       share: share(p.paise, sp.base),
     }));
   });
@@ -108,7 +117,7 @@ export class DashKpis {
       .join(', '),
   );
 
-  protected readonly money = formatInr;
+  protected readonly money = whole;
   protected readonly minus = MINUS;
 
   constructor() {
@@ -128,7 +137,9 @@ export class DashKpis {
   }
 
   protected measure() {
-    const tab = this.host.nativeElement.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    const tab = this.host.nativeElement.querySelector<HTMLElement>(
+      '[role="tab"][aria-selected="true"]',
+    );
     if (!tab || tab.offsetWidth === 0) return;
     const style = getComputedStyle(tab);
     const left = parseFloat(style.paddingLeft) || 0;
@@ -142,7 +153,9 @@ export class DashKpis {
     this.kind.set(id);
     if (focus) {
       queueMicrotask(() =>
-        this.host.nativeElement.querySelector<HTMLElement>(`[role="tab"][data-kind="${id}"]`)?.focus(),
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[role="tab"][data-kind="${id}"]`)
+          ?.focus(),
       );
     }
   }

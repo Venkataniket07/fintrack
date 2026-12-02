@@ -8,7 +8,11 @@ import { DashKpis } from './dash-kpis';
 describe('DashKpis (the three figures and where the income went)', () => {
   let fixture: ComponentFixture<DashKpis>;
 
-  function show(now: ReportSummary = summary(), before: ReportSummary | null = null, label = 'Sep') {
+  function show(
+    now: ReportSummary = summary(),
+    before: ReportSummary | null = null,
+    label = 'Sep',
+  ) {
     fixture = TestBed.createComponent(DashKpis);
     fixture.componentRef.setInput('summary', now);
     fixture.componentRef.setInput('previous', before);
@@ -23,15 +27,21 @@ describe('DashKpis (the three figures and where the income went)', () => {
 
   it('is a list of three tabs, Spends first and chosen', () => {
     show();
-    expect(root().querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe('What to show below');
-    expect(tabs().map((t) => flat(t.querySelector('.kl')))).toEqual(['Spends', 'Income', 'Invested']);
+    expect(root().querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe(
+      'What to show below',
+    );
+    expect(tabs().map((t) => flat(t.querySelector('.kl')))).toEqual([
+      'Spends',
+      'Income',
+      'Invested',
+    ]);
     expect(tabs().map((t) => t.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
     expect(fixture.componentInstance.kind()).toBe('spend');
   });
 
   it('shows what was spent, what came in and what was put into investments', () => {
     show();
-    expect([0, 1, 2].map(figure)).toEqual(['₹5,000.00', '₹91,000.00', '₹20,000.00']);
+    expect([0, 1, 2].map(figure)).toEqual(['₹5,000', '₹91,000', '₹20,000']);
   });
 
   it('shows no change when the earlier period is not known', () => {
@@ -46,7 +56,9 @@ describe('DashKpis (the three figures and where the income went)', () => {
       show(
         summary(),
         before({
-          expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 400000 }]),
+          expense: group([
+            { key: 'groceries', label: 'Groceries', count: 1, amount_paise: 400000 },
+          ]),
           income: group([{ key: 'salary', label: 'Salary', count: 1, amount_paise: 8000000 }]),
         }),
       );
@@ -60,9 +72,13 @@ describe('DashKpis (the three figures and where the income went)', () => {
       show(
         summary(),
         before({
-          expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 600000 }]),
+          expense: group([
+            { key: 'groceries', label: 'Groceries', count: 1, amount_paise: 600000 },
+          ]),
           investment: {
-            invested: investedGroup([{ key: 'investments', label: 'Investments', count: 1, amount_paise: 2500000 }]),
+            invested: investedGroup([
+              { key: 'investments', label: 'Investments', count: 1, amount_paise: 2500000 },
+            ]),
             redeemed: group(),
           },
         }),
@@ -77,7 +93,9 @@ describe('DashKpis (the three figures and where the income went)', () => {
       show(
         summary(),
         before({
-          expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 600000 }]),
+          expense: group([
+            { key: 'groceries', label: 'Groceries', count: 1, amount_paise: 600000 },
+          ]),
           income: group([{ key: 'salary', label: 'Salary', count: 1, amount_paise: 8000000 }]),
         }),
       );
@@ -92,7 +110,10 @@ describe('DashKpis (the three figures and where the income went)', () => {
       show(summary(), before({}));
       expect(change(0)).toBe('Same as Sep');
       TestBed.resetTestingModule();
-      show(summary({ investment: { invested: investedGroup(), redeemed: group() } }), before({ investment: { invested: investedGroup(), redeemed: group() } }));
+      show(
+        summary({ investment: { invested: investedGroup(), redeemed: group() } }),
+        before({ investment: { invested: investedGroup(), redeemed: group() } }),
+      );
       expect(change(2)).toBe('—');
     });
   });
@@ -103,7 +124,11 @@ describe('DashKpis (the three figures and where the income went)', () => {
       tabs()[1].click();
       fixture.detectChanges();
       expect(fixture.componentInstance.kind()).toBe('income');
-      expect(tabs().map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
+      expect(tabs().map((t) => t.getAttribute('aria-selected'))).toEqual([
+        'false',
+        'true',
+        'false',
+      ]);
       expect(tabs().map((t) => t.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
     });
 
@@ -126,9 +151,9 @@ describe('DashKpis (the three figures and where the income went)', () => {
       show();
       expect(flat(split().querySelector('h2'))).toBe('Where your income of ₹91,000.00 went');
       expect([...split().querySelectorAll('.skey span')].map((s) => flat(s))).toEqual([
-        'Spends ₹5,000.00 · 5.5%',
-        'Invested ₹20,000.00 · 22.0%',
-        'Left over ₹66,000.00 · 72.5%',
+        'Spends ₹5,000 · 5.5%',
+        'Invested ₹20,000 · 22.0%',
+        'Left over ₹66,000 · 72.5%',
       ]);
     });
 
@@ -136,7 +161,9 @@ describe('DashKpis (the three figures and where the income went)', () => {
       show();
       const bar = split().querySelector('.sbar')!;
       expect(bar.getAttribute('role')).toBe('img');
-      expect(bar.getAttribute('aria-label')).toBe('Spends ₹5,000.00, Invested ₹20,000.00, Left over ₹66,000.00');
+      expect(bar.getAttribute('aria-label')).toBe(
+        'Spends ₹5,000, Invested ₹20,000, Left over ₹66,000',
+      );
       expect([...bar.querySelectorAll('i')].map((i) => (i as HTMLElement).style.flexGrow)).toEqual([
         '500000',
         '2000000',
@@ -148,16 +175,22 @@ describe('DashKpis (the three figures and where the income went)', () => {
       show(
         summary({
           income: group([{ key: 'salary', label: 'Salary', count: 1, amount_paise: 1000000 }]),
-          expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 900000 }]),
+          expense: group([
+            { key: 'groceries', label: 'Groceries', count: 1, amount_paise: 900000 },
+          ]),
           investment: {
-            invested: investedGroup([{ key: 'investments', label: 'Investments', count: 1, amount_paise: 300000 }]),
+            invested: investedGroup([
+              { key: 'investments', label: 'Investments', count: 1, amount_paise: 300000 },
+            ]),
             redeemed: group(),
           },
         }),
       );
-      expect(flat(split().querySelector('h2'))).toBe('Spends and investments were ₹2,000.00 more than income');
+      expect(flat(split().querySelector('h2'))).toBe(
+        'Spends and investments were ₹2,000.00 more than income',
+      );
       expect([...split().querySelectorAll('.skey span')].map((s) => flat(s))[2]).toBe(
-        'Over income ₹2,000.00 · 16.7%',
+        'Over income ₹2,000 · 16.7%',
       );
     });
 
@@ -184,7 +217,8 @@ describe('DashKpis (the three figures and where the income went)', () => {
         },
       );
       const sizes = { offsetWidth: 120, offsetLeft: 40, offsetTop: 4, offsetHeight: 60 };
-      for (const [k, v] of Object.entries(sizes)) vi.spyOn(HTMLElement.prototype, k as 'offsetWidth', 'get').mockReturnValue(v);
+      for (const [k, v] of Object.entries(sizes))
+        vi.spyOn(HTMLElement.prototype, k as 'offsetWidth', 'get').mockReturnValue(v);
       show();
       resized();
       fixture.detectChanges();

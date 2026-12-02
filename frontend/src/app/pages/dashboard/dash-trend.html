@@ -67,6 +67,9 @@
           @for (c of chart().cols; track c.key) {
             <text class="mon" [class.on]="c.on" [attr.x]="c.cx" [attr.y]="chart().labelY" text-anchor="middle">{{ c.label }}</text>
           }
+          @for (l of chart().labels; track l.key) {
+            <text class="val" [attr.x]="l.x" [attr.y]="l.y" text-anchor="middle">{{ l.text }}</text>
+          }
           @for (c of chart().cols; track c.key) {
             @if (c.on) {
               <g class="tip">

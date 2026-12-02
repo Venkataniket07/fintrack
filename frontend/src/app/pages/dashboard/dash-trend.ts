@@ -13,6 +13,7 @@ import {
 import { LoadState } from '../../load-state';
 import { MonthTotals } from '../../models/report';
 import { formatInr } from '../../shared/inr';
+import { whole } from './dash-money';
 import { TrendMonth, trendMonths } from './dash-math';
 import { Kind } from './dash-kpis';
 import { LoadFailure } from '../../shared/load-failure';
@@ -20,7 +21,12 @@ import { LoadFailure } from '../../shared/load-failure';
 const TITLES: Record<Kind, { title: string; name: string; verb: string; hue: string }> = {
   spend: { title: 'Spends history', name: 'Spends', verb: 'were', hue: 'var(--ft-kind-spend)' },
   income: { title: 'Income history', name: 'Income', verb: 'was', hue: 'var(--ft-kind-income)' },
-  invest: { title: 'Investment history', name: 'Investments', verb: 'were', hue: 'var(--ft-kind-invest)' },
+  invest: {
+    title: 'Investment history',
+    name: 'Investments',
+    verb: 'were',
+    hue: 'var(--ft-kind-invest)',
+  },
 };
 
 const HEIGHT = 250;
@@ -94,14 +100,16 @@ export class DashTrend {
   });
 
   protected readonly meta = computed(
-    () => 'Choose a month' + (this.months().some((m) => m.part) ? ' · lighter: part of a month' : ''),
+    () =>
+      'Choose a month' + (this.months().some((m) => m.part) ? ' · lighter: part of a month' : ''),
   );
 
   protected readonly summary = computed(() => {
     const ms = this.months();
     if (ms.length === 0) return '';
     const vals = this.values();
-    const at = (pick: (a: number, b: number) => boolean) => vals.reduce((best, v, i) => (pick(v, vals[best]) ? i : best), 0);
+    const at = (pick: (a: number, b: number) => boolean) =>
+      vals.reduce((best, v, i) => (pick(v, vals[best]) ? i : best), 0);
     const hi = at((a, b) => a > b);
     const lo = at((a, b) => a < b);
     const n = this.names();
@@ -110,7 +118,9 @@ export class DashTrend {
     const when = (i: number) => `${ms[i].label} ${ms[i].y}`;
     return (
       `${n.name} ${n.verb} highest in ${when(hi)} (${formatInr(vals[hi])}) and lowest in ${when(lo)} (${formatInr(vals[lo])}).` +
-      (last.part ? ` ${last.part.from}–${last.part.to} ${last.label}: ${formatInr(vals[vals.length - 1])}.` : '') +
+      (last.part
+        ? ` ${last.part.from}–${last.part.to} ${last.label}: ${formatInr(vals[vals.length - 1])}.`
+        : '') +
       (avg !== null ? ` The dotted line is the average of the full months, ${formatInr(avg)}.` : '')
     );
   });
@@ -133,7 +143,9 @@ export class DashTrend {
     return `color-mix(in srgb, ${this.names().hue} ${STEPS[Math.min(i, STEPS.length - 1)]}%, var(--ft-card))`;
   }
 
-  protected readonly legend = computed(() => this.parts().map((p, i) => ({ name: p.name, fill: this.shade(i) })));
+  protected readonly legend = computed(() =>
+    this.parts().map((p, i) => ({ name: p.name, fill: this.shade(i) })),
+  );
 
   protected readonly chart = computed(() => {
     const vals = this.values();
@@ -181,7 +193,7 @@ export class DashTrend {
       };
     });
 
-    const text = formatInr(vals[sel] ?? 0);
+    const text = whole(vals[sel] ?? 0);
     const tipW = text.length * 8.4 + 26;
     const tipH = 28;
     const cx = cols[sel]?.cx ?? 0;
@@ -193,12 +205,35 @@ export class DashTrend {
       `L${px - 6} ${tipY + tipH}H${tipX + 6}a6 6 0 0 1-6-6v${-(tipH - 12)}a6 6 0 0 1 6-6z`;
 
     // The average's label sits on the side away from the chosen column, so the two do not meet.
-    const avgText = avg === null ? '' : `avg ${formatInr(avg)}`;
+    const avgText = avg === null ? '' : `avg ${whole(avg)}`;
     const pillW = avgText.length * 7.6 + 24;
     const pillX = sel < n / 2 ? w - PAD_X - pillW - 4 : PAD_X + 4;
 
+    // The latest and the highest month are named by their figure above the bar. A label that would meet the
+    // callout, the average or another label is left out; the latest wins over the highest.
+    const callout = { l: tipX, r: tipX + tipW, t: tipY, b: tipY + tipH + 6 };
+    const average =
+      avg === null ? null : { l: pillX, r: pillX + pillW, t: y(avg) - 12, b: y(avg) + 12 };
+    const high = vals.reduce((best, v, i) => (v > vals[best] ? i : best), 0);
+    const boxes: { l: number; r: number; t: number; b: number }[] = [callout];
+    if (average) boxes.push(average);
+    const labels: { key: string; x: number; y: number; text: string }[] = [];
+    for (const i of new Set([cols.length - 1, high])) {
+      const col = cols[i];
+      if (!col || col.on || !(vals[i] > 0)) continue;
+      const text = whole(vals[i]);
+      const half = (text.length * 7.4 + 4) / 2;
+      const x = Math.max(PAD_X + half, Math.min(col.cx, w - PAD_X - half));
+      const box = { l: x - half, r: x + half, t: col.y - 20, b: col.y - 4 };
+      const meets = boxes.some((o) => box.l < o.r && o.l < box.r && box.t < o.b && o.t < box.b);
+      if (meets) continue;
+      boxes.push(box);
+      labels.push({ key: col.key, x, y: col.y - 7, text });
+    }
+
     return {
       w,
+      labels,
       guides: Array.from({ length: n + 1 }, (_, i) => PAD_X + band * i),
       cols,
       baseY,
@@ -215,7 +250,12 @@ export class DashTrend {
   protected readonly view = computed(() => {
     const m = this.months()[this.selected()];
     return m
-      ? { label: `View ${m.label} ${m.y} transactions`, empty: this.figure(m) <= 0, from: m.from, to: m.to }
+      ? {
+          label: `View ${m.label} ${m.y} transactions`,
+          empty: this.figure(m) <= 0,
+          from: m.from,
+          to: m.to,
+        }
       : null;
   });
 

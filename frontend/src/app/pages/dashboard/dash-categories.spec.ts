@@ -5,7 +5,12 @@ import { group, investedGroup, summary } from '../../testing/report-fixture';
 import { Kind } from './dash-kpis';
 import { DashCategories, OpenLine } from './dash-categories';
 
-const line = (key: string | null, label: string, count: number, amount_paise: number): ReportLine => ({
+const line = (
+  key: string | null,
+  label: string,
+  count: number,
+  amount_paise: number,
+): ReportLine => ({
   key,
   label,
   count,
@@ -60,7 +65,7 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
 
     it('draws a ring of the parts, and says the total and the rows in the middle', () => {
       expect(arcs().length).toBe(3);
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹5,000.00spends · 6 rows');
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹5,000spends · 6 rows');
       expect(root().querySelector('.ring')?.getAttribute('role')).toBe('img');
       expect(root().querySelector('.ring')?.getAttribute('aria-label')).toBe(
         'Spends by category: Groceries ₹3,000.00, Food & Dining ₹1,000.00, Untagged ₹1,000.00',
@@ -73,9 +78,13 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
     });
 
     it('offers to set categories on the untagged line, which opens its rows too', () => {
-      const set = [...root().querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Set categories')!;
+      const set = [...root().querySelectorAll<HTMLButtonElement>('button')].find(
+        (b) => b.textContent?.trim() === 'Set categories',
+      )!;
       set.click();
-      expect(opened.map((o) => [o.kind, o.line.key, o.line.label])).toEqual([['spend', null, 'Untagged']]);
+      expect(opened.map((o) => [o.kind, o.line.key, o.line.label])).toEqual([
+        ['spend', null, 'Untagged'],
+      ]);
     });
   });
 
@@ -83,7 +92,14 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
     const waiting = (kind: 'expense' | 'income') =>
       summary({
         [kind]: group([
-          { key: 'a', label: 'Groceries', count: 3, amount_paise: 300_000, pending_count: 1, pending_paise: 100_000 },
+          {
+            key: 'a',
+            label: 'Groceries',
+            count: 3,
+            amount_paise: 300_000,
+            pending_count: 1,
+            pending_paise: 100_000,
+          },
           { key: 'b', label: 'Food & Dining', count: 1, amount_paise: 100_000 },
         ]),
       });
@@ -98,14 +114,18 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
       const drawn = [...arcs()] as SVGElement[];
       expect(drawn.length).toBe(3);
       expect(drawn[2].style.stroke).toBe('var(--ft-warn)');
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹4,000.00spends · 4 rows');
-      expect(root().querySelector('.ring')?.getAttribute('aria-label')).toContain('Possible transfer ₹1,000.00');
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹4,000spends · 4 rows');
+      expect(root().querySelector('.ring')?.getAttribute('aria-label')).toContain(
+        'Possible transfer ₹1,000.00',
+      );
     });
 
     it('is on the income side too, and opens the Transfers page rather than rows of a category', () => {
       show('income', waiting('income'));
       expect(rows().map(cells)[2][0]).toBe('Possible transfer waiting');
-      [...root().querySelectorAll<HTMLButtonElement>('tbody button')].find((b) => b.textContent?.includes('Possible transfer'))!.click();
+      [...root().querySelectorAll<HTMLButtonElement>('tbody button')]
+        .find((b) => b.textContent?.includes('Possible transfer'))!
+        .click();
       expect(waitingOpened).toBe(1);
       expect(opened).toEqual([]);
     });
@@ -146,7 +166,7 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
         ['Salary', '98.9%', '1', '₹90,000.00'],
         ['Refund', '1.1%', '1', '₹1,000.00'],
       ]);
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹91,000.00income · 2 rows');
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹91,000income · 2 rows');
     });
   });
 
@@ -171,13 +191,16 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
         ['Test Fund One', '66.7%', '2', '₹20,000.00'],
         ['No payee', '33.3%', '1', '₹10,000.00'],
       ]);
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹30,000.00invested · 3 rows');
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹30,000invested · 3 rows');
     });
 
     it('opens a payee by its name, and a row with no payee as that', () => {
       show('invest');
       root().querySelector<HTMLButtonElement>('tbody tr button')!.click();
-      expect(opened[0]).toMatchObject({ kind: 'invest', line: { label: 'Test Fund One', key: '7' } });
+      expect(opened[0]).toMatchObject({
+        kind: 'invest',
+        line: { label: 'Test Fund One', key: '7' },
+      });
     });
   });
 
@@ -208,7 +231,15 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
       show('spend', many());
       rows()[5].querySelector<HTMLButtonElement>('button')!.click();
       fixture.detectChanges();
-      expect(rows().map((r) => flat(r.querySelector('td')))).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+      expect(rows().map((r) => flat(r.querySelector('td')))).toEqual([
+        'A',
+        'B',
+        'C',
+        'D',
+        'E',
+        'F',
+        'G',
+      ]);
       expect(root().querySelector('tbody .other')).toBeNull();
       expect(arcs().length).toBe(6); // the ring keeps its five parts and Other
       const fold = root().querySelector<HTMLButtonElement>('tr.fold button')!;
@@ -239,7 +270,7 @@ describe('DashCategories (the ring and the table of the chosen figure)', () => {
       show('spend', summary({ expense: group() }));
       expect(flat(root().querySelector('tbody'))).toBe('No spends in this range.');
       expect(arcs().length).toBe(0);
-      expect(flat(root().querySelector('.ring .mid'))).toBe('₹0.00spends · 0 rows');
+      expect(flat(root().querySelector('.ring .mid'))).toBe('₹0spends · 0 rows');
     });
   });
 });

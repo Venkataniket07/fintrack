@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { ReportLine, ReportSummary } from '../../models/report';
 import { Badge } from '../../shared/badge';
 import { formatInr } from '../../shared/inr';
+import { whole } from './dash-money';
 import { RING_PARTS, RingPart, ringParts, share, waitingSplit } from './dash-math';
 import { Kind } from './dash-kpis';
 
@@ -92,12 +93,24 @@ export class DashCategories {
   private readonly waiting = computed<RingPart | null>(() => {
     const w = this.split().waiting;
     return w.amount_paise > 0
-      ? { key: '@waiting', label: 'Possible transfer', count: w.count, amount_paise: w.amount_paise, pending_count: 0, pending_paise: 0 }
+      ? {
+          key: '@waiting',
+          label: 'Possible transfer',
+          count: w.count,
+          amount_paise: w.amount_paise,
+          pending_count: 0,
+          pending_paise: 0,
+        }
       : null;
   });
-  private readonly parts = computed(() => ringParts(this.split().lines, this.waiting() ? RING_PARTS - 1 : RING_PARTS));
+  private readonly parts = computed(() =>
+    ringParts(this.split().lines, this.waiting() ? RING_PARTS - 1 : RING_PARTS),
+  );
   // What the ring draws: the parts, then the one that waits.
-  private readonly drawn = computed(() => [...this.parts(), ...(this.waiting() ? [this.waiting()!] : [])]);
+  private readonly drawn = computed(() => [
+    ...this.parts(),
+    ...(this.waiting() ? [this.waiting()!] : []),
+  ]);
 
   // The ring's parts with their colours; a part's share is of the whole figure.
   protected readonly ring = computed(() => {
@@ -109,7 +122,7 @@ export class DashCategories {
       const len = total > 0 ? (p.amount_paise / total) * CIRCUMFERENCE : 0;
       const arc = {
         label: p.label,
-        money: formatInr(p.amount_paise),
+        money: whole(p.amount_paise),
         colour: p === this.waiting() ? WAITING : this.colour(p, i),
         dash: `${Math.max(0, len - seam).toFixed(2)} ${CIRCUMFERENCE.toFixed(2)}`,
         offset: (-offset).toFixed(2),
@@ -120,7 +133,9 @@ export class DashCategories {
   });
 
   private colour(p: RingPart, i: number): string {
-    return p.group ? OTHER : `color-mix(in srgb, ${BASE[this.kind()]} ${STEPS[i] * 100}%, var(--ft-card))`;
+    return p.group
+      ? OTHER
+      : `color-mix(in srgb, ${BASE[this.kind()]} ${STEPS[i] * 100}%, var(--ft-card))`;
   }
 
   protected readonly rows = computed<Row[]>(() => {
@@ -141,7 +156,14 @@ export class DashCategories {
     });
     const w = this.waiting();
     if (w) {
-      out.push({ ...w, colour: WAITING, group: false, untagged: false, waiting: true, share: share(w.amount_paise, total) });
+      out.push({
+        ...w,
+        colour: WAITING,
+        group: false,
+        untagged: false,
+        waiting: true,
+        share: share(w.amount_paise, total),
+      });
     }
     return out;
   });
@@ -150,6 +172,7 @@ export class DashCategories {
   protected readonly folded = computed(() => this.expanded() && this.parts().some((p) => p.group));
 
   protected readonly money = formatInr;
+  protected readonly whole = whole;
   protected readonly ringLabel = computed(
     () =>
       `${this.names().title}: ` +

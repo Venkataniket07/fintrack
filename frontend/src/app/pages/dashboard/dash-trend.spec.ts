@@ -6,7 +6,14 @@ import { flat } from '../../testing/dialog-helpers';
 import { Kind } from './dash-kpis';
 import { DashTrend } from './dash-trend';
 
-const month = (m: string, from: string, to: string, spend: number, income = 0, invested = 0): MonthTotals => ({
+const month = (
+  m: string,
+  from: string,
+  to: string,
+  spend: number,
+  income = 0,
+  invested = 0,
+): MonthTotals => ({
   month: m,
   date_from: from,
   date_to: to,
@@ -34,7 +41,11 @@ describe('DashTrend (the months chart)', () => {
   let retried: number;
   let opened: { kind: Kind; from: string; to: string }[];
 
-  function show(kind: Kind = 'spend', series: typeof SERIES | null = SERIES, state: LoadState = 'ready') {
+  function show(
+    kind: Kind = 'spend',
+    series: typeof SERIES | null = SERIES,
+    state: LoadState = 'ready',
+  ) {
     retried = 0;
     opened = [];
     fixture = TestBed.createComponent(DashTrend);
@@ -59,8 +70,20 @@ describe('DashTrend (the months chart)', () => {
   const link = () => root().querySelector<HTMLButtonElement>('button.view')!;
   const tip = () => flat(root().querySelector('.chart .tip text'));
 
-  const A = { account_id: 1, name: 'Test Savings', spend_paise: 100_000, income_paise: 600_000, invested_paise: 20_000 };
-  const B = { account_id: 2, name: 'Test Credit Card', spend_paise: 50_000, income_paise: 0, invested_paise: 70_000 };
+  const A = {
+    account_id: 1,
+    name: 'Test Savings',
+    spend_paise: 100_000,
+    income_paise: 600_000,
+    invested_paise: 20_000,
+  };
+  const B = {
+    account_id: 2,
+    name: 'Test Credit Card',
+    spend_paise: 50_000,
+    income_paise: 0,
+    invested_paise: 70_000,
+  };
   const withAccounts = (): typeof SERIES => ({
     before: SERIES.before,
     within: [{ ...SERIES.within[0], accounts: [A, B] }],
@@ -90,7 +113,10 @@ describe('DashTrend (the months chart)', () => {
   it('begins on the last month of the range that has some of the figure, not an empty one', () => {
     show('invest', {
       before: [],
-      within: [month('2026-09', '2026-09-01', '2026-09-30', 1, 1, 5_000), month('2026-10', '2026-10-01', '2026-10-31', 1, 1, 0)],
+      within: [
+        month('2026-09', '2026-09-01', '2026-09-30', 1, 1, 5_000),
+        month('2026-10', '2026-10-01', '2026-10-31', 1, 1, 0),
+      ],
     });
     expect(pressed()).toEqual(['true', 'false']);
     expect(link().disabled).toBe(false);
@@ -123,7 +149,7 @@ describe('DashTrend (the months chart)', () => {
         'The dotted line is the average of the full months, ₹2,000.00.',
     );
     expect(root().querySelector('.chart line.avg')).not.toBeNull();
-    expect(flat(root().querySelector('.chart .pill text'))).toBe('avg ₹2,000.00');
+    expect(flat(root().querySelector('.chart .pill text'))).toBe('avg ₹2,000');
   });
 
   it('draws a dashed guide between the months and at both ends', () => {
@@ -133,14 +159,23 @@ describe('DashTrend (the months chart)', () => {
 
   it('says the total of the chosen month in a callout above its column', () => {
     show('spend');
-    expect(tip()).toBe('₹1,500.00');
+    expect(tip()).toBe('₹1,500');
+  });
+
+  it('names the highest and the latest month above their bars, never the chosen one', () => {
+    const labels = () => [...root().querySelectorAll('.chart .val')].map((t) => flat(t));
+    show('spend');
+    expect(labels()).toEqual(['₹3,000']);
+    // Aug is chosen now; Oct's label would sit on the average line, so it is left out.
+    click(1);
+    expect(labels()).toEqual([]);
   });
 
   it('chooses another month when its column is clicked or Enter or Space is pressed on it', () => {
     show('spend');
     click(1);
     expect(pressed()).toEqual(['false', 'true', 'false', 'false']);
-    expect(tip()).toBe('₹3,000.00');
+    expect(tip()).toBe('₹3,000');
     cols()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     fixture.detectChanges();
     expect(pressed()[0]).toBe('true');
@@ -152,18 +187,29 @@ describe('DashTrend (the months chart)', () => {
   it('splits the chosen month by account, with a legend, in the order the API gives them', () => {
     show('spend', withAccounts());
     expect(segs().length).toBe(2);
-    expect(segs().map((r) => r.getAttribute('data-account'))).toEqual(['Test Savings', 'Test Credit Card']);
+    expect(segs().map((r) => r.getAttribute('data-account'))).toEqual([
+      'Test Savings',
+      'Test Credit Card',
+    ]);
     const [a, b] = segs().map((r) => Number(r.getAttribute('height')));
     expect(a / b).toBeCloseTo(2, 1); // ₹1,000.00 against ₹500.00
-    expect([...root().querySelectorAll('.legend span')].map((x) => flat(x))).toEqual(['Test Savings', 'Test Credit Card']);
+    expect([...root().querySelectorAll('.legend span')].map((x) => flat(x))).toEqual([
+      'Test Savings',
+      'Test Credit Card',
+    ]);
   });
 
   it('splits by the chosen figure, and leaves out an account with none of it', () => {
     show('income', withAccounts());
     expect(segs().map((r) => r.getAttribute('data-account'))).toEqual(['Test Savings']);
-    expect([...root().querySelectorAll('.legend span')].map((x) => flat(x))).toEqual(['Test Savings']);
+    expect([...root().querySelectorAll('.legend span')].map((x) => flat(x))).toEqual([
+      'Test Savings',
+    ]);
     show('invest', withAccounts());
-    expect(segs().map((r) => r.getAttribute('data-account'))).toEqual(['Test Savings', 'Test Credit Card']);
+    expect(segs().map((r) => r.getAttribute('data-account'))).toEqual([
+      'Test Savings',
+      'Test Credit Card',
+    ]);
   });
 
   it('names the legend as a group, so its label is a permitted use of aria-label', () => {
@@ -210,17 +256,26 @@ describe('DashTrend (the months chart)', () => {
 
   it('follows the chosen figure', () => {
     show('income');
-    expect(flat(root().querySelector('.summary'))).toContain('Income was highest in Jul 2026 (₹9,000.00)');
+    expect(flat(root().querySelector('.summary'))).toContain(
+      'Income was highest in Jul 2026 (₹9,000.00)',
+    );
     expect(cols().length).toBe(4);
-    expect(tip()).toBe('₹6,000.00');
+    expect(tip()).toBe('₹6,000');
   });
 
   it('has a table of the same numbers, closed to begin with', () => {
     show('spend');
     const details = root().querySelector('details.tbl') as HTMLDetailsElement;
     expect(details.open).toBe(false);
-    expect([...root().querySelectorAll('thead th')].map((th) => flat(th))).toEqual(['Month', 'Spends', 'Income', 'Invested']);
-    expect([...root().querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => flat(c)))).toEqual([
+    expect([...root().querySelectorAll('thead th')].map((th) => flat(th))).toEqual([
+      'Month',
+      'Spends',
+      'Income',
+      'Invested',
+    ]);
+    expect(
+      [...root().querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => flat(c))),
+    ).toEqual([
       ['Jul 2026 · before', '₹1,000.00', '₹9,000.00', '₹500.00'],
       ['Aug 2026 · before', '₹3,000.00', '₹8,000.00', '₹700.00'],
       ['Sep 2026 · before', '₹2,000.00', '₹7,000.00', '₹600.00'],
@@ -240,7 +295,10 @@ describe('DashTrend (the months chart)', () => {
     expect(flat(root().querySelector('.meta'))).toBe('Choose a month · lighter: part of a month');
     show('spend', {
       before: [],
-      within: [month('2026-09', '2026-09-01', '2026-09-30', 1_000), month('2026-10', '2026-10-01', '2026-10-31', 2_000)],
+      within: [
+        month('2026-09', '2026-09-01', '2026-09-30', 1_000),
+        month('2026-10', '2026-10-01', '2026-10-31', 2_000),
+      ],
     });
     expect(flat(root().querySelector('.meta'))).toBe('Choose a month');
   });
@@ -253,7 +311,9 @@ describe('DashTrend (the months chart)', () => {
 
   it('says it could not load, with a retry that asks again', () => {
     show('spend', null, 'error');
-    expect(root().querySelector('[role="alert"]')?.textContent).toContain('Could not load the months');
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain(
+      'Could not load the months',
+    );
     [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Retry')!.click();
     expect(retried).toBe(1);
   });
