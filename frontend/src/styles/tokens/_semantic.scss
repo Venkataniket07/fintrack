@@ -45,9 +45,10 @@ html {
   --ft-chart-neutral: var(--ft-p-neutral-400); // a past month's bar
 
   // One face. IBM Plex Sans has equal-width digits; Plex Mono is for IDs and narrations only.
-  // The display face is for headline figures; it is Plex Sans until a serif is adopted.
+  // The display face (Plex Serif 400, latin and latin-ext for the rupee sign) is for hero figures and prominent
+  // summary headings only; tables, forms, transaction amounts and navigation stay in Plex Sans.
   --ft-font: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
-  --ft-font-display: var(--ft-font);
+  --ft-font-display: 'IBM Plex Serif', Georgia, serif;
   --ft-font-mono: 'IBM Plex Mono', ui-monospace, Consolas, monospace;
   --ft-fw-regular: 400;
   --ft-fw-medium: 500;
@@ -56,7 +57,7 @@ html {
   // Type roles, size and line height. Money is never set with clamp().
   --ft-type-hero-size: 56px;
   --ft-type-hero-line: 64px;
-  --ft-type-hero-weight: 600;
+  --ft-type-hero-weight: 400;
   --ft-type-title-size: 28px;
   --ft-type-title-line: 36px;
   --ft-type-figure-size: 28px;

@@ -10,6 +10,7 @@ sits under 0.1.0.
 - The colour, type, space and radius tokens are split into primitives, semantic names and the legacy names the current screens use (`frontend/src/styles/tokens/`). Every old name keeps its value; the new semantic names, the six chart category colours and the SCSS breakpoint variables are there for the redesigned screens.
 - `categoryColour(key)` maps a spending category to one of six colour families, or Other; a spec compares the table with `backend/categories.yaml`.
 - The global reduced-motion switch is replaced by per-stylesheet rules, so opacity and colour feedback still shows for people who ask for less motion.
+- IBM Plex Serif (400, bundled locally via `@fontsource/ibm-plex-serif`) is the display face for hero figures and summary headings, as `--ft-font-display`; no screen uses it yet.
 - `npm run check:contrast` also checks the semantic tokens on the four new surfaces.
 
 ### Browser test infrastructure (UI redesign, phase 0; no visible change)

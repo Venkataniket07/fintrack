@@ -34,6 +34,8 @@
               "node_modules/@fontsource/ibm-plex-sans/400.css",
               "node_modules/@fontsource/ibm-plex-sans/500.css",
               "node_modules/@fontsource/ibm-plex-sans/600.css",
+              "node_modules/@fontsource/ibm-plex-serif/latin-400.css",
+              "node_modules/@fontsource/ibm-plex-serif/latin-ext-400.css",
               "node_modules/@fontsource/ibm-plex-mono/400.css",
               "node_modules/@fontsource/ibm-plex-mono/500.css",
               "src/styles.scss"

@@ -142,6 +142,12 @@ describe('type, spacing and motion tokens', () => {
     expect(steps).toEqual(['4px', '8px', '12px', '16px', '20px', '24px', '32px', '40px', '48px']);
   });
 
+  it('sets headline figures in Plex Serif at weight 400 and keeps the body face Plex Sans', () => {
+    expect(token('font-display')).toMatch(/^'IBM Plex Serif'/);
+    expect(token('type-hero-weight')).toBe('400');
+    expect(token('font')).toMatch(/^'IBM Plex Sans'/);
+  });
+
   it('sets the three motion lengths and one easing curve', () => {
     expect(['fast', 'base', 'slow'].map((n) => token(`dur-${n}`))).toEqual([
       '120ms',
