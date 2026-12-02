@@ -109,10 +109,8 @@ const PAIRS = [
   { name: 'focus ring (text token)', fg: 'text', on: SURFACES, min: EDGE },
 ];
 
-// Known failures today, keyed "foreground|background", with the ratio measured when listed.
-// The audit's placeholder failures (4.35 on the ground, 3.74 on the card, for #757575) no longer exist:
-// the placeholder now uses the muted token, which passes. The self-test still reproduces those numbers.
-const EXPECTED_FAIL = new Map([['expense|selected', 4.25]]);
+// Known failures, keyed "foreground|background", with the ratio measured when listed. None today.
+const EXPECTED_FAIL = new Map();
 
 // Colours that are not token pairs, so they are listed and not computed.
 const MANUAL = [

@@ -1,6 +1,6 @@
 ---
 name: design-reviewer
-description: FinTrack only. Use ONLY when the orchestrator names this agent to review rendered screens or a baseline score for a task ID. It has no shell and no write tools; the orchestrator supplies screenshots and evidence as files. Do not select it automatically and never for implementation or routine checks.
+description: FinTrack only. Use ONLY when the orchestrator names this agent to review rendered screens for a task ID. It has no shell and no write tools; the orchestrator supplies screenshots and evidence as files. Do not select it automatically and never for implementation or routine checks.
 tools: Read, Grep, Glob
 disallowedTools: Write, Edit, Bash, Agent
 model: opus

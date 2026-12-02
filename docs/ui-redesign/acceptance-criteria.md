@@ -4,11 +4,11 @@ Revised 2026-12-01 for D-UI-1 to D-UI-13 ([decisions.md](decisions.md) wins on a
 
 ## 1. How to use this
 
-- A phase is **done** only when every applicable criterion passes and the evidence is saved under `docs/ui-redesign/evidence/<phase>/` (local, git-ignored): script output, screenshots from invented data, and the re-audit sheet.
-- **Scripted checks outrank judgement.** Subjective review may supply at most 3 of the 10 points in any rubric dimension ([section 8](#8-re-audit-method)).
+- A phase is **done** when every applicable criterion passes and the [section 8](#8-phase-gate) gate holds. Evidence is the test output and a short note in the commit or plan status; no evidence report is required.
+- **Scripted checks outrank judgement.** Subjective design quality is reviewed by eye and never scored ([section 8](#8-phase-gate)).
 - Evidence must come from a **scratch server and invented data**. The real database and real app are never used.
 - A criterion that cannot be checked in the current tooling says so and names what is needed.
-- **Mandatory and advisory criteria are different** ([decisions.md](decisions.md#6-mandatory-requirements-and-advisory-preferences)). A phase is blocked by a failing **mandatory** criterion. A failing **advisory** criterion (marked *advisory* below) is a review note: the reviewer records a one-line reason in the commit if it is overridden, and it never blocks a phase on its own. Advisory items still carry their listed points in the re-audit score.
+- **Mandatory and advisory criteria are different** ([decisions.md](decisions.md#6-mandatory-requirements-and-advisory-preferences)). A phase is blocked by a failing **mandatory** criterion. A failing **advisory** criterion (marked *advisory* below) is a review note: the reviewer records a one-line reason in the commit if it is overridden, and it never blocks a phase on its own.
 - **Mandatory:** V-1, V-2, V-3, V-4, V-6; T-1, T-2, T-5, T-6, T-7; C-1, C-2, C-3, C-4, C-5, C-7, C-10; K-1 to K-8, K-10 to K-12; S-1 to S-4; F-1 to F-9; R-1, R-2, R-3 (collision part), R-4 to R-6; X-4 to X-8. **Advisory:** V-5 (content cap), T-3 (type sizes above the 12px floor), T-4 timing, C-8 and C-9 (forced-colors, `prefers-contrast`, best effort in P6), K-9 (in-row action size), S-5 beyond the stylesheet check, R-3 (the "latest and highest only" label policy), and every item in the design-skill rubrics (one filled primary, no card in a card, tab-bar count, tracked-caps style beyond the D-UI-10 roles).
 
 ## 2. Viewports and horizontal overflow
@@ -120,42 +120,17 @@ The redesign changes **how** figures are shown, never which or how many. These c
 | X-7 | Dark mode is visually equal to the pre-redesign baseline until a screen is deliberately changed (P2) | baseline diff |
 | X-8 | A failing CI run uploads screenshot, page text and log (as the smoke test does today) | CI |
 
-## 8. Re-audit method
+## 8. Phase gate
 
-The original audit used 12 dimensions scored 0 to 10, summed to 78.5 of 120 (65 per 100). The same 12 dimensions are re-scored after **every phase from P0** (P0's score is the recorded baseline), each by a **checklist** so the number can be reproduced. Baseline for this plan: **64** (my adjustment, see [audit-validation.md](audit-validation.md#6-baseline)).
+No numerical UI scores, per-phase re-audits or minimum dimension scores (discontinued by the owner). A phase is complete when:
 
-**Scoring.** A dimension is 10 points of checks. Scripted checks carry at least 7 of the 10; at most 3 points come from reviewer judgement. Each check scores 0 or its full points. Overall score = 100 × (sum of dimensions ÷ 120).
+- the approved requirements are implemented;
+- the relevant tests pass and the application builds;
+- financial correctness is preserved;
+- no material functional, accessibility or responsive regression is introduced;
+- remaining limitations are noted briefly.
 
-| Dimension | Scripted checks (points) | Judgement (max 3) |
-|---|---|---|
-| **Visual hierarchy** | heading levels in order with one `h1` per route (2, DOM script); a hero or focal element per page by role count (2); at least 4 distinct type roles used, step ratio at least 1.125 (2); no page where a squint-blurred screenshot has no focal region (1, scripted by contrast of blurred image) | squint test across 6 screens |
-| **Typography** | nothing under 12px, meaning-bearing text 13px or more (2); `tabular-nums` on every amount (2); tracked caps only in the three roles D-UI-10 allows (1); measure ≤ 75ch for prose (1); amounts never wrapped or clipped (1) | type review |
-| **Color and contrast** | C-1 to C-3 pass (4); C-5 palette validator passes (2); C-7 (1) | colour review of grayscale shots |
-| **Spacing and layout grid** | all spacing from the scale (spec) (3); no overflow V-1 to V-4 and V-6 (4) | rhythm review |
-| **Data visualisation** | R-1 to R-6 (4); F-1, F-2 (2); labelled latest and highest (1) | clarity review |
-| **Component consistency** | zero side-tab borders (1); one primitive per job (no duplicate chip or button style) by CSS audit (3); states S-1, S-5 (3) | review of unusual cases |
-| **Navigation and IA** | every route reachable by keyboard and touch (2); at most 5 destinations in the tab bar (1); one primary import entry per empty state (1); breadcrumb or title on every route (1); URL reflects filters (2) | task walk-through of five jobs |
-| **Interaction states** | S-2 to S-4 (4); CLS 0.05 or less (2); errors shown per field and announced (1) | feel of feedback |
-| **Responsiveness** | V-1 to V-6 (4); T-1 to T-3 (2); K-8 (1) | phone walk-through on a real device |
-| **Accessibility** | axe clean on every route and width (3); K-1 to K-9, K-11, K-12 (4) | screen-reader pass K-10 |
-| **Trust and credibility** | F-1 to F-9 (5); left-out and balance-check states visible (2) | copy and tone review (unslop-style read) |
-| **Brand and personality** | tokens: one accent with one job (2); a single wordmark and mark used consistently (1); empty states each have one action and a real-layout ghost (2); motion within 100 to 300ms (2) | identity review against the direction's brief |
-
-**Gate per phase.** Targets below are intentions, not forecasts:
-
-| After | Overall at least | No dimension below |
-|---|---|---|
-| P0 | the baseline, recorded (64) | n/a |
-| P1 | 72 | 4 |
-| P2 | 74 | 5 |
-| P3 (shell, Dashboard, Transactions, Rules) | 80 | 6 |
-| P4 (remaining screens) | 87 | 7 |
-| P5 (advanced interactions) | 89 | 7 |
-| P6 | **90, with evidence** | 8 |
-
-**Independence.** The re-audit is run by the audit script set (the scripts above) and reviewed by someone other than the author of the phase where possible. A score that cannot be reproduced from the saved evidence does not count. "90" means the table above, with every scripted check passing, not a feeling.
-
-**Not claimed.** Passing these gates does not prove the design is good to use. Real-device testing and one hands-on task round with the owner is a required part of P6.
+Subjective design quality is a manual visual review of screenshots from invented data, not a number. Final hardening in P6 still includes the owner's real-device round and screen-reader pass.
 
 ## 9. Per-screen checklist
 
@@ -172,7 +147,7 @@ Applied to every screen in P3 and P4 in addition to sections 2 to 7.
 | Accessibility | labelled controls, `aria-live` for async results, focus managed on open and close |
 | Money | F-1 to F-4 pass for every amount on the screen |
 | Docs | module README and CHANGELOG updated in the same commit |
-| Evidence | screenshots (390, 820, 1440) and the re-audit delta saved |
+| Evidence | screenshots (390, 820, 1440) |
 
 Screen-specific:
 

@@ -35,7 +35,7 @@ const CALLOUT = 44; // room above the tallest column for the chosen month's tota
 const PAD_BOTTOM = 34;
 const PAD_X = 12;
 // The accounts of the chosen month step down in strength from the figure's own hue.
-const STEPS = [100, 68, 48, 36, 28, 22];
+const STEPS = [100, 80, 66, 56];
 
 export interface OpenMonth {
   kind: Kind;

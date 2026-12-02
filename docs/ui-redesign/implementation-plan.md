@@ -29,7 +29,7 @@ Estimates are **working days for one developer who knows the code**, unmeasured,
 | **P3** | 4 | Application shell, Dashboard, Transactions, Rules | 24–31 | P2 | visual approval of each of the four surfaces, twice (mockup, built) |
 | **P4** | 5 | Remaining screens | 22–29 | P3 | none (escalate significant deviations) |
 | **P5** | 6 | Advanced interactions and workflow improvements | 5–9 | P3 (some P4) | D-UI-16 and D-UI-17 |
-| **P6** | 7 | Final hardening and re-audit | 4–6 | P4, P5 | your hands-on round and the NVDA pass |
+| **P6** | 7 | Final hardening | 4–6 | P4, P5 | your hands-on round and the NVDA pass |
 | | | **Total, visual track** | **68–95, about 70 to 95** | | |
 
 **Naming.** P0 is the "V0" of the first draft and of your brief; "V0.n" below are its work packages. Phases P1 to P6 replace the first draft's V1 to V7.
@@ -41,7 +41,7 @@ P0 ──► P1 ──► P2 ──► P3.1 shell ──► P3.2 Dashboard ─�
                                                                          └──► P5 (command menu, shortcuts) ──┴──► P6
 ```
 
-**Milestones.** P0 to P2 (about 13 to 20 days) fixes the audited defects, puts the checks in CI and lays the dark foundations, and is useful on its own. P0 to P3 (about 37 to 51 days) delivers the four screens people use most. Each phase ends with a **re-audit on the original 12-dimension rubric** ([acceptance-criteria.md](acceptance-criteria.md#8-re-audit-method)) with a recorded score.
+**Milestones.** P0 to P2 (about 13 to 20 days) fixes the audited defects, puts the checks in CI and lays the dark foundations, and is useful on its own. P0 to P3 (about 37 to 51 days) delivers the four screens people use most. Each phase ends at the gate in [acceptance-criteria.md](acceptance-criteria.md#8-phase-gate); there are no numerical scores.
 
 ### Estimate review (80–110 before, 70–95 now)
 
@@ -113,7 +113,7 @@ Each lists work, files, new components and libraries, days, dependencies, regres
 | 0.5 | **Static guards.** `no-literal-colour.spec.ts` (vitest): fail on a hex colour in `src/app/**/*.scss` (passes today). `scripts/contrast.mjs` + `npm run check:contrast`: parse `--ft-*` from `styles.scss`, compute the required pairs ([design-system.md](design-system.md#9-required-contrast-pairs), dark only), print a table, with today's failures in an expected-fail list. Zero dependencies | `frontend/src/app/no-literal-colour.spec.ts`, `frontend/scripts/contrast.mjs` | 1 |
 | 0.6 | **CI.** A `ui-checks` job on Ubuntu next to `browser`: `npm ci`, `npm run build`, `npx playwright install --with-deps chromium` (dev-time download; D-UI-20), run Playwright, run `check:contrast`, upload report, traces and failure screenshots as artefacts. Baselines are generated and updated **only** by a manual `workflow_dispatch` run that uploads the PNGs as an artefact; nothing commits automatically (D-UI-21). Add `playwright-report/` and `test-results/` to `.gitignore` | `.github/workflows/ci.yml`, `.gitignore` | 1 |
 | 0.7 | **Smoke test decision (D-UI-18).** Port `smoke.mjs` (290 lines: login redirect, CSV upload, confirm, undo, history, reload, browser errors) to a Playwright spec on the same `server.py`. If parity with its README checklist is reached inside **2 days**, delete `smoke.mjs`, the `test:e2e` script becomes `playwright test smoke`, and CI drops the old job. If not, keep both with one fixed boundary: CDP for the smoke, Playwright for everything else | `frontend/e2e/smoke.pw.ts`, `frontend/e2e/README.md`, `frontend/package.json` scripts; the local `CLAUDE.md` Commands line is updated too (git does not track that file) | 1–2 |
-| 0.8 | **Baseline record.** First CI-generated baselines stored (committed under `frontend/e2e/` if D-UI-21 is approved); first scripted re-audit run recorded as the baseline score (64 per [audit-validation.md](audit-validation.md#6-baseline)); module README, `frontend/e2e/README.md` and CHANGELOG updated | `docs/ui-redesign/evidence/P0/` (local), READMEs, `CHANGELOG.md` | 0.5–1 |
+| 0.8 | **Baseline record.** First CI-generated baselines stored (committed under `frontend/e2e/` if D-UI-21 is approved); module README, `frontend/e2e/README.md` and CHANGELOG updated | `docs/ui-redesign/evidence/P0/` (local), READMEs, `CHANGELOG.md` | 0.5–1 |
 
 **Total 6–9 days. Depends on.** nothing.
 
@@ -123,7 +123,7 @@ Each lists work, files, new components and libraries, days, dependencies, regres
 
 **Regression risks.** CI time (budget: under 8 extra minutes); Playwright and vitest file collision (mitigated by `*.pw.ts` and a check that `npm test` counts the same specs plus one); flaky browsers (bounded waits, fixed clock, reduced motion, traces on first retry); supply chain (exact pins, lock file diff reviewed, no postinstall scripts expected, verified in 0.1).
 
-**Acceptance.** CI green on a clean run; the expected-failure list names every known defect by route and width; `npm test`, `npm run build` and the smoke pass; the initial bundle size is byte-identical to before (dev dependencies only); the diff matches the allowed list; the baseline score is recorded with its evidence.
+**Acceptance.** CI green on a clean run; the expected-failure list names every known defect by route and width; `npm test`, `npm run build` and the smoke pass; the initial bundle size is byte-identical to before (dev dependencies only); the diff matches the allowed list.
 
 **Rollback.** Revert the commits; nothing user-facing changed.
 
@@ -135,7 +135,7 @@ Fixes in today's visual style so they ship before any identity work. They change
 - **Files.** `shared/tx-list/*`, `pages/rules/*`, `pages/dashboard/dashboard.scss`, `dash-trend.*`, `dash-kpis.html`, `shared/date-range/date-range.scss`, `app.scss`, `styles/_controls.scss`, `styles.scss`.
 - **Days 4–6. Depends on** P0.
 - **Regression risks.** `tx-list` is reused inside dashboard dialogs; Rules specs query the table and will need updating where markup changes; e2e selectors. Some of (a) and (b) is restyled again in P3: accept the rework, because it removes a known failure now.
-- **Acceptance.** The known-defects file is **empty**; V-1 to V-5 pass at ten widths; K-8 target count zero for primary controls; C-4; T-1, T-2; no amount truncated.
+- **Acceptance.** The `test.fixme` defect list is **empty**; V-1 to V-5 pass at ten widths; K-8 target count zero for primary controls; C-4; T-1, T-2; no amount truncated.
 - **Tests.** Component specs for both layouts (text and attributes), the Playwright layout and axe specs, existing suites green.
 - **Rollback.** One commit per fix; no token or contract change.
 
@@ -162,7 +162,7 @@ Each surface: rendered mockup for your approval, tests first, built, your approv
 
 - **Dependencies.** P2.
 - **Regression risks.** Navigation is used by every e2e step; the auth guard and `bare` mode must keep working; specs that find elements by class break (move one component per commit); `tx-list` inside the dashboard dialog.
-- **Acceptance.** Per-screen checklist ([acceptance-criteria.md](acceptance-criteria.md#9-per-screen-checklist)); mandatory criteria pass; visual baselines for these surfaces updated deliberately; re-audit at least 80.
+- **Acceptance.** Per-screen checklist ([acceptance-criteria.md](acceptance-criteria.md#9-per-screen-checklist)); mandatory criteria pass; visual baselines for these surfaces updated deliberately.
 - **Rollback.** A surface is one boundary (a few commits). The old shell file stays until 3.2 is stable, then is deleted.
 
 ### P4. Remaining screens
@@ -180,7 +180,7 @@ Built autonomously from the approved design system ([screen-redesign.md](screen-
 | 4.7 | Login, Setup, Settings and its dialogs, session-warning and re-login | 4–5 | F4 with Setup |
 
 - **Regression risks.** Same as P3; manual-category and suggestion semantics asserted, not assumed.
-- **Acceptance.** Per-screen checklist; re-audit at least 87 after P4.
+- **Acceptance.** Per-screen checklist.
 - **Rollback.** One screen is one boundary.
 
 ### P5. Advanced interactions and workflow improvements
@@ -191,10 +191,10 @@ Built autonomously from the approved design system ([screen-redesign.md](screen-
 - **Acceptance.** K-3 to K-7; command menu follows the combobox pattern ([design-system.md](design-system.md#59-aria-and-keyboard-patterns)); WCAG 2.1.4 satisfied.
 - **Rollback.** The command menu and shortcuts are additive.
 
-### P6. Final hardening and re-audit
+### P6. Final hardening
 
-- **Work.** Forced-colors and `prefers-contrast` passes, a full keyboard walk-through, reduced-motion audit, a screen-reader pass (NVDA on Windows, you), performance against the 500 kB warning, the final re-audit, README and CHANGELOG, a hands-on session with you on a real phone and desktop.
-- **Days 4–6. Acceptance.** Re-audit at least 90 with every scripted check passing and no dimension below 8 ([acceptance-criteria.md](acceptance-criteria.md#8-re-audit-method)); [section 7 of the criteria](acceptance-criteria.md#7-visual-regression-and-ci).
+- **Work.** Forced-colors and `prefers-contrast` passes, a full keyboard walk-through, reduced-motion audit, a screen-reader pass (NVDA on Windows, you), performance against the 500 kB warning, README and CHANGELOG, a hands-on session with you on a real phone and desktop.
+- **Days 4–6. Acceptance.** The section 8 gate holds; [section 7 of the criteria](acceptance-criteria.md#7-visual-regression-and-ci).
 - **Rollback.** Tests and CSS only.
 
 ## 5. Testing and CI changes
@@ -220,7 +220,7 @@ Local Windows baselines will not match CI Ubuntu baselines; baselines are genera
 - **Per step:** one commit; `git revert` it.
 - **Per phase:** the cut points are P0's tests, P1's per-fix commits, P2's alias layer, P3's per-surface series, P4's per-screen series, P5's additive features. No tags or pushes unless you ask.
 - **No data rollback is ever needed**: no migration, no stored-value change, no API change in the visual track.
-- **If a phase fails its re-audit**, stop there. P0 to P2 are independently valuable.
+- **If a phase fails its gate**, stop there. P0 to P2 are independently valuable.
 
 ## 7. Where your approval is needed
 
