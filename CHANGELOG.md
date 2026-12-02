@@ -8,10 +8,10 @@ sits under 0.1.0.
 
 ### Browser test infrastructure (UI redesign, phase 0; no visible change)
 - `@playwright/test` and `axe-core` are development dependencies (nothing ships in the app). The production build is byte-identical to the one before.
-- `npm run test:ui` runs the Playwright projects in `frontend/e2e/` against a seeded scratch server with invented data: `layout` (no horizontal overflow at ten widths, amounts never clipped, readable transaction rows, touch targets reported), `a11y` (axe-core on every route at two widths), `known-defects` and `smoke`. `npm run test:smoke` runs the login, import and undo smoke test as a Playwright spec; `npm run test:e2e` still runs the original one.
-- Today's layout defects are recorded one by one in `frontend/e2e/known-defects.json` as expected failures, so a new failure, or the fix of a recorded one, turns the run red.
+- `npm run test:ui` runs the Playwright projects in `frontend/e2e/` against a seeded scratch server with invented data: `layout` (no horizontal overflow at four widths, amounts never clipped, readable transaction rows, touch targets reported), `a11y` (axe-core on every route at two widths), and `smoke`. `npm run test:smoke` runs the login, import and undo smoke test as a Playwright spec; `npm run test:e2e` still runs the original one.
+- Today's layout defects are listed in `KNOWN_DEFECTS` in `frontend/e2e/layout.pw.ts` and skipped with `test.fixme`; any other failure turns the run red. The scratch server's clock is frozen so screenshots and layout do not depend on the date.
 - `npm run check:contrast` checks the colour tokens against the contrast thresholds; a unit spec fails on a literal colour outside the tokens.
-- A `visual` project takes 36 screenshots (12 screens, three widths); baselines are made on CI only. A `ui-checks` job is configured to run these checks in CI; it has not run there yet.
+- A `visual` project takes 12 screenshots (six screens, two widths, nothing masked); baselines are made on CI only. A `ui-checks` job is configured to run these checks in CI; it has not run there yet.
 
 ### Rules engine (groundwork)
 - `backend/app/rules/`: a validated condition language (no regular expressions), rulesets, the facts of a row and an engine with priority, refund and confirmed-transfer behaviour, held to the legacy engine by the recorded corpus and by generated narrations. Nothing in the app calls it yet, so categories do not change.

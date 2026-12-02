@@ -1,4 +1,4 @@
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Page, type Response } from '@playwright/test';
 
 export { expect };
 
@@ -37,8 +37,25 @@ export const test = base.extend({
 
 /** Opens a route and waits until the network is quiet and no loading placeholder is left. */
 export async function openRoute(page: Page, path: string): Promise<void> {
-  await page.goto(appUrl(path));
-  await page.waitForLoadState('networkidle');
+  // A page that loaded with a failed API call, or that was sent to the login form, shows less than
+  // it should; a check judging it would call the missing content "fixed". It is an error instead.
+  const failed: string[] = [];
+  const onResponse = (r: Response): void => {
+    const { pathname } = new URL(r.url());
+    if (pathname.startsWith('/api/') && r.status() >= 500) failed.push(`${r.status()} ${pathname}`);
+  };
+  page.on('response', onResponse);
+  let response: Response | null;
+  try {
+    response = await page.goto(appUrl(path));
+    await page.waitForLoadState('networkidle');
+  } finally {
+    page.off('response', onResponse);
+  }
+  if (!response?.ok()) throw new Error(`${path}: the page itself answered ${response?.status()}`);
+  if (failed.length) throw new Error(`${path}: API calls failed: ${failed.join(', ')}`);
+  if (path !== '/login' && new URL(page.url()).pathname === '/login')
+    throw new Error(`${path}: sent to /login, the saved session was not accepted`);
   await expect(page.locator('.skeleton')).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: /^Loading/ })).toHaveCount(0);
 }

@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Least privilege for every job; a job that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   backend:
     strategy:
@@ -90,7 +94,9 @@ jobs:
             /tmp/fintrack-e2e-*/process.log
 
   ui-checks:
-    runs-on: ubuntu-latest
+    # A named image, not -latest: the screenshot baselines are made on the same image (ui-baselines.yml),
+    # so a new default image cannot change the fonts under them unnoticed.
+    runs-on: ubuntu-24.04
     # The layout project alone took about 10 minutes locally.
     timeout-minutes: 30
     permissions:

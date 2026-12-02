@@ -1,4 +1,7 @@
-"""Serve a fresh, synthetic-only database for the browser smoke test."""
+"""Serve a fresh, synthetic-only database for the browser tests.
+
+FINTRACK_E2E_FROZEN_CLOCK=1 freezes the server clock (frozen_clock.py); the Playwright specs set it.
+"""
 import os
 from pathlib import Path
 import socket
@@ -23,6 +26,11 @@ def main() -> None:
     config.SETUP_CODE_REQUIRED = False
     from app.main import app
     from fastapi.testclient import TestClient
+
+    if os.environ.get("FINTRACK_E2E_FROZEN_CLOCK") == "1":
+        import frozen_clock
+
+        frozen_clock.install()
     import uvicorn
 
     with TestClient(app, base_url="http://127.0.0.1") as client:

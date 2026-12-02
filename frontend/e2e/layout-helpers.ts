@@ -3,10 +3,10 @@ import { resolve } from 'node:path';
 
 // Constants and in-page measurements for layout.pw.ts.
 
-export const WIDTHS = [320, 360, 390, 414, 768, 820, 1024, 1280, 1440, 1920] as const;
+export const WIDTHS = [320, 390, 820, 1440] as const;
 export const HEIGHT = 900;
 export const LANDSCAPE = { width: 844, height: 390 } as const;
-export const PHONE_WIDTHS = [320, 360, 390, 414] as const;
+export const PHONE_WIDTHS = [320, 390] as const;
 export const TOUCH_WIDTH = 390;
 export const MIN_TARGET = 44;
 

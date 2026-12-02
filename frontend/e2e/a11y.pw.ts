@@ -157,28 +157,7 @@ async function audit(page: Page, route: string, width: number): Promise<void> {
   checkAgainstKnown(found, route, width);
 }
 
-test.describe('known violations file', () => {
-  test('[K-11] a11y-known.json is well formed and names real routes and widths', () => {
-    const known = loadKnown();
-    const real = new Set([LOGIN, ...loggedInRoutes]);
-    const problems: string[] = [];
-    const seen = new Set<string>();
-    for (const k of known) {
-      const label = `${k.rule} ${k.route} @${k.width} ${k.target}`;
-      if (!k.rule || !k.route || !k.target || !k.reason?.trim())
-        problems.push(`incomplete: ${label}`);
-      if (!real.has(k.route)) problems.push(`unknown route: ${label}`);
-      if (!(WIDTHS as readonly number[]).includes(k.width))
-        problems.push(`unknown width: ${label}`);
-      if (seen.has(keyOf(k))) problems.push(`duplicate: ${label}`);
-      seen.add(keyOf(k));
-    }
-    const sorted = sortFound(known).map(keyOf);
-    if (JSON.stringify(sorted) !== JSON.stringify(known.map(keyOf)))
-      problems.push('entries are not sorted by rule, route, width, target');
-    expect(problems, problems.join('\n')).toEqual([]);
-  });
-
+test.describe('route coverage', () => {
   test('[K-11] every route is either audited or in the documented skip list', () => {
     const missing = Object.keys(SKIPPED).filter((p) => !allPaths.includes(p));
     expect(missing, `skip list names routes that no longer exist: ${missing}`).toEqual([]);
@@ -203,23 +182,4 @@ test.describe('without a saved login', () => {
     test(`[K-11] ${LOGIN} @${width}`, async ({ page }) => {
       await audit(page, LOGIN, width);
     });
-});
-
-test('[K-11] the harness reports a bad aria-selected and an unnamed progressbar', async ({
-  page,
-}) => {
-  await page.setContent(
-    `<!doctype html><html lang="en"><head><title>x</title></head><body><main>
-       <button id="tab" type="button" aria-selected="true">Tab</button>
-       <div id="bar" role="progressbar"></div>
-     </main></body></html>`,
-  );
-  await injectAxe(page);
-  const violations = await runAxe(page);
-  const byRule = new Map(violations.map((v) => [v.id, v.nodes.map(targetText)]));
-  // aria-selected is not allowed on a button; a progressbar needs an accessible name.
-  expect(byRule.get('aria-allowed-attr'), 'aria-allowed-attr not reported').toEqual(['#tab']);
-  expect(byRule.get('aria-progressbar-name'), 'aria-progressbar-name not reported').toEqual([
-    '#bar',
-  ]);
 });

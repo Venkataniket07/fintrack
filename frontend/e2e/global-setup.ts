@@ -75,7 +75,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     server = spawn(python, [join(__dirname, 'server.py'), work, ui], {
       windowsHide: true,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, FINTRACK_BREACH_CHECK: 'off' },
+      env: { ...process.env, FINTRACK_BREACH_CHECK: 'off', FINTRACK_E2E_FROZEN_CLOCK: '1' },
     });
     const started = server;
     started.on('error', (error) => {
