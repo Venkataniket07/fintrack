@@ -92,7 +92,7 @@ Unchanged from [dashboard-design.md](dashboard-design.md), plus: hero gains the 
 
 ## 8. Pending
 
-- The twelve visual baselines on `main` predate the shell and the Dashboard; the CI `visual` job fails until they are regenerated with the manual `ui-baselines` workflow, reviewed image by image and committed once. Not touched here.
+- The twelve visual baselines on `main` predate the shell and the Dashboard; the CI `visual` job fails until they are regenerated with the manual `ui-baselines` workflow, reviewed image by image and committed once. Still open: see section 11.
 - Nothing is pushed.
 
 ## 9. Built Dashboard (implementation gate)
@@ -152,9 +152,20 @@ Start: `305044c`. Scope: the six items of the review; no redesign, no account-li
 - **Phone navigation.** Measured at 390 × 844 on the built page: the tabs are `position: fixed`, their bottom edge equals the viewport's at the top and at the end of the page, `main` has 80 px bottom padding, and after scrolling to the end the last control ("All 1 account complete") ends at 748 px, above the tabs' top (780 px) and receives clicks. A tab opens its page. **The shell is correct; the overlap was a capture artefact:** a `fullPage` screenshot draws a fixed bar where it sits in the first screen, which is the middle of a tall image. The capture now sizes the viewport to the page, so the bar is at the bottom as when scrolled to the end. The shell was not changed.
 
 ### Screenshots regenerated (`built/`, local)
-`clear-1440/390`, `zero-income-1440/390`, `partial-1440/390`, `large-390/320`, `negative-1440/390`, `normal-390`, `normal-expanded-390`, `error-1440/390`, `months-fail-1440`, `empty-period-390`, `real-390`. Not regenerated: `normal-1440/820`, `real-1440/820`, `empty-period-1440` (unchanged), and `refresh-failed-1440/390` (a different script, `stale.pw.ts`; it still uses the old full-page capture, so its tabs are mid-image at 390).
+`clear-1440/390`, `zero-income-1440/390`, `partial-1440/390`, `large-390/320`, `negative-1440/390`, `normal-390`, `normal-expanded-390`, `error-1440/390`, `months-fail-1440`, `empty-period-390`, `real-390`. Not regenerated: `normal-1440/820`, `real-1440/820`, `empty-period-1440` (unchanged); `refresh-failed-1440/390` were regenerated in section 11.
 
 ### Remaining limits
 - The account-lifecycle limitation of section 9 stands (an account opened later makes earlier months `partial`).
 - Between 360 and about 380 px the preset name can be squeezed rather than whole; at the widths tested (320, 340, 359, 360, 375, 390, 414) it was whole or hidden, never cut.
 
+## 11. Dashboard closure
+
+**Approval.** The owner approved the Overview implementation and design at `5a23051` (after the visual review of the screenshots and the closure pass of section 10). No further design change is made.
+
+**Done in the closure.**
+- `stale.pw.ts` (local scratch script) now uses the same capture as `shots.pw.ts` (a viewport as tall as the page, so the phone tabs sit at the bottom) and the real `{code, message}` failure body. `built/refresh-failed-1440.png` and `-390.png` were regenerated; the 390 image shows the note, the retained figures and the tabs at the bottom, and the failure is written by the API's own sentence path.
+- The mandatory checks that were outstanding after section 10 were run on the same code: the full backend API suite, the Playwright `a11y` and `smoke` projects, the CDP smoke (`npm run test:e2e`), `npm run check:contrast` and `npm run build`. Results are in the commit message and the report; all passed.
+
+**Not closed.**
+- **Visual baselines (X-1, X-2).** Baselines are made only by the manual `ui-baselines` workflow on GitHub Actions (Ubuntu), which needs the code pushed; it is not run from here. Until the owner runs it, reviews the images and commits the accepted ones, the CI `visual` project fails against the stale twelve images, so **the phase gate is not marked passed**.
+- Remaining limits of section 10 stand: the account-lifecycle limitation, and the preset name between 360 and about 380 px.
