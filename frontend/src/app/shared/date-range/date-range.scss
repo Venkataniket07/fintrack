@@ -36,6 +36,8 @@
     flex: none;
   }
 
+  // The chosen dates come first: the preset name shrinks far faster than the label, and goes on a narrow phone; the
+  // label is cut with an ellipsis only when a long custom range leaves it no other room.
   .label {
     min-width: 0;
     overflow: hidden;
@@ -58,8 +60,15 @@
   }
 
   .preset {
+    flex: 0 100 auto;
+    min-width: 0;
     margin-left: auto;
+    overflow: hidden;
     color: var(--ft-muted);
     font-weight: var(--ft-fw-regular);
+
+    @media (max-width: 359px) {
+      display: none;
+    }
   }
 }

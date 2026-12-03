@@ -363,6 +363,13 @@ describe('share', () => {
   it('is a dash when there is nothing to share', () => {
     expect(share(0, 0)).toBe('—');
   });
+
+  it('says "<0.1%" for a positive share too small to show, and "0.0%" only for nothing', () => {
+    expect(share(1, 100_000)).toBe('<0.1%');
+    expect(share(49, 100_000)).toBe('<0.1%');
+    expect(share(50, 100_000)).toBe('0.1%');
+    expect(share(0, 100_000)).toBe('0.0%');
+  });
 });
 
 describe('trendMonths', () => {

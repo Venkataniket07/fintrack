@@ -82,6 +82,42 @@ def test_a_month_equals_the_summary_of_the_same_days(client: TestClient, db: sql
         assert (m["invested_paise"], m["invested_count"]) == (inv["total_paise"], inv["count"]), m["month"]
 
 
+def test_a_month_equals_the_summary_of_the_same_days_for_every_account_scope(
+        client: TestClient, db: sqlite3.Connection) -> None:
+    """The Overview's hero is the summary of a month and its chart bar is `monthly` for the same days: they must
+    agree for all accounts and for each account on its own, in figures and in statement coverage."""
+    a = add_account(db)
+    b = add_account(db, "current", "Test Current", "indian_bank")
+    statement(db, a, "2026-08-01", "2026-10-20")
+    statement(db, b, "2026-09-05", "2026-10-31")
+    row(db, a, "credit", 90000, "2026-09-01", "salary")
+    row(db, a, "debit", 3000, "2026-09-06", "groceries")
+    row(db, b, "debit", 1500, "2026-09-07", "groceries")
+    row(db, b, "debit", 2500, "2026-10-08")
+    row(db, a, "debit", 8000, "2026-10-09", "investments")
+    out = row(db, a, "debit", 7000, "2026-10-12", "groceries")  # a confirmed transfer leaves both accounts' totals
+    back = row(db, b, "credit", 7000, "2026-10-12")
+    add_link(db, a, b, 7000, out, back, status="confirmed")
+    for scope in ({}, {"account_id": str(a)}, {"account_id": str(b)}):
+        months = client.get("/api/reports/monthly", params={"date_from": "2026-08-01", "date_to": "2026-10-26", **scope})
+        assert months.status_code == 200, months.text
+        for m in months.json()["months"]:
+            s = summary(client, date_from=m["date_from"], date_to=m["date_to"], **scope)
+            where = (m["month"], scope)
+            assert (m["spend_paise"], m["spend_count"]) == (s["expense"]["total_paise"], s["expense"]["count"]), where
+            assert (m["income_paise"], m["income_count"]) == (s["income"]["total_paise"], s["income"]["count"]), where
+            inv = s["investment"]["invested"]
+            assert (m["invested_paise"], m["invested_count"]) == (inv["total_paise"], inv["count"]), where
+            lacking: set[date] = set()  # a day counts as covered only when no statement account lacks it
+            for acc in s["coverage"]:
+                for gap in acc["missing"]:
+                    day, last = date.fromisoformat(gap["date_from"]), date.fromisoformat(gap["date_to"])
+                    while day <= last:
+                        lacking.add(day)
+                        day = date.fromordinal(day.toordinal() + 1)
+            assert m["covered_days"] == m["days"] - len(lacking), where
+
+
 def test_a_month_splits_its_figures_by_account_and_leaves_out_an_account_with_none(
         client: TestClient, db: sqlite3.Connection) -> None:
     a = add_account(db, name="Test Savings")

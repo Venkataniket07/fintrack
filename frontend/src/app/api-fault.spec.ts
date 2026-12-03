@@ -44,6 +44,11 @@ describe('ApiFault', () => {
     expect(fault.hint()).toBe(DEFAULT);
   });
 
+  it('does not show a bare string detail, which is not written for the person', () => {
+    fault.note(failed(500, { detail: 'down' }));
+    expect(fault.hint()).toBe(DEFAULT);
+  });
+
   it('forgets a fault after fifteen seconds, so an old one is not blamed for a new failure', () => {
     fault.note(failed(503, { detail: { code: 'database_busy', message: BUSY } }));
     vi.advanceTimersByTime(16_000);

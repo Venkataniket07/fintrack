@@ -47,9 +47,12 @@ export function previousLabel(from: string, to: string, today: string): string {
   return parts(p.from)[0] === year && parts(p.to)[0] === year ? label.replace(` ${year}`, '') : label;
 }
 
-// "28.6%" of a total, from integer paise; a dash when there is no total.
+// "28.6%" of a total, from integer paise; a dash when there is no total. A share too small for one decimal reads
+// "<0.1%", so only an amount of zero reads "0.0%".
 export function share(amount: number, total: number): string {
-  return total > 0 ? `${(Math.round((amount * 1000) / total) / 10).toFixed(1)}%` : '—';
+  if (total <= 0) return '—';
+  const tenths = Math.round((amount * 1000) / total);
+  return amount > 0 && tenths === 0 ? '<0.1%' : `${(tenths / 10).toFixed(1)}%`;
 }
 
 export interface Delta {

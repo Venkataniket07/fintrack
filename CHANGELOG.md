@@ -11,7 +11,8 @@ sits under 0.1.0.
 - Where the income went is shown as a share of income. When more went out than came in, the excess is the part past the 100% line, not a share of its own; with no income only amounts are shown.
 - A change from the earlier period is coloured good or bad only when both periods are fully covered by statements and are the same length, or are whole calendar months (October against November); otherwise it is neutral with the reason, and money put in is never coloured.
 - `GET /api/reports/monthly` adds `days`, `covered_days` and `coverage` (`full`, `partial`, `none`) to each month. A month with no statement is hatched in the chart, not drawn as zero spending; the highest, lowest and average count only months every day of which is covered.
-- A failed refresh keeps the figures and says when and for what they were loaded; a failed first load shows only the failure.
+- A failed refresh keeps the figures and says when and for what they were loaded; a failed first load shows only the failure. A failure sentence is shown only when the API wrote it (`{code, message}`); a bare string from a proxy is left out.
+- A share too small for one decimal reads "<0.1%" instead of "0.0%". The month in the period selector is never cut on a phone.
 
 ### New application shell (UI redesign, phase 3)
 - A 64 px icon-only navigation rail replaces the labelled sidebar from 760 px up; names show as tooltips on hover and keyboard focus, and Overview is now an item. The top bar has the search box (Ctrl K focuses it), an Import statement button and the account menu.

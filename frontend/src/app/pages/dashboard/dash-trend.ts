@@ -147,7 +147,7 @@ export class DashTrend {
     if (!m || m.coverage === 'full') return '';
     return m.coverage === 'none'
       ? `${m.label} ${m.y}: no statement covers it, so no figure is shown rather than ₹0.`
-      : `${m.label} ${m.y}: statements cover ${m.coveredDays} of ${m.days} days, so this figure is incomplete.`;
+      : `${m.label} ${m.y}: statements from every account cover ${m.coveredDays} of ${m.days} days, so this figure is incomplete.`;
   });
 
   // The chosen month's figure by account, those with none of it left out; the same figure as the column.

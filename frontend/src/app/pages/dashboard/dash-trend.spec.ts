@@ -407,7 +407,7 @@ describe('DashTrend (the months chart)', () => {
       );
       click(1);
       expect(flat(root().querySelector('[data-test="month-coverage"]'))).toBe(
-        'Aug 2026: statements cover 20 of 31 days, so this figure is incomplete.',
+        'Aug 2026: statements from every account cover 20 of 31 days, so this figure is incomplete.',
       );
     });
 

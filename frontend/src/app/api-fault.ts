@@ -3,6 +3,13 @@ import { Injectable, inject } from '@angular/core';
 import { tap } from 'rxjs';
 import { refusalMessage } from './api-error';
 
+// The sentence of the server's own `{code, message}` answer. A bare string (a proxy's "down", a framework's detail) is
+// not written for the person, so it is left out and stays in the response for the network tab.
+function faultSentence(e: HttpErrorResponse): string | null {
+  const detail = (e.error as { detail?: unknown } | null)?.detail;
+  return detail !== null && typeof detail === 'object' ? refusalMessage(e) : null;
+}
+
 const FRESH_MS = 15_000;
 
 // The last failure the API gave, so a list that could not load can say why when the API said ("busy, try again", or a
@@ -13,7 +20,7 @@ export class ApiFault {
   private last: { sentence: string; at: number } | null = null;
 
   note(e: HttpErrorResponse) {
-    const sentence = e.status >= 500 ? refusalMessage(e) : null;
+    const sentence = e.status >= 500 ? faultSentence(e) : null;
     this.last = sentence ? { sentence, at: Date.now() } : null;
   }
 

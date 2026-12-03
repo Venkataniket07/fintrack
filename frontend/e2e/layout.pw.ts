@@ -139,6 +139,22 @@ test.describe('V-4 elements in main', () => {
   }
 });
 
+// V-5: the chosen dates in the period selector are always whole; the preset name ("This month") gives way first.
+test.describe('V-5 period selector', () => {
+  for (const width of PHONE_WIDTHS) {
+    test(`[V-5] /dashboard @${width}`, async ({ page }) => {
+      await open(page, '/dashboard', width);
+      const label = page.locator('[data-label]').first();
+      const box = await page.locator('[data-open]').first().boundingBox();
+      const text = await label.boundingBox();
+      expect(await label.innerText()).toMatch(/\d{4}$/);
+      const clipped = await label.evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(clipped, 'the label is not cut with an ellipsis').toBe(false);
+      expect(text!.x + text!.width, 'the label ends inside its button').toBeLessThanOrEqual(box!.x + box!.width);
+    });
+  }
+});
+
 // T-1: an amount is never clipped or ellipsised. An amount element is one whose whole text is an
 // amount (the finder reads the text, so it also finds the tx-list `.amt`, the Dashboard `.kv` and
 // `td.n` cells, account `.balance` and every `app-money`). A zero count on a page that shows

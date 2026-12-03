@@ -104,8 +104,10 @@ export interface MonthTotals {
   invested_paise: number; // money put in
   invested_count: number;
   accounts: MonthAccountTotals[];
-  // What the imported statements cover of the days it holds, for every account that has statements to miss: `none`
-  // is a month with no statement at all, so its zeros are missing data, not spending that did not happen.
+  // What the imported statements cover of the days it holds. A day is covered only when every statement account in
+  // scope has a statement for it, so `covered_days` is the days with no account missing (one account's gap lowers it
+  // however complete the others are). `none` is a month with no statement at all, so its zeros are missing data, not
+  // spending that did not happen.
   days: number;
   covered_days: number;
   coverage: 'full' | 'partial' | 'none';
