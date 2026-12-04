@@ -7,6 +7,13 @@ export const FLAG_TEXT: Record<RowFlag, string> = {
   'header-text': 'Header text: a statement heading read as a row',
 };
 
+// The short words of a flag in a row's status pill; FLAG_TEXT says it in full.
+export const FLAG_PILL: Record<RowFlag, string> = {
+  'balance-break': 'Review: balance break',
+  'long-narration': 'Review: long narration',
+  'header-text': 'Review: header text',
+};
+
 // What a transfer mark means for the totals, in words.
 export function markText(mark: TransferMark): string {
   return mark === 'confirmed'

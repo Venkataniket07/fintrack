@@ -5,6 +5,9 @@
 .panel {
   margin-bottom: 0;
   padding: 12px 16px 16px;
+  border: 1px solid var(--ft-line);
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-surface-2);
 
   h3 {
     font-size: var(--ft-fs-section);
@@ -37,10 +40,8 @@
 }
 
 .candidates {
-  max-height: min(360px, 50vh);
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
   border: 1px solid var(--ft-border);
   border-radius: 8px;
@@ -60,6 +61,8 @@
     row-gap: 2px;
     min-height: 36px;
     padding: 8px 12px;
+    // A row focused by keyboard is scrolled clear of the sticky bar below the list.
+    scroll-margin-bottom: 88px;
     cursor: pointer;
   }
 
@@ -85,4 +88,17 @@
   grid-area: amt;
   text-align: right;
   white-space: nowrap;
+}
+
+// The decision (Apply, Link) stays at the bottom of the scrolling details while the panel is long. It is the last thing in
+// the panel, so once the panel is scrolled to its end it covers no row; a row focused by keyboard is scrolled clear of it.
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 12px -16px -16px;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--ft-line);
+  border-radius: 0 0 var(--ft-radius-nested) var(--ft-radius-nested);
+  background: var(--ft-surface-2);
 }

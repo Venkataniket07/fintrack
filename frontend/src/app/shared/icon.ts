@@ -25,6 +25,7 @@ const PATHS = {
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
   down: 'M6 9l6 6 6-6',
+  filter: 'M4 6h16 M7 12h10 M10 18h4',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M20 20l-4-4',
   calendar: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
   rules: 'M4 7h9 M17 7h3 M4 17h3 M11 17h9 M15 4v6 M9 14v6',

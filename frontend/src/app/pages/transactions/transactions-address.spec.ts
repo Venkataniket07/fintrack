@@ -45,7 +45,7 @@ describe('Transactions page filters from the address', () => {
         Object.entries(want).every(([k, v]) => r.params.get(k) === v),
     );
   const pressed = () =>
-    [...root().querySelectorAll<HTMLElement>('.chip[aria-pressed="true"]')].map((c) =>
+    [...root().querySelectorAll<HTMLElement>('.chips .chip[aria-pressed="true"]')].map((c) =>
       (c.firstChild?.textContent ?? '').trim(),
     );
   const select = (name: string) =>
@@ -76,32 +76,32 @@ describe('Transactions page filters from the address', () => {
 
   it('takes untagged from the address as the rows with no category', async () => {
     await openWith(`/transactions?kind=spend&category=${encodeURIComponent(UNCATEGORISED)}`);
-    rows({ kind: 'spend', uncategorised: 'true' }).flush(page([]));
+    rows({ kind: 'spend', uncategorised: 'true' }).flush(page([txn()]));
     harness.detectChanges();
     expect(flat(root().querySelector('.active-filter'))).toBe('Category: Untagged');
   });
 
   it('asks for the account in the address, and writes the account chosen back to it', async () => {
     await openWith('/transactions?account=1&kind=spend');
-    rows({ account_id: '1', kind: 'spend' }).flush(page([]));
+    rows({ account_id: '1', kind: 'spend' }).flush(page([txn()]));
     harness.detectChanges();
     expect(select('Account').value).toBe('1');
     select('Account').value = '';
     select('Account').dispatchEvent(new Event('change'));
     harness.detectChanges();
-    rows({ account_id: null, kind: 'spend' }).flush(page([]));
+    rows({ account_id: null, kind: 'spend' }).flush(page([txn()]));
     http.match((r) => r.params.get('kind') === 'review').forEach((r) => r.flush(page([], { total: 0 })));
     await vi.waitFor(() => expect(url()).not.toContain('account='));
   });
 
   it('ignores an account in the address that is not a number', async () => {
     await openWith('/transactions?account=abc');
-    rows({ account_id: null }).flush(page([]));
+    rows({ account_id: null }).flush(page([txn()]));
   });
 
   it('opens on no dates and every kind when the address says nothing', async () => {
     await openWith('/transactions');
-    rows({ date_from: null, date_to: null, kind: null, category: null }).flush(page([]));
+    rows({ date_from: null, date_to: null, kind: null, category: null }).flush(page([txn()]));
     harness.detectChanges();
     expect(pressed()).toEqual(['All']);
     expect(root().querySelector('[data-label]')?.textContent?.trim()).toBe('All dates');
@@ -109,24 +109,24 @@ describe('Transactions page filters from the address', () => {
 
   it('leaves the dates empty for a link that carries none', async () => {
     await openWith('/transactions?kind=spend&category=groceries');
-    rows({ date_from: null, date_to: null, kind: 'spend', category: 'groceries' }).flush(page([]));
+    rows({ date_from: null, date_to: null, kind: 'spend', category: 'groceries' }).flush(page([txn()]));
   });
 
   it('ignores a range that is backwards, over a year or after today, and a kind it does not know', async () => {
     await openWith('/transactions?from=2026-09-30&to=2026-09-01&kind=everything');
-    rows({ date_from: null, date_to: null, kind: null }).flush(page([]));
+    rows({ date_from: null, date_to: null, kind: null }).flush(page([txn()]));
   });
 
   it('ignores a range that ends after today', async () => {
     await openWith('/transactions?from=2026-10-01&to=2026-12-31');
-    rows({ date_from: null, date_to: null }).flush(page([]));
+    rows({ date_from: null, date_to: null }).flush(page([txn()]));
   });
 
   it('asks again when the address changes while the page is open', async () => {
     await openWith('/transactions?kind=spend&category=groceries');
     rows({ kind: 'spend', category: 'groceries' }).flush(page([txn()]));
     await harness.navigateByUrl('/transactions?kind=income');
-    rows({ kind: 'income', category: 'groceries' }).flush(page([]));
+    rows({ kind: 'income', category: 'groceries' }).flush(page([txn()]));
     harness.detectChanges();
     expect(pressed()).toEqual(['Income']);
   });
@@ -134,12 +134,12 @@ describe('Transactions page filters from the address', () => {
   it('does not take the kind back from the address while a search is typed', async () => {
     await openWith('/transactions?kind=spend');
     rows({ kind: 'spend' }).flush(page([txn()]));
-    root().querySelectorAll<HTMLButtonElement>('.chip')[2].click(); // Income
+    root().querySelectorAll<HTMLButtonElement>('.chips .chip')[2].click(); // Income
     harness.detectChanges();
     await harness.fixture.whenStable();
-    rows({ kind: 'income' }).flush(page([]));
+    rows({ kind: 'income' }).flush(page([txn()]));
     await harness.navigateByUrl('/transactions?q=chai');
-    rows({ kind: 'income', q: 'chai' }).flush(page([]));
+    rows({ kind: 'income', q: 'chai' }).flush(page([txn()]));
     harness.detectChanges();
     expect(pressed()).toEqual(['Income']);
   });
@@ -147,7 +147,7 @@ describe('Transactions page filters from the address', () => {
   describe('when the page changes a filter, the address says so, so a reload shows what is on screen', () => {
     beforeEach(async () => {
       await openWith('/transactions?from=2026-09-01&to=2026-09-30&kind=spend&category=groceries');
-      rows({ kind: 'spend', category: 'groceries' }).flush(page([]));
+      rows({ kind: 'spend', category: 'groceries' }).flush(page([txn()]));
     });
 
     async function settled() {
@@ -156,28 +156,28 @@ describe('Transactions page filters from the address', () => {
     }
 
     it('writes the chip chosen, and takes the kind out for All', async () => {
-      root().querySelectorAll<HTMLButtonElement>('.chip')[2].click(); // Income
+      root().querySelectorAll<HTMLButtonElement>('.chips .chip')[2].click(); // Income
       await settled();
-      rows({ kind: 'income', category: 'groceries' }).flush(page([]));
+      rows({ kind: 'income', category: 'groceries' }).flush(page([txn()]));
       expect(url()).toBe(
         '/transactions?from=2026-09-01&to=2026-09-30&kind=income&category=groceries',
       );
-      root().querySelectorAll<HTMLButtonElement>('.chip')[0].click(); // All
+      root().querySelectorAll<HTMLButtonElement>('.chips .chip')[0].click(); // All
       await settled();
-      rows({ kind: null, category: 'groceries' }).flush(page([]));
+      rows({ kind: null, category: 'groceries' }).flush(page([txn()]));
       expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&category=groceries');
     });
 
     it('takes the category out when its pill is removed, and writes the one chosen from the list after it', async () => {
       root().querySelector<HTMLButtonElement>('.active-filter button')!.click();
       await settled();
-      rows({ kind: 'spend', category: null }).flush(page([]));
+      rows({ kind: 'spend', category: null }).flush(page([txn()]));
       expect(url()).toBe('/transactions?from=2026-09-01&to=2026-09-30&kind=spend');
       const list = root().querySelector<HTMLSelectElement>('select[aria-label="Category"]')!;
       list.value = UNCATEGORISED;
       list.dispatchEvent(new Event('change'));
       await settled();
-      rows({ kind: 'spend', uncategorised: 'true' }).flush(page([]));
+      rows({ kind: 'spend', uncategorised: 'true' }).flush(page([txn()]));
       expect(url()).toContain(`category=${UNCATEGORISED}`);
     });
   });
@@ -191,7 +191,7 @@ describe('Transactions page filters from the address', () => {
       .click();
     harness.detectChanges();
     await harness.fixture.whenStable();
-    rows({ kind: null, category: null, q: null }).flush(page([]));
+    rows({ kind: null, category: null, q: null }).flush(page([txn()]));
     expect(url()).toBe('/transactions');
     expect(pressed()).toEqual(['All']);
   });
@@ -206,7 +206,7 @@ describe('Transactions page filters from the address', () => {
     harness.detectChanges();
     await harness.fixture.whenStable();
     http.expectOne((r) => r.params.get('kind') === 'review').flush(page([], { total: 0 }));
-    rows({ date_from: null, date_to: null, kind: null }).flush(page([]));
+    rows({ date_from: null, date_to: null, kind: null }).flush(page([txn()]));
     expect(url()).toBe('/transactions');
   });
 });

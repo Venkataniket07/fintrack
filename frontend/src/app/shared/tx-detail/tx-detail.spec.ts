@@ -177,9 +177,24 @@ describe('TxDetail', () => {
 
     it('says each flag in words', () => {
       open(txn({ flags: ['balance-break', 'long-narration', 'header-text'] }));
-      expect(text()).toContain('Balance break: the balance does not follow from the row before');
+      expect(text()).toContain('Balance break: the printed balance does not follow from the row before');
       expect(text()).toContain('Long narration');
       expect(text()).toContain('Header text');
+    });
+
+    it('explains a balance break with the printed balance and only the values the row has', () => {
+      open(txn({ flags: ['balance-break'], direction: 'debit', amount_paise: 12345, balance_paise: 90000 }));
+      const callout = d().querySelector('[data-test="balance-break"]')!;
+      const said = callout.textContent!.replace(/\s+/g, ' ');
+      expect(said).toContain('Printed balance after this row');
+      expect(said).toContain('₹900.00');
+      expect(said).toContain('less ₹123.45 (debit)');
+      expect(said).toContain('cannot tell which one is off');
+    });
+
+    it('has no balance-break callout when the row has no such flag', () => {
+      open(txn({ flags: ['long-narration'] }));
+      expect(d().querySelector('[data-test="balance-break"]')).toBeNull();
     });
 
     it('says nothing about flags on a clean row', () => {

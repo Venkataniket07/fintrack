@@ -12,64 +12,151 @@
   />
 </header>
 
-<section class="filters" aria-label="Filters">
-  <div class="chips" role="group" aria-label="Show">
-    @for (c of chips; track c.value) {
+<app-tx-list
+  inspector="adaptive"
+  [filter]="filter()"
+  [period]="periodLabel()"
+  [applied]="applied()"
+  [canGoBack]="canGoBack()"
+  (changed)="countReview()"
+  (clearFilters)="clear()"
+  (goBack)="goBack()"
+>
+  <section filters class="filters" aria-label="Filters">
+    <div class="srow">
+      <div class="srch">
+        <app-icon name="search" />
+        <input
+          #search
+          type="search"
+          [placeholder]="placeholder()"
+          [attr.aria-label]="searchLabel()"
+          autocomplete="off"
+          (input)="typed(search.value)"
+          (keydown.enter)="searchNow(search.value)"
+        />
+      </div>
       <button
+        #filtersButton
         type="button"
-        class="chip"
-        [attr.aria-pressed]="filter().kind === c.value"
-        (click)="pickKind(c.value)"
+        class="fbtn"
+        aria-controls="tx-filter-panel"
+        [attr.aria-expanded]="panelOpen()"
+        (click)="panelOpen.set(!panelOpen())"
       >
-        {{ c.label }}
-        @if (c.value === 'review' && reviewCount() !== null) {
-          <span class="cnt">{{ reviewCount() }}</span>
+        <app-icon name="filter" />
+        <span class="ft">Filters</span>
+        @if (filterCount() > 0) {
+          <span class="fcount" [attr.aria-label]="filterCount() + ' in use'">{{
+            filterCount()
+          }}</span>
         }
       </button>
-    }
-  </div>
-  <input
-    #search
-    class="search"
-    type="search"
-    placeholder="Search payee or note"
-    aria-label="Search"
-    autocomplete="off"
-    (input)="typed(search.value)"
-    (keydown.enter)="searchNow(search.value)"
-  />
-  <select aria-label="Account" (change)="pickAccount($event)">
-    <option value="" [selected]="filter().account_id === null">All accounts</option>
-    @for (a of accounts.accounts(); track a.id) {
-      <option [value]="a.id" [selected]="filter().account_id === a.id">{{ a.name }}</option>
-    }
-  </select>
-  <div class="tail">
-    @if (filter().category) {
-      <span class="active-filter">
-        Category: {{ categoryName() }}
-        <button
-          #pillRemove
-          type="button"
-          aria-label="Remove the category filter"
-          (click)="removeCategory()"
-        >
-          <app-icon name="close" />
-        </button>
-      </span>
-    } @else {
-      <select #categoryList aria-label="Category" data-search="on" (change)="pickCategory($event)">
-        <option value="" selected>All categories</option>
-        <option [value]="uncategorised">Untagged</option>
-        @for (c of cats.categories(); track c.key) {
-          <option [value]="c.key">{{ c.label }}</option>
-        }
-      </select>
-    }
-    @if (active()) {
-      <button type="button" (click)="clear()">Clear filters</button>
-    }
-  </div>
-</section>
+    </div>
 
-<app-tx-list [filter]="filter()" (changed)="countReview()" />
+    @if (!panelOpen()) {
+      <div class="sum" role="group" aria-label="Review and the filters in use">
+        <button
+          type="button"
+          class="chip"
+          [attr.aria-pressed]="filter().kind === 'review'"
+          (click)="toggleReview()"
+        >
+          Review
+          @if (reviewCount() !== null) {
+            <span class="cnt">{{ reviewCount() }}</span>
+          }
+        </button>
+        @if (filter().kind !== '' && filter().kind !== 'review') {
+          <button
+            type="button"
+            class="chip rm"
+            [attr.aria-label]="'Remove the filter ' + kindName()"
+            (click)="removeKind(); focusFilters()"
+          >
+            {{ kindName() }} <app-icon name="close" />
+          </button>
+        }
+        @if (filter().account_id !== null) {
+          <button
+            type="button"
+            class="chip rm"
+            [attr.aria-label]="'Remove the account filter ' + accountLabel()"
+            (click)="removeAccount(); focusFilters()"
+          >
+            {{ accountLabel() }} <app-icon name="close" />
+          </button>
+        }
+        @if (filter().category) {
+          <button
+            type="button"
+            class="chip rm"
+            [attr.aria-label]="'Remove the category filter ' + categoryName()"
+            (click)="removeCategory(); focusFilters()"
+          >
+            {{ categoryName() }} <app-icon name="close" />
+          </button>
+        }
+      </div>
+    }
+
+    <div id="tx-filter-panel" class="fpanel" [class.open]="panelOpen()">
+      <div class="chips" role="group" aria-label="Show">
+        @for (c of chips; track c.value) {
+          <button
+            type="button"
+            class="chip"
+            [attr.aria-pressed]="filter().kind === c.value"
+            (click)="pickKind(c.value)"
+          >
+            {{ c.label }}
+            @if (c.value === 'review' && reviewCount() !== null) {
+              <span class="cnt">{{ reviewCount() }}</span>
+            }
+          </button>
+        }
+      </div>
+      <div class="fl">
+        <span class="lbl" aria-hidden="true">Account</span>
+        <select aria-label="Account" (change)="pickAccount($event)">
+          <option value="" [selected]="filter().account_id === null">All accounts</option>
+          @for (a of accounts.accounts(); track a.id) {
+            <option [value]="a.id" [selected]="filter().account_id === a.id">{{ a.name }}</option>
+          }
+        </select>
+      </div>
+      @if (filter().category) {
+        <span class="active-filter">
+          Category: {{ categoryName() }}
+          <button
+            #pillRemove
+            type="button"
+            aria-label="Remove the category filter"
+            (click)="removeCategory()"
+          >
+            <app-icon name="close" />
+          </button>
+        </span>
+      } @else {
+        <div class="fl">
+          <span class="lbl" aria-hidden="true">Category</span>
+          <select
+            #categoryList
+            aria-label="Category"
+            data-search="on"
+            (change)="pickCategory($event)"
+          >
+            <option value="" selected>All categories</option>
+            <option [value]="uncategorised">Untagged</option>
+            @for (c of cats.categories(); track c.key) {
+              <option [value]="c.key">{{ c.label }}</option>
+            }
+          </select>
+        </div>
+      }
+      @if (active()) {
+        <button type="button" class="clr" (click)="clear()">Clear filters</button>
+      }
+    </div>
+  </section>
+</app-tx-list>

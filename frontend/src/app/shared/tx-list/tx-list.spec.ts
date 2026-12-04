@@ -61,6 +61,7 @@ describe('TxList', () => {
   // Everything under the payee: the pills and marks, in words.
   const under = (row: HTMLElement) => part(row, '.rmain .rs');
   const button = (label: string) => buttonIn(root(), label);
+  const countLine = () => flat(root().querySelector('.rc'));
   const field = (label: string) => {
     const l = [...root().querySelectorAll('label')].find((x) => x.textContent?.trim() === label);
     return root().querySelector<HTMLInputElement & HTMLSelectElement>(`#${l?.getAttribute('for')}`)!;
@@ -97,7 +98,7 @@ describe('TxList', () => {
       [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
       expect(opens).toHaveBeenCalled();
       expect(root().querySelector('.list')).toBeNull();
-      expect(text()).not.toContain('No rows match these filters');
+      expect(text()).not.toContain('No transactions match these filters');
     });
 
     it('says no rows match, not that there are none, when a filter is on', () => {
@@ -105,7 +106,7 @@ describe('TxList', () => {
       filterTo({ category: 'refund' });
       http.expectOne('/api/transactions?limit=50&offset=0&category=refund').flush(page([]));
       settle();
-      expect(text()).toContain('No rows match these filters');
+      expect(text()).toContain('No transactions match these filters');
       expect(text()).not.toContain('No transactions yet');
       expect(root().querySelector('.list')).toBeNull();
     });
@@ -116,7 +117,7 @@ describe('TxList', () => {
       http.expectOne('/api/transactions?limit=50&offset=0&date_from=2026-10-01&date_to=2026-10-27').flush(page([]));
       settle();
       expect(text()).toContain('No transactions in these dates');
-      expect(text()).not.toContain('No rows match these filters');
+      expect(text()).not.toContain('No transactions match these filters');
       const opens = vi.spyOn(TestBed.inject(ImportLauncher), 'open').mockResolvedValue();
       [...root().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Import a statement')!.click();
       expect(opens).toHaveBeenCalled();
@@ -265,13 +266,14 @@ describe('TxList', () => {
 
     it('shows the channel under the amount, and nothing when the row has none', () => {
       show([txn({ id: 2, channel: 'UPI' }), txn({ id: 1, channel: null })]);
-      expect(part(rows()[0], '.ra .rs')).toBe('UPI');
-      expect(rows()[1].querySelector('.ra .rs')).toBeNull();
+      expect(part(rows()[0], '.ra .ch')).toBe('UPI');
+      expect(rows()[1].querySelector('.ra .ch')).toBeNull();
     });
 
     it('names the category and account under the payee for the narrow layout', () => {
       show([txn({ category_key: 'food', category_source: 'rule' })]);
-      expect(part(rows()[0], '.narrow')).toBe('Food & Dining · Test Savings');
+      expect(part(rows()[0], '.category')).toBe('Food & Dining');
+      expect(part(rows()[0], '.acct')).toBe('Test Savings');
     });
   });
 
@@ -332,21 +334,22 @@ describe('TxList', () => {
     it('marks a flagged row with an icon and says why in words', () => {
       show([txn({ flags: ['balance-break'] })]);
       expect(rows()[0].hasAttribute('data-flagged')).toBe(true);
-      expect(under(rows()[0])).toContain('Flagged: Balance break');
-      expect(rows()[0].querySelector('.mark.flagged app-icon')).not.toBeNull();
+      expect(under(rows()[0])).toContain('Review: balance break');
+      expect(rows()[0].querySelector('.pill.warn')?.getAttribute('title')).toContain('Balance break');
+      expect(rows()[0].querySelector('.mark.flagged')).toBeNull();
     });
 
     it('marks an over-long narration and a header line read as a row', () => {
       show([txn({ id: 2, flags: ['long-narration'] }), txn({ id: 1, flags: ['header-text'] })]);
-      expect(rows()[0].textContent).toContain('Long narration');
-      expect(rows()[1].textContent).toContain('Header text');
+      expect(rows()[0].textContent).toContain('Review: long narration');
+      expect(rows()[1].textContent).toContain('Review: header text');
       expect(rows().every((r) => r.hasAttribute('data-flagged'))).toBe(true);
     });
 
     it('lists several flags on one row', () => {
       show([txn({ flags: ['balance-break', 'long-narration'] })]);
-      expect(rows()[0].textContent).toContain('Balance break');
-      expect(rows()[0].textContent).toContain('Long narration');
+      expect(rows()[0].textContent).toContain('Review: balance break');
+      expect(rows()[0].textContent).toContain('Review: long narration');
     });
 
     it('says in words that a row is in a confirmed or a suggested transfer, with the strength of a suggestion', () => {
@@ -357,8 +360,8 @@ describe('TxList', () => {
       ]);
       expect(under(rows()[0])).toContain('Transfer · left out');
       expect(under(rows()[0])).not.toContain('of 100');
-      expect(under(rows()[1])).toContain('Transfer? · 72 of 100');
-      expect(part(rows()[2], '.pill')).toBe('Transfer?');
+      expect(under(rows()[1])).toContain('Transfer suggested · 72 of 100');
+      expect(part(rows()[2], '.pill')).toBe('Transfer suggested');
       expect(rows()[1].querySelector('.pill')?.getAttribute('title')).toBe('Transfer: suggested, not yet applied');
     });
 
@@ -414,7 +417,7 @@ describe('TxList', () => {
 
     it('says how many of the rows are shown, and offers the next rows', () => {
       show([txn()], { total: 120 });
-      expect(flat(footer()?.querySelector('span'))).toBe('1 of 120');
+      expect(countLine()).toBe('Showing 1 of 120 transactions');
       expect(button('Show 50 more')).toBeDefined();
     });
 
@@ -446,7 +449,7 @@ describe('TxList', () => {
         .flush(page([txn({ id: 2 })], { total: 120, offset: 1 }));
       settle();
       expect(rows().length).toBe(2);
-      expect(flat(footer()?.querySelector('span'))).toBe('2 of 120');
+      expect(countLine()).toBe('Showing 2 of 120 transactions');
     });
 
     it('keeps the rows and offers to try again when the next rows cannot be read', () => {
