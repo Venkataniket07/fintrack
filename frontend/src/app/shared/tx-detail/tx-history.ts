@@ -1,4 +1,4 @@
-import { Dialog } from '@angular/cdk/dialog';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -51,7 +51,12 @@ export class TxHistory {
   protected readonly amount = signal(0); // what they come to, in paise, debits and credits alike
   protected readonly failed = signal(false);
 
+  // The popup of every payment hands its pick to these details, so it must not outlive them (the width can cross
+  // the pane's and replace them while it is open).
+  private all: DialogRef<unknown, TxHistoryAll> | null = null;
+
   constructor() {
+    this.destroyRef.onDestroy(() => this.all?.close());
     this.load();
     let seen = 0;
     effect(() => {
@@ -97,22 +102,19 @@ export class TxHistory {
       payee: this.payee(),
       open: (row) => this.follow(row),
     };
-    this.dialog.open(TxHistoryAll, {
+    const all = this.dialog.open(TxHistoryAll, {
       data,
       injector: this.injector,
       ...FRAME_CONFIG,
       panelClass: [...(FRAME_CONFIG.panelClass as string[]), 'ft-history'],
       restoreFocus: opener,
     });
+    this.all = all;
+    all.closed.subscribe(() => (this.all = null));
   }
 
-  // A refused save still waiting for Retry would be lost with these details, so it is dealt with first.
   protected follow(row: Transaction) {
-    if (this.session.unsaved() !== null) {
-      this.session.notice.set('A change here is not saved yet. Retry it before opening another transaction.');
-      return;
-    }
-    this.session.data.open?.(row);
+    this.session.leave(() => this.session.data.open?.(row));
   }
 
   protected readonly preview = PREVIEW;

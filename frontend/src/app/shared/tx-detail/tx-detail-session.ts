@@ -94,6 +94,15 @@ export class TxDetailSession {
     again?.();
   }
 
+  // Replacing these details loses a refused save still waiting for Retry, so that is dealt with first.
+  leave(go: () => void) {
+    if (this.unsaved() !== null) {
+      this.notice.set('A change here is not saved yet. Retry it before leaving this transaction.');
+      return;
+    }
+    go();
+  }
+
   clearMessages() {
     this.notice.set('');
     this.undoLink.set(null);

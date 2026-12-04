@@ -253,12 +253,18 @@ export class TxList implements OnInit {
   }
 
   protected open(t: Transaction) {
+    const pane = this.inspector() === 'adaptive' && this.pane();
+    // The row already shown in the pane: rebuilding it would lose a refused save waiting for Retry.
+    if (pane && this.selected()?.id === t.id && this.trail().length === 0) {
+      afterNextRender(() => this.focusPane(), { injector: this.injector });
+      return;
+    }
     this.dropDialog();
     this.trail.set([]);
     this.moved.set(undefined);
     this.openedFrom.set(t.id);
     this.selected.set(t);
-    if (this.inspector() === 'adaptive' && this.pane()) {
+    if (pane) {
       // Focus moves into the pane so the keyboard reaches it without tabbing through the list.
       afterNextRender(() => this.focusPane(), { injector: this.injector });
     } else {

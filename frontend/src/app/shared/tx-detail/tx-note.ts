@@ -39,6 +39,7 @@ export class TxNote {
   protected readonly changed = computed(() => this.draft().trim() !== (this.row().note ?? ''));
   private pause: ReturnType<typeof setTimeout> | undefined;
   private closed = false;
+  private newer = false;
 
   constructor() {
     // Closing the dialog within the pause must not lose what was typed.
@@ -66,7 +67,12 @@ export class TxNote {
 
   protected save() {
     this.stopWaiting();
-    if (this.saving() || !this.changed()) return;
+    // Text typed while an earlier save is still on its way goes after the answer; it must not be dropped.
+    if (this.saving()) {
+      this.newer = true;
+      return;
+    }
+    if (!this.changed()) return;
     this.send(this.draft().trim() || null);
   }
 
@@ -85,13 +91,24 @@ export class TxNote {
       next: (done) => {
         this.saving.set(false);
         this.session.put(done);
-        this.draft.set(done.note ?? '');
+        const newer = this.newer;
+        this.newer = false;
+        // The answer holds the older text; it must not overwrite what was typed since.
+        if (!newer && this.pause === undefined) this.draft.set(done.note ?? '');
         this.session.notice.set(done.note ? 'Saved · note' : 'Saved · note cleared');
+        if (newer) this.save();
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        if (this.closed) this.lost(err);
-        else this.session.failed('note', err, this.problem, () => this.send(note));
+        const newer = this.newer;
+        this.newer = false;
+        if (this.closed) {
+          // The newer text is the one the user meant; its answer is the one worth reporting.
+          if (newer) this.save();
+          else this.lost(err);
+        } else {
+          this.session.failed('note', err, this.problem, () => this.send(newer ? this.draft().trim() || null : note));
+        }
       },
     });
   }

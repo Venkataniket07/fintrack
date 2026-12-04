@@ -64,6 +64,10 @@ export class TxDetail {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly inPane = inject(IN_PANE, { optional: true }) ?? false;
   protected readonly back = this.session.data.back;
+  protected goBack() {
+    const back = this.back;
+    if (back) this.session.leave(back);
+  }
 
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;

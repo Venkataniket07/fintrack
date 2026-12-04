@@ -10,6 +10,7 @@ import { account } from '../../testing/account-fixture';
 import { buttonIn, flat, tick, type } from '../../testing/dialog-helpers';
 import { category, page, txn } from '../../testing/transaction-fixture';
 import { NO_FILTER, TransactionsService } from '../../transactions.service';
+import { Snackbar } from '../snackbar';
 import { TxList } from './tx-list';
 
 @Component({
@@ -443,6 +444,66 @@ describe('TxList inspector and empty states', () => {
           expect(backButton()).toBeNull();
         });
 
+        // Following within the note's pause, with the answers slow or refused, and several hops in a row.
+        describe('a note still waiting to be saved', () => {
+          const note = () => shown().querySelector<HTMLTextAreaElement>('#d-note-text')!;
+          beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+          afterEach(() => vi.useRealTimers());
+
+          it('is saved on the row it was typed on, even when the answer comes after the hop', () => {
+            start(wide);
+            openHere();
+            type(note(), 'Test note text');
+            pastButton().click();
+            settle();
+            const sent = http.expectOne('/api/transactions/7');
+            expect(sent.request.body).toEqual({ note: 'Test note text' });
+            answerHistory();
+            expect(title()).toBe('Outside Payee');
+            sent.flush({ ...HERE, note: 'Test note text' });
+            settle();
+            expect(note().value).toBe('');
+            http.expectNone('/api/transactions/31');
+            backButton()!.click();
+            settle();
+            answerHistory();
+            expect(note().value).toBe('Test note text');
+          });
+
+          it('keeps each row’s own text over several hops', () => {
+            start(wide);
+            openHere();
+            type(note(), 'Test one');
+            pastButton().click();
+            settle();
+            http.expectOne('/api/transactions/7').flush({ ...HERE, note: 'Test one' });
+            answerHistory();
+            type(note(), 'Test two');
+            shown().querySelector<HTMLButtonElement>('[data-past="7"]')!.click();
+            settle();
+            const second = http.expectOne('/api/transactions/31');
+            expect(second.request.body).toEqual({ note: 'Test two' });
+            second.flush({ ...OUTSIDE, note: 'Test two' });
+            answerHistory();
+            expect(title()).toBe('Here Payee');
+            expect(note().value).toBe('Test one');
+          });
+
+          it('says it was not saved when the server or the network refuses it after the hop', () => {
+            start(wide);
+            openHere();
+            type(note(), 'Test note text');
+            pastButton().click();
+            settle();
+            http.expectOne('/api/transactions/7').error(new ProgressEvent('error'));
+            answerHistory();
+            expect(TestBed.inject(Snackbar).current()?.text).toBe(
+              'Your last note was not saved. Could not reach the local API. Check that it is running, then try again.',
+            );
+            expect(title()).toBe('Outside Payee');
+          });
+        });
+
         it('saves a note on the related payment, not on the row it was followed from', () => {
           vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
           try {
@@ -478,6 +539,78 @@ describe('TxList inspector and empty states', () => {
       await fixture.whenStable();
       expect(pane()).toBeNull();
       expect(document.activeElement).toBe(rows()[0]);
+    });
+
+    // A save refused for want of a session waits for Retry; leaving the details would lose it.
+    for (const wide of [true, false]) {
+      it(`does not go Back, or reopen the same row, while a refused save waits for Retry (${wide ? 'pane' : 'popup'})`, () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          start(wide);
+          openHere();
+          pastButton().click();
+          settle();
+          answerHistory();
+          type(shown().querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
+          vi.advanceTimersByTime(800);
+          http
+            .expectOne('/api/transactions/31')
+            .flush({ detail: 'Log in first.' }, { status: 401, statusText: 'Unauthorized' });
+          settle();
+          backButton()!.click();
+          settle();
+          expect(title()).toBe('Outside Payee');
+          expect(shown().querySelector('.stamp')?.textContent).toContain('not saved yet');
+          expect(buttonIn(shown(), 'Retry')).toBeDefined();
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    }
+
+    it('does not rebuild the row already shown in the pane when its list row is clicked again', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        start(true);
+        openHere();
+        type(shown().querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
+        vi.advanceTimersByTime(800);
+        http
+          .expectOne('/api/transactions/7')
+          .flush({ detail: 'Log in first.' }, { status: 401, statusText: 'Unauthorized' });
+        settle();
+        rows()[0].click();
+        settle();
+        expect(buttonIn(shown(), 'Retry')).toBeDefined();
+        expect(shown().querySelector<HTMLTextAreaElement>('#d-note-text')!.value).toBe('Test note text');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('closes the list of all payments when the window crosses the pane width and replaces the details', () => {
+      start(true);
+      show([HERE, UNRELATED]);
+      rows()[0].click();
+      settle();
+      const more = [41, 42, 43].map((id) => txn({ id, payee_id: 5, payee_name: 'Test Payee One', description: `Past ${id}` }));
+      http
+        .match((r) => r.url === '/api/transactions' && r.params.get('party_id') === '5')
+        .forEach((r) => r.flush({ items: [HERE, OUTSIDE, ...more], total: 5, amount_paise: 0, limit: 4, offset: 0 }));
+      http.match('/api/people').forEach((r) => r.flush({ items: [] }));
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
+      settle();
+      buttonIn(shown(), 'Show all 4')!.click();
+      settle();
+      http
+        .match((r) => r.url === '/api/transactions' && r.params.get('party_id') === '5')
+        .forEach((r) => r.flush({ items: [HERE, OUTSIDE], total: 2, amount_paise: 0, limit: 50, offset: 0 }));
+      expect(document.querySelector('.ft-history')).not.toBeNull();
+      media.set(false);
+      settle();
+      answerHistory();
+      expect(document.querySelector('.ft-history')).toBeNull();
+      expect(popup()).not.toBeNull();
     });
 
     it('keeps the related payment open, with Back, when the window crosses the pane width', () => {
