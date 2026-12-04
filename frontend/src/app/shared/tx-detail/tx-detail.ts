@@ -1,5 +1,13 @@
 import { DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  InjectionToken,
+  afterNextRender,
+  computed,
+  inject,
+} from '@angular/core';
 import { AccountsService } from '../../accounts.service';
 import { PeopleService } from '../../people.service';
 import { IsoDatePipe } from '../date';
@@ -18,6 +26,9 @@ import { TxTransfer } from './tx-transfer';
 import { TxTransferSuggestion } from './tx-transfer-suggestion';
 
 export { NOTE_MAX } from './tx-note';
+
+// Provided by the list when it shows the details in its pane instead of a popup.
+export const IN_PANE = new InjectionToken<boolean>('tx-detail-in-pane');
 export type { TxDetailData } from './tx-detail-session';
 
 // A row's full details. The category, the person and the note are the user's own and are saved at once; the
@@ -41,6 +52,7 @@ export type { TxDetailData } from './tx-detail-session';
   ],
   providers: [TxDetailSession, TxDetailOffers],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.in-pane]': 'inPane' },
   styleUrl: './tx-detail.scss',
   templateUrl: './tx-detail.html',
 })
@@ -49,6 +61,13 @@ export class TxDetail {
   private readonly accounts = inject(AccountsService);
   protected readonly offers = inject(TxDetailOffers);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly inPane = inject(IN_PANE, { optional: true }) ?? false;
+  protected readonly back = this.session.data.back;
+  protected goBack() {
+    const back = this.back;
+    if (back) this.session.leave(back);
+  }
 
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
@@ -70,11 +89,27 @@ export class TxDetail {
   // The same line the list shows, so the popup is named as the row that opened it.
   protected readonly title = computed(() => this.row().description || this.row().narration);
   protected readonly flagText = FLAG_TEXT;
+  protected readonly balanceBreak = computed(() => this.row().flags.includes('balance-break'));
+  // The other flags, each in a line of its own; a balance break has the box above the fields.
+  protected readonly otherFlags = computed(() => this.row().flags.filter((f) => f !== 'balance-break'));
   protected readonly initials = initials;
   protected readonly hue = hueOf;
 
   constructor() {
     inject(PeopleService).load();
+    if (this.session.data.moved) afterNextRender(() => this.arrive());
+  }
+
+  // Followed from another row: the keyboard and the view start at the top of the new row, as if it had been opened.
+  private arrive() {
+    const el = this.host.nativeElement;
+    // The pane and the popup scroll themselves, so they are not scrolled back by replacing what is inside.
+    const scroller = el.closest<HTMLElement>('.pane, .ft-dialog');
+    if (scroller) scroller.scrollTop = 0;
+    const heading = el.querySelector<HTMLElement>('h2');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
 
   protected copy() {

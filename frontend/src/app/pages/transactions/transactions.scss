@@ -1,6 +1,7 @@
 :host {
   display: block;
-  max-width: 1200px;
+  // The pane takes 380px of the width and the list keeps what is left.
+  max-width: 1280px;
 }
 
 // The title with its info icon on the left and the range on the right; the range drops under the title when
@@ -23,6 +24,8 @@
   }
 }
 
+// Wide: the chips on a row of their own, then the search, the two lists and Clear filters share the next. The two
+// wrappers around them only exist for a phone, so here they take no part in the layout.
 .filters {
   display: flex;
   flex-wrap: wrap;
@@ -31,17 +34,87 @@
   margin-bottom: 16px;
 }
 
-// The search takes what room the chips and the selects leave, and never less than a usable box.
-.search {
-  flex: 1 1 140px;
-  min-width: 0;
+.srow,
+.fpanel {
+  display: contents;
 }
 
-// The category control and Clear filters wrap as one: Clear filters never ends up alone on a row of its own.
-.tail {
+.chips {
+  flex-basis: 100%;
+  order: 0;
+}
+
+.srch {
+  order: 1;
+}
+
+.fl {
+  order: 2;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fl .lbl {
+  display: none;
+}
+
+.active-filter,
+.clr {
+  order: 3;
+}
+
+.fbtn,
+.sum {
+  display: none;
+}
+
+// The search takes what room the chips and the selects leave, and never less than a usable box.
+.srch {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+
+  app-icon {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    translate: 0 -50%;
+    color: var(--ft-text-3);
+    pointer-events: none;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    padding-left: 38px;
+    text-overflow: ellipsis;
+  }
+}
+
+// A choice among a few: one is on at a time. The one that is on takes a lighter surface and a light edge, and the
+// queue's count is in the warning colour so a number there reads as work to do.
+.chip {
+  border-color: var(--ft-edge);
+  color: var(--ft-text);
+
+  &:hover:not(:disabled, [aria-pressed='true']) {
+    background: var(--ft-surface-2);
+    border-color: var(--ft-edge);
+    color: var(--ft-text);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--ft-text);
+    background: var(--ft-surface-3);
+  }
+
+  .cnt,
+  &[aria-pressed='true'] .cnt {
+    background: var(--ft-pill-warn-bg);
+    color: var(--ft-warn);
+    font-weight: var(--ft-fw-strong);
+  }
 }
 
 // The category chosen, with a way to take it off; it stands where the category list is, which comes back when it goes.
@@ -67,5 +140,106 @@
     &:hover {
       background: var(--ft-selected);
     }
+  }
+}
+
+// A phone: the search and the button for the filters on one line, under them the queue and the filters in use as chips,
+// and the full set behind the button.
+@media (max-width: 640px) {
+  .filters {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .srow {
+    display: flex;
+    gap: 8px;
+  }
+
+  .fbtn {
+    display: inline-flex;
+    flex: none;
+    gap: 8px;
+    padding: 0 14px;
+    border-color: var(--ft-edge);
+  }
+
+  .fcount {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--ft-action-tint);
+    color: var(--ft-action);
+    font-size: var(--ft-type-small-size);
+    font-weight: var(--ft-fw-strong);
+    line-height: 20px;
+    text-align: center;
+  }
+
+  .sum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    .chip {
+      padding: 0 12px;
+    }
+
+    .rm {
+      padding-right: 10px;
+
+      app-icon {
+        width: 16px;
+        height: 16px;
+        color: var(--ft-text-2);
+      }
+    }
+  }
+
+  .fpanel {
+    display: none;
+
+    &.open {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+      padding: 14px;
+      border: 1px solid var(--ft-line);
+      border-radius: var(--ft-r-card);
+      background: var(--ft-surface-1);
+    }
+  }
+
+  .chips,
+  .fl,
+  .active-filter,
+  .clr {
+    order: 0;
+  }
+
+  .fl .lbl {
+    display: block;
+    color: var(--ft-text-2);
+    font-size: var(--ft-fs-small);
+    font-weight: var(--ft-fw-medium);
+  }
+
+  .clr {
+    align-self: flex-start;
+  }
+
+  // The list below says what was filtered out; the chips would say it a second time.
+  app-tx-list.filtered-empty .sum .rm {
+    display: none;
+  }
+}
+
+// At a narrow 320 the button keeps the icon and the count and loses the word, so the search keeps its width.
+@media (max-width: 360px) {
+  .fbtn .ft {
+    display: none;
   }
 }

@@ -71,7 +71,7 @@ describe('SimilarPanel', () => {
     expect(text.indexOf('−₹123.45')).toBeLessThan(text.indexOf('UPI-TEST ONE'));
     const css = readFileSync(`${process.cwd()}/src/app/shared/similar-panel/similar-panel.scss`, 'utf8');
     expect(css).toMatch(/'check when amt'\s*'\. what what'/);
-    expect(css).toContain('max-height: min(360px, 50vh)');
+    expect(css).not.toContain('max-height');
   });
 
   it('keeps its template in UTF-8', () => {

@@ -5,7 +5,7 @@ import { IsoDatePipe } from '../date';
 import { Money } from '../money';
 
 // A payee's other rows in short: date, who it went to and from which account, and the signed amount. A row is a
-// button that hands the transaction to the one that listed it, to open its details.
+// button that hands the transaction to the one that listed it, to show its details.
 @Component({
   selector: 'app-past-rows',
   imports: [IsoDatePipe, Money],
@@ -56,7 +56,7 @@ import { Money } from '../money';
     <ul>
       @for (t of rows(); track t.id) {
         <li class="past-row">
-          <button type="button" class="past-open" (click)="pick.emit({ row: t, opener: $any($event.currentTarget) })">
+          <button type="button" class="past-open" [attr.data-past]="t.id" (click)="pick.emit(t)">
           <div>
             {{ t.txn_date | isoDate }}
             <div class="s">
@@ -66,7 +66,7 @@ import { Money } from '../money';
           <app-money
             [paise]="t.direction === 'debit' ? -t.amount_paise : t.amount_paise"
             [signed]="true"
-            [tone]="t.direction === 'debit' ? 'expense' : 'income'"
+            [tone]="t.direction === 'debit' ? 'none' : 'income'"
           />
           </button>
         </li>
@@ -76,7 +76,7 @@ import { Money } from '../money';
 })
 export class PastRows {
   readonly rows = input.required<Transaction[]>();
-  readonly pick = output<{ row: Transaction; opener: HTMLElement }>();
+  readonly pick = output<Transaction>();
   private readonly accounts = inject(AccountsService);
 
   // Whose choice the person is, when the row has one.

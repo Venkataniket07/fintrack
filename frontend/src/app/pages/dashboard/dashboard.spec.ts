@@ -334,6 +334,7 @@ describe('Dashboard page', () => {
     // Saves a note on the first row of the open dialog: a change the dashboard has to hear about.
     function saveNoteOnFirstRow() {
       dialog()!.querySelector<HTMLButtonElement>('.list .row')!.click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http
         .match((r) => r.url.startsWith('/api/people/row-suggestions'))

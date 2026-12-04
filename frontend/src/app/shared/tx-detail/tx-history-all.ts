@@ -1,25 +1,26 @@
-import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, computed, inject, signal } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Transaction } from '../../models/transaction';
 import { TransactionsService } from '../../transactions.service';
 import { DialogFrame } from '../dialog-frame';
 import { Icon } from '../icon';
-import { openRowDetail } from './open-row';
 import { PastRows } from './past-rows';
 import type { TxDetailData } from './tx-detail-session';
 
 const PAGE = 50;
 
-// What the detail panel hands the second popup: the payee's id and the name to show, and the list's two calls that
-// a row opened from here hands on to its own details.
-export interface TxHistoryAllData extends Pick<TxDetailData, 'changed' | 'reload'> {
+// What the detail panel hands the second popup: the payee's id and the name to show, and how to show a picked row in
+// the details it came from.
+export interface TxHistoryAllData {
   partyId: number;
   payee: string;
+  open: NonNullable<TxDetailData['open']>;
 }
 
-// Every payment to one payee, newest first, fifty at a time. Closing it leaves the row's popup there; the Back arrow
-// shows only under 640 px, where it fills the screen and so stands in for the first popup while it is open.
+// Every payment to one payee, newest first, fifty at a time. Picking one closes it and shows that payment in the
+// details; closing it otherwise leaves the details there. The Back arrow shows only under 640 px, where it fills the
+// screen and so stands in for the details while it is open.
 @Component({
   selector: 'app-tx-history-all',
   imports: [DialogFrame, Icon, PastRows],
@@ -74,8 +75,6 @@ export class TxHistoryAll {
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
   private readonly svc = inject(TransactionsService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly dialog = inject(Dialog);
-  private readonly injector = inject(Injector);
 
   private readonly fetched = signal<Transaction[]>([]);
   protected readonly rows = computed(() => this.fetched().map((t) => this.svc.latest(t)));
@@ -87,8 +86,9 @@ export class TxHistoryAll {
     this.more();
   }
 
-  protected openRow(pick: { row: Transaction; opener: HTMLElement }) {
-    void openRowDetail(this.dialog, this.injector, pick.row, this.data, pick.opener);
+  protected openRow(row: Transaction) {
+    this.data.open(row);
+    this.ref.close();
   }
 
   protected more() {

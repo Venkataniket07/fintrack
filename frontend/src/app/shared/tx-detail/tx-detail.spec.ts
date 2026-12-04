@@ -177,9 +177,24 @@ describe('TxDetail', () => {
 
     it('says each flag in words', () => {
       open(txn({ flags: ['balance-break', 'long-narration', 'header-text'] }));
-      expect(text()).toContain('Balance break: the balance does not follow from the row before');
+      expect(text()).toContain('Balance break: the printed balance does not follow from the row before');
       expect(text()).toContain('Long narration');
       expect(text()).toContain('Header text');
+    });
+
+    it('explains a balance break with the printed balance and only the values the row has', () => {
+      open(txn({ flags: ['balance-break'], direction: 'debit', amount_paise: 12345, balance_paise: 90000 }));
+      const callout = d().querySelector('[data-test="balance-break"]')!;
+      const said = callout.textContent!.replace(/\s+/g, ' ');
+      expect(said).toContain('Printed balance after this row');
+      expect(said).toContain('₹900.00');
+      expect(said).toContain('less ₹123.45 (debit)');
+      expect(said).toContain('cannot tell which one is off');
+    });
+
+    it('has no balance-break callout when the row has no such flag', () => {
+      open(txn({ flags: ['long-narration'] }));
+      expect(d().querySelector('[data-test="balance-break"]')).toBeNull();
     });
 
     it('says nothing about flags on a clean row', () => {
@@ -576,6 +591,82 @@ describe('TxDetail', () => {
           tick();
           expect(notice()).toContain('Not undone.');
           expect(buttonIn(d(), 'Undo')).toBeDefined();
+        });
+
+        describe('when the details are replaced by a related payment', () => {
+          const bar = () => TestBed.inject(Snackbar);
+          const leave = () => {
+            TestBed.inject(Dialog).closeAll();
+            tick();
+          };
+
+          it('hands Undo to the snackbar with the same rows, and sends only those', () => {
+            applied();
+            leave();
+            expect(bar().current()?.text).toBe('Set Food & Dining on 2 more rows.');
+            reload.mockClear();
+            bar().undo();
+            const req = http.expectOne('/api/transactions/similar/undo');
+            expect(req.request.body).toEqual({ category_key: 'food', rows: previous });
+            req.flush({ restored: 1 });
+            expect(bar().current()?.text).toBe('Put 1 row back; 1 changed since and stayed as they are.');
+            expect(reload).toHaveBeenCalled();
+          });
+
+          it('says so when the undo fails, and sends nothing else', () => {
+            applied();
+            leave();
+            bar().undo();
+            http.expectOne('/api/transactions/similar/undo').flush('down', { status: 500, statusText: 'Server Error' });
+            expect(bar().current()?.text).toContain('Not undone.');
+          });
+
+          it('has nothing to hand over once anything else was saved', () => {
+            applied();
+            save('refund');
+            http.expectOne('/api/transactions/1').flush(txn({ id: 1, category_key: 'refund', category_source: 'manual' }));
+            http.expectOne('/api/transactions/1/similar?include_manual=true').flush(similarRows([]));
+            tick();
+            bar().current.set(null);
+            leave();
+            expect(bar().current()).toBeNull();
+          });
+
+          it('hands nothing over once Undo was sent, so it cannot be sent twice', () => {
+            applied();
+            buttonIn(d(), 'Undo')!.click();
+            const sent = http.expectOne('/api/transactions/similar/undo');
+            leave();
+            expect(bar().current()).toBeNull();
+            sent.flush({ restored: 2 });
+          });
+
+          it('hands nothing over after a note was typed, which took the line away', () => {
+            applied();
+            type(noteBox(), 'Test note text');
+            leave();
+            http.expectOne('/api/transactions/1');
+            expect(bar().current()?.undo).toBeUndefined();
+          });
+
+          it('says so when an apply answered after the details had gone is refused', () => {
+            applyButton().click();
+            leave();
+            http
+              .expectOne('/api/transactions/1/similar/apply')
+              .flush({ detail: { code: 'rows_changed', message: 'Some rows changed.' } }, { status: 409, statusText: 'Conflict' });
+            expect(bar().current()?.text).toBe('Not applied. Some rows changed.');
+          });
+
+          it('offers Undo for an apply that was answered after the details had gone', () => {
+            applyButton().click();
+            leave();
+            http.expectOne('/api/transactions/1/similar/apply').flush({ changed: 2, previous });
+            expect(bar().current()?.text).toBe('Set Food & Dining on 2 more rows.');
+            bar().undo();
+            http.expectOne('/api/transactions/similar/undo').flush({ restored: 2 });
+            expect(bar().current()?.text).toBe('Put 2 rows back.');
+          });
         });
 
         it('is gone once anything else is saved', () => {
@@ -1363,6 +1454,67 @@ describe('TxDetail', () => {
       req.flush(txn({ id: 1, note: 'Test note text' }));
       vi.advanceTimersByTime(5_000);
       http.expectNone('/api/transactions/1');
+    });
+
+    describe('typing while an earlier save is still on its way', () => {
+      const first = () => {
+        open();
+        type(noteBox(), 'Test');
+        pause();
+        return http.expectOne('/api/transactions/1');
+      };
+
+      it('keeps the newer text when the answer arrives, and sends it after the answer', () => {
+        const slow = first();
+        type(noteBox(), 'Test note');
+        slow.flush(txn({ id: 1, note: 'Test' }));
+        tick();
+        expect(noteBox().value).toBe('Test note');
+        pause();
+        const req = http.expectOne('/api/transactions/1');
+        expect(req.request.body).toEqual({ note: 'Test note' });
+        req.flush(txn({ id: 1, note: 'Test note' }));
+      });
+
+      it('still sends it when the pause ends before the answer', () => {
+        const slow = first();
+        type(noteBox(), 'Test note');
+        pause();
+        http.expectNone('/api/transactions/1');
+        slow.flush(txn({ id: 1, note: 'Test' }));
+        const req = http.expectOne('/api/transactions/1');
+        expect(req.request.body).toEqual({ note: 'Test note' });
+        req.flush(txn({ id: 1, note: 'Test note' }));
+      });
+
+      it('offers Retry for the newer text, not the older, when the earlier save is refused', () => {
+        const slow = first();
+        type(noteBox(), 'Test note');
+        pause();
+        slow.flush({ detail: 'Log in first.' }, unauthorized);
+        tick();
+        http.expectNone('/api/transactions/1');
+        buttonIn(d(), 'Retry')!.click();
+        tick();
+        const req = http.expectOne('/api/transactions/1');
+        expect(req.request.body).toEqual({ note: 'Test note' });
+        req.flush(txn({ id: 1, note: 'Test note' }));
+      });
+
+      it('sends it when the details go away in between, and says so if that is refused', () => {
+        const slow = first();
+        type(noteBox(), 'Test note');
+        TestBed.inject(Dialog).closeAll();
+        tick();
+        http.expectNone('/api/transactions/1');
+        slow.flush(txn({ id: 1, note: 'Test' }));
+        const req = http.expectOne('/api/transactions/1');
+        expect(req.request.body).toEqual({ note: 'Test note' });
+        req.error(new ProgressEvent('error'));
+        expect(TestBed.inject(Snackbar).current()?.text).toBe(
+          'Your last note was not saved. Could not reach the local API. Check that it is running, then try again.',
+        );
+      });
     });
 
     it('sends nothing when the dialog is closed with nothing typed', () => {

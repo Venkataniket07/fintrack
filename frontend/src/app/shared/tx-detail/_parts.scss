@@ -32,7 +32,8 @@
     }
   }
 
-  @media (max-width: 640px) {
+  // The width of the details, not the window's: the pane and the sheet stack the label over the field, the popup does not.
+  @container (max-width: 480px) {
     .block {
       grid-template-columns: minmax(0, 1fr);
       gap: 6px;

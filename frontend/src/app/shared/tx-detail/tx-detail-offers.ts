@@ -1,8 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { importFailure } from '../../api-error';
 import { SimilarRows, Transaction } from '../../models/transaction';
-import { TxDetailSession } from './tx-detail-session';
+import { Snackbar } from '../snackbar';
+import { TxDetailSession, UndoApply } from './tx-detail-session';
 
 // The category or person the user just chose, and the rows that look like the row they chose it for.
 export type Offer =
@@ -20,6 +21,18 @@ export class TxDetailOffers {
   readonly current = signal<Offer | null>(null);
   readonly problem = signal('');
   readonly applying = signal(false);
+  private readonly snackbar = inject(Snackbar);
+  private said = '';
+  private gone = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      this.gone = true;
+      const u = this.session.undoApply();
+      // Only while the line that offered it is still showing; typing a note has already taken it away.
+      if (u && this.session.notice() === this.said) this.carry(u);
+    });
+  }
 
   lookUp(pick: Pick) {
     const { svc, row, notice } = this.session;
@@ -80,10 +93,14 @@ export class TxDetailOffers {
         this.applying.set(false);
         this.current.set(null);
         this.session.clearMessages();
-        notice.set(`Set ${o.label} on ${r.changed} more ${this.session.plural(r.changed)}.`);
+        this.said = `Set ${o.label} on ${r.changed} more ${this.session.plural(r.changed)}.`;
+        notice.set(this.said);
         if (r.previous.length > 0) {
           const applied = o.kind === 'category' ? { category_key: o.key } : { person_id: o.id };
-          this.session.undoApply.set({ applied, rows: r.previous });
+          const undo = { applied, rows: r.previous };
+          // Answered after the details were replaced by another row's: nothing on screen left to offer it.
+          if (this.gone) this.carry(undo);
+          else this.session.undoApply.set(undo);
         }
         this.session.otherRowsChanged.update((n) => n + 1);
         data.reload();
@@ -91,6 +108,11 @@ export class TxDetailOffers {
       },
       error: (e: HttpErrorResponse) => {
         this.applying.set(false);
+        if (this.gone) {
+          // No panel is left to show it, and the user may think the rows were changed.
+          this.snackbar.show(`Not applied. ${importFailure(e).message}`);
+          return;
+        }
         this.session.failed('similar', e, this.problem, () => this.apply(pick));
         if (importFailure(e).code === 'rows_changed') this.refresh(o);
       },
@@ -100,13 +122,18 @@ export class TxDetailOffers {
   // Takes the last apply back. A row the user changed since stays as it is, and the line says how many did.
   undo() {
     const u = this.session.undoApply();
-    const { svc, data, notice } = this.session;
     if (!u) return;
+    // Gone while it is on its way, so a second click or a carried copy cannot send it again; back on a failure.
+    this.session.undoApply.set(null);
+    this.putBack(u, (text) => this.session.notice.set(text), () => this.session.undoApply.set(u));
+  }
+
+  private putBack(u: UndoApply, say: (text: string) => void, failed: () => void) {
+    const { svc, data } = this.session;
     svc.undoSimilar(u.applied, u.rows).subscribe({
       next: ({ restored }) => {
-        this.session.undoApply.set(null);
         const left = u.rows.length - restored;
-        notice.set(
+        say(
           `Put ${restored} ${this.session.plural(restored)} back` +
             (left > 0 ? `; ${left} changed since and stayed as they are.` : '.'),
         );
@@ -114,7 +141,19 @@ export class TxDetailOffers {
         data.reload();
         data.changed();
       },
-      error: (e: HttpErrorResponse) => notice.set(`Not undone. ${importFailure(e).message}`),
+      error: (e: HttpErrorResponse) => {
+        failed();
+        say(`Not undone. ${importFailure(e).message}`);
+      },
+    });
+  }
+
+  // Following a related payment replaces these details, and with them the Undo beside the line. The snackbar
+  // takes it over with the same rows and what they held, so the server still puts back only rows that hold the
+  // applied value by hand; anything the user changed since stays.
+  private carry(u: UndoApply) {
+    this.snackbar.show(this.said, {
+      run: () => this.putBack(u, (text) => this.snackbar.show(text), () => undefined),
     });
   }
 

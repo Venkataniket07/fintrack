@@ -10,7 +10,7 @@
       <h3 id="d-history">Past payments to {{ payee() }}</h3>
       <span class="hint">{{ count() }} {{ count() === 1 ? 'row' : 'rows' }} · {{ money(amount()) }}</span>
     </div>
-    <app-past-rows [rows]="others()" (pick)="openRow($event)" />
+    <app-past-rows [rows]="others()" (pick)="follow($event)" />
     @if (count() > preview) {
       <button type="button" class="more" (click)="showAll($any($event.currentTarget))">Show all {{ count() }}</button>
     }

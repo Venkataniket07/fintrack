@@ -360,13 +360,13 @@ describe('Transactions page', () => {
       expect(button('Clear filters')).toBeUndefined();
     });
 
-    it('keeps Clear filters beside the category control so a narrow row wraps them together', () => {
+    it('keeps Clear filters with the category pill in the filters panel, so they wrap together', () => {
       choose('Category', 'refund');
       http.expectOne(`/api/transactions?limit=50&offset=0&category=refund`).flush(page([txn()]));
       fixture.detectChanges();
-      const tail = root().querySelector('.filters > .tail')!;
-      expect(tail.querySelector('.active-filter')).not.toBeNull();
-      expect(tail.lastElementChild?.textContent?.trim()).toBe('Clear filters');
+      const panel = root().querySelector('.fpanel')!;
+      expect(panel.querySelector('.active-filter')).not.toBeNull();
+      expect(panel.lastElementChild?.textContent?.trim()).toBe('Clear filters');
     });
 
     it('counts a chip as a filter: an empty result says no rows match', () => {
@@ -374,7 +374,7 @@ describe('Transactions page', () => {
       fixture.detectChanges();
       http.expectOne(`/api/transactions?limit=50&offset=0&kind=transfer`).flush(page([]));
       fixture.detectChanges();
-      expect(text()).toContain('No rows match these filters');
+      expect(text()).toContain('No transactions match these filters');
       expect(button('Clear filters')).toBeDefined();
     });
 
@@ -382,8 +382,8 @@ describe('Transactions page', () => {
       choose('Category', 'refund');
       http.expectOne(`/api/transactions?limit=50&offset=0&category=refund`).flush(page([]));
       fixture.detectChanges();
-      expect(text()).toContain('No rows match these filters');
-      expect(text()).not.toContain('No transactions');
+      expect(text()).toContain('No transactions match these filters');
+      expect(text()).not.toContain('No transactions yet');
       expect(root().querySelector('.list')).toBeNull();
       expect(root().querySelector('.active-filter')).not.toBeNull(); // the filters stay, so they can be changed
       button('Clear filters')!.click();

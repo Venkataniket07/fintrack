@@ -1,4 +1,9 @@
 <app-dialog-frame title="Transaction">
+  @if (back) {
+    <button frameBack type="button" class="back" aria-label="Back to the previous transaction" (click)="goBack()">
+      <app-icon name="left" />
+    </button>
+  }
   <div class="detail">
     <header class="tx-head">
       <span
@@ -18,7 +23,7 @@
         <app-money
           [paise]="signedPaise()"
           [signed]="true"
-          [tone]="row().direction === 'debit' ? 'expense' : 'income'"
+          [tone]="row().direction === 'debit' ? 'none' : 'income'"
         />
         &ngsp;<span class="dc">{{ row().direction === 'debit' ? 'Dr' : 'Cr' }}</span>
       </p>
@@ -29,6 +34,29 @@
         }
       </p>
     </header>
+
+    @if (balanceBreak()) {
+      <div class="callout" data-test="balance-break">
+        <app-icon name="alert" />
+        <div>
+          <p class="lead">Balance break: the printed balance does not follow from the row before.</p>
+          <dl class="facts">
+            <dt>Printed balance after this row</dt>
+            <dd><app-money [paise]="row().balance_paise" /></dd>
+            <dt>This row</dt>
+            <dd>
+              {{ row().direction === 'debit' ? 'less' : 'plus' }}
+              <app-money [paise]="row().amount_paise" />
+              ({{ row().direction === 'debit' ? 'debit' : 'credit' }})
+            </dd>
+          </dl>
+          <p class="how">
+            Check this row and the one before it in {{ accountName() }} against your statement. FinTrack keeps both as
+            printed and cannot tell which one is off.
+          </p>
+        </div>
+      </div>
+    }
 
     <div class="form">
       <app-tx-category />
@@ -85,7 +113,7 @@
           </button>
         </dd>
       </dl>
-      @for (f of row().flags; track f) {
+      @for (f of otherFlags(); track f) {
         <p class="flag"><app-icon name="flag" /> {{ flagText[f] }}</p>
       }
     </section>

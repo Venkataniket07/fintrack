@@ -1,131 +1,261 @@
-@switch (svc.state()) {
-@case ('loading') {
-<div class="state" role="status">
-  <p>Loading the transactions…</p>
-  <div class="skeleton" aria-hidden="true"></div>
-  <div class="skeleton" aria-hidden="true"></div>
-</div>
-}
-@case ('error') {
-<div class="state" role="alert">
-  <p>
-    @if (svc.problem()) {
-      {{ svc.problem() }}
-    } @else {
-      <app-load-failure lead="Could not load the transactions." />
+<div class="work">
+  <div class="lcol">
+    @if (!noData()) {
+      <ng-content select="[filters]" />
     }
-  </p>
-  <button type="button" (click)="reload()">Retry</button>
-</div>
-}
-@default {
-@if (svc.total() === 0) {
-@if (locked()) {
-<app-empty-state icon="transactions" heading="No rows to show"
-  message="Nothing matches this line any more. Close this window to reload the totals." />
-} @else if (active()) {
-<app-empty-state icon="transactions" heading="No rows match these filters"
-  message="Change or clear the filters above to see more rows." />
-} @else if (ranged()) {
-<app-empty-state icon="transactions" heading="No transactions in these dates"
-  message="Pick other dates above, or import a statement that covers them." actionLabel="Import a statement"
-  (action)="importer.open()" />
-} @else {
-<app-empty-state icon="upload" heading="No transactions yet" message="Import a statement and its rows appear here."
-  actionLabel="Import a statement" (action)="importer.open()" />
-}
-} @else {
-<div class="list" role="region" aria-label="Transactions" [class.no-account]="!showAccount()">
-  <div class="txhead" aria-hidden="true">
-    <span></span>
-    <span>Payee</span>
-    <span>Category</span>
-    @if (showAccount()) {
-    <span>Account</span>
-    }
-    <span>Amount</span>
-  </div>
-  @for (day of days(); track day.date) {
-  <h2 class="day">{{ day.label }}</h2>
-  <ul class="day-rows">
-    @for (t of day.rows; track t.id) {
-    <li>
-      <button type="button" class="row" [attr.data-open]="t.id" [attr.data-flagged]="t.flags.length ? '' : null"
-        (click)="open(t)">
-        <span class="av" aria-hidden="true" [attr.data-person]="t.person_id !== null ? '' : null"
-          [style.--hue]="t.person_name ? hue(t.person_name) : null">
-          @if (t.transfer_status) {
-          <app-icon name="transfers" />
-          } @else {
-          {{ initials(t.description || t.narration) }}
-          }
-        </span>
-        <span class="rmain">
-          <span class="rt">{{ t.description || t.narration }}</span>
-          <span class="rs">
-            <span class="narrow">{{ narrow(t) }}</span>
-            @if (t.transfer_status === 'confirmed') {
-            <span class="pill neutral" [attr.title]="markText('confirmed')">Transfer · left out</span>
-            } @else if (t.transfer_status === 'suggested') {
-            <span class="pill warn" [attr.title]="markText('suggested')">Transfer?@if (t.transfer_score !== null) { · {{ t.transfer_score }} of 100 }</span>
-            } @else if (leftOut(t)) {
-            <span class="pill neutral">Left out of totals</span>
+    <p class="rc" aria-live="polite">{{ count() }}</p>
+    <div class="lc">
+      @switch (svc.state()) {
+        @case ('loading') {
+          <div class="list" aria-busy="true" [class.no-account]="!showAccount()">
+            <p class="sr-only" role="status">Loading the transactions…</p>
+            <div class="txhead" aria-hidden="true">
+              <span></span>
+              <span>Payee</span>
+              <span>Category</span>
+              @if (showAccount()) {
+                <span>Account</span>
+              }
+              <span>Amount</span>
+            </div>
+            @for (group of [3, 2]; track $index) {
+              <div class="dg" aria-hidden="true">
+                <h2 class="day"><span class="sk date"></span></h2>
+                <ul class="day-rows">
+                  @for (n of skeletons.slice(0, group + 1); track n) {
+                    <li>
+                      <div class="row skel">
+                        <span class="av"></span>
+                        <span class="rmain"
+                          ><span class="rt"><span class="sk payee"></span></span
+                        ></span>
+                        <span class="sub">
+                          <span class="col category"><span class="sk cat"></span></span>
+                          @if (showAccount()) {
+                            <span class="col acct"><span class="sk"></span></span>
+                          }
+                        </span>
+                        <span class="ra"
+                          ><span class="amt"><span class="sk amount"></span></span
+                        ></span>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </div>
             }
-            @if (t.person_suggested) {
-            <span class="pill warn" title="A person may fit this name. Open the row to choose.">Person suggested</span>
-            }
-            @if (t.flags.length) {
-            <span class="mark flagged" [attr.title]="flagTitle(t.flags)">
-              <app-icon name="flag" /><span class="sr-only">Flagged: {{ flagTitle(t.flags) }}</span>
-            </span>
-            }
-            @if (t.note) {
-            <span class="mark" title="Has a note">
-              <app-icon name="note" /><span class="sr-only">Has a note</span>
-            </span>
-            }
-          </span>
-        </span>
-        <span class="col category">
-          @if (t.category_key; as key) {
-          {{ cats.label(key) }}
-          } @else {
-          <span class="faint">Untagged</span>
-          }
-          @if (t.category_source === 'manual') {
-          <span class="mark" title="Set by you"><app-icon name="lock" /><span class="sr-only">Set by you</span></span>
-          }
-        </span>
-        @if (showAccount()) {
-        <span class="col acct">{{ accountName(t.account_id) }}</span>
+          </div>
         }
-        <span class="ra">
-          <span class="amt">
-            <app-money [paise]="signed(t)" [signed]="true" [tone]="t.direction === 'debit' ? 'expense' : 'income'" />
-            &ngsp;<span class="dc">{{ t.direction === 'debit' ? 'Dr' : 'Cr' }}</span>
-          </span>
-          @if (t.channel) {
-          <span class="rs">{{ t.channel }}</span>
-          }
-        </span>
-      </button>
-    </li>
-    }
-  </ul>
-  }
-</div>
+        @case ('error') {
+          <div class="state" role="alert" data-test="load-error">
+            <p>
+              @if (svc.problem()) {
+                {{ svc.problem() }}
+              } @else {
+                <app-load-failure lead="Could not load the transactions." [retry]="false" />
+              }
+            </p>
+            <button type="button" (click)="reload()">Retry</button>
+          </div>
+        }
+        @default {
+          @if (svc.total() === 0) {
+            <section class="empty" data-test="empty">
+              @if (locked()) {
+                <span class="ei"><app-icon name="transactions" /></span>
+                <h2>No rows to show</h2>
+                <p>Nothing matches this line any more. Close this window to reload the totals.</p>
+              } @else if (active()) {
+                <span class="ei"><app-icon name="search" /></span>
+                <h2>No transactions match these filters</h2>
+                <p>
+                  Nothing {{ ranged() && period() ? 'in ' + period() + ' ' : '' }}matches all of
+                  these:
+                </p>
+                <ul class="applied" aria-label="Filters in use">
+                  @for (a of applied(); track a) {
+                    <li class="pill neutral">{{ a }}</li>
+                  }
+                </ul>
+                <button type="button" class="big" (click)="clearFilters.emit()">
+                  Clear filters
+                </button>
+              } @else if (ranged()) {
+                <span class="ei"><app-icon name="calendar" /></span>
+                <h2>No transactions{{ period() ? ' in ' + period() : ' in these dates' }}</h2>
+                <p>
+                  No row is dated in these dates. Pick other dates, or import a statement that
+                  covers them.
+                </p>
+                <div class="acts">
+                  @if (canGoBack()) {
+                    <button type="button" class="big" (click)="goBack.emit()">
+                      <app-icon name="left" />Earlier dates
+                    </button>
+                  }
+                  <button type="button" class="big primary" (click)="importer.open()">
+                    <app-icon name="upload" />Import a statement
+                  </button>
+                </div>
+              } @else {
+                <span class="ei"><app-icon name="upload" /></span>
+                <h2>No transactions yet</h2>
+                <p>Import a bank statement and its rows will appear here.</p>
+                <button type="button" class="big primary" (click)="importer.open()">
+                  <app-icon name="upload" />Import a statement
+                </button>
+              }
+            </section>
+          } @else {
+            <div
+              class="list"
+              role="region"
+              aria-label="Transactions"
+              [class.no-account]="!showAccount()"
+            >
+              <div class="txhead" aria-hidden="true">
+                <span></span>
+                <span>Payee</span>
+                <span>Category</span>
+                @if (showAccount()) {
+                  <span>Account</span>
+                }
+                <span>Amount</span>
+              </div>
+              @for (day of days(); track day.date) {
+                <div class="dg">
+                  <h2 class="day">{{ day.label }}</h2>
+                  <ul class="day-rows">
+                    @for (t of day.rows; track t.id) {
+                      <li>
+                        <button
+                          type="button"
+                          class="row"
+                          [attr.data-open]="t.id"
+                          [attr.data-flagged]="t.flags.length ? '' : null"
+                          [attr.aria-current]="
+                            inspector() === 'adaptive' && openedFrom() === t.id && selected() ? 'true' : null
+                          "
+                          (click)="open(t)"
+                        >
+                          <span
+                            class="av"
+                            aria-hidden="true"
+                            [attr.data-person]="t.person_id !== null ? '' : null"
+                            [style.--hue]="t.person_name ? hue(t.person_name) : null"
+                          >
+                            @if (t.transfer_status) {
+                              <app-icon name="transfers" />
+                            } @else {
+                              {{ initials(t.description || t.narration) }}
+                            }
+                          </span>
+                          <span class="rmain">
+                            <span class="rt" [attr.title]="t.description || t.narration">{{
+                              t.description || t.narration
+                            }}</span>
+                            <span class="rs">
+                              @if (t.transfer_status === 'confirmed') {
+                                <span class="pill neutral" [attr.title]="markText('confirmed')"
+                                  >Transfer · left out</span
+                                >
+                              } @else if (t.transfer_status === 'suggested') {
+                                <span class="pill warn" [attr.title]="markText('suggested')"
+                                  >Transfer suggested
+                                  @if (t.transfer_score !== null) {
+                                    · {{ t.transfer_score }} of 100
+                                  }
+                                </span>
+                              } @else if (leftOut(t)) {
+                                <span class="pill neutral">Left out of totals</span>
+                              }
+                              @if (t.person_suggested) {
+                                <span
+                                  class="pill warn"
+                                  title="A person may fit this name. Open the row to choose."
+                                  >Person suggested</span
+                                >
+                              }
+                              @for (f of t.flags; track f) {
+                                <span class="pill warn" [attr.title]="flagTitle([f])">{{
+                                  flagPill[f]
+                                }}</span>
+                              }
+                              @if (t.note) {
+                                <span class="mark" title="Has a note">
+                                  <app-icon name="note" /><span class="sr-only">Has a note</span>
+                                </span>
+                              }
+                            </span>
+                          </span>
+                          <span class="sub">
+                            <span class="col category">
+                              @if (t.category_key; as key) {
+                                <span
+                                  class="cd"
+                                  aria-hidden="true"
+                                  [class.hatch]="cats.leavesOut(key)"
+                                  [style.background]="dot(t)"
+                                ></span>
+                                <span class="lbl">{{ cats.label(key) }}</span>
+                              } @else {
+                                <span class="cd ring" aria-hidden="true"></span>
+                                <span class="lbl faint">Untagged</span>
+                              }
+                              @if (t.category_source === 'manual') {
+                                <span class="mark" title="Set by you"
+                                  ><app-icon name="lock" /><span class="sr-only"
+                                    >Set by you</span
+                                  ></span
+                                >
+                              }
+                            </span>
+                            @if (showAccount()) {
+                              <span class="col acct">{{ accountName(t.account_id) }}</span>
+                            }
+                          </span>
+                          <span class="ra">
+                            <span class="amt">
+                              <app-money
+                                [paise]="signed(t)"
+                                [signed]="true"
+                                [tone]="t.direction === 'debit' ? 'none' : 'income'"
+                              />
+                              &ngsp;<span class="dc">{{
+                                t.direction === 'debit' ? 'Dr' : 'Cr'
+                              }}</span>
+                            </span>
+                            @if (t.channel) {
+                              <span class="ch">{{ t.channel }}</span>
+                            }
+                          </span>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
 
-@if (svc.remaining() > 0) {
-<div class="more">
-  <span aria-live="polite">{{ svc.items().length }} of {{ svc.total() }}</span>
-  @if (svc.moreState() === 'error') {
-  <p class="error" role="alert">Could not load more rows.</p>
+            @if (svc.remaining() > 0) {
+              <div class="more">
+                @if (svc.moreState() === 'error') {
+                  <p class="error" role="alert">Could not load more rows.</p>
+                }
+                <button type="button" [disabled]="svc.moreState() === 'loading'" (click)="more()">
+                  {{ svc.moreState() === 'error' ? 'Try again' : 'Show ' + nextCount() + ' more' }}
+                </button>
+              </div>
+            }
+          }
+        }
+      }
+    </div>
+  </div>
+
+  @if (paneInjector(); as inj) {
+    <aside class="pane" aria-label="Transaction details" (keydown.escape)="paneEscape($event)">
+      <ng-container *ngComponentOutlet="Detail; injector: inj" />
+    </aside>
   }
-  <button type="button" [disabled]="svc.moreState() === 'loading'" (click)="more()">
-    {{ svc.moreState() === 'error' ? 'Try again' : 'Show ' + nextCount() + ' more' }}
-  </button>
 </div>
-}
-}
-}
-}

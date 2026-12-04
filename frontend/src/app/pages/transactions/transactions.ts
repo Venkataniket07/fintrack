@@ -20,9 +20,11 @@ import { CategoriesService } from '../../categories.service';
 import { KindFilter, TransactionFilter } from '../../models/transaction';
 import { DateRange } from '../../shared/date-range/date-range';
 import { Dropdown } from '../../shared/dropdown';
+import { mediaMatches } from '../../shared/media-matches';
 import { Icon } from '../../shared/icon';
 import { InfoButton } from '../../shared/info';
 import { Period, problemOf, todayIso } from '../../shared/period';
+import { rangeLabel, stepRange } from '../../shared/range';
 import { TxList } from '../../shared/tx-list/tx-list';
 import { NO_FILTER, TransactionsService, UNCATEGORISED } from '../../transactions.service';
 
@@ -73,6 +75,7 @@ export class Transactions {
   private readonly router = inject(Router);
   private readonly search = viewChild.required<ElementRef<HTMLInputElement>>('search');
   private readonly injector = inject(Injector);
+  private readonly filtersButton = viewChild<ElementRef<HTMLButtonElement>>('filtersButton');
   private readonly pill = viewChild<ElementRef<HTMLButtonElement>>('pillRemove');
   private readonly categoryList = viewChild<ElementRef<HTMLSelectElement>>('categoryList');
   private pause: ReturnType<typeof setTimeout> | undefined;
@@ -118,7 +121,51 @@ export class Transactions {
       : (this.cats.categories().find((c) => c.key === key)?.label ?? key);
   });
   protected readonly chips = CHIPS;
-  // How many rows in the range (or in all of them, with no range) still need a look; null until the first answer.
+  // On a phone the filters fold away behind one button; this is whether they are open.
+  protected readonly panelOpen = signal(false);
+  private readonly phone = mediaMatches('(max-width: 640px)');
+  protected readonly ranged = computed(() => !!this.filter().date_from && !!this.filter().date_to);
+  protected readonly periodLabel = computed(() =>
+    this.ranged() ? rangeLabel(this.filter().date_from, this.filter().date_to, this.today) : '',
+  );
+  // The words the search box says, so it is never taken for the top bar's search: this one is the page's own and
+  // reads the rows of the dates on screen.
+  protected readonly searchLabel = computed(() =>
+    this.ranged() ? 'Search transactions in this period' : 'Search all transactions',
+  );
+  protected readonly placeholder = computed(() => {
+    const where = this.ranged() ? 'this period' : 'all dates';
+    return this.phone() ? `Search ${where}…` : `Search ${where} by payee or note…`;
+  });
+  private readonly earlierRange = computed(() => {
+    const f = this.filter();
+    return this.ranged() ? stepRange(f.date_from, f.date_to, this.today, null, -1) : null;
+  });
+  protected readonly canGoBack = computed(() => this.earlierRange() !== null);
+  // The kind chosen, the account and the category: what the filter count and the chips on a phone stand for.
+  protected readonly kindName = computed(
+    () => CHIPS.find((c) => c.value === this.filter().kind)?.label ?? '',
+  );
+  protected readonly accountLabel = computed(() => {
+    const id = this.filter().account_id;
+    return id === null ? '' : (this.accounts.accounts().find((a) => a.id === id)?.name ?? 'Account ' + id);
+  });
+  protected readonly filterCount = computed(() => {
+    const f = this.filter();
+    return (f.kind !== '' ? 1 : 0) + (f.account_id !== null ? 1 : 0) + (f.category !== '' ? 1 : 0);
+  });
+  // Every filter in use in words, for a list that comes back empty.
+  protected readonly applied = computed(() => {
+    const f = this.filter();
+    const out: string[] = [];
+    if (f.kind !== '') out.push(this.kindName());
+    if (f.account_id !== null) out.push(`Account: ${this.accountLabel()}`);
+    if (f.category !== '') out.push(`Category: ${this.categoryName()}`);
+    if (f.q) out.push(`Search: “${f.q}”`);
+    return out;
+  });
+  // How many rows in the range (or in all of them, with no range) still need a look. Null whenever there is no
+  // answer for the range and account on screen: before the first one, while a new one is awaited, and after a failure.
   protected readonly reviewCount = signal<number | null>(null);
   // Anything chosen, the range included: what Clear filters takes away.
   protected readonly active = computed(() => {
@@ -153,7 +200,10 @@ export class Transactions {
   constructor() {
     effect(() => {
       const f = this.reviewFilter();
-      untracked(() => this.countReview(f));
+      untracked(() => {
+        this.reviewCount.set(null);
+        this.countReview(f);
+      });
     });
     effect(() => {
       const q = this.searched();
@@ -217,7 +267,7 @@ export class Transactions {
     this.counting?.unsubscribe();
     this.counting = this.counts
       .count(f)
-      .subscribe({ next: (n) => this.reviewCount.set(n), error: () => undefined });
+      .subscribe({ next: (n) => this.reviewCount.set(n), error: () => this.reviewCount.set(null) });
   }
 
   // A filter change starts again from the first page (the list does that when its filter changes).
@@ -230,9 +280,28 @@ export class Transactions {
     this.write({ from: p.from || null, to: p.to || null });
   }
 
+  protected goBack() {
+    const earlier = this.earlierRange();
+    if (earlier) this.pickRange(earlier);
+  }
+
   protected pickKind(kind: KindFilter) {
     this.set({ kind });
     this.write({ kind: kind || null });
+  }
+
+  // The chip for the queue is a switch on a phone, where it stands beside the filters in use.
+  protected toggleReview() {
+    this.pickKind(this.filter().kind === 'review' ? '' : 'review');
+  }
+
+  protected removeKind() {
+    this.pickKind('');
+  }
+
+  protected removeAccount() {
+    this.set({ account_id: null });
+    this.write({ account: null });
   }
 
   protected clear() {
@@ -271,6 +340,11 @@ export class Transactions {
     // The list gives way to the pill, so focus goes to the pill's button rather than to nothing.
     if (category)
       afterNextRender(() => this.pill()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  // A chip that took its filter away leaves nothing to stand on: the keyboard goes to the button for the filters.
+  protected focusFilters() {
+    afterNextRender(() => this.filtersButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   protected removeCategory() {

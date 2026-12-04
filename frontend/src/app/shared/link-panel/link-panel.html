@@ -90,7 +90,7 @@
   @if (problem()) {
   <p class="error" role="alert">{{ problem() }}</p>
   }
-  <div class="actions">
+  <div class="actions bar">
     <button type="button" class="primary" [disabled]="busy() || !canLink()" (click)="link()">Link</button>
     <button type="button" (click)="closed.emit()">Cancel</button>
   </div>

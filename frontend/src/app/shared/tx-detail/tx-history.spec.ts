@@ -9,11 +9,11 @@ import { AccountsService } from '../../accounts.service';
 import { CategoriesService } from '../../categories.service';
 import { Transaction } from '../../models/transaction';
 import { account } from '../../testing/account-fixture';
-import { buttonIn, choose, flat, tick } from '../../testing/dialog-helpers';
+import { buttonIn, choose, flat, tick, type } from '../../testing/dialog-helpers';
 import { FRAME_CONFIG } from '../dialog-frame';
 import { person, similarRows, txn } from '../../testing/transaction-fixture';
 import { TransactionsService } from '../../transactions.service';
-import { TxDetail } from './tx-detail';
+import { TxDetail, TxDetailData } from './tx-detail';
 
 const HERE = txn({ id: 10, payee_id: 5, payee_name: 'Test Payee One', txn_date: '2026-03-05' });
 const past = (id: number, over: Partial<Transaction> = {}) =>
@@ -44,7 +44,11 @@ describe('TxDetail past payments', () => {
   const all = () => document.querySelector('app-tx-history-all') as HTMLElement | null;
   const rows = (scope: ParentNode) => [...scope.querySelectorAll('.past-row')].map((r) => flat(r));
 
-  function open(row: Transaction = HERE, people = [] as ReturnType<typeof person>[]) {
+  function open(
+    row: Transaction = HERE,
+    people = [] as ReturnType<typeof person>[],
+    extra: Partial<TxDetailData> = {},
+  ) {
     TestBed.inject(TransactionsService).items.set([row]);
     TestBed.inject(AccountsService).accounts.set([
       account(),
@@ -52,7 +56,7 @@ describe('TxDetail past payments', () => {
     ]);
     TestBed.inject(CategoriesService).categories.set([]);
     TestBed.inject(Dialog).open(TxDetail, {
-      data: { row, changed: vi.fn(), reload: vi.fn() },
+      data: { row, changed: vi.fn(), reload: vi.fn(), ...extra },
       injector: TestBed.inject(Injector),
       ...FRAME_CONFIG,
     });
@@ -281,85 +285,67 @@ describe('TxDetail past payments', () => {
     });
   });
 
-  // A past payment opens its own details over the popup that lists it.
+  // A past payment is shown in the details that list it, not in another popup over them.
   describe('a past payment', () => {
     const details = () => [...document.querySelectorAll('app-tx-detail')] as HTMLElement[];
 
-    async function openPast(scope: () => HTMLElement) {
-      const button = scope().querySelector<HTMLButtonElement>('.past-row button')!;
-      button.focus();
-      button.click();
-      await vi.waitFor(() => expect(details()).toHaveLength(2));
-      tick();
-      // The new popup asks for its own people and its own payee's rows; nothing to say.
-      http.match((r) => r.url === '/api/people').forEach((r) => r.flush({ items: [] }));
-      http
-        .match((r) => r.url.startsWith('/api/people/row-suggestions'))
-        .forEach((r) => r.flush({ items: [] }));
-      http
-        .match((r) => r.url === '/api/transactions')
-        .forEach((r) => r.flush({ items: [], total: 0, amount_paise: 0, limit: 4, offset: 0 }));
-      tick();
-      return button;
-    }
-
-    it('opens its details when pressed in the last three, over the first popup', async () => {
-      open();
+    it('is handed to the list to show in place, from the last three', () => {
+      const show = vi.fn();
+      open(HERE, [], { open: show });
       answer([HERE, past(1), past(2), past(3)], 9);
-      await openPast(() => section()!);
-      expect(details()).toHaveLength(2);
-      expect(flat(details()[1].querySelector('.when'))).toContain('29 Feb 2026');
+      section()!.querySelector<HTMLButtonElement>('.past-row button')!.click();
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(show.mock.calls[0][0].id).toBe(1);
+      expect(details()).toHaveLength(1);
     });
 
-    it('opens its details when pressed in the list of all, over that popup', async () => {
-      open();
+    it('is handed over from the list of all, which closes and leaves one popup', () => {
+      const show = vi.fn();
+      open(HERE, [], { open: show });
       answer([HERE, past(1), past(2), past(3)], 9);
       buttonIn(section()!, 'Show all 8')!.click();
       tick();
       answer([HERE, past(1), past(2)], 3, 0, 50);
-      await openPast(() => all()!);
-      expect(all()).not.toBeNull();
-      expect(details()).toHaveLength(2);
-    });
-
-    // Change a past row from the list of all, close it, and open the same row again from that list.
-    async function editThenReopen(inList: boolean) {
-      const old = past(2, { note: 'Old note' });
-      open();
-      if (inList) TestBed.inject(TransactionsService).items.set([HERE, old]);
-      answer([HERE, past(1), past(2), past(3)], 9);
-      buttonIn(section()!, 'Show all 8')!.click();
+      all()!.querySelector<HTMLButtonElement>('.past-row button')!.click();
       tick();
-      answer([old], 1, 0, 50);
-      await openPast(() => all()!);
-      buttonIn(details()[1], 'Clear note')!.click();
-      http.expectOne('/api/transactions/2').flush({ ...old, note: null });
-      tick();
-      details()[1].querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
-      tick();
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(all()).toBeNull();
       expect(details()).toHaveLength(1);
-      await openPast(() => all()!);
-      return details()[1];
-    }
-
-    it('shows what was saved when a row from the list of all is opened again, a row the list does not hold', async () => {
-      const again = await editThenReopen(false);
-      expect(again.querySelector<HTMLTextAreaElement>('#d-note-text')!.value).toBe('');
     });
 
-    it('shows what was saved when a row from the list of all is opened again, a row the list holds', async () => {
-      const again = await editThenReopen(true);
-      expect(again.querySelector<HTMLTextAreaElement>('#d-note-text')!.value).toBe('');
+    it('is not opened while a refused save waits for Retry, which it would lose', () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const show = vi.fn();
+        open(HERE, [], { open: show });
+        answer([HERE, past(1), past(2), past(3)], 9);
+        type(details()[0].querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
+        vi.advanceTimersByTime(800);
+        http
+          .expectOne('/api/transactions/10')
+          .flush({ detail: 'Log in first.' }, { status: 401, statusText: 'Unauthorized' });
+        tick();
+        section()!.querySelector<HTMLButtonElement>('.past-row button')!.click();
+        tick();
+        expect(show).not.toHaveBeenCalled();
+        expect(flat(details()[0].querySelector('.stamp'))).toContain('not saved yet');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
-    it('closes back to the popup that listed it, with the focus on the row', async () => {
-      open();
+    it('puts the keyboard back on the payment it was followed from, once the list is drawn', () => {
+      open(HERE, [], { moved: { how: 'back', from: 2 } });
       answer([HERE, past(1), past(2), past(3)], 9);
-      const button = await openPast(() => section()!);
-      details()[1].querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
       tick();
-      expect(details()).toHaveLength(1);
-      expect(document.activeElement).toBe(button);
+      expect(document.activeElement).toBe(section()!.querySelector('[data-past="2"]'));
+    });
+
+    it('shows a debit as plain text and a credit in green, as the list does', () => {
+      open();
+      answer([HERE, past(1), past(2, { direction: 'credit' })], 9);
+      const tones = [...section()!.querySelectorAll('.past-row app-money')].map((m) => m.getAttribute('data-tone'));
+      expect(tones).toEqual(['none', 'income']);
     });
   });
 });

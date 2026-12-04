@@ -65,7 +65,7 @@
     }
   </p>
   }
-  <div class="actions">
+  <div class="actions bar">
     <button type="button" class="apply primary" [disabled]="busy() || picked().size === 0" (click)="send()">
       Apply to {{ picked().size }} {{ plural(picked().size) }}
     </button>
