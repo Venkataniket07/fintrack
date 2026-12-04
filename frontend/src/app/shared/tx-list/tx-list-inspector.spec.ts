@@ -7,10 +7,9 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { TransactionFilter } from '../../models/transaction';
 import { account } from '../../testing/account-fixture';
-import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
+import { buttonIn, flat, tick, type } from '../../testing/dialog-helpers';
 import { category, page, txn } from '../../testing/transaction-fixture';
 import { NO_FILTER, TransactionsService } from '../../transactions.service';
-import { IN_PANE } from '../tx-detail/tx-detail';
 import { TxList } from './tx-list';
 
 @Component({
@@ -327,15 +326,6 @@ describe('TxList inspector and empty states', () => {
       expect(document.activeElement).toBe(pane()!.querySelector('h2'));
     });
 
-    it('does not make a popup opened from the pane narrow', () => {
-      start(true);
-      show();
-      open(rows()[0]);
-      const injected = fixture.debugElement.query(By.css('app-tx-detail')).injector.get(IN_PANE);
-      expect(injected).toBe(false);
-      expect(pane()!.querySelector('app-tx-detail')!.classList.contains('in-pane')).toBe(true);
-    });
-
     it('opens a popup, not a pane, on a narrow screen, and forgets the row when it is closed', () => {
       start(false);
       show();
@@ -348,6 +338,163 @@ describe('TxList inspector and empty states', () => {
       media.set(true);
       settle();
       expect(pane()).toBeNull();
+    });
+  });
+
+  // A payment listed under Past payments replaces the open details, and Back returns to the row before.
+  describe('following a related payment', () => {
+    const HERE = txn({ id: 7, payee_id: 5, payee_name: 'Test Payee One', description: 'Here Payee' });
+    // Dated before the list's range: it is not one of the rows shown.
+    const OUTSIDE = txn({ id: 31, payee_id: 5, payee_name: 'Test Payee One', description: 'Outside Payee', txn_date: '2025-12-01' });
+    const UNRELATED = txn({ id: 8, txn_date: '2026-11-02' });
+
+    function answerHistory() {
+      const history = http.match((r) => r.url === '/api/transactions' && r.params.get('party_id') === '5');
+      history.forEach((r) => r.flush({ items: [HERE, OUTSIDE], total: 2, amount_paise: 0, limit: 4, offset: 0 }));
+      http.match('/api/people').forEach((r) => r.flush({ items: [] }));
+      http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
+      settle();
+    }
+    const shown = () => (pane() ?? popup())!;
+    const title = () => shown().querySelector('#tx-detail-title')?.textContent?.trim();
+    const pastButton = () => shown().querySelector<HTMLButtonElement>('[data-past="31"]')!;
+    const backButton = () => shown().querySelector<HTMLButtonElement>('button.back');
+    const openHere = () => {
+      show([HERE, UNRELATED]);
+      rows()[0].focus();
+      rows()[0].click();
+      settle();
+      answerHistory();
+    };
+
+    for (const wide of [true, false]) {
+      describe(wide ? 'in the pane' : 'in the popup', () => {
+        it('replaces the details in place, with no second popup, and Back returns to the row', () => {
+          start(wide);
+          openHere();
+          expect(backButton()).toBeNull();
+          pastButton().click();
+          settle();
+          answerHistory();
+          expect(title()).toBe('Outside Payee');
+          expect(document.querySelectorAll('app-tx-detail')).toHaveLength(1);
+          expect(document.querySelectorAll('.cdk-overlay-pane')).toHaveLength(wide ? 0 : 1);
+          expect(backButton()).not.toBeNull();
+          expect(rows()[0].getAttribute('aria-current')).toBe('true');
+          expect(document.activeElement).toBe(shown().querySelector('h2'));
+
+          backButton()!.click();
+          settle();
+          answerHistory();
+          expect(title()).toBe('Here Payee');
+          expect(backButton()).toBeNull();
+          expect(document.activeElement).toBe(pastButton());
+        });
+
+        it('goes back through more than one related payment, one at a time', () => {
+          start(wide);
+          openHere();
+          pastButton().click();
+          settle();
+          answerHistory();
+          // The related row lists the payee's other row: the one the user came from.
+          shown().querySelector<HTMLButtonElement>('[data-past="7"]')!.click();
+          settle();
+          answerHistory();
+          expect(title()).toBe('Here Payee');
+          backButton()!.click();
+          settle();
+          answerHistory();
+          expect(title()).toBe('Outside Payee');
+          backButton()!.click();
+          settle();
+          answerHistory();
+          expect(title()).toBe('Here Payee');
+          expect(backButton()).toBeNull();
+        });
+
+        it('leaves the list, its filter and its page alone', () => {
+          start(wide);
+          openHere();
+          const before = rows().length;
+          pastButton().click();
+          settle();
+          answerHistory();
+          expect(rows()).toHaveLength(before);
+          // http.verify() in afterEach fails on any list request made by following.
+        });
+
+        it('closes everything on Close and gives the keyboard back to the row it began at', async () => {
+          start(wide);
+          openHere();
+          pastButton().click();
+          settle();
+          answerHistory();
+          shown().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click();
+          settle();
+          await fixture.whenStable();
+          expect(pane()).toBeNull();
+          expect(popup()).toBeNull();
+          expect(document.activeElement).toBe(rows()[0]);
+          rows()[0].click();
+          settle();
+          answerHistory();
+          expect(title()).toBe('Here Payee');
+          expect(backButton()).toBeNull();
+        });
+
+        it('saves a note on the related payment, not on the row it was followed from', () => {
+          vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+          try {
+            start(wide);
+            openHere();
+            pastButton().click();
+            settle();
+            answerHistory();
+            type(shown().querySelector<HTMLTextAreaElement>('#d-note-text')!, 'Test note text');
+            vi.advanceTimersByTime(800);
+            http.expectNone('/api/transactions/7');
+            http.expectOne('/api/transactions/31').flush({ ...OUTSIDE, note: 'Test note text' });
+            settle();
+            backButton()!.click();
+            settle();
+            answerHistory();
+            expect(shown().querySelector<HTMLTextAreaElement>('#d-note-text')!.value).toBe('');
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+      });
+    }
+
+    it('closes the pane on Escape from a related payment', async () => {
+      start(true);
+      openHere();
+      pastButton().click();
+      settle();
+      answerHistory();
+      pane()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      settle();
+      await fixture.whenStable();
+      expect(pane()).toBeNull();
+      expect(document.activeElement).toBe(rows()[0]);
+    });
+
+    it('keeps the related payment open, with Back, when the window crosses the pane width', () => {
+      start(true);
+      openHere();
+      pastButton().click();
+      settle();
+      answerHistory();
+      media.set(false);
+      settle();
+      answerHistory();
+      expect(popup()).not.toBeNull();
+      expect(title()).toBe('Outside Payee');
+      backButton()!.click();
+      settle();
+      answerHistory();
+      expect(title()).toBe('Here Payee');
     });
   });
 });

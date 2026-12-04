@@ -489,6 +489,7 @@ describe('TxList', () => {
       show([txn({ narration: 'UPI-TEST FULL NARRATION', balance_paise: 90_000 })]);
       expect(detail()).toBeNull();
       (rows()[0] as HTMLButtonElement).click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -500,6 +501,7 @@ describe('TxList', () => {
     it('opens the details from a click anywhere on the row, once', () => {
       show([txn()]);
       rows()[0].querySelector<HTMLElement>('.category')!.click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -509,6 +511,7 @@ describe('TxList', () => {
     it('opens one dialog, not two, when the button is clicked', () => {
       show([txn()]);
       (rows()[0] as HTMLButtonElement).click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -520,6 +523,7 @@ describe('TxList', () => {
       const open = (rows()[0] as HTMLButtonElement);
       open.focus();
       open.click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -532,6 +536,7 @@ describe('TxList', () => {
     it('opens as a bottom sheet on a phone: its panel is the shared sheet panel', () => {
       show([txn()]);
       (rows()[0] as HTMLButtonElement).click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -545,6 +550,7 @@ describe('TxList', () => {
       const open = (rows()[0] as HTMLButtonElement);
       open.focus();
       open.click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -560,6 +566,7 @@ describe('TxList', () => {
       const open = (rows()[0] as HTMLButtonElement);
       open.focus();
       open.click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();
@@ -578,6 +585,7 @@ describe('TxList', () => {
 
     function changeCategory(key: string) {
       (rows()[0] as HTMLButtonElement).click();
+      fixture.detectChanges();
       http.expectOne('/api/people').flush({ items: [] });
       http.match((r) => r.url.startsWith('/api/people/row-suggestions')).forEach((r) => r.flush({ items: [] }));
       tick();

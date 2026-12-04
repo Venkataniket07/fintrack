@@ -1,4 +1,9 @@
 <app-dialog-frame title="Transaction">
+  @if (back) {
+    <button frameBack type="button" class="back" aria-label="Back to the previous transaction" (click)="back()">
+      <app-icon name="left" />
+    </button>
+  }
   <div class="detail">
     <header class="tx-head">
       <span
@@ -18,7 +23,7 @@
         <app-money
           [paise]="signedPaise()"
           [signed]="true"
-          [tone]="row().direction === 'debit' ? 'expense' : 'income'"
+          [tone]="row().direction === 'debit' ? 'none' : 'income'"
         />
         &ngsp;<span class="dc">{{ row().direction === 'debit' ? 'Dr' : 'Cr' }}</span>
       </p>

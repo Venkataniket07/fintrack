@@ -29,6 +29,7 @@ import { Money } from '../money';
 import { ImportLauncher } from '../open-import';
 import { FLAG_PILL, FLAG_TEXT, hueOf, initials, markText } from '../row-text';
 import { IN_PANE, TxDetail, TxDetailData } from '../tx-detail/tx-detail';
+import { TxDetailHost } from '../tx-detail/tx-detail-host';
 
 // Where the details of a row open: always in a popup (a dashboard line), or in a pane beside the list on a wide
 // screen and in a popup on a narrower one (the Transactions page).
@@ -84,8 +85,13 @@ export class TxList implements OnInit {
   protected readonly Detail = TxDetail;
   protected readonly skeletons = SKELETONS;
 
-  // The row whose details are open, in the pane or in the popup that stands in for it.
+  // The row whose details are open, in the pane or in the popup that stands in for it. After a related payment is
+  // followed it is that payment; `openedFrom` stays the list row it all began at, which keeps its mark and gets the
+  // keyboard back, and `trail` holds the rows left behind, the last one first to come back.
   protected readonly selected = signal<Transaction | null>(null);
+  protected readonly openedFrom = signal<number | null>(null);
+  private readonly trail = signal<Transaction[]>([]);
+  private readonly moved = signal<TxDetailData['moved']>(undefined);
   private readonly wide = mediaMatches(PANE_QUERY);
   protected readonly pane = computed(() => this.inspector() === 'adaptive' && this.wide());
   protected readonly paneOpen = computed(() => this.pane() && this.selected() !== null);
@@ -146,15 +152,25 @@ export class TxList implements OnInit {
     () => new Map(this.accounts.accounts().map((a) => [a.id, a.name])),
   );
 
-  // What the pane's content is given: the same things a popup is given, plus a Close that shuts the pane.
-  protected readonly paneInjector = computed(() => {
+  // What the details are given, in the pane or the popup. A new object for each row shown, which builds them again.
+  private readonly detail = computed<TxDetailData | null>(() => {
     const row = this.selected();
-    if (!row || !this.pane()) return null;
-    const data: TxDetailData = {
+    if (!row) return null;
+    const back = this.trail().length > 0;
+    return {
       row,
       changed: () => this.changed.emit(),
       reload: () => this.reload(true),
+      open: (next) => this.follow(next),
+      back: back ? () => this.back() : undefined,
+      moved: this.moved(),
     };
+  });
+
+  // The pane's content gets the same things a popup does, plus a Close that shuts the pane.
+  protected readonly paneInjector = computed(() => {
+    const data = this.detail();
+    if (!data || !this.pane()) return null;
     return Injector.create({
       parent: this.injector,
       providers: [
@@ -183,6 +199,7 @@ export class TxList implements OnInit {
         // Saves made in the old presentation are in the list, not in the row that was opened; the new one starts
         // from them so its note box does not show, and then overwrite, an older note.
         const row = this.svc.latest(open);
+        this.moved.set(undefined);
         this.selected.set(row);
         if (pane) {
           this.dropDialog();
@@ -236,13 +253,12 @@ export class TxList implements OnInit {
   }
 
   protected open(t: Transaction) {
-    if (this.inspector() === 'dialog') {
-      this.openDialog(t);
-      return;
-    }
     this.dropDialog();
+    this.trail.set([]);
+    this.moved.set(undefined);
+    this.openedFrom.set(t.id);
     this.selected.set(t);
-    if (this.pane()) {
+    if (this.inspector() === 'adaptive' && this.pane()) {
       // Focus moves into the pane so the keyboard reaches it without tabbing through the list.
       afterNextRender(() => this.focusPane(), { injector: this.injector });
     } else {
@@ -250,19 +266,33 @@ export class TxList implements OnInit {
     }
   }
 
+  // A related payment replaces the details in place; nothing about the list, its filters or its page changes. The
+  // row is taken as last saved, since a payment outside the dates shown is not in the list.
+  private follow(next: Transaction) {
+    const here = this.selected();
+    if (!here) return;
+    this.trail.update((t) => [...t, here]);
+    this.moved.set({ how: 'forward' });
+    this.selected.set(this.svc.latest(next));
+  }
+
+  private back() {
+    const here = this.selected();
+    const before = this.trail().at(-1);
+    if (!here || !before) return;
+    this.trail.update((t) => t.slice(0, -1));
+    this.moved.set({ how: 'back', from: here.id });
+    this.selected.set(this.svc.latest(before));
+  }
+
   private openDialog(t: Transaction) {
-    const data: TxDetailData = {
-      row: t,
-      changed: () => this.changed.emit(),
-      reload: () => this.reload(true),
-    };
-    const ref = this.dialog.open<void>(TxDetail, {
-      data,
+    const ref = this.dialog.open<void>(TxDetailHost, {
+      data: { detail: this.detail },
       injector: this.injector,
       ...FRAME_CONFIG,
       // Found when the dialog closes, not now: the list may have been drawn again behind it, and the button
       // that opened it is then a new element.
-      restoreFocus: `[data-open="${t.id}"]`,
+      restoreFocus: `[data-open="${this.openedFrom() ?? t.id}"]`,
     });
     this.ref = ref;
     ref.closed.subscribe(() => {
@@ -270,6 +300,7 @@ export class TxList implements OnInit {
       if (this.ref !== ref) return;
       this.ref = null;
       this.selected.set(null);
+      this.trail.set([]);
     });
   }
 
@@ -282,10 +313,11 @@ export class TxList implements OnInit {
 
   // Shuts whatever shows the open row; `focusRow` puts the keyboard back where it came from.
   private close(focusRow: boolean) {
-    const row = this.selected();
+    const from = this.openedFrom();
     this.selected.set(null);
+    this.trail.set([]);
     this.dropDialog();
-    if (focusRow && row) this.focusRow(row.id);
+    if (focusRow && from !== null) this.focusRow(from);
   }
 
   protected closePane() {

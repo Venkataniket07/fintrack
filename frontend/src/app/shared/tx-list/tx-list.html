@@ -134,7 +134,7 @@
                           [attr.data-open]="t.id"
                           [attr.data-flagged]="t.flags.length ? '' : null"
                           [attr.aria-current]="
-                            inspector() === 'adaptive' && selected()?.id === t.id ? 'true' : null
+                            inspector() === 'adaptive' && openedFrom() === t.id && selected() ? 'true' : null
                           "
                           (click)="open(t)"
                         >

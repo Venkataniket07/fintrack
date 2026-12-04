@@ -100,6 +100,17 @@ The mockup is approved (G-TX-M); the build follows it. Differences and decisions
 - **U3:** filters join the list column while the pane is open, as drawn.
 - **Smaller deviations from the mockup:** the debit amount is neutral and credits are green (a debit is not an alert); the Review pill reads "Review: balance break" and so on, from `FLAG_PILL`; the Filters button on a phone drops its word below 360px and keeps the icon and the count.
 
+## Related payments (fix after G-TX-B review)
+
+A payment under Past payments opened a second, complete `TxDetail` in a new dialog over the inspector. Cause: not a width bug but the design. `openRowDetail` stacked a second inspector on the first through the first one's injector, which brought two inspectors, two scrollers, and a pane-sized layout flag (`IN_PANE`) that a popup inherited and shrank to the pane's width (fixed earlier by resetting the flag, which only treated the symptom). The same two components also drew the debit in the alert red, against the approved neutral debit.
+
+Now: one inspector. `TxList` keeps `selected` (what is shown), `trail` (rows left) and `openedFrom` (the list row, which keeps its mark and gets the keyboard on close). A past payment calls `TxDetailData.open`; Back calls `TxDetailData.back`. In the pane the injector changes with the row; in a popup `TxDetailHost` does the same inside the one popup, so no dialog is stacked. `open-row.ts` and the `IN_PANE` reset are gone. The debit is neutral and the credit green in the head and in past rows.
+
+- Deviation: Escape and Close end the whole inspector rather than step back; Back is the step back. "All payments" stays a list popup (it closes on a pick).
+- Not kept after following: the Undo link of a bulk apply made just before (the change itself stays).
+- Checks: unit 109 files, 2170 tests pass (new: following and Back in the pane and the popup, the unsaved-save guard, focus return, the note saved on its own row, crossing 1180px). Browser at 320, 390, 820, 1105 and 1440 (Chrome, invented data): one inspector and no second popup, the view starts at the top with the focus on the heading, Back puts the keyboard on the payment it came from, Escape returns it to the list row, the list is not requested again and its scroll is unchanged, Back is 40px. `layout`, `a11y` and `smoke`: 171 pass. Screenshots before and after: `docs/ui-redesign/evidence/P3-tx-related/` (git-ignored).
+- Crossing 1180px with a related row open keeps that row open; the trail is kept.
+
 ## Checks on the build
 
 - Unit: 109 files, 2156 tests pass (new: `tx-list-inspector.spec.ts`, `transactions-filters.spec.ts`; `tx-list`, `tx-detail`, `similar-panel`, page specs updated for the new wording).
@@ -109,7 +120,7 @@ The mockup is approved (G-TX-M); the build follows it. Differences and decisions
 
 ## Unresolved
 
-- `architecture-reviewer` verdict on the focus model (P3-16): pass with findings. Fixed: the other presentation now opens from the row as last saved (a note saved in the pane no longer shows empty in the popup); popups opened from the pane are not narrow (`IN_PANE` is reset by `TxDetail`); a popup that becomes the pane puts the focus on the pane heading; closing after the row left the filtered list focuses the first row. Left open: when the width is crossed with the history popups (All payments, a past row) open above the row, those popups are not moved (stack order and focus return can be off; rare, a rotated tablet); a note typed within its 0.8 s pause at the instant of crossing can still show the earlier text.
+- `architecture-reviewer` verdict on the focus model (P3-16): pass with findings. Fixed: the other presentation now opens from the row as last saved (a note saved in the pane no longer shows empty in the popup); popups opened from the pane are not narrow (since replaced by in-place navigation, see "Related payments"); a popup that becomes the pane puts the focus on the pane heading; closing after the row left the filtered list focuses the first row. Left open: when the width is crossed with the history popups (All payments, a past row) open above the row, those popups are not moved (stack order and focus return can be off; rare, a rotated tablet); a note typed within its 0.8 s pause at the instant of crossing can still show the earlier text.
 - `tx-list.scss` is 6.7 kB against the 5 kB component-style warning budget (the error limit is 8 kB). It holds the empty, skeleton and pane styles; splitting is possible but was not done.
 - The `visual` baselines for Transactions (390 and 1440) are stale by design and are regenerated on CI only; not regenerated, not approved here. Push needs the owner (G-PUSH).
 - Not exercised: a screen-reader pass (NVDA) on the row buttons, real touch hardware, the keyboard model of an open dropdown inside the pane beyond Esc. Contrast was not re-measured on the build (tokens unchanged from the mockup figures; the new pills and the Review count reuse existing token pairs).

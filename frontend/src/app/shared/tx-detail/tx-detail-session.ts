@@ -29,6 +29,10 @@ export interface TxDetailData {
   row: Transaction;
   changed: () => void; // a category, person, note or link changed: the totals elsewhere may move
   reload: () => void; // the list's rows are out of date; load the page again, quietly
+  open?: (row: Transaction) => void; // show a related payment in place of this row
+  back?: () => void; // present once a related payment was followed: show the row before it again
+  // Set when these details replaced another row's, not when the list opened them; `from` is the row just left.
+  moved?: { how: 'forward' } | { how: 'back'; from: number };
 }
 
 // What the parts of one open detail panel share: the row as the list holds it now, the line announced after a

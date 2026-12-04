@@ -19,6 +19,13 @@ app-dialog-frame {
   width: 100%;
 }
 
+.back {
+  width: 40px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+}
+
 // The parts size themselves from the width of the details, whatever shows them.
 .detail {
   container-type: inline-size;

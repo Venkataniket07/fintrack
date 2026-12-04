@@ -1,5 +1,13 @@
 import { DialogRef } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, InjectionToken, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  InjectionToken,
+  afterNextRender,
+  computed,
+  inject,
+} from '@angular/core';
 import { AccountsService } from '../../accounts.service';
 import { PeopleService } from '../../people.service';
 import { IsoDatePipe } from '../date';
@@ -42,8 +50,7 @@ export type { TxDetailData } from './tx-detail-session';
     TxTransfer,
     TxTransferSuggestion,
   ],
-  // A popup opened from inside the pane is a popup: only the pane's own details are narrow.
-  providers: [TxDetailSession, TxDetailOffers, { provide: IN_PANE, useValue: false }],
+  providers: [TxDetailSession, TxDetailOffers],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[class.in-pane]': 'inPane' },
   styleUrl: './tx-detail.scss',
@@ -54,7 +61,9 @@ export class TxDetail {
   private readonly accounts = inject(AccountsService);
   protected readonly offers = inject(TxDetailOffers);
   protected readonly ref = inject<DialogRef<void>>(DialogRef);
-  protected readonly inPane = inject(IN_PANE, { optional: true, skipSelf: true }) ?? false;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  protected readonly inPane = inject(IN_PANE, { optional: true }) ?? false;
+  protected readonly back = this.session.data.back;
 
   protected readonly row = this.session.row;
   protected readonly date = this.session.date;
@@ -84,6 +93,19 @@ export class TxDetail {
 
   constructor() {
     inject(PeopleService).load();
+    if (this.session.data.moved) afterNextRender(() => this.arrive());
+  }
+
+  // Followed from another row: the keyboard and the view start at the top of the new row, as if it had been opened.
+  private arrive() {
+    const el = this.host.nativeElement;
+    // The pane and the popup scroll themselves, so they are not scrolled back by replacing what is inside.
+    const scroller = el.closest<HTMLElement>('.pane, .ft-dialog');
+    if (scroller) scroller.scrollTop = 0;
+    const heading = el.querySelector<HTMLElement>('h2');
+    if (!heading) return;
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   }
 
   protected copy() {

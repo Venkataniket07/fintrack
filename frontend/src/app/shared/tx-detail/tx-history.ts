@@ -3,7 +3,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -17,13 +19,13 @@ import { TransactionsService } from '../../transactions.service';
 import { FRAME_CONFIG } from '../dialog-frame';
 import { PastRows } from './past-rows';
 import { TxDetailSession } from './tx-detail-session';
-import { openRowDetail } from './open-row';
 import { TxHistoryAll, TxHistoryAllData } from './tx-history-all';
 
 const PREVIEW = 3;
 
-// The last few other payments (each opens its own details) to the row's payee, and a way to see all of them in a second popup. The API has
-// no "other than this row", so one more row than shown is asked for and the open row is left out here.
+// The last few other payments (each replaces the open details with its own) to the row's payee, and a way to see all of
+// them in a second popup. The API has no "other than this row", so one more row than shown is asked for and the open row
+// is left out here.
 @Component({
   selector: 'app-tx-history',
   imports: [PastRows],
@@ -37,6 +39,9 @@ export class TxHistory {
   private readonly dialog = inject(Dialog);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  // Coming back from a payment opened here: the one to put the keyboard on once the list is drawn.
+  private returnTo = this.session.data.moved?.how === 'back' ? this.session.data.moved.from : null;
 
   private readonly partyId = this.session.data.row.payee_id;
   protected readonly payee = computed(() => this.session.row().payee_name ?? '');
@@ -69,15 +74,29 @@ export class TxHistory {
           this.fetched.set(page.items.filter((t) => t.id !== id).slice(0, PREVIEW));
           this.count.set(Math.max(0, page.total - 1));
           this.amount.set(Math.max(0, page.amount_paise - this.session.data.row.amount_paise));
+          this.refocus();
         },
         error: () => this.failed.set(true),
       });
   }
 
+  private refocus() {
+    const id = this.returnTo;
+    this.returnTo = null;
+    if (id === null) return;
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`[data-past="${id}"]`)?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   protected showAll(opener: HTMLElement) {
     if (this.partyId === null) return;
-    const { changed, reload } = this.session.data;
-    const data: TxHistoryAllData = { partyId: this.partyId, payee: this.payee(), changed, reload };
+    const data: TxHistoryAllData = {
+      partyId: this.partyId,
+      payee: this.payee(),
+      open: (row) => this.follow(row),
+    };
     this.dialog.open(TxHistoryAll, {
       data,
       injector: this.injector,
@@ -87,8 +106,13 @@ export class TxHistory {
     });
   }
 
-  protected openRow(pick: { row: Transaction; opener: HTMLElement }) {
-    void openRowDetail(this.dialog, this.injector, pick.row, this.session.data, pick.opener);
+  // A refused save still waiting for Retry would be lost with these details, so it is dealt with first.
+  protected follow(row: Transaction) {
+    if (this.session.unsaved() !== null) {
+      this.session.notice.set('A change here is not saved yet. Retry it before opening another transaction.');
+      return;
+    }
+    this.session.data.open?.(row);
   }
 
   protected readonly preview = PREVIEW;
