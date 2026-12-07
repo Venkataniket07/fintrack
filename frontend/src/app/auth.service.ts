@@ -82,6 +82,13 @@ export class AuthService {
     this.clock.clear();
   }
 
+  // The status says the session ended, but the page stays up under the login box, so the shell keeps its layout
+  // as in lapsed(); a status that was just read as logged out is put back to what the page is still showing.
+  holdForLogin() {
+    this.status.update((s) => (s ? { ...s, logged_in: true } : s));
+    this.clock.clear();
+  }
+
   // A data request succeeded, which the server counts as activity; the other tabs share the session.
   active() {
     if (!this.loggedIn()) return;

@@ -183,3 +183,58 @@ test.describe('without a saved login', () => {
       await audit(page, LOGIN, width);
     });
 });
+
+// K-1: the keyboard's way through the shell, pressed with real keys in a real browser.
+test.describe('shell focus', () => {
+  const activeId = (page: Page) => page.evaluate(() => document.activeElement?.id ?? '');
+
+  test('[K-1] the skip link focuses main without a reload or a change of address', async ({
+    page,
+  }) => {
+    await openRoute(page, '/transactions');
+    await page.evaluate(() => ((window as unknown as { kept: number }).kept = 1));
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.skip')).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(await activeId(page)).toBe('main');
+    expect(new URL(page.url()).pathname).toBe('/transactions');
+    expect(await page.evaluate(() => (window as unknown as { kept?: number }).kept)).toBe(1);
+  });
+
+  test('[K-1] a new page takes focus on main, a search on the same page does not', async ({
+    page,
+  }) => {
+    await openRoute(page, '/transactions');
+    await page.getByRole('link', { name: 'Rules' }).first().click();
+    await expect(page).toHaveURL(/\/rules$/);
+    await expect.poll(() => activeId(page)).toBe('main');
+
+    await openRoute(page, '/transactions');
+    const box = page.locator('#top-search');
+    await box.click();
+    await box.fill('rent');
+    await box.press('Enter');
+    await expect(page).toHaveURL(/q=rent/);
+    expect(await activeId(page)).toBe('top-search');
+  });
+
+  test('[K-1] on a phone the page comes before the bottom bar in the tab order', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: HEIGHT });
+    await openRoute(page, '/rules');
+    const regions: string[] = [];
+    for (let i = 0; i < 150; i++) {
+      await page.keyboard.press('Tab');
+      const region = await page.evaluate(() => {
+        const el = document.activeElement;
+        return el?.closest('nav.tabs') ? 'tabs' : el?.closest('main') ? 'main' : 'other';
+      });
+      regions.push(region);
+      if (region === 'tabs') break;
+    }
+    expect(regions, 'Tab never reached the bottom bar').toContain('tabs');
+    expect(regions, 'Tab found nothing in the page').toContain('main');
+    expect(regions.lastIndexOf('main')).toBeLessThan(regions.indexOf('tabs'));
+  });
+});

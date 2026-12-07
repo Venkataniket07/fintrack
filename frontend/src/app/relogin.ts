@@ -34,11 +34,19 @@ export class ReloginService {
         this.ref = null;
         this.answer = null;
         this.refused.set(0);
+        // The element focus was to return to may be gone (the warning's button): main is the nearest place.
+        const here = document.activeElement;
+        if (ok === true && (!here || here === document.body))
+          document.getElementById('main')?.focus();
         answer.next(ok === true);
         answer.complete();
       });
     }
     return this.answer.pipe(take(1));
+  }
+
+  isOpen(): boolean {
+    return this.ref !== null;
   }
 
   dismiss() {

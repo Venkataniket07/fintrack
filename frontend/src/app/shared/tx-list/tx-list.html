@@ -254,7 +254,7 @@
   </div>
 
   @if (paneInjector(); as inj) {
-    <aside class="pane" aria-label="Transaction details" (keydown.escape)="paneEscape($event)">
+    <aside class="pane" data-focus-owner aria-label="Transaction details" (keydown.escape)="paneEscape($event)">
       <ng-container *ngComponentOutlet="Detail; injector: inj" />
     </aside>
   }

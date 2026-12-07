@@ -1,5 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Dialog } from '@angular/cdk/dialog';
+import { ApplicationRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
 import { SessionClock } from './session-clock';
@@ -173,6 +175,59 @@ describe('SessionWarning', () => {
       expect(box()).toBeNull();
       expect(document.activeElement).toBe(before);
       before.remove();
+    });
+
+    it('leaves focus in an open dialog, and does not pull it back when the warning goes', () => {
+      const dialog = TestBed.inject(Dialog);
+      @Component({ template: '<button id="in-dialog">Inside</button>' })
+      class Inner {}
+      const ref = dialog.open(Inner);
+      TestBed.inject(ApplicationRef).tick();
+      const inside = document.getElementById('in-dialog')!;
+      inside.focus();
+      begin(130);
+      pass(10);
+      TestBed.tick();
+      expect(box()).not.toBeNull();
+      expect(document.activeElement).toBe(inside);
+      expect(spoken()).toBe('You will be logged out in 2 minutes.');
+      auth.heardActive();
+      pass(1);
+      expect(box()).toBeNull();
+      expect(document.activeElement).toBe(inside);
+      ref.close();
+    });
+
+    it('leaves focus in the transaction details, which keep it as the dialog does', () => {
+      const pane = document.createElement('aside');
+      pane.setAttribute('data-focus-owner', '');
+      const field = document.createElement('input');
+      pane.append(field);
+      document.body.append(pane);
+      field.focus();
+      begin(130);
+      pass(10);
+      TestBed.tick();
+      expect(box()).not.toBeNull();
+      expect(document.activeElement).toBe(field);
+      pane.remove();
+    });
+
+    it('does not take focus back from a person who moved on while it was up', () => {
+      const before = document.createElement('button');
+      const elsewhere = document.createElement('button');
+      document.body.append(before, elsewhere);
+      before.focus();
+      begin(130);
+      pass(10);
+      TestBed.tick();
+      expect(document.activeElement?.textContent?.trim()).toBe('Stay logged in');
+      elsewhere.focus();
+      auth.heardActive();
+      pass(1);
+      expect(document.activeElement).toBe(elsewhere);
+      before.remove();
+      elsewhere.remove();
     });
 
     it('makes one request on Stay logged in, then clears the warning and tells the other tabs', () => {

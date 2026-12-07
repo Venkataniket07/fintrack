@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -60,6 +61,7 @@ export class SessionWarning {
   private readonly clock = inject(SessionClock);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly dialog = inject(Dialog);
 
   readonly logoutNow = output();
   // The server had already ended the session when "Stay logged in" asked.
@@ -108,6 +110,7 @@ export class SessionWarning {
 
   private spokenKey: string | null = null;
   private returnTo: HTMLElement | null = null;
+  private holdsFocus = false;
 
   constructor() {
     const every = setInterval(() => this.tick.update((n) => n + 1), 1000);
@@ -161,16 +164,31 @@ export class SessionWarning {
     this.spoken.set(mode === null ? '' : spokenAt(mode, point, left));
   }
 
-  // The warning takes focus so the keyboard can answer it at once, and gives it back when it goes.
+  // The warning takes focus so the keyboard can answer it at once, unless a dialog or the transaction details have
+  // it: they keep it, and the screen reader still hears the warning. What it gives back is only what it took, and
+  // only if focus is still on it or nowhere (a person who moved on keeps where they are).
   private focusWhen(shown: boolean) {
-    if (shown && this.returnTo === null) {
+    if (shown && !this.holdsFocus) {
+      if (this.otherOwnsFocus()) return;
+      this.holdsFocus = true;
       this.returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       afterNextRender(() => this.host.nativeElement.querySelector('button')?.focus(), {
         injector: this.injector,
       });
-    } else if (!shown && this.returnTo !== null) {
-      if (this.returnTo.isConnected) this.returnTo.focus();
+    } else if (!shown && this.holdsFocus) {
+      const here = document.activeElement;
+      const unmoved = !here || here === document.body || this.host.nativeElement.contains(here);
+      if (unmoved && this.returnTo?.isConnected && !this.otherOwnsFocus()) this.returnTo.focus();
       this.returnTo = null;
+      this.holdsFocus = false;
     }
+  }
+
+  private otherOwnsFocus(): boolean {
+    const here = document.activeElement;
+    return (
+      this.dialog.openDialogs.length > 0 ||
+      (here instanceof Element && here.closest('[data-focus-owner]') !== null)
+    );
   }
 }

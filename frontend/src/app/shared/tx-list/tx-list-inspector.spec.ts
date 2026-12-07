@@ -210,6 +210,8 @@ describe('TxList inspector and empty states', () => {
       expect(rows()[0].getAttribute('aria-current')).toBe('true');
       expect(rows()[1].hasAttribute('aria-current')).toBe(false);
       expect(document.activeElement).toBe(pane()!.querySelector('h2'));
+      // The session warning reads this to leave focus in the details.
+      expect(pane()!.hasAttribute('data-focus-owner')).toBe(true);
       expect(root().querySelector('app-tx-list')!.classList.contains('split')).toBe(true);
     });
 

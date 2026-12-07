@@ -214,6 +214,8 @@ main {
   min-width: 0;
   justify-self: center;
   padding: 24px;
+  // Focus put on main by the skip link or a page change leaves the top bar clear of its first line.
+  scroll-margin-top: 56px;
 
   &:focus {
     outline: none;

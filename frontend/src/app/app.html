@@ -1,4 +1,4 @@
-<a class="skip" href="#main">Skip to main content</a>
+<a class="skip" href="#main" (click)="skipToMain($event)">Skip to main content</a>
 
 @if (showShell()) {
   <app-rail (settings)="openSettings($event)" />
@@ -61,6 +61,19 @@
     </div>
   </header>
 
+  <app-session-warning (logoutNow)="logout()" (expired)="expiredHere()" />
+  <app-snackbar />
+}
+
+<main id="main" tabindex="-1">
+  <!-- Statements imported change what every page shows, so the page on screen is built again. -->
+  @for (n of [imports.version()]; track n) {
+    <router-outlet />
+  }
+</main>
+
+<!-- After main in the document, so a keyboard reaches the page before the bar; the bar is fixed to the bottom on a phone. -->
+@if (showShell()) {
   <nav class="tabs" aria-label="Main">
     @for (item of tabs; track item.path) {
       <a [routerLink]="'/' + item.path" routerLinkActive="active" ariaCurrentWhenActive="page">
@@ -73,14 +86,4 @@
       <span>More</span>
     </button>
   </nav>
-
-  <app-session-warning (logoutNow)="logout()" (expired)="ended()" />
-  <app-snackbar />
 }
-
-<main id="main" tabindex="-1">
-  <!-- Statements imported change what every page shows, so the page on screen is built again. -->
-  @for (n of [imports.version()]; track n) {
-    <router-outlet />
-  }
-</main>

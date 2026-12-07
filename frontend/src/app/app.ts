@@ -70,6 +70,7 @@ export class App implements OnInit {
   private readonly profile = viewChild<ElementRef<HTMLElement>>('profile');
   private readonly profileButton = viewChild<ElementRef<HTMLButtonElement>>('profileButton');
   private hiddenAt: number | null = null;
+  private lastPath: string | null = null;
 
   protected readonly tabs = [NAV[0], NAV[1], NAV_SETUP[1]]; // Overview, Transactions, Rules; the rest are in More
   protected readonly profileOpen = signal(false);
@@ -96,6 +97,7 @@ export class App implements OnInit {
         this.onAuthPage.set(isAuthPage(e.urlAfterRedirects));
         this.pageTitle.set(titleFor(e.urlAfterRedirects));
         this.waiting.load(true);
+        this.focusNewPage(e.urlAfterRedirects);
       }
     });
     inject(SessionSync).listen((event) => this.heard(event));
@@ -118,10 +120,45 @@ export class App implements OnInit {
     if (!slept || !this.auth.loggedIn()) return;
     this.auth.refresh().subscribe({
       next: (s) => {
-        if (!s.logged_in) this.ended();
+        if (!s.logged_in) this.expiredHere();
       },
       error: () => undefined,
     });
+  }
+
+  // A new page takes focus on `main`, so a keyboard and a screen reader start at its top. Only a change of path
+  // counts: a filter or a search changes the query, and the person is still working where they were. The first
+  // page of a visit keeps the browser's own start, and a dialog that is open keeps its focus.
+  private focusNewPage(url: string) {
+    const path = url.split(/[?#]/)[0];
+    const moved = this.lastPath !== null && path !== this.lastPath;
+    this.lastPath = path;
+    if (!moved || isAuthPage(path)) return;
+    afterNextRender(
+      () => {
+        if (this.dialog.openDialogs.length === 0) this.doc.getElementById('main')?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  // The skip link is a plain "#main" link, which with <base href="/"> would load the Overview. Focus goes to main
+  // here instead, and the address stays as it is.
+  protected skipToMain(event: Event) {
+    event.preventDefault();
+    this.doc.getElementById('main')?.focus();
+  }
+
+  // The server ended the session under an open page, found out by "Stay logged in" or on waking. The page stays
+  // where it is and the login box opens over it (the same box a refused request opens); until it is answered the
+  // box covers the page, and the server refuses its data anyway. A login page has nothing to keep.
+  protected expiredHere() {
+    if (isAuthPage(this.router.url)) {
+      this.ended();
+      return;
+    }
+    this.auth.holdForLogin();
+    this.relogin.ask().subscribe();
   }
 
   protected ended() {
@@ -198,6 +235,7 @@ export class App implements OnInit {
   protected shortcut(event: KeyboardEvent) {
     if (!this.showShell() || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k')
       return;
+    if (this.relogin.isOpen() || this.dialog.openDialogs.length > 0) return;
     event.preventDefault();
     const box = this.doc.getElementById('top-search');
     if (box instanceof HTMLInputElement) this.openSearch(box);

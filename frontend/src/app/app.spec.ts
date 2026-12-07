@@ -1,7 +1,9 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { App } from './app';
 import { AuthService } from './auth.service';
@@ -10,8 +12,9 @@ import { ImportsService } from './imports.service';
 import { ReloginService } from './relogin';
 import { ImportLauncher } from './shared/open-import';
 import { SessionClock } from './session-clock';
+import { SessionWarning } from './session-warning';
 import { SESSION_CHANNEL } from './session-sync';
-import { tick } from './testing/dialog-helpers';
+import { buttonIn, tick } from './testing/dialog-helpers';
 import { FakeSessionChannel } from './testing/session-channel';
 
 describe('App shell', () => {
@@ -473,6 +476,77 @@ describe('App shell', () => {
     http.expectOne('/api/health');
   });
 
+  describe('focus', () => {
+    const main = (root: HTMLElement) => root.querySelector<HTMLElement>('main#main')!;
+    const moreButton = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('nav.tabs button')!;
+    const sheet = () => document.querySelector('app-nav-sheet');
+
+    it('moves to main when the skip link is used, and neither reloads nor changes the address', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      await TestBed.inject(Router).navigateByUrl('/transactions');
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      root.querySelector('.skip')!.dispatchEvent(click);
+      // A default left alone would follow "#main" against <base href="/"> and load the Overview.
+      expect(click.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(main(root));
+      expect(TestBed.inject(Router).url).toBe('/transactions');
+    });
+
+    it('puts a keyboard in the page before the bottom bar', () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      const root = fixture.nativeElement as HTMLElement;
+      const after = root.querySelector('main#main')!.compareDocumentPosition(root.querySelector('nav.tabs')!);
+      expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('moves to main on a new page, not on the first page or when only the query changes', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      const router = TestBed.inject(Router);
+      const root = fixture.nativeElement as HTMLElement;
+      const button = document.createElement('button');
+      document.body.append(button);
+      try {
+        await router.navigateByUrl('/transactions');
+        await fixture.whenStable();
+        tick();
+        // The first page of a visit keeps the browser's own start.
+        button.focus();
+        await router.navigateByUrl('/transactions?q=rent');
+        await fixture.whenStable();
+        tick();
+        expect(document.activeElement).toBe(button);
+
+        await router.navigateByUrl('/rules');
+        await fixture.whenStable();
+        tick();
+        expect(document.activeElement).toBe(main(root));
+      } finally {
+        button.remove();
+      }
+    });
+
+    it('leaves focus in a dialog that is open when the page changes', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/transactions');
+      await fixture.whenStable();
+      moreButton(fixture.nativeElement as HTMLElement).click();
+      tick();
+      const inside = document.activeElement;
+      expect(sheet()).not.toBeNull();
+      await router.navigateByUrl('/rules');
+      await fixture.whenStable();
+      tick();
+      expect(document.activeElement).toBe(inside);
+    });
+  });
+
   it('shows API: ok when the health check succeeds', async () => {
     const fixture = render();
     http.expectOne('/api/health').flush({ status: 'ok' });
@@ -567,6 +641,38 @@ describe('App shell', () => {
     });
   });
 
+  describe('Stay logged in, found expired', () => {
+    it('opens the login box over the page and puts focus on main once the person is back in', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/recurring');
+      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      // What the warning's button leaves behind: the box remembers the focused element, which is then removed.
+      const stay = document.createElement('button');
+      document.body.append(stay);
+      stay.focus();
+      // The status the warning's request has just learned.
+      TestBed.inject(AuthService).status.set({ password_set: true, logged_in: false });
+      fixture.debugElement.query(By.directive(SessionWarning)).componentInstance.expired.emit();
+      fixture.detectChanges();
+      tick();
+      stay.remove();
+      expect(document.querySelector('app-relogin-dialog')).not.toBeNull();
+      expect(router.url).toBe('/recurring');
+      expect(root.classList.contains('bare')).toBe(false);
+      expect(TestBed.inject(AuthService).loggedIn()).toBe(true);
+
+      document.querySelector<HTMLInputElement>('#relogin-password')!.value = 'correct horse';
+      buttonIn(document.body, 'Log in')!.click();
+      http.expectOne('/api/auth/login').flush({ password_set: true, logged_in: true });
+      tick();
+      expect(document.querySelector('app-relogin-dialog')).toBeNull();
+      expect(document.activeElement).toBe(root.querySelector('main#main'));
+    });
+  });
+
   describe('a tab that wakes', () => {
     const liveStatus = {
       password_set: true,
@@ -597,7 +703,27 @@ describe('App shell', () => {
       expect(TestBed.inject(SessionClock).idleSecondsLeft()).toBe(600);
     });
 
-    it('goes to the login, remembering the page, when the session ended while it slept', async () => {
+    it('opens the login box over the page, which stays, when the session ended while it slept', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      const router = TestBed.inject(Router);
+      await router.navigateByUrl('/recurring');
+      await fixture.whenStable();
+      setVisibility('hidden');
+      vi.setSystemTime(Date.now() + 60 * 60_000);
+      setVisibility('visible');
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      fixture.detectChanges();
+      tick();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(document.querySelector('app-relogin-dialog')).not.toBeNull();
+      expect(router.url).toBe('/recurring');
+      expect(root.querySelector('header .profile')).not.toBeNull();
+      expect(root.classList.contains('bare')).toBe(false);
+      TestBed.inject(Dialog).closeAll();
+    });
+
+    it('goes on to the login page, remembering the page, when that is chosen in the box', async () => {
       const fixture = render();
       http.expectOne('/api/health');
       await TestBed.inject(Router).navigateByUrl('/recurring');
@@ -605,11 +731,35 @@ describe('App shell', () => {
       vi.setSystemTime(Date.now() + 60 * 60_000);
       setVisibility('visible');
       http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      fixture.detectChanges();
+      tick();
+      buttonIn(document.body, 'Go to the login page')!.click();
       await new Promise((resolve) => setTimeout(resolve));
       http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
       await fixture.whenStable();
       expect(TestBed.inject(AuthService).loggedIn()).toBe(false);
       expect(TestBed.inject(Router).url).toBe('/login?next=%2Frecurring');
+    });
+
+    it('closes the box and carries on when the person logs in again', async () => {
+      const fixture = render();
+      http.expectOne('/api/health');
+      await TestBed.inject(Router).navigateByUrl('/recurring');
+      await fixture.whenStable();
+      setVisibility('hidden');
+      vi.setSystemTime(Date.now() + 60 * 60_000);
+      setVisibility('visible');
+      http.expectOne('/api/auth/status').flush({ password_set: true, logged_in: false });
+      fixture.detectChanges();
+      tick();
+      const input = document.querySelector<HTMLInputElement>('#relogin-password')!;
+      input.value = 'correct horse';
+      buttonIn(document.body, 'Log in')!.click();
+      http.expectOne('/api/auth/login').flush(liveStatus);
+      tick();
+      expect(document.querySelector('app-relogin-dialog')).toBeNull();
+      expect(TestBed.inject(AuthService).loggedIn()).toBe(true);
+      expect(TestBed.inject(Router).url).toBe('/recurring');
     });
 
     it('does not ask after a short look at another tab', () => {
