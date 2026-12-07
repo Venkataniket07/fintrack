@@ -18,7 +18,8 @@
 
 | Gate | Status | Evidence |
 |---|---|---|
-| G-START, G-COMMIT, G-P0, G-P1 | given | gate table and phase work; not re-examined |
+| G-START, G-COMMIT | given 2026-12-01 | `decisions.md` D-OPS-1 to D-OPS-5 |
+| G-P0, G-P1 | **no approval recorded** (corrected 2026-12-07) | later phases went ahead, which is not an approval; see `implementation-plan.md` section 9 |
 | **G-P2** | **approved 2026-12-05** (was given provisionally 2026-12-02) | `implementation-plan.md` (P2 status 2026-12-02: merge approved once CI green; palette and category families provisional until the Dashboard); owner's approval of the serif, palette and legacy-token plan is in project memory (2026-12-02); PR #6 merged (`a7a6713`). The gate table has no line saying so; add one |
 | **G-SHELL-M** | **not recorded** | `dashboard-design.md` and `transactions-design.md` call it "the approved shell", but both are assistant-written; no dated owner statement found. Prototype exists (`prototypes/shell/`) |
 | **G-SHELL-B** | **not recorded** | built in `041c4ec`; the owner approved the Overview "inside" it at `5a23051`, and the CI baselines of all twelve screens were reviewed against the shell (`dashboard-review.md` section 11). That is not an approval of the shell itself |

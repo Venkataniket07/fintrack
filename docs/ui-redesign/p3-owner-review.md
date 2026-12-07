@@ -48,11 +48,12 @@ Written 2026-12-05, **amended 2026-12-07**. Written for the owner. This pack pre
 
 **Defects found and resolved:** the phone bottom bar was suspected of overlapping content during the Dashboard review; measured at 390x844 it was a capture artefact, shell unchanged (`dashboard-review.md` section 9).
 **Reviewer verdicts (decided 2026-12-07, owner Option B):** one focused `architecture-reviewer` pass on focus management and authentication guards; the separate `design-reviewer` requirement is waived; final approval remains subject to your visual review. **Verdict: FAIL on focus management; the auth guards are sound.**
-- *Must fix before approving G-SHELL-B* (proposed task P3-04a, needs your authorisation): (1) the skip link reloads the app and lands on `/dashboard#main` from any other route, because the page has `<base href="/">` and the link is a plain `href="#main"`. Reproduced in a browser at 1440 and 390 from `/transactions` and `/rules`; the one existing test reads the attribute and never presses the link. (2) No route change moves focus to `main`, which P3-04 required. (3) The session warning takes focus from an open dialog or the Transactions inspector and returns it blindly.
+- *Must fix before approving G-SHELL-B* (task P3-04a, authorised and built 2026-12-07): (1) the skip link reloads the app and lands on `/dashboard#main` from any other route, because the page has `<base href="/">` and the link is a plain `href="#main"`. Reproduced in a browser at 1440 and 390 from `/transactions` and `/rules`; the one existing test reads the attribute and never presses the link. (2) No route change moves focus to `main`, which P3-04 required. (3) The session warning takes focus from an open dialog or the Transactions inspector and returns it blindly.
 - *Verified sound:* guard decisions and no redirect loops, the `next` return path, nothing protected rendering before the guard, bare mode, 401 handling and the re-login box, another-tab sign-out, logout, the More sheet's trap, Escape and focus return.
 - *Notes only* (`backlog.md`): no `aria-expanded` on More; the tooltip vanishes when the pointer moves onto it; the profile menu has `role="menu"` without arrow keys; resizing across 760px drops focus; the bottom bar precedes `main` in tab order on phones; some expiry paths go to the login page and lose unsaved input; Back closes the re-login box.
 - *Not verified:* focus rings on the rail, bottom bar, profile and search buttons (global styles not read); the warning's stacking against dialogs; screen-reader announcements.
-- *Your choices:* authorise P3-04a; whether a session found expired by "Stay logged in" or on wake should use the re-login box instead of the login page; whether the phone tab order is acceptable under K-1.
+- *Your choices (decided 2026-12-07):* P3-04a authorised; expiry found by "Stay logged in" or on wake uses the re-login box; the phone tab order is corrected.
+- *After P3-04a (implemented and validated, one closure review with one narrow defect fixed):* all three must-fix items and the expiry and tab-order choices are built, with real-key browser tests. G-SHELL-B now waits only on your visual review; the pictures below are unchanged by it.
 **Remaining deviations and limitations:** the built search box says "Search payee or note…" (`app.html`), the mockup said "Search or jump to…"; the rail already shows at 820 (its source comment says from 760px, while `implementation-plan.md` and the commit say 760px too), so the mockup's 820 view and the build agree, but the 1180px figure that applies to the Transactions pane does not apply to the rail; V-1 is now the four standard widths; no 360, 414, 768, 1024, 1280 or 1920 shell shots; no browser test of the shell itself; no screen-reader pass (P6).
 
 ## 3. G-TX-B: the built Transactions screen (P3-14 to P3-18)
@@ -101,11 +102,11 @@ Not captured fresh: 820 versions of filters-open, filtered-empty, loading and er
 | # | Item | Gate | Blocks the gate? | Who and what |
 |---|---|---|---|---|
 | 1 | Final approval from your visual review of the pictures in sections 1 to 3 | G-SHELL-B, G-TX-B | **yes** | you |
-| 2 | Shell focus fixes, P3-04a: skip link, route focus, session warning against open dialogs (section 2) | G-SHELL-B | **yes**, unless you waive them | you authorise the task; it follows green CI |
-| 3 | Linux CI result for the 320px fix (T-2 at 320); `4b0ab38` is already on `origin/main` | G-TX-B (condition C1) | **yes** | read the run and record it; the result has not been reported |
+| 2 | Shell focus fixes, P3-04a (section 2) | G-SHELL-B | no longer: **implemented and validated**, local commit | none |
+| 3 | Linux CI result for the 320px fix (T-2 at 320); `4b0ab38` is already on `origin/main` | G-TX-B (condition C1) | **yes** | **blocked:** could not be read from here (`gh` not installed, API 404); paste the run summary or sign in to `gh` |
 | 4 | The two Transactions visual baselines regenerated (P3-24a) | none | no: expected failure, not a defect | after G-TX-B and the push; delivers green CI |
-| 5 | Owner choices from the shell review: expiry paths and the phone tab order | G-SHELL-B | no | you |
-| 6 | Browser test of the shell itself (rail, bottom bar, More sheet); P3-04a adds one for the skip link | G-SHELL-B | no | optional beyond P3-04a |
+| 5 | Owner choices from the shell review: expiry paths and the phone tab order | G-SHELL-B | no | decided 2026-12-07 and built; one open note: the warning is unreachable by keyboard under a modal dialog (`backlog.md`) |
+| 6 | Browser test of the shell itself (rail, bottom bar, More sheet) | G-SHELL-B | no | P3-04a added three keyboard tests; the rest is optional |
 | 7 | Transactions `design-reviewer` verdict | G-TX-B | no | optional |
 | 8 | Screenshots at 360, 414, 768, 1024, 1280, 1920 | both built gates | no | targeted checks only (V-1 is four widths) |
 | 9 | Screen-reader pass, real device | both | no | P6 |

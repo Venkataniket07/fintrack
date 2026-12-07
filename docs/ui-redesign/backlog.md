@@ -32,12 +32,15 @@ Findings that are not part of an approved phase. Nothing here is scheduled.
 
 ## Shell: focus and session notes (focused review of 2026-12-07)
 
-Must-fix items are task P3-04a in [implementation-plan.md](implementation-plan.md) section 9 (skip link, route focus, session warning against open dialogs). The rest are notes, none scheduled:
+The must-fix items were done as P3-04a (2026-12-07; [implementation-plan.md](implementation-plan.md) section 9), and so were the phone tab order and the expiry paths below. The rest are notes, none scheduled:
 - The More button has no `aria-expanded` (`design-system.md` asks for it).
 - The rail tooltip has `pointer-events: none`, so it vanishes when the pointer moves onto it (WCAG 1.4.13); it is `aria-hidden` rather than `role="tooltip"`, acceptable because it repeats the accessible name.
 - The profile menu uses `role="menu"` but moves no focus and has no arrow keys; a disclosure or the full menu pattern would be consistent.
 - Resizing across 760px drops focus when the focused rail link or More button is hidden.
-- On phones the bottom bar comes before `main` in tab order but reads after it (judge against K-1; owner choice).
-- A session found expired by "Stay logged in" or on wake goes to the login page and loses unsaved input, where a 401 keeps the page under the re-login box (owner choice; this predates P3-04).
+- While a modal dialog is open the session warning cannot be reached by keyboard (its layer is below the dialog's and the dialog traps Tab); a screen reader still hears it, and closing the dialog reaches the warning or the re-login box. Raising the warning above dialogs is the alternative (owner choice).
+- While the session is held under the re-login box, a login in another tab is ignored until the password is typed here (as with a refused request).
 - The re-login box closes on the Back button (CDK `closeOnNavigation` default), so waiting reads fail.
 
+## Rules: `billpay` lands in the card-bill category (P3-19b, 2026-12-07)
+
+The shipped `credit_card_payment` keyword `billpay` is the bank's generic bill-payment service word, so BILLPAY rows for electricity, broadband and water land in "Credit card bill". `credit_card_payment` is listed before `bills_utilities` and a keyword may sit in one category only, so the specific utility word never wins; a credit with the same narration lands there too. This is rule content, not an engine fault: the engine matches whole words, case-insensitively, and the first listed rule wins. Options for the owner: (1) drop `billpay` and tag by hand; (2) replace it with card-specific phrases from the bank's card narration; (3) move `bills_utilities` above `credit_card_payment`, which changes precedence for every card keyword and should be checked with a rules preview on a copy first. Existing rows keep their category until the next rules run. Nothing was changed; `categories.yaml` and stored rules are untouched.

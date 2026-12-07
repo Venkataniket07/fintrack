@@ -252,25 +252,25 @@ All decisions, with status, are in [decisions.md](decisions.md).
 
 ## 9. Gate and milestone record
 
-The task inventory (`task-breakdown.md`) and the evidence folders are local only (D-UI-14), so this section is the tracked record of where the redesign stands. Last updated 2026-12-07. Status words: **done** = built and its own acceptance met; **accepted** = the owner approved it at a gate; **implemented** = built, owner review pending; **superseded** = not built as written, an equivalent exists; **deferred** = moved to a later phase. Pictures cited in the docs (`prototypes/`, `evidence/`) are on the owner's machine only and are not in the repository.
+The task inventory (`task-breakdown.md`) and the evidence folders are local only (D-UI-14), so this section is the tracked record of where the redesign stands. Last updated 2026-12-07 (second update). Status words, each used for one thing only: **implemented** = built and committed; **validated** = its named tests and checks passed (a task that is both is **done**); **owner approved** (also **accepted**) = the owner approved it, at a gate or by name, on a date; **conditionally approved** = the owner approved it subject to named conditions, so it is not final until they are met; **deferred** = moved to a later phase or to the backlog; **blocked** = cannot proceed, with the blocker named; **superseded** = not built as written, an equivalent exists. Nothing is called approved because later work went ahead. Pictures cited in the docs (`prototypes/`, `evidence/`) are on the owner's machine only and are not in the repository.
 
 ### Gates
 
 | Gate | Status | Notes |
 |---|---|---|
 | G-START, G-COMMIT | given 2026-12-01 | one local commit per validated task, no attribution line, no push without a separate approval |
-| G-P0, G-P1 | passed | P1, P2 and P3 proceeded; no dated approval is recorded in the tracked docs; the P0 remediation is in `decisions.md` (2026-12-02) |
+| G-P0, G-P1 | **no approval recorded** | Historical progression only: P1, P2 and P3 were worked after P0 and P1 were finished, and the P0 remediation of 2026-12-02 (`decisions.md`) shows the owner stating policy at G-P0. No tracked or local record contains an explicit approval of either gate, so neither is recorded as owner approved and none is inferred from the later work. If the owner wants them closed formally, that is a one-line decision |
 | G-P2 | **approved 2026-12-05** | given provisionally 2026-12-02; palette and category families stay provisional until later screens refine them |
 | G-DASH-M, G-DASH-B | approved; **Overview accepted** | `dashboard-design.md`, `dashboard-review.md`; the accepted Overview is not reopened |
-| G-SHELL-M | **approved 2026-12-07** | owner, Option A, decided together with G-SHELL-B |
-| G-SHELL-B | **not approved** | owner chose to run one focused architecture review (focus management and auth guards) and waived the separate design review; approval stays subject to the owner's visual review. The review returned **FAIL on focus management** (auth guards sound; see below) |
+| G-SHELL-M | **owner approved 2026-12-07** | Option A, decided together with G-SHELL-B |
+| G-SHELL-B | **not approved** | owner chose to run one focused architecture review (focus management and auth guards) and waived the separate design review; approval stays subject to the owner's visual review. The first review returned **FAIL on focus management**. P3-04a (2026-12-07, owner authorised) is **implemented and validated**; its closure review found one more narrow defect, fixed and tested, and was not repeated (see below). Blocked on the owner's visual review |
 | G-TX-M | approved; open items closed 2026-12-07 | U1: keep as built; an API-provided balance difference and a mark-as-checked action are future product improvements (`backlog.md`). U4: differences 2 (selection ring in the action gold) and 6 (short copy changes) accepted subject to the final visual approval; difference 7 (category dots in the picker, native select or `@angular/aria`) deferred to P5 |
-| G-TX-B | **not approved** | owner chose Option A (2026-12-07): approval subject to the owner's approval of the rendered screens and to Linux CI verification of the 320px fix. Windows validation of the fix passed (layout and accessibility 168, unit 2191). `4b0ab38` is on `origin/main` (seen in the local remote-tracking ref on 2026-12-07; pushed outside the agent's work), but its Linux CI result has not been reported or recorded, so condition C1 stays open until it is |
-| G-RULES-M | **not approved** | owner chose Option A (2026-12-07), subject to visual review and the conditions listed under Rules |
+| G-TX-B | **conditionally approved** (Option A, 2026-12-07) | subject to the owner's approval of the rendered screens and to Linux CI verification of the 320px fix, so not final. Windows validation of the fix passed (layout and accessibility 168, unit 2191). `4b0ab38` is on `origin/main` (seen in the local remote-tracking ref on 2026-12-07; pushed outside the agent's work). **Condition C1 (Linux CI) is open and blocked:** read-only inspection was attempted on 2026-12-07 and could not read the run, because `gh` is not installed on the machine and GitHub's public API answers 404 for the repository without a login. The workflow run, tested SHA, T-2 result and visual failures are therefore not recorded; the owner can paste the run summary or install and sign in to `gh` |
+| G-RULES-M | **conditionally approved** (Option A, 2026-12-07) | subject to the owner's visual review and the conditions listed under Rules, so not final |
 | G-RULES-B, G-P3 | not approved | not reached |
 | G-PUSH | per push | the PR-based CI approach is approved in principle (2026-12-07); each push still needs its own request showing the outgoing commits and files. On 2026-12-07 `origin/main` contains `4b0ab38` (the 320px fix) but none of the three documentation commits of that day, which are local |
 
-**Standing rule (2026-12-07): CI must be green before any further UI implementation starts.** The two Transactions visual baselines are expected to fail until P3-24a, so P3-24a is what unlocks UI work.
+**Standing rule (amended 2026-12-07): CI must be green before any new feature implementation starts, P3-20 included.** Corrective maintenance, regression testing and defect investigation may go ahead despite the documented failures (the two Transactions visual baselines, expected until P3-24a), provided they add no new failure and weaken no check. P3-24a, with its own baseline regeneration and the owner's visual approval of both images, is what unlocks feature work.
 
 ### Owner decisions on record
 
@@ -281,32 +281,39 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 
 | Surface | Tasks | Status |
 |---|---|---|
-| Shell | P3-01, P3-04 | mockup approved; built (`041c4ec`), review pending; **P3-04a proposed** (below) |
+| Shell | P3-01, P3-04, P3-04a | mockup owner approved; P3-04 implemented (`041c4ec`); P3-04a (focus fixes) implemented and validated, local commit; G-SHELL-B blocked on the owner's visual review |
 | Primitives | P3-02, P3-03, P3-06 to P3-09 | P3-02 deferred to P5; the rest superseded |
 | Overview | P3-05, P3-10 to P3-12 | accepted (G-DASH-B, `5a23051`) |
 | Transactions | P3-13 to P3-18 | built (`392a271`, `6590d3b`, `0c96e70`, 320px fix `4b0ab38`); G-TX-B pending |
-| Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); build not started |
+| Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); P3-19a fixed and P3-19b classified (below); P3-20 to P3-22 blocked on green CI and G-RULES-M |
 | Close-out | P3-23, P3-24a, P3-24b, P3-25 | pending |
 
 **Shell review, 2026-12-07 (one focused Opus `architecture-reviewer` pass; findings were also checked in a browser where noted).**
 - Must fix before approving G-SHELL-B: (1) the skip link: with `<base href="/">` the plain `href="#main"` reloads the app and lands on `/dashboard#main` from any other route (**reproduced in a browser**; the one existing test reads the attribute and never presses the link); (2) no route change moves focus to `main` (P3-04 required it); (3) the session warning takes focus from an open dialog or the Transactions inspector and returns it blindly.
 - Notes only (in `backlog.md`): no `aria-expanded` on More; the rail tooltip vanishes when the pointer moves onto it; the profile menu uses `role="menu"` without arrow keys; focus is lost when a resize swaps rail and bottom bar; the bottom bar precedes `main` in tab order on phones; some expiry paths go to the login page and lose unsaved input; the Back button closes the re-login box.
 - Verified sound: guard decisions and no redirect loops, `next` handling, nothing protected renders before the guard, bare mode, 401 handling and the re-login box, another-tab sign-out, logout, the More sheet's trap, Escape and focus return.
-- Owner choices raised: authorise P3-04a; whether a session found expired by "Stay logged in" or on wake should use the re-login box (keeps the page) instead of the login page; whether the phone tab order is acceptable under K-1.
+- Owner choices raised, decided 2026-12-07: P3-04a authorised; a session found expired by "Stay logged in" or on wake uses the re-login box and keeps the page; the phone tab order is corrected so `main` comes before the bottom bar.
+
+**P3-04a, 2026-12-07 (implemented and validated; closure review run once).**
+- Done: the skip link focuses `main` in place (a click handler; no reload, no change of address); a change of path moves focus to `main` (a query change, the first page of a visit, a login page and an open dialog do not); the session warning leaves focus with an open dialog or the transaction details (`data-focus-owner`) and gives back only what it took, and only if focus has not moved; expiry found by "Stay logged in" or on wake opens the re-login box over the unchanged page (`AuthService.holdForLogin`), and focus goes to `main` when the person is back in; the bottom bar follows `main` in the document (it is fixed to the bottom on a phone, so nothing moves); Ctrl K does nothing under a dialog.
+- Checks: unit 2203 passed (109 files); Playwright `a11y` including three new keyboard tests at K-1 (real keys: skip link, page-change focus, phone tab order) and the axe audits at 390 and 1440; `layout` 143 passed. A negative control showed the new focus test fails without its fix.
+- Closure review (Opus `architecture-reviewer`): **FAIL on one narrow point**, focus fell to `<body>` after a successful re-login from "Stay logged in" because the box restored focus to the removed warning button. Fixed in `relogin.ts` with a test; the other findings (tests for the Stay binding and `data-focus-owner`; Ctrl K under any dialog) were also done. The review was not run again for that narrow fix. Everything else it checked was confirmed sound.
+- Trade-off for the owner: while a modal dialog is open the warning cannot be reached by keyboard (its layer is below the dialog and the dialog traps Tab); the screen reader still hears it, and closing the dialog reaches it or the re-login box (`backlog.md`).
+- The shell pictures in the owner pack show no visual change from P3-04a and were not retaken.
 
 ### Rules (P3-19 to P3-22): decisions of 2026-12-07
 
 - Approved: the three UI-only additions (the "How a transaction gets its category" panel, the Apply confirmation, the order hint with a remainder row); the button renamed from "Run rules" to "Preview a run".
 - Deferred to Track F, in this priority: transactions in the preview, per-rule match counts, rule overlap. None is in P3-20 or P3-21. Reordering is deferred. The shared callout is decided at P3-21 and not built earlier.
-- **P3-19a (before P3-20):** a possible data-integrity defect, an `all` rule read back as `any` by the sentence code (found by reading, **not confirmed**). Reproduce by regression test; cover serialisation, editing and persistence, impact on existing rules and that an unchanged save keeps its matching semantics; no stored rule or record changes without approval.
-- **P3-19b (before P3-20):** decide whether a `billpay` keyword capturing an electricity bill is shipped rule content (`credit_card_payment` in `backend/categories.yaml`) or an engine or precedence defect; defer only if it is a configuration issue. No user rule or record is modified.
+- **P3-19a, 2026-12-07: confirmed, frontend only, fixed.** In `condition.ts`, `asWords` treated an `all` group of two or more same-field, same-operator word tests as a row of words, and a row of words means "any", so opening the rule in the editor and saving without a change wrote `any` (and the Rules table described it as "X, Y"). It also hit nested groups and the inside of `not`. The fix lets only an `any` group read as words. Backend serialisation, storage and the `categories.yaml` loader were round-tripped (PUT, GET, unchanged PUT, GET: same checksum and revision) and are not at fault; the shipped rules are not affected (`any` keywords; `salary` is an `all` over different fields). Regression tests: frontend `condition.spec` and `rule-form.spec` (both failed before the fix), backend API and repo round trips. **Impact on existing rules:** a rule built in the editor, opened and saved before this fix may have become `any`; the data cannot show a flip by itself, since it looks like a deliberate "any of these words". Check with `python -m app.tools.rules_export --out <new file>` (read-only) and compare each `any` rule against an older version (`--version N`); to repair one, open it, set the group to "all of" and save. No stored rule or record was touched.
+- **P3-19b, 2026-12-07: classified as rule content (a configuration issue); the engine is correct.** `billpay` is the bank's generic bill-payment word, `credit_card_payment` is listed before `bills_utilities`, and the first listed rule wins, so BILLPAY rows for utilities, broadband and water land in the card-bill category. Both engines gave identical results on invented rows. Matching is by whole word, case-insensitive. Three tests record the behaviour (`test_billpay_classification.py`, its own small category set). Options are in `backlog.md`; `categories.yaml` and every stored rule and row are unchanged, and a change needs the owner's approval.
 
 ### Critical path
 
-1. Owner visual review of the shortlist (G-SHELL-B, G-TX-B, G-RULES-M) and the authorisation of P3-04a.
-2. Read and record the Linux CI result for `4b0ab38`, already on `origin/main`: the 320px check must pass (condition C1 of G-TX-B). The 2026-12-07 documentation commits still need a push approval, by PR.
-3. P3-24a: regenerate the two Transactions baselines on CI, the owner looks at both images, CI is green. This unlocks UI work.
-4. P3-04a (shell focus fixes) then G-SHELL-B; P3-19a and P3-19b.
+1. Owner visual review of the shortlist (G-SHELL-B, G-TX-B, G-RULES-M). P3-04a, P3-19a and P3-19b are done and committed locally.
+2. Read and record the Linux CI result for `4b0ab38`, already on `origin/main`: the 320px check must pass (condition C1 of G-TX-B). Blocked: it could not be read from here (above). The local commits still need a push approval, by PR.
+3. P3-24a: regenerate the two Transactions baselines on CI, the owner looks at both images, CI is green. This unlocks feature work.
+4. G-SHELL-B on the owner's visual approval.
 5. P3-20, P3-21, P3-22 (Rules), P3-23 (conformance review), P3-24b (remaining baselines), P3-25, G-P3.
 
 G-TX-B does not wait for CI and CI does not wait for a later gate: the CI check is a test of a code fix, recorded as a condition. If it fails on Linux, only the CSS fix reopens.
