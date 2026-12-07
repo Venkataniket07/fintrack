@@ -537,7 +537,8 @@ ul {
   }
 }
 
-// Under 340px the circle goes and the text has the whole width.
+// Under 340px the circle goes and the text has the whole width. The side padding and the column gap are cut to give the
+// payee room: at 320px a name like "Demo Broadband Services" must still show 14 characters beside a four-digit amount.
 @container txl (width < 340px) {
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -545,6 +546,13 @@ ul {
       'rt amt'
       'sub sub'
       'rs rs';
+    column-gap: 8px;
+    padding-inline: 8px;
+  }
+
+  // Keeps the heading text 2px in from the row text, as it is at wider widths.
+  .day {
+    padding-inline: 10px;
   }
 
   .av {
