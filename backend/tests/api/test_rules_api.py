@@ -93,6 +93,34 @@ def test_a_draft_is_made_edited_and_discarded(client: TestClient, world: list[in
     assert client.get(f"/api/rules/{edited['id']}").status_code == 404
 
 
+def test_a_saved_rule_reads_back_and_saves_again_with_the_same_conditions(client: TestClient, world: list[int]) -> None:
+    def word(v: str) -> dict[str, Any]:
+        return {"op": "contains_word", "field": "subject", "value": v}
+
+    both = {"op": "all", "items": [word("uber"), word("ola")]}
+    shapes = [
+        both,
+        {"op": "all", "items": [{"op": "equals", "field": "direction", "value": "debit"}, word("uber"), word("ola")]},
+        {"op": "any", "items": [both, word("rapido")]},
+        {"op": "not", "item": both},
+        {"op": "any", "items": [word("uber"), word("ola")]},
+    ]
+    d = client.post("/api/rules/drafts", json={}).json()
+    base = rs(B).model_dump(mode="json")
+    revision = d["revision"]
+    for when in shapes:
+        body = {**base, "rules": [{**base["rules"][0], "when": when}]}
+        saved = client.put(f"/api/rules/{d['id']}", json={"ruleset": body, "expected_revision": revision})
+        assert saved.status_code == 200, saved.text
+        revision = saved.json()["revision"]
+        first = client.get(f"/api/rules/{d['id']}").json()["ruleset"]
+        assert first["rules"][0]["when"] == when
+        again = client.put(f"/api/rules/{d['id']}", json={"ruleset": first, "expected_revision": revision})
+        revision = again.json()["revision"]
+        assert client.get(f"/api/rules/{d['id']}").json()["ruleset"] == first
+        assert again.json()["checksum"] == saved.json()["checksum"]
+
+
 def test_an_edit_from_an_old_revision_is_a_conflict(client: TestClient, world: list[int]) -> None:
     d = client.post("/api/rules/drafts", json={}).json()
     body = {"ruleset": rs(B).model_dump(mode="json"), "expected_revision": d["revision"]}

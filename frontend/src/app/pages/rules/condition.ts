@@ -134,9 +134,16 @@ function leafValue(c: Leaf): LeafValue {
 }
 
 // Several text tests of one field and operator, any of which will do, are one row of words.
-function asWords(items: Condition[]): LeafValue | null {
+// Only "any" reads as words: the row means "any of these", so an "all" of the same tests would be saved as "any".
+function asWords(op: 'all' | 'any', items: Condition[]): LeafValue | null {
   const first = items[0];
-  if (items.length < 2 || !('field' in first) || first.op === 'in' || first.op === 'between')
+  if (
+    op !== 'any' ||
+    items.length < 2 ||
+    !('field' in first) ||
+    first.op === 'in' ||
+    first.op === 'between'
+  )
     return null;
   if (!takesWords(first.field, first.op)) return null;
   const same = items.every(
@@ -153,7 +160,9 @@ function asWords(items: Condition[]): LeafValue | null {
 
 function nodeValue(c: Condition): NodeValue {
   if (c.op === 'all' || c.op === 'any') {
-    return asWords(c.items) ?? { kind: 'group', mode: c.op, children: c.items.map(nodeValue) };
+    return (
+      asWords(c.op, c.items) ?? { kind: 'group', mode: c.op, children: c.items.map(nodeValue) }
+    );
   }
   if (c.op === 'not') {
     const inner = c.item;
@@ -247,7 +256,7 @@ export function describe(
   nested = false,
 ): Part[] {
   if (c.op === 'all' || c.op === 'any') {
-    const w = asWords(c.items);
+    const w = asWords(c.op, c.items);
     if (w) {
       const first = c.items[0] as Leaf & { value: string | number };
       const head: Part = { text: `${FIELD_LABEL[first.field]} ${opLabel(first.field, first.op)} ` };

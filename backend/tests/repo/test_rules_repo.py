@@ -45,6 +45,23 @@ def test_a_snapshot_is_stored_and_read_back_exactly(db: sqlite3.Connection) -> N
     assert rules.get_info(db, info.id) == info
 
 
+def test_all_and_any_survive_storage_and_the_shipped_file_keeps_its_modes(db: sqlite3.Connection) -> None:
+    word = lambda v: {"op": "contains_word", "field": "subject", "value": v}  # noqa: E731
+    both = {"op": "all", "items": [word("uber"), word("ola")]}
+    base = tiny().model_dump(mode="json")
+    custom = RuleSet.model_validate({**base, "rules": [
+        {**base["rules"][0], "when": both},
+        {**base["rules"][1], "when": {"op": "any", "items": [both, word("rapido")]}}]})
+    shipped = ruleset_from_categories(parse_categories((Path(__file__).resolve().parents[2] / "categories.yaml").read_text(encoding="utf-8")))
+    for rs in (custom, shipped):
+        info = rules.create_draft(db, rs, source="seed")
+        assert rules.load(db, info.id) == rs
+    assert rules.load(db, 1).rules[0].when.op == "all" and rules.load(db, 1).rules[1].when.op == "any"
+    by_ref = {r.ref: r.when for r in rules.load(db, 2).rules}
+    assert by_ref["credit_card_payment"].op == "any"  # a transfer is on either side: any of its keywords
+    assert by_ref["salary"].op == "all" and [i.op for i in by_ref["salary"].items] == ["equals", "any"]  # a credit and one of them
+
+
 def test_versions_count_up_from_the_highest_one_kept(db: sqlite3.Connection) -> None:
     a = rules.create_draft(db, tiny(), source="user")
     b = rules.create_draft(db, tiny(), source="user", parent_version=a.version)

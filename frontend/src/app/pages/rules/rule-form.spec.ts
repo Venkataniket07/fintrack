@@ -219,6 +219,23 @@ describe('the form of a rule', () => {
     expect(f.controls.when.controls.children.length).toBe(2);
     expect(ruleOf(f)).toEqual(r);
   });
+
+  it('saves a rule that needs all of its tests unchanged when it is opened and saved as it is', () => {
+    const word = (value: string): Condition => ({ op: 'contains_word', field: 'narration', value });
+    const shapes: Condition[] = [
+      { op: 'all', items: [word('uber'), word('ola')] },
+      {
+        op: 'all',
+        items: [{ op: 'equals', field: 'direction', value: 'debit' }, word('uber'), word('ola')],
+      },
+      { op: 'any', items: [{ op: 'all', items: [word('uber'), word('ola')] }, word('rapido')] },
+      { op: 'not', item: { op: 'all', items: [word('uber'), word('ola')] } },
+    ];
+    for (const when of shapes) {
+      const r = rule('cab', 25, { when, category: 'transport' });
+      expect(ruleOf(ruleForm(() => rs, r, 'cab'))).toEqual(r);
+    }
+  });
 });
 
 describe('where a refusal belongs', () => {

@@ -114,10 +114,27 @@ describe('a condition and its form value', () => {
     expect(toCondition(toValue(not))).toEqual(not);
   });
 
+  it('keeps "all of" two tests of one field and operator as all, never as a row of words', () => {
+    const both: Condition = { op: 'all', items: [swiggy, { ...swiggy, value: 'order' }] };
+    const v = toValue(both);
+    expect(v.mode).toBe('all');
+    expect(v.children.length).toBe(2);
+    expect(toCondition(v)).toEqual(both);
+    const nested: Condition = { op: 'any', items: [debit, both] };
+    expect(toCondition(toValue(nested))).toEqual(nested);
+  });
+
+  it('reads "all of" two tests of one field in words as "and"', () => {
+    expect(text({ op: 'all', items: [swiggy, { ...swiggy, value: 'order' }] })).toBe(
+      'Narration has the word swiggy and Narration has the word order',
+    );
+  });
+
   it('is its own inverse for every shape the language has', () => {
     const shapes: Condition[] = [
       swiggy,
       { op: 'any', items: [swiggy, debit] },
+      { op: 'all', items: [swiggy, { ...swiggy, value: 'order' }] },
       { op: 'in', field: 'channel', values: ['UPI', 'IMPS'] },
       { op: 'gte', field: 'date', value: '2026-04-01' },
       { op: 'starts_with', field: 'payee', value: 'asha' },
