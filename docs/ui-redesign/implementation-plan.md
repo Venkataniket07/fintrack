@@ -265,10 +265,10 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 | G-SHELL-M | **approved 2026-12-07** | owner, Option A, decided together with G-SHELL-B |
 | G-SHELL-B | **not approved** | owner chose to run one focused architecture review (focus management and auth guards) and waived the separate design review; approval stays subject to the owner's visual review. The review returned **FAIL on focus management** (auth guards sound; see below) |
 | G-TX-M | approved; open items closed 2026-12-07 | U1: keep as built; an API-provided balance difference and a mark-as-checked action are future product improvements (`backlog.md`). U4: differences 2 (selection ring in the action gold) and 6 (short copy changes) accepted subject to the final visual approval; difference 7 (category dots in the picker, native select or `@angular/aria`) deferred to P5 |
-| G-TX-B | **not approved** | owner chose Option A (2026-12-07): approval subject to the owner's approval of the rendered screens and to Linux CI verification of the 320px fix. Windows validation of the fix passed (layout and accessibility 168, unit 2191); Linux CI not yet run |
+| G-TX-B | **not approved** | owner chose Option A (2026-12-07): approval subject to the owner's approval of the rendered screens and to Linux CI verification of the 320px fix. Windows validation of the fix passed (layout and accessibility 168, unit 2191). `4b0ab38` is on `origin/main` (seen in the local remote-tracking ref on 2026-12-07; pushed outside the agent's work), but its Linux CI result has not been reported or recorded, so condition C1 stays open until it is |
 | G-RULES-M | **not approved** | owner chose Option A (2026-12-07), subject to visual review and the conditions listed under Rules |
 | G-RULES-B, G-P3 | not approved | not reached |
-| G-PUSH | per push | the PR-based CI approach is approved in principle (2026-12-07); each push still needs its own request showing the outgoing commits and files. Nothing after `893bb2b` has been pushed |
+| G-PUSH | per push | the PR-based CI approach is approved in principle (2026-12-07); each push still needs its own request showing the outgoing commits and files. On 2026-12-07 `origin/main` contains `4b0ab38` (the 320px fix) but none of the three documentation commits of that day, which are local |
 
 **Standing rule (2026-12-07): CI must be green before any further UI implementation starts.** The two Transactions visual baselines are expected to fail until P3-24a, so P3-24a is what unlocks UI work.
 
@@ -304,7 +304,7 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 ### Critical path
 
 1. Owner visual review of the shortlist (G-SHELL-B, G-TX-B, G-RULES-M) and the authorisation of P3-04a.
-2. Push approval (PR) of the local commits, then CI: the 320px check passes on Linux (condition C1 of G-TX-B).
+2. Read and record the Linux CI result for `4b0ab38`, already on `origin/main`: the 320px check must pass (condition C1 of G-TX-B). The 2026-12-07 documentation commits still need a push approval, by PR.
 3. P3-24a: regenerate the two Transactions baselines on CI, the owner looks at both images, CI is green. This unlocks UI work.
 4. P3-04a (shell focus fixes) then G-SHELL-B; P3-19a and P3-19b.
 5. P3-20, P3-21, P3-22 (Rules), P3-23 (conformance review), P3-24b (remaining baselines), P3-25, G-P3.
