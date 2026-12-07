@@ -1,6 +1,6 @@
 # Design system
 
-Revised 2026-12-01 for decisions D-UI-1 to D-UI-13 ([decisions.md](decisions.md) wins on any conflict). **Dark-only** (D-UI-3): there is no light theme, no theme toggle and no light-theme testing in this upgrade; the token structure only has to *allow* another theme later. Specified for the approved direction (C with A's data rules and B's phone patterns, see [design-directions.md](design-directions.md#8-recommendation-c-with-as-data-rules-and-bs-phone-patterns)). Rules are marked **mandatory** (a gate) or **advisory** (a preference that may be overridden with a one-line reason), as defined in [decisions.md](decisions.md#6-mandatory-requirements-and-advisory-preferences). Where this file shows a hex value it is from the prototypes and was contrast-checked (numbers in design-directions section 4); everything else is a rule to be tested in [acceptance-criteria.md](acceptance-criteria.md).
+Revised 2026-12-01 for decisions D-UI-1 to D-UI-13 ([decisions.md](decisions.md) wins on any conflict). **Dark-only** (D-UI-3): there is no light theme, no theme toggle and no light-theme testing in this upgrade; the token structure only has to *allow* another theme later. Specified for the approved direction (C with A's data rules and B's phone patterns, see `design-directions.md` (local only)). Rules are marked **mandatory** (a gate) or **advisory** (a preference that may be overridden with a one-line reason), as defined in [decisions.md](decisions.md#6-mandatory-requirements-and-advisory-preferences). Where this file shows a hex value it is from the prototypes and was contrast-checked (numbers in design-directions section 4); everything else is a rule to be tested in [acceptance-criteria.md](acceptance-criteria.md).
 
 How the code stands today: one token block in `frontend/src/styles.scss` (76 custom properties, `--ft-*`), **no hex literal in any component stylesheet** (MEASURED: grep of `src/app` finds none), global element styles for `button`, `input`, `select`, `.field`, `.state`, `.skeleton` in `styles/_controls.scss`, a custom dropdown in `styles/_dropdown.scss`, and a hand-made `app-icon` (26 glyphs, 2.9 KB). That is a good base: the discipline is there, the tiers are not.
 
@@ -43,7 +43,7 @@ Rules:
 | `--ft-warn` | `#F59E5B` | `--ft-warn` |
 | `--ft-focus` | `#F3F1EC` | the 2px ring colour |
 
-A contrast table for every text-on-surface pair is part of the acceptance criteria (section 9). The values above are the prototype's, contrast-checked as text pairs in [design-directions.md](design-directions.md#43-c-premium-financial-workspace); they are not yet screened state by state in a built screen.
+A contrast table for every text-on-surface pair is part of the acceptance criteria (section 9). The values above are the prototype's, contrast-checked as text pairs in `design-directions.md` (local only); they are not yet screened state by state in a built screen.
 
 ### 1.2 What carries meaning
 
@@ -230,7 +230,7 @@ Viewport queries are for the **shell only**; everything inside the main area res
 | `$bp-tablet` | 760px | bottom tab bar below; rail above; dialogs become sheets below |
 | `$bp-desktop` | 1180px | inspector pane above; list full width below |
 
-Component container thresholds (`container-type: inline-size`): transaction list 640, stat grid 480 and 720, dashboard two-up 760, rule card 560, import card 560. Test widths: 320, 360, 390, 414, 768, 820, 1024, 1280, 1440, 1920. Main content is capped at 1280px so very wide screens do not stretch prose, cards or a table (advisory); the Transactions workspace (list plus inspector) may use up to 1600px.
+Component container thresholds (`container-type: inline-size`): transaction list 640, stat grid 480 and 720, dashboard two-up 760, rule card 560, import card 560. Standard test widths: 320, 390, 820, 1440 (V-1, amended 2026-12-07); 360, 414, 768, 1024, 1280 and 1920 are used only as targeted checks for a breakpoint-specific defect. Main content is capped at 1280px so very wide screens do not stretch prose, cards or a table (advisory); the Transactions workspace (list plus inspector) may use up to 1600px.
 
 Every flex or grid child that holds text gets `min-width: 0`; no page-level `overflow-x`; the Playwright layout check ([plan section 5](implementation-plan.md#5-testing-and-ci-changes)) fails the build on `scrollWidth > clientWidth` (mandatory).
 

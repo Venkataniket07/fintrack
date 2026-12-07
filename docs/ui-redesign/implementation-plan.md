@@ -58,7 +58,7 @@ Not changed: the biggest uncertainty is the Transactions inspector and container
 
 ### Task decomposition and model routing
 
-The phases are broken into tasks in [task-breakdown.md](task-breakdown.md) (task IDs, files, prerequisites, acceptance, validation, escalation, rollback, owner gates), and the model and agent for each task, the escalation rules and the proposed project agents are in [model-allocation.md](model-allocation.md). Those files are the working inventory; this plan keeps the phase goals, scope and estimates and does not repeat them. P0 below is the same scope as the task inventory's P0-00 to P0-21 (the mapping is in the task breakdown, section 4). Execution needs your approval first (gate G-START: the breakdown, the agents D-OPS-1, the commit policy D-OPS-3 and the P0 start D-OPS-5).
+The phases are broken into tasks in `task-breakdown.md` (local only, D-UI-14; the tracked summary of gates and status is section 9; task IDs, files, prerequisites, acceptance, validation, escalation, rollback, owner gates), and the model and agent for each task, the escalation rules and the proposed project agents are in `model-allocation.md` (local only). Those files are the working inventory; this plan keeps the phase goals, scope and estimates and does not repeat them. P0 below is the same scope as the task inventory's P0-00 to P0-21 (the mapping is in the task breakdown, section 4). Execution needs your approval first (gate G-START: the breakdown, the agents D-OPS-1, the commit policy D-OPS-3 and the P0 start D-OPS-5).
 
 ## 3. Track F: functional enhancements and backend contracts
 
@@ -109,7 +109,7 @@ Each lists work, files, new components and libraries, days, dependencies, regres
 | 0.1 | Add `@playwright/test` and `axe-core` to `devDependencies` of `frontend/package.json` and the lock file, versions pinned exactly (`--save-exact`); no unrelated upgrades; `npm ci` must pass; record install size and the CI time added. Verify licences with `npm view` (axe-core is MPL-2.0 from memory, to be confirmed; dev-only, nothing ships) | `frontend/package.json`, `frontend/package-lock.json` | 0.5 |
 | 0.2 | **Fixture.** Reuse `frontend/e2e/server.py` (isolated server, temporary database, own profile) and seed an invented dataset **through the public API** (set the password, import invented CSV statements), as the smoke test does; nothing opens a real database. Data to include: three accounts; about 150 rows over seven months; a ₹1,35,000.00 credit; a long narration; a long payee; uncategorised, flagged and left-out rows; one own-account pair; recurring candidates; rules; one job; zero-state variants (empty app) for the first-run screens | `frontend/e2e/fixtures/*.csv`, `frontend/e2e/seed.mjs` (or Python), `frontend/e2e/server.py` extended | 1.5 |
 | 0.3 | **Playwright config** under `frontend/e2e/`: dark only (no light projects), Chromium, reduced motion, a frozen clock, bundled fonts so rendering is deterministic, projects for the widths in V-1. Test files are named `*.pw.ts` so `ng test` (vitest) never picks them up; confirm `npm test` is unchanged | `frontend/e2e/playwright.config.ts`, `frontend/tsconfig*` only if needed | 1 |
-| 0.4 | **Specs.** (a) `layout.pw.ts`: no horizontal overflow at ten widths on every route (V-1, V-4), clipped amounts (T-1), coarse-pointer target sizes (K-8, report-only at first). (b) `a11y.pw.ts`: axe-core (WCAG 2.2 AA tags) injected and run per route at 390 and 1440, with a **known-violations file** that lists today's findings with a reason; any new violation fails. (c) `visual.pw.ts`: `toHaveScreenshot()` for twelve key screens at 390, 820 and 1440, animations off, dynamic text masked. **Known defects** (mobile Transactions columns, mobile Rules overflow, dashboard toolbar at 820, placeholder contrast, past-month bar contrast, touch targets) are recorded in `known-defects.json` and marked with Playwright's `test.fail()`, so CI stays green but a defect that is fixed makes the run fail until it is removed from the list. V1 empties the list | `frontend/e2e/*.pw.ts`, `frontend/e2e/known-defects.json`, `frontend/e2e/a11y-known.json` | 2.5 |
+| 0.4 | **Specs.** (a) `layout.pw.ts`: no horizontal overflow at the four standard widths (320, 390, 820, 1440) on every route (V-1, V-4; amended 2026-12-07 from ten widths), clipped amounts (T-1), coarse-pointer target sizes (K-8, report-only at first). (b) `a11y.pw.ts`: axe-core (WCAG 2.2 AA tags) injected and run per route at 390 and 1440, with a **known-violations file** that lists today's findings with a reason; any new violation fails. (c) `visual.pw.ts`: `toHaveScreenshot()` for twelve key screens at 390, 820 and 1440, animations off, dynamic text masked. **Known defects** (mobile Transactions columns, mobile Rules overflow, dashboard toolbar at 820, placeholder contrast, past-month bar contrast, touch targets) are recorded in `known-defects.json` and marked with Playwright's `test.fail()`, so CI stays green but a defect that is fixed makes the run fail until it is removed from the list. V1 empties the list | `frontend/e2e/*.pw.ts`, `frontend/e2e/known-defects.json`, `frontend/e2e/a11y-known.json` | 2.5 |
 | 0.5 | **Static guards.** `no-literal-colour.spec.ts` (vitest): fail on a hex colour in `src/app/**/*.scss` (passes today). `scripts/contrast.mjs` + `npm run check:contrast`: parse `--ft-*` from `styles.scss`, compute the required pairs ([design-system.md](design-system.md#9-required-contrast-pairs), dark only), print a table, with today's failures in an expected-fail list. Zero dependencies | `frontend/src/app/no-literal-colour.spec.ts`, `frontend/scripts/contrast.mjs` | 1 |
 | 0.6 | **CI.** A `ui-checks` job on Ubuntu next to `browser`: `npm ci`, `npm run build`, `npx playwright install --with-deps chromium` (dev-time download; D-UI-20), run Playwright, run `check:contrast`, upload report, traces and failure screenshots as artefacts. Baselines are generated and updated **only** by a manual `workflow_dispatch` run that uploads the PNGs as an artefact; nothing commits automatically (D-UI-21). Add `playwright-report/` and `test-results/` to `.gitignore` | `.github/workflows/ci.yml`, `.gitignore` | 1 |
 | 0.7 | **Smoke test decision (D-UI-18).** Port `smoke.mjs` (290 lines: login redirect, CSV upload, confirm, undo, history, reload, browser errors) to a Playwright spec on the same `server.py`. If parity with its README checklist is reached inside **2 days**, delete `smoke.mjs`, the `test:e2e` script becomes `playwright test smoke`, and CI drops the old job. If not, keep both with one fixed boundary: CDP for the smoke, Playwright for everything else | `frontend/e2e/smoke.pw.ts`, `frontend/e2e/README.md`, `frontend/package.json` scripts; the local `CLAUDE.md` Commands line is updated too (git does not track that file) | 1–2 |
@@ -135,7 +135,7 @@ Fixes in today's visual style so they ship before any identity work. They change
 - **Files.** `shared/tx-list/*`, `pages/rules/*`, `pages/dashboard/dashboard.scss`, `dash-trend.*`, `dash-kpis.html`, `shared/date-range/date-range.scss`, `app.scss`, `styles/_controls.scss`, `styles.scss`.
 - **Days 4–6. Depends on** P0.
 - **Regression risks.** `tx-list` is reused inside dashboard dialogs; Rules specs query the table and will need updating where markup changes; e2e selectors. Some of (a) and (b) is restyled again in P3: accept the rework, because it removes a known failure now.
-- **Acceptance.** The `test.fixme` defect list is **empty**; V-1 to V-5 pass at ten widths; K-8 target count zero for primary controls; C-4; T-1, T-2; no amount truncated.
+- **Acceptance.** The `test.fixme` defect list is **empty**; V-1 to V-5 pass at the four standard widths; K-8 target count zero for primary controls; C-4; T-1, T-2; no amount truncated.
 - **Tests.** Component specs for both layouts (text and attributes), the Playwright layout and axe specs, existing suites green.
 - **Rollback.** One commit per fix; no token or contract change.
 
@@ -153,14 +153,14 @@ Fixes in today's visual style so they ship before any identity work. They change
 
 ### P3. Shell, Dashboard, Transactions, Rules
 
-Each surface: rendered mockup for your approval, tests first, built, your approval of the built screen. Primitives are created as the surface needs them, in `ui/` (created by the first of them, with its own spec and a short `ui/README.md`).
+Each surface: rendered mockup for your approval, tests first, built, your approval of the built screen. Primitives are created as the surface needs them. **Status 2026-12-05 (owner decisions after the P3 reconciliation, `p3-reconciliation.md`):** the Dashboard and Transactions were built with their pieces inside the features and `shared/`, so `ui/` and `charts/` were never created and are not planned as directories; task-breakdown P3-03 and P3-06 to P3-09 are *superseded* by those equivalents (neither completed nor accepted as written). The Overview is accepted (G-DASH-B), Transactions is implemented with G-TX-B pending, the shell is implemented with G-SHELL-M and G-SHELL-B pending owner review, and Rules is at its mockup (P3-19). G-P2 was approved on 2026-12-05. G-P3 is not approved. The `@angular/aria` spike (P3-02) is deferred to P5 beside P5-07. **Status 2026-12-07:** see section 9 (G-SHELL-M approved; G-SHELL-B, G-TX-B and G-RULES-M pending the owner's visual review; the shell's focused review failed on focus management; P3-24 split; green CI required before further UI implementation).
 
 | Step | Surface | Days | New pieces created here (only as needed) | Notes |
 |---|---|---|---|---|
 | 3.1 | **Shell**: rail, top bar with a command **button** that opens search for now, bottom tab bar with a More sheet, the skip link, route focus | 5–7 | nav semantics, `sheet` presentation on the existing `dialog-frame` | the full command menu is P5; session-warning and re-login restyle is P4; `.bare` mode (login, setup) is untouched |
 | 3.2 | **Dashboard** | 7–9 | `stat`, `amount`, `callout`, `ranked-bars`, `stacked-bar`, `bar-chart`, coverage restyle, skeletons for its regions | charts sized from the container (R-2); `dash-math.ts` is not touched; donut removed (D-UI-9) |
 | 3.3 | **Transactions + inspector** | 8–10 | `chip`, `badge` with word, inspector (pane at 1180px and up, dialog 760 to 1180, sheet below) on `dialog-frame` | filtered totals are **not** here (F3); list-of-buttons semantics ([design-system.md](design-system.md#59-aria-and-keyboard-patterns)) |
-| 3.4 | **Rules** (+ preview, history, run progress) | 4–5 | `rule-card`, condition summary | sentence **display** only (D-UI-8) |
+| 3.4 | **Rules** (+ preview, history, run progress) | 4–5 | `rule-card`, condition summary; the shared-callout decision is made at P3-21 | sentence **display** only (D-UI-8) |
 
 - **Dependencies.** P2.
 - **Regression risks.** Navigation is used by every e2e step; the auth guard and `bare` mode must keep working; specs that find elements by class break (move one component per commit); `tx-list` inside the dashboard dialog.
@@ -205,14 +205,14 @@ Built autonomously from the approved design system ([screen-redesign.md](screen-
 
 | Addition | When | Dependency | Catches |
 |---|---|---|---|
-| Layout check: overflow, clipped amounts, target sizes at ten widths (dark) | P0 | `@playwright/test` | the audit's 589px miss |
+| Layout check: overflow, clipped amounts, target sizes at four widths (dark) | P0 | `@playwright/test` | the audit's 589px miss |
 | axe-core per route with a known-violations file | P0 | `axe-core` (direct injection) | a11y rule failures |
 | Visual regression, 12 screens by 3 widths; baselines made on CI Ubuntu | P0 | `@playwright/test` | pixel drift on screens not being redesigned |
 | `no-literal-colour` spec | P0 | none | token bypass |
 | Contrast script | P0 | none | palette regressions |
 | Alias parity spec | P2 | none | silent colour changes |
 | Financial parity specs for the Dashboard, Transactions, Accounts, Recurring | with each screen | none | a displayed figure changing |
-| Layering spec | when `ui/` and `charts/` exist (P3) | none | structure drift |
+| Architecture conformance review (P3-23; replaces the layering spec, which assumed `ui/` and `charts/`) | once, before the P3 close-out | none (read of the code and a one-off import inventory) | boundary drift, circular imports, duplicated markup |
 | Existing: `npm test`, `npm run build`, backend matrix, pyright | always | none | everything else |
 
 Local Windows baselines will not match CI Ubuntu baselines; baselines are generated and updated only on CI, and local runs run the non-visual checks.
@@ -241,7 +241,7 @@ All decisions, with status, are in [decisions.md](decisions.md).
 
 **No blocker prevents V0.** Things you should know:
 
-1. **Skill hooks and binaries (security).** `design-taste-frontend` registers a `Stop` hook that runs `gate.mjs`; `impeccable` downloads a checksummed binary (unreviewed, would run with the agent's environment and network access, and may upload critique reports); `hallmark` can rewrite settings files and call an external image API; `unslop` can read agent transcripts. **None was run or enabled.** No hook is registered in project or user settings. The skills are untracked and stay so (D-UI-13). Details: [audit-validation.md](audit-validation.md#7-safety-notes-on-the-installed-skills).
+1. **Skill hooks and binaries (security).** `design-taste-frontend` registers a `Stop` hook that runs `gate.mjs`; `impeccable` downloads a checksummed binary (unreviewed, would run with the agent's environment and network access, and may upload critique reports); `hallmark` can rewrite settings files and call an external image API; `unslop` can read agent transcripts. **None was run or enabled.** No hook is registered in project or user settings. The skills are untracked and stay so (D-UI-13). Details: `audit-validation.md` (local only).
 2. **Supply chain of two new dev dependencies.** Pin exactly, review the lock diff, confirm no install scripts, and note that CI downloads a browser at test time (D-UI-20). Nothing ships to users; the app stays local and offline.
 3. **No device or user testing.** The prototypes were rendered in desktop Chrome only; touch, real fonts, safe areas and low-end performance are unverified.
 4. **Four areas I could not see:** running jobs, PDF and OCR import, rules preview, session-expiry dialogs. Their states are designed from templates and need invented fixtures.
@@ -249,3 +249,64 @@ All decisions, with status, are in [decisions.md](decisions.md).
 6. **Estimates** are unmeasured.
 7. **Docs are local.** `docs/*` is git-ignored apart from `adr/` and `upgrades/`, and `CLAUDE.md` is excluded through `.git/info/exclude`; see the recommended policy in [decisions.md](decisions.md#7-documentation-version-control-policy-approved).
 8. **Attribution conflict.** The session harness suggests a `Co-Authored-By` trailer; your project memory says never. I follow the memory. Nothing is committed in this task.
+
+## 9. Gate and milestone record
+
+The task inventory (`task-breakdown.md`) and the evidence folders are local only (D-UI-14), so this section is the tracked record of where the redesign stands. Last updated 2026-12-07. Status words: **done** = built and its own acceptance met; **accepted** = the owner approved it at a gate; **implemented** = built, owner review pending; **superseded** = not built as written, an equivalent exists; **deferred** = moved to a later phase. Pictures cited in the docs (`prototypes/`, `evidence/`) are on the owner's machine only and are not in the repository.
+
+### Gates
+
+| Gate | Status | Notes |
+|---|---|---|
+| G-START, G-COMMIT | given 2026-12-01 | one local commit per validated task, no attribution line, no push without a separate approval |
+| G-P0, G-P1 | passed | P1, P2 and P3 proceeded; no dated approval is recorded in the tracked docs; the P0 remediation is in `decisions.md` (2026-12-02) |
+| G-P2 | **approved 2026-12-05** | given provisionally 2026-12-02; palette and category families stay provisional until later screens refine them |
+| G-DASH-M, G-DASH-B | approved; **Overview accepted** | `dashboard-design.md`, `dashboard-review.md`; the accepted Overview is not reopened |
+| G-SHELL-M | **approved 2026-12-07** | owner, Option A, decided together with G-SHELL-B |
+| G-SHELL-B | **not approved** | owner chose to run one focused architecture review (focus management and auth guards) and waived the separate design review; approval stays subject to the owner's visual review. The review returned **FAIL on focus management** (auth guards sound; see below) |
+| G-TX-M | approved; open items closed 2026-12-07 | U1: keep as built; an API-provided balance difference and a mark-as-checked action are future product improvements (`backlog.md`). U4: differences 2 (selection ring in the action gold) and 6 (short copy changes) accepted subject to the final visual approval; difference 7 (category dots in the picker, native select or `@angular/aria`) deferred to P5 |
+| G-TX-B | **not approved** | owner chose Option A (2026-12-07): approval subject to the owner's approval of the rendered screens and to Linux CI verification of the 320px fix. Windows validation of the fix passed (layout and accessibility 168, unit 2191); Linux CI not yet run |
+| G-RULES-M | **not approved** | owner chose Option A (2026-12-07), subject to visual review and the conditions listed under Rules |
+| G-RULES-B, G-P3 | not approved | not reached |
+| G-PUSH | per push | the PR-based CI approach is approved in principle (2026-12-07); each push still needs its own request showing the outgoing commits and files. Nothing after `893bb2b` has been pushed |
+
+**Standing rule (2026-12-07): CI must be green before any further UI implementation starts.** The two Transactions visual baselines are expected to fail until P3-24a, so P3-24a is what unlocks UI work.
+
+### Owner decisions on record
+
+- **2026-12-05 (P3 reconciliation, `p3-reconciliation.md`):** G-P2 approved; P3-03 and P3-06 to P3-09 superseded by the equivalents built inside the features and `shared/` (`ui/` and `charts/` are not planned as directories); P3-02 deferred to P5; the P3-20 dependency on P3-06 removed; P3-19 authorised; P3-23 becomes an architecture conformance review (boundaries, dependency direction, calculations apart from presentation, reuse, duplication, design tokens, API access in services, circular imports; no refactor).
+- **2026-12-07:** the gate decisions above; V-1 standardised to 320, 390, 820 and 1440 (other widths only for a breakpoint-specific defect); `4b0ab38` accepted (the 320px Transactions fix, no further Transactions implementation authorised); P3-24 split into P3-24a and P3-24b; Rules decisions below; tracked documentation to carry enough to reconstruct status.
+
+### Phase 3 by surface
+
+| Surface | Tasks | Status |
+|---|---|---|
+| Shell | P3-01, P3-04 | mockup approved; built (`041c4ec`), review pending; **P3-04a proposed** (below) |
+| Primitives | P3-02, P3-03, P3-06 to P3-09 | P3-02 deferred to P5; the rest superseded |
+| Overview | P3-05, P3-10 to P3-12 | accepted (G-DASH-B, `5a23051`) |
+| Transactions | P3-13 to P3-18 | built (`392a271`, `6590d3b`, `0c96e70`, 320px fix `4b0ab38`); G-TX-B pending |
+| Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); build not started |
+| Close-out | P3-23, P3-24a, P3-24b, P3-25 | pending |
+
+**Shell review, 2026-12-07 (one focused Opus `architecture-reviewer` pass; findings were also checked in a browser where noted).**
+- Must fix before approving G-SHELL-B: (1) the skip link: with `<base href="/">` the plain `href="#main"` reloads the app and lands on `/dashboard#main` from any other route (**reproduced in a browser**; the one existing test reads the attribute and never presses the link); (2) no route change moves focus to `main` (P3-04 required it); (3) the session warning takes focus from an open dialog or the Transactions inspector and returns it blindly.
+- Notes only (in `backlog.md`): no `aria-expanded` on More; the rail tooltip vanishes when the pointer moves onto it; the profile menu uses `role="menu"` without arrow keys; focus is lost when a resize swaps rail and bottom bar; the bottom bar precedes `main` in tab order on phones; some expiry paths go to the login page and lose unsaved input; the Back button closes the re-login box.
+- Verified sound: guard decisions and no redirect loops, `next` handling, nothing protected renders before the guard, bare mode, 401 handling and the re-login box, another-tab sign-out, logout, the More sheet's trap, Escape and focus return.
+- Owner choices raised: authorise P3-04a; whether a session found expired by "Stay logged in" or on wake should use the re-login box (keeps the page) instead of the login page; whether the phone tab order is acceptable under K-1.
+
+### Rules (P3-19 to P3-22): decisions of 2026-12-07
+
+- Approved: the three UI-only additions (the "How a transaction gets its category" panel, the Apply confirmation, the order hint with a remainder row); the button renamed from "Run rules" to "Preview a run".
+- Deferred to Track F, in this priority: transactions in the preview, per-rule match counts, rule overlap. None is in P3-20 or P3-21. Reordering is deferred. The shared callout is decided at P3-21 and not built earlier.
+- **P3-19a (before P3-20):** a possible data-integrity defect, an `all` rule read back as `any` by the sentence code (found by reading, **not confirmed**). Reproduce by regression test; cover serialisation, editing and persistence, impact on existing rules and that an unchanged save keeps its matching semantics; no stored rule or record changes without approval.
+- **P3-19b (before P3-20):** decide whether a `billpay` keyword capturing an electricity bill is shipped rule content (`credit_card_payment` in `backend/categories.yaml`) or an engine or precedence defect; defer only if it is a configuration issue. No user rule or record is modified.
+
+### Critical path
+
+1. Owner visual review of the shortlist (G-SHELL-B, G-TX-B, G-RULES-M) and the authorisation of P3-04a.
+2. Push approval (PR) of the local commits, then CI: the 320px check passes on Linux (condition C1 of G-TX-B).
+3. P3-24a: regenerate the two Transactions baselines on CI, the owner looks at both images, CI is green. This unlocks UI work.
+4. P3-04a (shell focus fixes) then G-SHELL-B; P3-19a and P3-19b.
+5. P3-20, P3-21, P3-22 (Rules), P3-23 (conformance review), P3-24b (remaining baselines), P3-25, G-P3.
+
+G-TX-B does not wait for CI and CI does not wait for a later gate: the CI check is a test of a code fix, recorded as a condition. If it fails on Linux, only the CSS fix reopens.

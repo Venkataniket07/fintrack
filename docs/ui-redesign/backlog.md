@@ -22,3 +22,22 @@ Findings that are not part of an approved phase. Nothing here is scheduled.
 
 **Until then.** Deferred technical debt, recorded 2026-12-07 with the 320px fix; see [transactions-design.md](transactions-design.md) and [p3-owner-review.md](p3-owner-review.md).
 
+## Transactions: balance difference and mark-as-checked (U1)
+
+**Problem.** A row flagged for a balance break cannot say by how much, because a row does not carry the previous balance; and there is no "mark as checked", so the flag keeps the row in Review until something changes it.
+
+**Proposed (owner, 2026-12-07: future product improvements).** The API returns the balance difference with the row (backend scope, needs approval), and a mark-as-checked action (a persistence decision, see D-UI-17). Not a client-side computation: it is wrong at page edges and for same-day order.
+
+**Until then.** The flag's message names the printed balance after the row and asks the person to check this row and the one before it; see [transactions-design.md](transactions-design.md).
+
+## Shell: focus and session notes (focused review of 2026-12-07)
+
+Must-fix items are task P3-04a in [implementation-plan.md](implementation-plan.md) section 9 (skip link, route focus, session warning against open dialogs). The rest are notes, none scheduled:
+- The More button has no `aria-expanded` (`design-system.md` asks for it).
+- The rail tooltip has `pointer-events: none`, so it vanishes when the pointer moves onto it (WCAG 1.4.13); it is `aria-hidden` rather than `role="tooltip"`, acceptable because it repeats the accessible name.
+- The profile menu uses `role="menu"` but moves no focus and has no arrow keys; a disclosure or the full menu pattern would be consistent.
+- Resizing across 760px drops focus when the focused rail link or More button is hidden.
+- On phones the bottom bar comes before `main` in tab order but reads after it (judge against K-1; owner choice).
+- A session found expired by "Stay logged in" or on wake goes to the login page and loses unsaved input, where a 401 keeps the page under the re-login box (owner choice; this predates P3-04).
+- The re-login box closes on the Back button (CDK `closeOnNavigation` default), so waiting reads fail.
+

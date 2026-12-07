@@ -61,7 +61,9 @@ frontend/src/        (a folder is created by the first screen that needs it)
     layout/    app shell: shell, rail, tab-bar, command-menu, nav-sheet, api-status, session-warning
 ```
 
-Layering, enforced by a vitest spec that scans imports (no new tooling) **once `ui/` and `charts/` exist (P3)**, not before:
+> **Amended 2026-12-05 (owner decision after the P3 reconciliation).** The Dashboard and Transactions were built with their components inside `pages/*` and `shared/`; `ui/` and `charts/` were never created and are **not planned as directories**. Nothing below is to be moved to satisfy this section. The import-scanning spec is replaced by a one-time architecture conformance review (P3-23; status words and the gate record are in `implementation-plan.md` section 9). The tree and the rules below describe the *direction* to keep, not directories to create. Equivalents that exist: `amount` is `shared/money.ts` and `shared/inr.ts`; `state-panel` is `shared/empty-state.ts` and `shared/load-failure.ts`; the skeleton is the global `.skeleton`; the sheet presentation is `ft-sheet` in `shared/dialog-frame.ts`; chart pieces are `pages/dashboard/dash-*`; a shared callout is decided at P3-21.
+
+Layering as intended (the rules the P3-23 review checks by reading imports; the dependency direction is the part that stays):
 
 `pages` may import everything below; `layout` may import `ui`, `charts`, `shared`; `shared` may import `ui`, `charts`; `charts` may import `ui` and pure helpers only; `ui` imports nothing from the other four and no service. This mirrors the repo's one-way layering rule for the backend.
 
@@ -86,9 +88,9 @@ Layering, enforced by a vitest spec that scans imports (no new tooling) **once `
 | `_dropdown.scss`, `dropdown.ts` | **Refactor**, then maybe replace | rebuild keyboard model on `@angular/aria` only if the spike pays (section 5) |
 | `tx-list` | **Refactor** | add container queries, two layouts, amount rules |
 | `tx-detail`, `date-range`, `link-panel`, `similar-panel` | **Refactor** | restyle; become inspector or sheet content |
-| `dialog-frame`, `snackbar`, `empty-state`, `badge`, `info`, `load-failure` | **Refactor** | move to `ui/`; add sheet presentation, callout and state-panel |
+| `dialog-frame`, `snackbar`, `empty-state`, `badge`, `info`, `load-failure` | **Refactor** (superseded: done in place, not moved; 2026-12-05 amendment) | stay in `shared/`; sheet presentation added to `dialog-frame` (`ft-sheet`); no move to `ui/`; callout decided at P3-21 |
 | `app-icon` | **Retain and grow** | 26 to about 40 glyphs; no dependency |
-| `dash-*` chart templates | **Replace**, during the Dashboard step | with chart components reading the same computed models; text never scales |
+| `dash-*` chart templates | **Replace**, during the Dashboard step (done: the rebuilt `dash-*` components stay in `pages/dashboard/`, not `charts/`) | with chart components reading the same computed models; text never scales |
 | `.state`, `.skeleton`, `.error`, `.notice` globals | **Replace** | with `state-panel`, `skeleton`, `callout` |
 | Eight media-query widths | **Replace** | three SCSS breakpoints plus container queries |
 | Global reduced-motion kill | **Replace** | per-property rules |
@@ -154,11 +156,11 @@ If the port fails, the boundary is fixed and written in `e2e/README.md`: CDP for
 
 ## 6. Design-system code contract
 
-1. **Inputs only describe appearance.** `ui/` components take `variant`, `size`, `tone`; they never take services.
+1. **Inputs only describe appearance.** Presentational shared components take `variant`, `size`, `tone`; they never take services (the former `ui/` rule, kept without the directory).
 2. **Every component documents its state matrix** in its spec (default, hover is CSS only; focus, disabled, loading, error, selected asserted through attributes).
 3. **Specs assert semantics, not pixels.** Roles, names, `aria-*`, keyboard behaviour in jsdom; pixels belong to the layout and visual checks.
 4. **No colour literal in component SCSS** (mandatory): the `no-literal-colour` spec (V0) fails on `#[0-9a-f]{3,8}` in `src/app/**/*.scss`. Off-scale spacing is an advisory review note, not a test.
-5. **Module READMEs** are updated in the same commit as behaviour changes, per the repo rule. A short `ui/README.md` lists each primitive, its inputs and a link to the section of [design-system.md](design-system.md).
+5. **Module READMEs** are updated in the same commit as behaviour changes, per the repo rule. The planned `ui/README.md` is not created (no `ui/`); the P3-23 note lists the shared pieces and links to [design-system.md](design-system.md).
 6. **Comments say why only.** No task or phase IDs in code. This file and the plan are the only places the redesign is referenced.
 
 ## 7. Remaining architectural risks

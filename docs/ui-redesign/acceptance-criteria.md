@@ -15,7 +15,7 @@ Revised 2026-12-01 for D-UI-1 to D-UI-13 ([decisions.md](decisions.md) wins on a
 
 | ID | Criterion | How checked |
 |---|---|---|
-| V-1 | For every route, at each of **320, 360, 390, 414, 768, 820, 1024, 1280, 1440, 1920** CSS px, (dark only): `document.documentElement.scrollWidth <= clientWidth` | `layout.pw.ts` (Playwright) |
+| V-1 | For every route, at each of **320, 390, 820 and 1440** CSS px (dark only): `document.documentElement.scrollWidth <= clientWidth`. *Amended 2026-12-07 (owner decision 2b): the standard set was ten widths; the spec had run these four since P1. Other widths (360, 414, 768, 1024, 1280, 1920) are added only for a breakpoint-specific defect, as a targeted check, not as a standing requirement.* | `layout.pw.ts` (Playwright) |
 | V-2 | The same at **844×390** (phone landscape) for the three phone-first screens: Transactions, Rules, Dashboard | `layout.pw.ts` |
 | V-3 | **200% text zoom** and **400% zoom at 1280 wide** (equals a 320px reflow) show no horizontal page scroll and no clipped controls (WCAG 1.4.4 and 1.4.10) | `layout.pw.ts` with a larger root font size and a 320px viewport (Playwright has no page-zoom call; a 400% zoom at 1280 equals a 320 CSS px viewport) |
 | V-4 | No element inside `main` has `getBoundingClientRect().right` beyond the viewport, except inside an element that is intentionally scrollable and labelled (`role="region"` with `aria-label` and `tabindex="0"`) | `layout.pw.ts`; allow-list reviewed in the commit |
@@ -141,7 +141,7 @@ Applied to every screen in P3 and P4 in addition to sections 2 to 7.
 | Objective | the screen's single primary objective ([screen-redesign.md](screen-redesign.md)) is achievable in the stated number of steps with keyboard and with touch |
 | Hierarchy | one focal element; one filled primary |
 | States | loading, empty, error, full (and offline where the API is used) all rendered and tested |
-| Widths | V-1 passes at ten widths |
+| Widths | V-1 passes at the four standard widths (320, 390, 820, 1440), plus any targeted width the screen's own breakpoints need |
 | Tokens | no literal colour or off-scale spacing |
 | Primitives | only `ui/` primitives and shared components; no one-off button, chip or card |
 | Accessibility | labelled controls, `aria-live` for async results, focus managed on open and close |

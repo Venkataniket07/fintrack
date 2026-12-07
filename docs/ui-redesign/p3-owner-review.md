@@ -1,8 +1,10 @@
 # Owner review pack: G-SHELL-M, G-SHELL-B, G-TX-B
 
-2026-12-05. Written for the owner. This pack prepares your review; it approves nothing. No approval of any of the three gates is recorded in the docs or in project memory, and none is inferred from the merged PRs, the tests or the review reports. Facts below were gathered read-only (an inventory of docs, commits and screenshots) and, for the fresh built screenshots, from a scratch server with invented data. Nothing was added to the Overview, which stays accepted (G-DASH-B).
+Written 2026-12-05, **amended 2026-12-07**. Written for the owner. This pack prepares your review; it approves nothing. Approvals are recorded only where the owner gave them: on 2026-12-07 G-SHELL-M was approved and G-SHELL-B and G-TX-B were decided in principle (sections 1 to 3), none is inferred from the merged PRs, the tests or the review reports. The tracked summary of every gate is `implementation-plan.md` section 9. Facts below were gathered read-only (an inventory of docs, commits and screenshots) and, for the fresh built screenshots, from a scratch server with invented data. Nothing was added to the Overview, which stays accepted (G-DASH-B).
 
-**What to do.** For each gate, look at the pictures listed, read the criteria table, then answer approve, approve with corrections, or reject. Section 4 lists what is still missing and could be done first if you want it.
+**What to do.** For each gate, look at the pictures listed, read the criteria table, then give the final approval. Section 4 is the single list of what is still open and what blocks each gate.
+
+**Where the pictures are.** Every picture named here is on the owner's machine only: `prototypes/` and `evidence/` are git-ignored (D-UI-14), so a clone of the repository has this text but not the images. Paths are relative to `docs/ui-redesign/`.
 
 **Evidence age.** The screenshots that already existed predate later commits (details per gate). Where that matters, fresh ones were taken from the built app at `893bb2b` and are in `evidence/P3-owner-review/` (see its `README.md` for the exact list, build time and anything that could not be captured). The old ones are listed beside them for comparison.
 
@@ -21,7 +23,8 @@
 
 **Defects found and resolved at the mockup:** none recorded.
 **Reviewer verdicts:** none required for the mockup.
-**Limitations:** the full command menu is P5; session-warning and re-login restyle are P4; `.bare` mode (login, setup) is untouched. The top bar's search says "Search or jump to…" (`transactions-design.md` U2, still an open choice).
+**Limitations:** the full command menu is P5; session-warning and re-login restyle are P4; `.bare` mode (login, setup) is untouched. The mockup's top bar says "Search or jump to…"; U2 was settled in the build (the shell was left untouched), so the built shell's "Search payee or note…" is the intended text.
+**Owner decision 2026-12-07:** Option A, approved (decided together with G-SHELL-B). **G-SHELL-M: approved.**
 
 ## 2. G-SHELL-B: the built shell (P3-04, built in `041c4ec`)
 
@@ -37,15 +40,20 @@
 |---|---|
 | P3-04: "Every route reachable by keyboard and touch" | `app.spec.ts` has 46 tests: the rail, the bottom bar with a More dialog, the More sheet (opens, closes on Escape and returns focus to its button, closes when a page is chosen), the profile menu, search from the top bar and on a phone, the skip link, the `aria-current` marking, waiting counts. Recorded, not re-run |
 | "auth guard and bare mode unchanged" | specs: no navigation on the login page, navigation shown once logged in, login and logout flows, another-tab and wake-up cases |
-| "V-1 at ten widths" | **Deviation.** V-1 in the criteria lists ten widths; `layout.pw.ts` runs four (320, 390, 820, 1440, `layout-helpers.ts`). Overflow is checked on every route at those four. The criteria text was not changed |
+| "V-1 at ten widths" | **Resolved 2026-12-07 (owner decision 2b).** `layout.pw.ts` ran four widths (320, 390, 820, 1440) while the criteria listed ten; V-1 is now defined as those four, with other widths only as targeted checks for a breakpoint-specific defect (`acceptance-criteria.md`, `implementation-plan.md`, `design-system.md`, `decisions.md`). Overflow is checked on every route at the four |
 | "smoke green" | recorded green at the phase gate (`ui-checks`, `af64f44`) |
 | "`architecture-reviewer` and `design-reviewer` verdicts recorded" | **Missing.** No verdict of either kind is recorded for the shell in the docs or the commit bodies (searched) |
 | K-1 (skip link first, tab order follows reading order), K-12 (dialog, tooltip focus and Esc) | skip-link and Escape-return specs exist; no browser test targets the rail, bottom bar, More sheet or skip link (the e2e suite covers routes, not the shell) |
 | Visual baselines | shell and Overview baselines regenerated on CI and committed (`af64f44`) |
 
 **Defects found and resolved:** the phone bottom bar was suspected of overlapping content during the Dashboard review; measured at 390x844 it was a capture artefact, shell unchanged (`dashboard-review.md` section 9).
-**Outstanding reviewer verdicts:** both, for P3-04 as written. You can approve without them, or have them run first (one Opus `architecture-reviewer` read of the shell's focus and guard behaviour; a `design-reviewer` pass on the screenshots above).
-**Remaining deviations and limitations:** the built search box says "Search payee or note…" (`app.html`), the mockup said "Search or jump to…"; the rail already shows at 820 (its source comment says from 760px, while `implementation-plan.md` and the commit say 760px too), so the mockup's 820 view and the build agree, but the 1180px figure that applies to the Transactions pane does not apply to the rail; ten-width V-1 is four in practice; no 360, 414, 768, 1024, 1280 or 1920 shell shots; no browser test of the shell itself; no screen-reader pass (P6).
+**Reviewer verdicts (decided 2026-12-07, owner Option B):** one focused `architecture-reviewer` pass on focus management and authentication guards; the separate `design-reviewer` requirement is waived; final approval remains subject to your visual review. **Verdict: FAIL on focus management; the auth guards are sound.**
+- *Must fix before approving G-SHELL-B* (proposed task P3-04a, needs your authorisation): (1) the skip link reloads the app and lands on `/dashboard#main` from any other route, because the page has `<base href="/">` and the link is a plain `href="#main"`. Reproduced in a browser at 1440 and 390 from `/transactions` and `/rules`; the one existing test reads the attribute and never presses the link. (2) No route change moves focus to `main`, which P3-04 required. (3) The session warning takes focus from an open dialog or the Transactions inspector and returns it blindly.
+- *Verified sound:* guard decisions and no redirect loops, the `next` return path, nothing protected rendering before the guard, bare mode, 401 handling and the re-login box, another-tab sign-out, logout, the More sheet's trap, Escape and focus return.
+- *Notes only* (`backlog.md`): no `aria-expanded` on More; the tooltip vanishes when the pointer moves onto it; the profile menu has `role="menu"` without arrow keys; resizing across 760px drops focus; the bottom bar precedes `main` in tab order on phones; some expiry paths go to the login page and lose unsaved input; Back closes the re-login box.
+- *Not verified:* focus rings on the rail, bottom bar, profile and search buttons (global styles not read); the warning's stacking against dialogs; screen-reader announcements.
+- *Your choices:* authorise P3-04a; whether a session found expired by "Stay logged in" or on wake should use the re-login box instead of the login page; whether the phone tab order is acceptable under K-1.
+**Remaining deviations and limitations:** the built search box says "Search payee or note…" (`app.html`), the mockup said "Search or jump to…"; the rail already shows at 820 (its source comment says from 760px, while `implementation-plan.md` and the commit say 760px too), so the mockup's 820 view and the build agree, but the 1180px figure that applies to the Transactions pane does not apply to the rail; V-1 is now the four standard widths; no 360, 414, 768, 1024, 1280 or 1920 shell shots; no browser test of the shell itself; no screen-reader pass (P6).
 
 ## 3. G-TX-B: the built Transactions screen (P3-14 to P3-18)
 
@@ -76,30 +84,39 @@ Not captured fresh: 820 versions of filters-open, filtered-empty, loading and er
 - Your G-TX-M corrections (chevron inset, salary under Spends fixture, action bar, sticky headers and focus rings, review count, states): built in `392a271`.
 
 **CI result after the merge of `893bb2b` (180 passed, 3 failed), two kinds of failure:**
-- *Genuine defect, fixed 2026-12-07 (local commit, not pushed):* `[T-2] /transactions @320`. At that width the payee box was 126px on CI, so "Demo Broadband Services" wrapped to three lines, the clamp cut the third, and 13 of the 14 required characters showed (rows 149 and 154). Fixed in `tx-list.scss` only: below 340px of list width the row's side padding is 8px (was 12px) and the column gap 8px (was 10px), and the day heading's side padding follows. Reproduced locally by narrowing the viewport to 317px (payee box 126px) with the real fixture. Evidence: `evidence/P3-tx-320-fix/` (30 before and after PNG, 316 to 1440px).
-- *Expected, not a defect:* `visual` `transactions @390` and `@1440` differ from `transactions-390.png` and `transactions-1440.png`. Those baselines were committed on 2026-12-03 (`af64f44`), before the screen was rebuilt (`392a271`, `6590d3b`, `0c96e70`). They are regenerated on CI at P3-24 after you approve G-TX-B (`task-breakdown.md`); the assertion is not skipped or loosened, so CI stays red on those two tests until then.
+- *Genuine defect, fixed 2026-12-07 in local commit `4b0ab38` (accepted by the owner, not pushed):* `[T-2] /transactions @320`. At that width the payee box was 126px on CI, so "Demo Broadband Services" wrapped to three lines, the clamp cut the third, and 13 of the 14 required characters showed (rows 149 and 154). Fixed in `tx-list.scss` only: below 340px of list width the row's side padding is 8px (was 12px) and the column gap 8px (was 10px), and the day heading's side padding follows. Reproduced locally by narrowing the viewport to 317px (payee box 126px) with the real fixture. Evidence: `evidence/P3-tx-320-fix/` (30 before and after PNG, 316 to 1440px).
+- *Expected, not a defect:* `visual` `transactions @390` and `@1440` differ from `transactions-390.png` and `transactions-1440.png`. Those baselines were committed on 2026-12-03 (`af64f44`), before the screen was rebuilt (`392a271`, `6590d3b`, `0c96e70`). They are regenerated on CI in P3-24a (split from P3-24 on 2026-12-07) after you approve G-TX-B; the assertion is not skipped or loosened, so CI stays red on those two tests until then, and green CI is required before further UI implementation starts (`implementation-plan.md` section 9).
 
-**Verification of the 320px fix.** Windows (Chrome channel, scratch server, invented fixture): passed. Layout and accessibility projects 168 passed, the fixture check clean at 316, 317, 320, 360, 390, 414, 820 and 1440px, full unit suite 109 files and 2191 tests passed. **Linux CI (bundled Chromium): pending**, because that is where the failure appeared; the fix gives the payee about 10px more, against the roughly 3px difference seen. The three 320px screenshots with rows in this pack (`list-320`, `inspector-320`, `filters-open-320`) were retaken on 2026-12-07 from the fixed build; `filtered-empty-320` shows no rows and is unchanged; every other file is still from `893bb2b`.
+**Verification of the 320px fix.** Windows (Chrome channel, scratch server, invented fixture): passed. Layout and accessibility projects 168 passed, the fixture check clean at 316, 317, 320, 360, 390, 414, 820 and 1440px, full unit suite 109 files and 2191 tests passed. **Linux CI (bundled Chromium): pending, not yet run** (it needs the push approval, G-PUSH; the PR-based approach is approved in principle); it matters because that is where the failure appeared; the fix gives the payee about 10px more, against the roughly 3px difference seen. The three 320px screenshots with rows in this pack (`list-320`, `inspector-320`, `filters-open-320`) were retaken on 2026-12-07 from the fixed build; `filtered-empty-320` shows no rows and is unchanged; every other file is still from `893bb2b`.
 
 **Deferred technical debt (not part of the gate, in `backlog.md`):** the `tx-list.scss` budget warning (6.72 kB against 5 kB, error at 8 kB) and the truncation of unbroken payee names (an ellipsis after 12 to 14 characters below 400px).
 
-**Outstanding reviewer verdicts:** `architecture-reviewer` on the focus model is recorded (pass with findings, fixed). **No `design-reviewer` verdict** exists for Transactions; P3-18 makes it conditional on escalation, and none is recorded.
-**What still blocks closing G-TX-B (2026-12-07):**
-1. Your approval of the rendered screens (P3-18); nothing here substitutes for it.
-2. Linux CI has not yet run the 320px fix (T-2 at 320 is expected to pass).
-3. The two `visual` Transactions tests stay red until the P3-24 regeneration, which follows your approval (and needs the push approval, G-PUSH, to run on CI).
-4. Optional, your call: a `design-reviewer` verdict, and U1 and U4 from G-TX-M.
+**Reviewer verdicts:** `architecture-reviewer` on the focus model is recorded (pass with findings, fixed). No `design-reviewer` verdict exists for Transactions; P3-18 makes it conditional on escalation, and none is recorded.
+**Owner decision 2026-12-07 (Option A):** G-TX-B is approved subject to (a) your approval of the rendered screens and (b) Linux CI verification of the 320px fix (condition C1). **Not yet approved.** G-TX-M's open items are closed: U1 keep as built (a balance difference from the API and a mark-as-checked action are future product improvements); U4 differences 2 and 6 accepted subject to your final visual approval, difference 7 deferred to P5. What still blocks the gate is listed once, in section 4.
 
-**Remaining deviations and limitations (recorded in `transactions-design.md`):** Escape and Close end the whole inspector, Back is the step back; "All payments" stays a list popup; with the history popups open, crossing 1180px does not move them; a bulk Undo sent after the same row was changed by hand to another value and back would overwrite it (needs a row version, backend scope); `tx-list.scss` is 6.66 kB against a 5 kB budget warning (error at 8 kB). Not exercised: NVDA on the row buttons, real touch hardware, an open dropdown inside the pane beyond Escape. Visual baselines for Transactions are CI-only and stale (closed at P3-24, not now). Open from G-TX-M: U1 (balance-break detail) and U4 (differences 2, 6 and 7).
+**Remaining deviations and limitations (recorded in `transactions-design.md`):** Escape and Close end the whole inspector, Back is the step back; "All payments" stays a list popup; with the history popups open, crossing 1180px does not move them; a bulk Undo sent after the same row was changed by hand to another value and back would overwrite it (needs a row version, backend scope); `tx-list.scss` is 6.72 kB against a 5 kB budget warning (error at 8 kB). Not exercised: NVDA on the row buttons, real touch hardware, an open dropdown inside the pane beyond Escape. Visual baselines for Transactions are CI-only and stale (regenerated in P3-24a after G-TX-B). U1 and U4 from G-TX-M are closed (above).
 
-## 4. What is still missing, and the cheapest way to close each
+## 4. Open items and blockers (the single list, 2026-12-07)
 
-| Gap | Affects | Cost |
-|---|---|---|
-| Owner answer | all three gates | yours |
-| Shell `architecture-reviewer` and `design-reviewer` verdicts | G-SHELL-B | one Opus read and one Opus screenshot pass; optional, you decide |
-| Browser test of the shell itself (rail, bottom bar, More sheet, skip link) | G-SHELL-B | small Playwright spec; not planned unless you want it |
-| Ten-width V-1 (four are run) | G-SHELL-B and every screen | a decision on whether to change the criteria text or the spec; neither was touched here |
-| Transactions `design-reviewer` verdict | G-TX-B | optional |
-| Screenshots at 360, 414, 768, 1024, 1280, 1920 | both built gates | not captured; four widths follow the project's few-widths rule |
-| Screen-reader pass, real device | both | P6 |
+| # | Item | Gate | Blocks the gate? | Who and what |
+|---|---|---|---|---|
+| 1 | Final approval from your visual review of the pictures in sections 1 to 3 | G-SHELL-B, G-TX-B | **yes** | you |
+| 2 | Shell focus fixes, P3-04a: skip link, route focus, session warning against open dialogs (section 2) | G-SHELL-B | **yes**, unless you waive them | you authorise the task; it follows green CI |
+| 3 | Linux CI run of the 320px fix (T-2 at 320) | G-TX-B (condition C1) | **yes** | needs your push approval (G-PUSH) |
+| 4 | The two Transactions visual baselines regenerated (P3-24a) | none | no: expected failure, not a defect | after G-TX-B and the push; delivers green CI |
+| 5 | Owner choices from the shell review: expiry paths and the phone tab order | G-SHELL-B | no | you |
+| 6 | Browser test of the shell itself (rail, bottom bar, More sheet); P3-04a adds one for the skip link | G-SHELL-B | no | optional beyond P3-04a |
+| 7 | Transactions `design-reviewer` verdict | G-TX-B | no | optional |
+| 8 | Screenshots at 360, 414, 768, 1024, 1280, 1920 | both built gates | no | targeted checks only (V-1 is four widths) |
+| 9 | Screen-reader pass, real device | both | no | P6 |
+| 10 | Deferred technical debt: the `tx-list.scss` budget and unbroken payee names | none | no | `backlog.md` |
+
+## 5. Pictures for the final visual approval (shortlist, 2026-12-07)
+
+All local (see "Where the pictures are"). Paths are relative to `docs/ui-redesign/`.
+
+**G-SHELL-B** (`evidence/P3-owner-review/shell/`, taken from `893bb2b`): `shell-1440`, `shell-820`, `shell-390`, `shell-320`, `shell-390-more-open`, `shell-1440-skiplink-focus`, `shell-390-focus-ring`. The skip-link picture shows the focus ring only; it does not show the reload defect in section 2.
+
+**G-TX-B** (`evidence/P3-owner-review/transactions/`): `list-1440`, `list-390`, `list-320` and `inspector-320` (both retaken 2026-12-07 after the 320px fix), `inspector-1440`, `inspector-390`, `filters-open-390`, `filtered-empty-390`, `loading-390`, `error-390`, `related-1440` and `related-390` (with their `-before`). The fix itself: `evidence/P3-tx-320-fix/before-fixture-317.png` against `after-fixture-317.png`, and `after-fixture-320.png`. `inspector-1440` and `list-390` also show the selection ring and the copy of G-TX-M differences 2 and 6.
+
+**G-RULES-M** (`prototypes/rules/`, rebuilt 2026-12-07 with "Preview a run"): `main-1440`, `main-820`, `main-390`, `main-320`, `draft-1440`, `draft-390`, `edit-1440`, `edit-errors-390`, `preview-1440`, `preview-390`, `confirm-390`, `history-1440`. `proposal-counts-1440` shows the deferred Track F ideas and is not part of the approval.
