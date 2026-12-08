@@ -171,3 +171,21 @@ Classes: **A** complete and accepted; **B** implemented, awaiting acceptance; **
 - R-2 (chart text not in viewBox units) for `DashTrend`: accepted through renders, not re-checked in code.
 - The shell's own reviewer verdicts: absent from the docs, not searched in commit history beyond bodies.
 - No tests were re-run; counts are the recorded ones.
+
+## 12. Rule integrity audit, 2026-12-08 (read-only; nothing repaired, published or recategorised)
+
+Owner decision 2026-12-08: audit the stored rule revisions for `all` to `any` conversions caused by the editor fault fixed in P3-19a. Method: the database was opened read-only (`mode=ro`, the repo's `open_read_only`, which also refuses an out-of-date schema) and only the ruleset tables were read; every version was compared with its parent, rule by rule and node by node. `python -m app.tools.rules_export` was not used, because it opens the file through `connect()`, which can migrate it. Only the structure was examined and recorded (operators, fields, counts); no rule text is in this document. No transaction was read.
+
+| Finding | Class | Detail |
+|---|---|---|
+| Two stored versions: v1 (retired, 2026-12-02) and v2 (active, 2026-12-03), each 27 rules, both from user edits | scope | A draft edited and discarded leaves no history, so a flip that never reached a saved version cannot be seen |
+| No `all` to `any` (or `any` to `all`) change between v1 and v2, at any depth, inside or outside `not` | **no corruption found** | The P3-19a signature is absent from the stored history |
+| `groceries` and `food_dining` gained narration words in v2, inside the existing `any` (one as a nested `any`) | intentional-looking | A nested `any` in an `any` means the same as a flat one; the rule was widened, not flipped |
+| `dividend` gained a second `any` (narration words) beside the subject words, inside the `all` | **ambiguous** | The rule now needs a subject word and a narration word. That narrows it, the opposite direction of the P3-19a fault, so it may be deliberate; if the intent was "either", the group should be inside the existing `any` |
+| `groceries` has an `any` mixing subject and narration tests | intentional-looking | Mixed fields in an `any` are valid and expected for "this word in either place" |
+
+Not determined: a rule that was already `any` before the editor fault cannot be told apart from one flipped by it, since both look like a deliberate list of words; the data alone cannot settle that.
+
+Affected transactions: not identified. That needs transaction rows from the real database, which was not authorised. A safe way, if wanted: a rules preview in the app (it changes nothing until applied) after the owner has looked at `dividend`.
+
+Proposed repair, for the owner to decide: none for corruption (none found). For `dividend`: if "either" was meant, move the narration words into the subject `any` and publish a new version; otherwise leave it. No repair, publish or recategorisation was done.
