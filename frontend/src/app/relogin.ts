@@ -29,20 +29,34 @@ export class ReloginService {
         autoFocus: '#relogin-password',
         data: { writesRefused: this.refused.asReadonly() },
         disableClose: true, // answered with a button; Escape must not drop the reads waiting behind it
+        closeOnNavigation: false, // Back must not drop the box while the session is held and the page is still on screen
+        ariaModal: true, // the CDK default is false, and a dialog left under this one must not be readable
       });
       this.ref.closed.subscribe((ok) => {
         this.ref = null;
         this.answer = null;
         this.refused.set(0);
-        // The element focus was to return to may be gone (the warning's button): main is the nearest place.
-        const here = document.activeElement;
-        if (ok === true && (!here || here === document.body))
-          document.getElementById('main')?.focus();
+        if (ok === true) this.settleFocus();
         answer.next(ok === true);
         answer.complete();
       });
     }
     return this.answer.pipe(take(1));
+  }
+
+  // The box gives focus back to the element it came from. When that element is gone or never had focus, the
+  // nearest place is whatever still holds the person: a dialog left open (main behind its backdrop would let
+  // focus out of it), the transaction details, and only then the page.
+  private settleFocus() {
+    const here = document.activeElement;
+    if (here && here !== document.body) return;
+    const dialogs = this.dialog.openDialogs;
+    const under =
+      dialogs[dialogs.length - 1]?.overlayRef.overlayElement.querySelector<HTMLElement>(
+        '.cdk-dialog-container',
+      );
+    const owner = document.querySelector<HTMLElement>('[data-focus-owner] [tabindex="-1"]');
+    (under ?? owner ?? document.getElementById('main'))?.focus();
   }
 
   isOpen(): boolean {

@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Dialog } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
@@ -13,6 +14,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from './auth.service';
 import { SessionClock } from './session-clock';
 import { Icon } from './shared/icon';
@@ -62,6 +64,7 @@ export class SessionWarning {
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly dialog = inject(Dialog);
+  private readonly announcer = inject(LiveAnnouncer);
 
   readonly logoutNow = output();
   // The server had already ended the session when "Stay logged in" asked.
@@ -137,6 +140,10 @@ export class SessionWarning {
       const shown = this.mode() !== null;
       untracked(() => this.focusWhen(shown));
     });
+    // A warning that came up under a dialog took no focus then; it takes it when the dialog is gone.
+    this.dialog.afterAllClosed
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => this.focusWhen(untracked(() => this.mode() !== null)));
   }
 
   protected stay() {
@@ -161,7 +168,15 @@ export class SessionWarning {
     const key = mode === null ? null : `${mode}${point}`;
     if (key === this.spokenKey) return;
     this.spokenKey = key;
-    this.spoken.set(mode === null ? '' : spokenAt(mode, point, left));
+    const text = mode === null ? '' : spokenAt(mode, point, left);
+    this.spoken.set(text);
+    // An open dialog makes the CDK hide the page, this live region with it, from a screen reader. The announcer's
+    // element is kept out of that, and the warning itself cannot be reached until the dialog is closed.
+    if (text && this.dialog.openDialogs.length > 0) {
+      void this.announcer.announce(`${text} Close this dialog first.`, 'polite');
+    } else if (!text) {
+      this.announcer.clear(); // the announcer keeps its last line until the next one; a gone warning must not be readable
+    }
   }
 
   // The warning takes focus so the keyboard can answer it at once, unless a dialog or the transaction details have

@@ -1,12 +1,14 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Dialog } from '@angular/cdk/dialog';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ApplicationRef, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuthService } from './auth.service';
 import { SessionClock } from './session-clock';
 import { SESSION_CHANNEL } from './session-sync';
 import { SessionWarning } from './session-warning';
+import { FRAME_CONFIG } from './shared/dialog-frame';
 import { FakeSessionChannel } from './testing/session-channel';
 
 describe('SessionWarning', () => {
@@ -196,6 +198,66 @@ describe('SessionWarning', () => {
       expect(box()).toBeNull();
       expect(document.activeElement).toBe(inside);
       ref.close();
+    });
+
+    describe('while a modal dialog is open', () => {
+      @Component({ template: '<button id="in-dialog">Inside</button>' })
+      class Inner {}
+      let announce: ReturnType<typeof vi.spyOn>;
+      let ref: DialogRef<unknown, Inner>;
+
+      beforeEach(() => {
+        announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+        ref = TestBed.inject(Dialog).open(Inner, FRAME_CONFIG);
+        TestBed.inject(ApplicationRef).tick();
+        document.getElementById('in-dialog')!.focus();
+      });
+      afterEach(() => ref.close());
+
+      // The CDK hides the whole page from a screen reader while a dialog is open, the warning's own live region
+      // with it; the announcer's element is kept outside that, so it is what is heard.
+      it('is said through the announcer, because the page and its live region are hidden', () => {
+        begin(130);
+        pass(10);
+        expect(root().getAttribute('aria-hidden')).toBe('true');
+        expect(announce).toHaveBeenCalledWith(
+          'You will be logged out in 2 minutes. Close this dialog first.',
+          'polite',
+        );
+        pass(60); // 1:00 left
+        expect(announce).toHaveBeenCalledTimes(2);
+      });
+
+      it('clears the announcer when the warning goes, so its last line cannot be read later', () => {
+        const clear = vi.spyOn(TestBed.inject(LiveAnnouncer), 'clear');
+        begin(130);
+        pass(10);
+        expect(clear).not.toHaveBeenCalled();
+        auth.heardActive();
+        pass(1);
+        expect(box()).toBeNull();
+        expect(clear).toHaveBeenCalled();
+      });
+
+      it('takes focus once the dialog is closed and the warning is still up', () => {
+        begin(130);
+        pass(10);
+        TestBed.tick();
+        expect(document.activeElement?.id).toBe('in-dialog');
+        ref.close();
+        TestBed.inject(ApplicationRef).tick();
+        fixture.detectChanges();
+        TestBed.tick();
+        expect(document.activeElement?.textContent?.trim()).toBe('Stay logged in');
+      });
+    });
+
+    it('is not sent to the announcer when no dialog hides the page; the page itself says it', () => {
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+      begin(130);
+      pass(10);
+      expect(spoken()).toBe('You will be logged out in 2 minutes.');
+      expect(announce).not.toHaveBeenCalled();
     });
 
     it('leaves focus in the transaction details, which keep it as the dialog does', () => {
