@@ -18,10 +18,22 @@
 
 @switch (svc.state()) {
   @case ('loading') {
-    <div class="state" role="status">
-      <p>Loading the recurring payments…</p>
-      <div class="skeleton" aria-hidden="true"></div>
-      <div class="skeleton" aria-hidden="true"></div>
+    <div class="stack" role="status">
+      <p class="sr-only">Loading the recurring payments…</p>
+      <div class="card sk-card sk-strip" aria-hidden="true">
+        <div class="skeleton sk-line"></div>
+        <div class="skeleton sk-figure"></div>
+      </div>
+      <div class="chips sk-chips" aria-hidden="true">
+        @for (n of [1, 2, 3, 4, 5]; track n) {
+          <div class="skeleton sk-chip"></div>
+        }
+      </div>
+      <div class="card sk-card" aria-hidden="true">
+        @for (n of [1, 2, 3, 4]; track n) {
+          <div class="skeleton sk-row"></div>
+        }
+      </div>
     </div>
   }
   @case ('error') {

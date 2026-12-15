@@ -154,6 +154,7 @@ button.quiet {
 
 .chips {
   margin: 0;
+  gap: 8px 12px;
 }
 
 .tl {
@@ -296,6 +297,49 @@ button.quiet {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
+
+  // Each answer takes its share of the row and wraps under the other when the card is narrow.
+  button {
+    flex: 1 1 150px;
+    justify-content: center;
+    min-width: 0;
+    text-align: center;
+  }
+}
+
+// The loading state keeps the shape of the page, with the same gaps as the loaded one.
+.sk-card {
+  display: grid;
+  gap: 12px;
+}
+
+.sk-strip {
+  gap: 16px;
+}
+
+.sk-line {
+  width: 30%;
+  height: 12px;
+}
+
+.sk-figure {
+  width: 50%;
+  height: 32px;
+}
+
+.sk-chips {
+  gap: 12px;
+}
+
+.sk-chip {
+  align-self: auto;
+  width: 84px;
+  height: var(--ft-control-height);
+  border-radius: 999px;
+}
+
+.sk-row {
+  height: 48px;
 }
 
 // A payment on the left with what was seen under it, and its amount and answer on the right.
