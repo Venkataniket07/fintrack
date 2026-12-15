@@ -104,7 +104,7 @@ Not captured fresh: 820 versions of filters-open, filtered-empty, loading and er
 | 1 | Final approval from your visual review of the pictures in sections 1 to 3 | G-SHELL-B, G-TX-B | **yes** | you |
 | 2 | Shell focus fixes, P3-04a (section 2) | G-SHELL-B | no longer: **implemented and validated**, local commit | none |
 | 3 | Linux CI result for the 320px fix (T-2 at 320); `4b0ab38` is already on `origin/main` | G-TX-B (condition C1) | no: **met** | read 2026-12-15 with `gh`: T-2 at 320 passed on Linux (run 47783172703) |
-| 4 | The two Transactions visual baselines regenerated (P3-24a) | none | no: expected failure, not a defect | after G-TX-B and the push; delivers green CI |
+| 4 | The two Transactions visual baselines regenerated (P3-24a) | none | no: expected failure, not a defect | after G-TX-B and the push; delivers green CI. **Done 2026-12-15** (`da499f5`, three images, CI green) |
 | 5 | Owner choices from the shell review: expiry paths and the phone tab order | G-SHELL-B | no | decided 2026-12-07 and built; one open note: the warning is unreachable by keyboard under a modal dialog (`backlog.md`) |
 | 6 | Browser test of the shell itself (rail, bottom bar, More sheet) | G-SHELL-B | no | P3-04a added three keyboard tests; the rest is optional |
 | 7 | Transactions `design-reviewer` verdict | G-TX-B | no | optional |

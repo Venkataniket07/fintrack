@@ -286,7 +286,7 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 | Overview | P3-05, P3-10 to P3-12 | accepted (G-DASH-B, `5a23051`) |
 | Transactions | P3-13 to P3-18 | built (`392a271`, `6590d3b`, `0c96e70`, 320px fix `4b0ab38`); G-TX-B pending |
 | Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); P3-19a fixed and P3-19b classified (below); P3-20 to P3-22 blocked on green CI and G-RULES-M |
-| Close-out | P3-23, P3-24a, P3-24b, P3-25 | pending |
+| Close-out | P3-23, P3-24a, P3-24b, P3-25 | P3-24a **done** (2026-12-15, `da499f5`, CI green); the rest pending |
 
 **Shell review, 2026-12-07 (one focused Opus `architecture-reviewer` pass; findings were also checked in a browser where noted).**
 - Must fix before approving G-SHELL-B: (1) the skip link: with `<base href="/">` the plain `href="#main"` reloads the app and lands on `/dashboard#main` from any other route (**reproduced in a browser**; the one existing test reads the attribute and never presses the link); (2) no route change moves focus to `main` (P3-04 required it); (3) the session warning takes focus from an open dialog or the Transactions inspector and returns it blindly.
@@ -319,7 +319,7 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 
 1. Owner visual review of the shortlist (G-SHELL-B, G-TX-B, G-RULES-M). P3-04a (with its 2026-12-08 closure), P3-19a and P3-19b (with the shipped-file correction) are done and committed locally.
 2. Read and record the Linux CI result for `4b0ab38`, already on `origin/main`: the 320px check must pass (condition C1 of G-TX-B). Blocked: it could not be read from here (above). The local commits still need a push approval, by PR.
-3. P3-24a: regenerate the two Transactions baselines on CI, the owner looks at both images, CI is green. This unlocks feature work.
+3. P3-24a: **done 2026-12-15.** Baselines regenerated on CI (run 49510869933), the owner accepted the three changed images (transactions @390 and @1440, recurring @390), committed in `da499f5`; CI run 49515197485 is green (186 passed). This unlocks feature work under the standing rule.
 4. G-SHELL-B on the owner's visual approval.
 5. P3-20, P3-21, P3-22 (Rules), P3-23 (conformance review), P3-24b (remaining baselines), P3-25, G-P3.
 
@@ -330,6 +330,6 @@ G-TX-B does not wait for CI and CI does not wait for a later gate: the CI check 
 - **Backend regression, 2026-12-08:** `tests/api`, `repo`, `core`, `tools` and `importers` in one run, with the corrected `categories.yaml` in the tree: 4481 passed, 2 skipped, 0 failed (26 min). The earlier interrupted run was discarded, not counted. `tests/fuzz` and `tests/real` were not run. Tested tree: HEAD `965ce51` plus the billpay change, committed next.
 
 - **P3-20 (Rules, feature work): not ready.** Blocked by the standing rule: CI is not known to be green (condition C1 unread; the two Transactions visual baselines fail until P3-24a), and G-RULES-M is only conditionally approved pending the owner's visual review. The two rule-correctness items that were prerequisites (P3-19a, P3-19b) are done.
-- **P3-24a (baseline regeneration): not started and not ready to approve.** It needs its own baseline regeneration on CI and the owner's look at both images; nothing was regenerated.
+- **P3-24a (baseline regeneration): done, 2026-12-15.** Before the baselines, the owner decided billpay option (a) (`40a1c55`, bare keyword restored), so the Rules baselines needed no change. The `ui-baselines` run 49510869933 gave 12 images; three differed from the committed ones (transactions @390 and @1440, stale since `af64f44`; recurring @390, from `66f386b`) and the owner accepted all three after looking at every image; only those three were committed (`da499f5`). CI run 49515197485 on `da499f5`: all jobs passed, `ui-checks` 186 passed, 0 failed. This item was written when it was not started; the standing rule's condition (green CI) is now met.
 - **G-SHELL-B:** code-ready (validated, reviewed, no open defect); blocked only on the owner's visual review. **G-TX-B** and **G-RULES-M** stay conditionally approved. No gate was marked owner approved by this work.
 - **Owner decisions still open:** visual approval of the three shortlists; how to unblock C1 (above); whether `billpay card` and `billpay cc` match the bank's real card-bill narrations, and, separately, whether to import, publish and run the corrected `categories.yaml` on the existing installation; whether `dividend` was meant as "either" (`p3-reconciliation.md` section 12); a PR push approval for the local commits.
