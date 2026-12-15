@@ -206,6 +206,8 @@ Owner authorised a narrow read of the transaction table on 2026-12-15. Method: `
 - A keyword cannot express the 7-row pattern: the bank code is followed by digits, so a phrase such as `billpay dr <bank>` fails on the whole-word match. The rules DSL can: `contains_substr` on `narration` with `billpay dr <bank>` matched exactly those 7 rows and no other row; `cc billpay` as a keyword matches the 8th and nothing else. Both need a draft and a publish by the owner.
 - **Recommendation (owner decision):** do not rely on the three shipped phrases. Either (a) restore the bare keyword in `categories.yaml` until the data shows a utility `billpay`, or (b) keep the narrower yaml, add `cc billpay`, and in the ruleset add a `contains_substr` rule for the 7-row pattern. Neither is applied; the yaml and the tests are unchanged.
 
+Owner decision 2026-12-15: option (a). The bare `billpay` keyword is back in `credit_card_payment` and `test_billpay_shipped_rules.py` now asserts it; the Rules page text returns to the pre-`b9c1ca4` wording, so the Rules baselines are made once (P3-24a).
+
 **Dividend rule, v1 against v2.** Both are `all[ direction = credit, any[ subject has the whole word dividend | div | achcr ] ]`. v2 adds a third item to the `all`: `any[ narration has the whole word dividend | div | achcr ]`.
 
 | Version | Meaning | Rows matched |

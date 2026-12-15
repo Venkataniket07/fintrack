@@ -1,5 +1,6 @@
-"""The shipped categories.yaml on BILLPAY, the bank's generic bill-payment word: only a card-specific form is a credit card
-bill, and an ordinary bill is not. Invented narrations; both engines must agree on every row.
+"""The shipped categories.yaml on BILLPAY, the bank's generic bill-payment word: it is a credit card bill (it is listed
+before bills_utilities and the owner's statements show it only on card bills). Invented narrations; both engines must agree
+on every row.
 
 A manual category surviving a rules run is covered in tests/repo/test_rules_apply.py (a manual row is never proposed and is
 counted) and tests/core/test_rules_engine.py (no tree proposes over a manual row)."""
@@ -25,36 +26,25 @@ def both(text: str, direction: str = "debit") -> tuple[str | None, str]:
 
 
 @pytest.mark.parametrize("text", [
-    "CARD BILLPAY TEST BANK",
-    "BILLPAY CARD TEST BANK",
-    "BILLPAY CC TEST BANK",
-    "billpay cc test bank",
-    "BILLPAY CREDIT CARD TEST BANK",  # already the credit card phrase
+    "IB BILLPAY DR-TESTBANK0000000000000000",
+    "UPI-TESTAPP TESTBANK CC BILLPAY-000000000000",
+    "BILLPAY TEST BANK",
+    "billpay test bank",
 ])
 @pytest.mark.parametrize("direction", ["debit", "credit"])
-def test_a_card_specific_billpay_is_a_credit_card_bill(text: str, direction: str) -> None:
+def test_billpay_is_a_credit_card_bill(text: str, direction: str) -> None:
     assert both(text, direction) == ("credit_card_payment", "rule")
 
 
-@pytest.mark.parametrize("text, key", [
-    ("BILLPAY DR-TESTBOARD-GENERIC", None),
-    ("BILLPAY TEST ELECTRICITY BOARD", "bills_utilities"),
-    ("BILLPAY TEST BROADBAND", "bills_utilities"),
-    ("BILLPAY TEST AIRTEL POSTPAID", "bills_utilities"),
-    ("BILLPAY 000123 REF", None),
-    ("BILLPAYMENT TEST CARDHOLDER", None),
-    ("BILLPAY CARDIO TEST", None),  # card is a whole word, not a prefix
+@pytest.mark.parametrize("text", [
+    "BILLPAYMENT TEST CARDHOLDER",  # billpay is a whole word, not a prefix
+    "BILLPAY123 TEST GENERIC",
 ])
-def test_a_plain_billpay_is_never_a_credit_card_bill(text: str, key: str | None) -> None:
-    assert both(text) == (key, "rule" if key else "none")
+def test_billpay_inside_a_longer_word_is_not_a_credit_card_bill(text: str) -> None:
+    assert both(text)[0] != "credit_card_payment"
 
 
-def test_a_credit_with_a_plain_billpay_utility_narration_is_not_a_credit_card_bill() -> None:
-    assert both("BILLPAY TEST ELECTRICITY BOARD", "credit")[0] != "credit_card_payment"
-
-
-def test_a_row_with_a_card_word_and_a_utility_word_goes_to_the_category_listed_first() -> None:
+def test_credit_card_bill_is_listed_before_bills_utilities() -> None:
     keys = [c.key for c in CATS.items]
     assert keys.index("credit_card_payment") < keys.index("bills_utilities")
-    assert both("BILLPAY CARD TEST ELECTRICITY") == ("credit_card_payment", "rule")
-    assert both("BILLPAY TEST ELECTRICITY CC") == ("bills_utilities", "rule")  # not adjacent: no card phrase
+    assert both("BILLPAY TEST ELECTRICITY") == ("credit_card_payment", "rule")

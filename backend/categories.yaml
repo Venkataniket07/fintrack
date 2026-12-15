@@ -35,10 +35,10 @@ categories:
   - key: credit_card_payment
     label: Credit card bill
     kind: transfer
-    # Never the bare word billpay: it is the bank's generic bill-payment service and carries electricity, broadband and
-    # water bills too, which would land here because this category is listed before bills_utilities.
-    keywords: [cred, credit card, creditcard, cc payment, billdesk cc, card billpay, billpay card, billpay cc,
-               sbi card, sbicard, amex, american express, onecard]
+    # billpay is the bank's generic bill-payment word and could carry a utility bill, but in the owner's statements it
+    # appears only on card bills; this category is listed before bills_utilities, so a utility billpay would land here.
+    keywords: [cred, credit card, creditcard, cc payment, billdesk cc, billpay, sbi card, sbicard, amex,
+               american express, onecard]
   - key: self_transfer
     label: Self transfer
     kind: transfer  # own money between own accounts; no keywords: a row gets it when its transfer is confirmed
