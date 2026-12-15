@@ -189,3 +189,35 @@ Not determined: a rule that was already `any` before the editor fault cannot be 
 Affected transactions: not identified. That needs transaction rows from the real database, which was not authorised. A safe way, if wanted: a rules preview in the app (it changes nothing until applied) after the owner has looked at `dividend`.
 
 Proposed repair, for the owner to decide: none for corruption (none found). For `dividend`: if "either" was meant, move the narration words into the subject `any` and publish a new version; otherwise leave it. No repair, publish or recategorisation was done.
+
+## 13. Rule validation and integration readiness, 2026-12-15 (read-only; nothing imported, published, applied or recategorised)
+
+Owner authorised a narrow read of the transaction table on 2026-12-15. Method: `open_read_only` (`mode=ro`, `query_only`), 2,768 rows, run through the legacy engine with the `categories.yaml` before and after `b9c1ca4`, and through the compiled rulesets v1 and v2. Only counts and digit-masked patterns were taken; no narration, amount, date or number is recorded here.
+
+**BILLPAY (P3-19b).** 8 rows contain `billpay`; the three new phrases (`card billpay`, `billpay card`, `billpay cc`) match **0** rows. All 8 are stored as `credit_card_payment`, and the old keyword and rulesets v1 and v2 give the same.
+
+| Pattern (digits masked) | Rows | Old yaml | Shipped yaml (`b9c1ca4`) |
+|---|---|---|---|
+| `IB BILLPAY DR-<bank code + digits>-<card number, masked>` | 7 | credit card bill | none (false negative) |
+| `UPI-<app> <issuer> CC BILLPAY-<ref>` | 1 | credit card bill | none (false negative) |
+
+- Over all 2,768 rows the old and the shipped yaml differ on exactly these 8, all in the same direction. There are **0** utility bills (electricity, broadband, water) with `billpay` in this data, so the false positive that motivated the change is not seen here. The risk stays real in principle, since the category is listed before `bills_utilities`.
+- The active ruleset v2 still holds the old keyword, so nothing stored changes. The shipped yaml matters on a fresh seed or a yaml import.
+- A keyword cannot express the 7-row pattern: the bank code is followed by digits, so a phrase such as `billpay dr <bank>` fails on the whole-word match. The rules DSL can: `contains_substr` on `narration` with `billpay dr <bank>` matched exactly those 7 rows and no other row; `cc billpay` as a keyword matches the 8th and nothing else. Both need a draft and a publish by the owner.
+- **Recommendation (owner decision):** do not rely on the three shipped phrases. Either (a) restore the bare keyword in `categories.yaml` until the data shows a utility `billpay`, or (b) keep the narrower yaml, add `cc billpay`, and in the ruleset add a `contains_substr` rule for the 7-row pattern. Neither is applied; the yaml and the tests are unchanged.
+
+**Dividend rule, v1 against v2.** Both are `all[ direction = credit, any[ subject has the whole word dividend | div | achcr ] ]`. v2 adds a third item to the `all`: `any[ narration has the whole word dividend | div | achcr ]`.
+
+| Version | Meaning | Rows matched |
+|---|---|---|
+| v1 | credit, and a dividend word in the subject | 67 |
+| v2 | credit, a dividend word in the subject **and** in the narration | 67 |
+| "either" (the two `any` groups merged into one) | credit, and a dividend word in the subject or in the narration | 67 |
+
+- No row matches one version only; all 67 are stored `dividend` by rule, and v1 and v2 give the same category on every one. No credit row with a dividend word anywhere is missed. The subject is the counterparty on a bank rail and the whole narration otherwise, so on this data the second group never excludes anything; it only could on a row whose subject has the word but whose narration does not.
+- **Recommendation:** `all` (direction and subject words) stays correct: it is the stricter reading, and merging into `any` would broaden the rule with no row to justify it. The extra narration group in v2 is redundant on this data and harmless. If the owner wants the rule simple, publish v1's shape. No change is needed for correctness. This settles the "ambiguous" row in section 12.
+
+**Integration status.**
+- 11 local commits ahead of `origin/main` (`4b0ab38`): 34 files, +1,463 −84: docs (design records), the shell focus fixes (P3-04a), the editor `all` to `any` fix (P3-19a), the yaml and tests (P3-19b). No README, palette, database, credential, spreadsheet or statement file; no secret or personal number in any added line; the one long digit run in the tests is an invented reference already on `main`.
+- The CI of `4b0ab38` could not be read (the GitHub API answered 404 without a login; `gh` is not installed). Not retried.
+- `ci.yml` runs on `pull_request` and checks out the merge result: backend tests (Windows and Linux) and pyright; frontend unit tests and build (both); the Chrome smoke; on Ubuntu 24.04 the contrast check and every Playwright project (harness, layout, a11y, smoke, and `visual` because CI is set). The shell fixes in `57ae1ea` and `965ce51` are exercised there for the first time in a browser. Expected red on that run: `visual` `transactions @390` and `@1440` (stale baselines, P3-24a).
