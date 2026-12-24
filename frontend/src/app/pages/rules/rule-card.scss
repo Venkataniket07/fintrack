@@ -1,0 +1,204 @@
+:host {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: start;
+  padding: 14px 12px;
+  border-top: 1px solid var(--ft-border);
+}
+
+:host(:first-child) {
+  border-top: 0;
+}
+
+.ord {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-raised);
+
+  b {
+    font-size: var(--ft-fs-section);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    color: var(--ft-text-2);
+    font-size: var(--ft-fs-small);
+  }
+}
+
+.body {
+  min-width: 0;
+}
+
+p {
+  margin: 0;
+}
+
+.sent {
+  line-height: 28px;
+
+  b {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.give {
+  white-space: nowrap;
+}
+
+.expand {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ft-accent);
+  font: inherit;
+  text-decoration: underline;
+  vertical-align: baseline;
+}
+
+.tried {
+  margin-top: 4px;
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-small);
+}
+
+details {
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-small);
+}
+
+summary {
+  width: max-content;
+  min-height: max(32px, var(--ft-touch-min));
+  align-content: center;
+  cursor: pointer;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 4px 0 0;
+}
+
+dd {
+  margin: 0;
+  color: var(--ft-text);
+  overflow-wrap: anywhere;
+}
+
+.ref {
+  font-family: var(--ft-font-mono);
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+// A mark says what the draft does with a rule in a word and a sign, so colour is never the only carrier.
+.mk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  font-size: var(--ft-fs-small);
+  font-weight: 500;
+  white-space: nowrap;
+
+  b {
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    line-height: 1;
+    border-radius: 50%;
+    background: var(--ft-card);
+  }
+}
+
+:host([data-mark='added']) .mk {
+  background: var(--ft-pill-pos-bg);
+  color: var(--ft-income);
+}
+
+:host([data-mark='changed']) .mk {
+  background: var(--ft-accent-tint);
+  color: var(--ft-accent);
+}
+
+:host([data-mark='removed']) {
+  .mk {
+    background: var(--ft-pill-neg-bg);
+    color: var(--ft-pill-neg-ink);
+  }
+
+  .sent,
+  .ord b {
+    color: var(--ft-muted);
+    text-decoration: line-through;
+  }
+}
+
+@media (max-width: 760px) {
+  :host {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'ord mark'
+      'body body'
+      'acts acts';
+    gap: 6px 10px;
+  }
+
+  .ord {
+    grid-area: ord;
+    justify-self: start;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 10px;
+  }
+
+  .body {
+    grid-area: body;
+  }
+
+  .side {
+    display: contents;
+  }
+
+  .mk {
+    grid-area: mark;
+    justify-self: end;
+    align-self: center;
+  }
+
+  .acts {
+    grid-area: acts;
+    justify-content: flex-start;
+  }
+
+  // A tap target of the touch size around a link that stays in the line of text.
+  .expand {
+    display: inline-block;
+    margin: -8px 0;
+    padding: 8px 0;
+  }
+}

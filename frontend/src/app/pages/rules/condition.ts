@@ -133,27 +133,29 @@ function leafValue(c: Leaf): LeafValue {
     : { ...base, value: text(c.field, c.value) };
 }
 
-// Several text tests of one field and operator, any of which will do, are one row of words.
-// Only "any" reads as words: the row means "any of these", so an "all" of the same tests would be saved as "any".
-function asWords(op: 'all' | 'any', items: Condition[]): LeafValue | null {
+type WordTest = Leaf & { value: string | number };
+
+// Two or more tests of one text field and operator, which differ only in the word.
+function sameTests(items: Condition[]): WordTest[] | null {
   const first = items[0];
-  if (
-    op !== 'any' ||
-    items.length < 2 ||
-    !('field' in first) ||
-    first.op === 'in' ||
-    first.op === 'between'
-  )
+  if (items.length < 2 || !('field' in first) || first.op === 'in' || first.op === 'between')
     return null;
   if (!takesWords(first.field, first.op)) return null;
   const same = items.every(
     (i) => 'field' in i && 'value' in i && i.field === first.field && i.op === first.op,
   );
-  return same
+  return same ? (items as WordTest[]) : null;
+}
+
+// Several such tests, any of which will do, are one row of words.
+// Only "any" reads as words: the row means "any of these", so an "all" of the same tests would be saved as "any".
+function asWords(op: 'all' | 'any', items: Condition[]): LeafValue | null {
+  const tests = op === 'any' ? sameTests(items) : null;
+  return tests
     ? {
-        ...emptyLeaf(first.field),
-        op: first.op,
-        values: items.map((i) => String((i as { value: string | number }).value)),
+        ...emptyLeaf(tests[0].field),
+        op: tests[0].op,
+        values: tests.map((t) => String(t.value)),
       }
     : null;
 }
@@ -223,6 +225,7 @@ export function toCondition(n: NodeValue): Condition {
 export interface Part {
   text: string;
   strong?: boolean;
+  more?: Part[]; // the rest of a long list, which a card holds back until asked
 }
 
 export type AccountName = (id: number) => string;
@@ -238,6 +241,39 @@ function join(parts: Part[][], word: string): Part[] {
   return parts.flatMap((p, i) => (i ? [{ text: ` ${word} ` }, ...p] : p));
 }
 
+// How many values of a list are said before the rest are held back.
+const LISTED = 4;
+
+function list(values: Part[]): Part[] {
+  const parts = values.flatMap((v, i) => (i ? [{ text: ', ' }, v] : [v]));
+  const cut = LISTED * 2 - 1;
+  return values.length > LISTED
+    ? [...parts.slice(0, cut), { text: '', more: parts.slice(cut) }]
+    : parts;
+}
+
+// One field tested for several words: whether one is enough, or all of them are needed.
+function rowPhrase(op: string, quantity: 'any' | 'all'): string {
+  if (op === 'contains_word') return `has ${quantity} of the words`;
+  if (op === 'contains_phrase') return `has ${quantity} of the phrases`;
+  if (op === 'contains_substr') return `contains ${quantity} of the texts`;
+  if (op === 'starts_with') return `starts with ${quantity} of`;
+  return `is exactly ${quantity === 'any' ? 'one' : 'all'} of`;
+}
+
+// A word and a phrase of one field differ only in length, so a sentence can list them together. The form cannot: it
+// keeps one operator to a row.
+function wordsOrPhrases(items: Condition[]): WordTest[] | null {
+  const first = items[0];
+  const fits = items.every(
+    (i) =>
+      (i.op === 'contains_word' || i.op === 'contains_phrase') &&
+      'field' in first &&
+      i.field === first.field,
+  );
+  return items.length > 1 && fits ? (items as WordTest[]) : null;
+}
+
 function leafParts(c: Leaf, accountName: AccountName): Part[] {
   const head: Part = { text: `${FIELD_LABEL[c.field] ?? c.field} ${opLabel(c.field, c.op)} ` };
   const strong = (v: string | number): Part => ({
@@ -245,8 +281,7 @@ function leafParts(c: Leaf, accountName: AccountName): Part[] {
     strong: true,
   });
   if (c.op === 'between') return [head, strong(c.low), { text: ' and ' }, strong(c.high)];
-  if (c.op === 'in')
-    return [head, ...c.values.flatMap((v, i) => [...(i ? [{ text: ', ' }] : []), strong(v)])];
+  if (c.op === 'in') return [head, ...list(c.values.map(strong))];
   return [head, strong(c.value)];
 }
 
@@ -256,13 +291,14 @@ export function describe(
   nested = false,
 ): Part[] {
   if (c.op === 'all' || c.op === 'any') {
-    const w = asWords(c.op, c.items);
-    if (w) {
-      const first = c.items[0] as Leaf & { value: string | number };
-      const head: Part = { text: `${FIELD_LABEL[first.field]} ${opLabel(first.field, first.op)} ` };
+    const same = sameTests(c.items);
+    const tests = same ?? wordsOrPhrases(c.items);
+    if (tests) {
+      const { field, op } = tests[0];
+      const phrase = same ? rowPhrase(op, c.op) : `has ${c.op} of the words or phrases`;
       return [
-        head,
-        ...w.values.flatMap((v, i) => [...(i ? [{ text: ', ' }] : []), { text: v, strong: true }]),
+        { text: `${FIELD_LABEL[field]} ${phrase} ` },
+        ...list(tests.map((t) => ({ text: String(t.value), strong: true }))),
       ];
     }
     const inner = join(

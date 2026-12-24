@@ -38,7 +38,10 @@ describe('Rules page', () => {
     [...root().querySelectorAll<HTMLButtonElement>('.chips button.chip')].find((b) =>
       flat(b).startsWith(label),
     )!;
-  const refs = (name: string) => [...section(name).querySelectorAll('td.ref')].map((c) => flat(c));
+  const cards = (name: string) => [
+    ...section(name).querySelectorAll<HTMLElement>('li[app-rule-card]'),
+  ];
+  const refs = (name: string) => cards(name).map((c) => flat(c.querySelector('.ref')));
   const click = (scope: ParentNode, label: string) => {
     buttonIn(scope, label)!.click();
     fixture.detectChanges();
@@ -115,9 +118,52 @@ describe('Rules page', () => {
         ],
       }),
     });
-    expect(flat(section('In use').querySelector('td.when'))).toBe(
-      'Payee is exactly asha and Amount is at least ₹18,000',
+    expect(flat(cards('In use')[0].querySelector('.sent'))).toBe(
+      'When Payee is exactly asha and Amount is at least ₹18,000, give it Food',
     );
+  });
+
+  it('shows the rest of a long row of words when asked', () => {
+    const items = ['cred', 'billdesk', 'ccpay', 'cardpay', 'ccbill', 'autopay'].map((value) => ({
+      op: 'contains_word' as const,
+      field: 'narration',
+      value,
+    }));
+    show({ active: ruleset({ rules: [rule('cc', 40, { when: { op: 'any', items } })] }) });
+    const card = cards('In use')[0];
+    const sent = () => flat(card.querySelector('.sent'));
+    const more = buttonIn(card, '+2 more')!;
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(card.querySelector<HTMLElement>('.more')!.hidden).toBe(true);
+    click(card, '+2 more');
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(card.querySelector<HTMLElement>('.more')!.hidden).toBe(false);
+    expect(sent()).toContain('cred, billdesk, ccpay, cardpay, ccbill, autopay');
+    click(card, 'Show fewer');
+    expect(card.querySelector<HTMLElement>('.more')!.hidden).toBe(true);
+  });
+
+  it('numbers the rules in the order they are tried, and keeps the name in Details', () => {
+    show({
+      active: ruleset({
+        rules: [rule('later', 20), rule('first', 10, { refund_eligible: true })],
+      }),
+    });
+    expect(refs('In use')).toEqual(['first', 'later']);
+    const [first, later] = cards('In use');
+    expect(flat(first.querySelector('.ord'))).toBe('10Order');
+    expect(flat(first)).toContain('Tried 1st of 2');
+    expect(flat(later)).toContain('Tried 2nd of 2');
+    expect(flat(first.querySelector('details'))).toContain(
+      'Money coming back from this merchant is a refund',
+    );
+    expect(flat(later.querySelector('details'))).toContain('Not used to recognise refunds');
+  });
+
+  it('explains how a transaction gets its category', () => {
+    show();
+    expect(text()).toContain('How a transaction gets its category');
+    expect(text()).toContain('A category you set by hand stays.');
   });
 
   it('says when the stored transactions are not on the rules in use', () => {
@@ -150,10 +196,13 @@ describe('Rules page', () => {
       ],
     });
     show({ draft });
-    const marks = [...section('Draft').querySelectorAll<HTMLElement>('tr.draft-row')].map((r) => [
-      r.dataset['mark'],
-      flat(r.querySelector('.ref')),
+    const marks = cards('Draft').map((r) => [r.dataset['mark'], flat(r.querySelector('.ref'))]);
+    expect(cards('Draft').map((r) => flat(r.querySelector('.mk')))).toEqual([
+      '~Changed',
+      '−Removed',
+      '+Added',
     ]);
+    expect(flat(cards('Draft')[1])).toContain('Was tried 3rd of 7 in the rules in use');
     expect(marks).toEqual([
       ['changed', 'rule-1'],
       ['removed', 'rule-3'],
@@ -280,10 +329,10 @@ describe('Rules page', () => {
     expect(flat(section('Draft'))).toContain('None open');
   });
 
-  it('runs the active rules even with an open draft', () => {
+  it('previews a run of the active rules even with an open draft', () => {
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     show({ draft: ruleset({ rules: COMMON.slice(1) }), view: 'in-use' });
-    click(section('In use'), 'Run rules');
+    click(section('In use'), 'Preview a run');
     http.expectOne({ method: 'POST', url: '/api/rules/3/dry-run?scope=active' }).flush({
       run: run(9, { ruleset_id: 3, from_ruleset_id: 3 }),
       changed: 1,

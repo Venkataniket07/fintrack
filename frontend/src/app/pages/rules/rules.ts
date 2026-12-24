@@ -1,4 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -21,15 +22,18 @@ import { LoadFailure } from '../../shared/load-failure';
 import { Snackbar } from '../../shared/snackbar';
 import { Part, describe } from './condition';
 import { changeCount } from './ruleset-edit';
+import { Mark, RuleCard } from './rule-card';
 import { RuleDialog, RuleDialogData } from './rule-dialog';
 import { RunProgress } from './run-progress';
-
-type Mark = 'added' | 'changed' | 'removed' | 'same';
 
 interface Row {
   mark: Mark;
   rule: Rule;
+  position: number; // where it is tried, among `total` rules
+  total: number;
 }
+
+const byOrder = (a: Rule, b: Rule) => a.priority - b.priority;
 
 // Rules in use show first a few of them; the rest are one press away.
 const SHOWN = 5;
@@ -40,19 +44,11 @@ const TABS: readonly { key: Tab; label: string }[] = [
   { key: 'draft', label: 'Draft' },
 ];
 
-const MARK_WORD: Record<Mark, string> = {
-  added: 'Added',
-  changed: 'Changed',
-  removed: 'Removed',
-  same: '',
-};
-const MARK_SIGN: Record<Mark, string> = { added: '+', changed: '~', removed: '−', same: '' };
-
 // The rules in use and, beside them, the one draft they are changed in. A rule in use is never edited: Change copies it into
 // the draft. Nothing counts until the draft is previewed and applied.
 @Component({
   selector: 'app-rules',
-  imports: [RouterLink, Badge, EmptyState, LoadFailure, RunProgress],
+  imports: [NgTemplateOutlet, RouterLink, Badge, EmptyState, LoadFailure, RuleCard, RunProgress],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './rules.scss',
   templateUrl: './rules.html',
@@ -88,8 +84,11 @@ export class Rules implements OnInit {
     const s = this.svc.status();
     return !s || s.in_sync || (s.applied_id === null && s.active?.source === 'seed');
   });
+  private readonly ordered = computed(() =>
+    [...(this.svc.active()?.ruleset.rules ?? [])].sort(byOrder),
+  );
   protected readonly inUse = computed(() => {
-    const rules = this.svc.active()?.ruleset.rules ?? [];
+    const rules = this.ordered();
     return this.showAllInUse() ? rules : rules.slice(0, SHOWN);
   });
   protected readonly inUseCount = computed(() => this.svc.active()?.ruleset.rules.length ?? 0);
@@ -106,14 +105,26 @@ export class Rules implements OnInit {
     const mark = new Map<string, Mark>();
     d.added.forEach((r) => mark.set(r.ref, 'added'));
     d.changed.forEach((c) => mark.set(c.after.ref, 'changed'));
-    const kept = this.showAllDraft()
-      ? draft.ruleset.rules
-      : draft.ruleset.rules.filter((r) => mark.has(r.ref));
+    const all = [...draft.ruleset.rules].sort(byOrder);
+    const inUse = this.ordered();
+    // A removed rule has no place in the draft's order, so it keeps the one it had in the rules in use.
     const rows: Row[] = [
-      ...kept.map((rule) => ({ mark: mark.get(rule.ref) ?? ('same' as Mark), rule })),
-      ...d.removed.map((rule) => ({ mark: 'removed' as Mark, rule })),
+      ...all.map((rule, i) => ({
+        mark: mark.get(rule.ref) ?? ('same' as Mark),
+        rule,
+        position: i + 1,
+        total: all.length,
+      })),
+      ...d.removed.map((rule) => ({
+        mark: 'removed' as Mark,
+        rule,
+        position: inUse.findIndex((r) => r.ref === rule.ref) + 1,
+        total: inUse.length,
+      })),
     ];
-    return rows.sort((a, b) => a.rule.priority - b.rule.priority);
+    return rows
+      .filter((r) => this.showAllDraft() || r.mark !== 'same')
+      .sort((a, b) => byOrder(a.rule, b.rule));
   });
   protected readonly unchanged = computed(() => {
     const d = this.svc.changes();
@@ -121,9 +132,6 @@ export class Rules implements OnInit {
     return d ? n - d.added.length - d.changed.length : 0;
   });
   protected readonly newCategories = computed(() => this.svc.changes()?.categories.added ?? []);
-
-  protected readonly markWord = MARK_WORD;
-  protected readonly markSign = MARK_SIGN;
 
   ngOnInit() {
     this.svc.load();

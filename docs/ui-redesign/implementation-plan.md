@@ -285,7 +285,7 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 | Primitives | P3-02, P3-03, P3-06 to P3-09 | P3-02 deferred to P5; the rest superseded |
 | Overview | P3-05, P3-10 to P3-12 | accepted (G-DASH-B, `5a23051`) |
 | Transactions | P3-13 to P3-18 | built (`392a271`, `6590d3b`, `0c96e70`, 320px fix `4b0ab38`); G-TX-B pending |
-| Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); P3-19a fixed and P3-19b classified (below); G-RULES-M approved 2026-12-24; G-SHELL-B approved 2026-12-24; P3-20 can start |
+| Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); P3-19a fixed and P3-19b classified (below); G-RULES-M approved 2026-12-24; G-SHELL-B approved 2026-12-24; P3-20 **done** (2026-12-24), P3-21 and P3-22 next |
 | Close-out | P3-23, P3-24a, P3-24b, P3-25 | P3-24a **done** (2026-12-15, `da499f5`, CI green); the rest pending |
 
 **Shell review, 2026-12-07 (one focused Opus `architecture-reviewer` pass; findings were also checked in a browser where noted).**
@@ -329,7 +329,7 @@ G-TX-B does not wait for CI and CI does not wait for a later gate: the CI check 
 
 - **Backend regression, 2026-12-08:** `tests/api`, `repo`, `core`, `tools` and `importers` in one run, with the corrected `categories.yaml` in the tree: 4481 passed, 2 skipped, 0 failed (26 min). The earlier interrupted run was discarded, not counted. `tests/fuzz` and `tests/real` were not run. Tested tree: HEAD `965ce51` plus the billpay change, committed next.
 
-- **P3-20 (Rules, feature work): ready to start.** CI has been green since 2026-12-15 (run 49515197485), the two rule-correctness items (P3-19a, P3-19b) are done, and G-RULES-M and G-SHELL-B were approved on 2026-12-24.
+- **P3-20 (Rules, feature work): done 2026-12-24** (rule card, explainer panel, "Preview a run"). The CI Rules visual baselines are now stale and are regenerated on CI after a push. Before it: CI has been green since 2026-12-15 (run 49515197485), the two rule-correctness items (P3-19a, P3-19b) are done, and G-RULES-M and G-SHELL-B were approved on 2026-12-24.
 - **P3-24a (baseline regeneration): done, 2026-12-15.** Before the baselines, the owner decided billpay option (a) (`40a1c55`, bare keyword restored), so the Rules baselines needed no change. The `ui-baselines` run 49510869933 gave 12 images; three differed from the committed ones (transactions @390 and @1440, stale since `af64f44`; recurring @390, from `66f386b`) and the owner accepted all three after looking at every image; only those three were committed (`da499f5`). CI run 49515197485 on `da499f5`: all jobs passed, `ui-checks` 186 passed, 0 failed. This item was written when it was not started; the standing rule's condition (green CI) is now met.
 - **G-SHELL-B:** owner approved 2026-12-24. **G-TX-B** stays conditionally approved (G-RULES-M was approved later, 2026-12-24). No gate was marked owner approved by this work.
 - **Owner decisions still open:** visual approval of the Transactions shortlist (G-TX-B); whether `dividend` was meant as "either" (`p3-reconciliation.md` section 12).

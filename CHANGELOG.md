@@ -6,6 +6,11 @@ sits under 0.1.0.
 
 ## 0.1.0 (not released)
 
+### Rules page (UI redesign, phase 3)
+- Each rule is a card that reads as a sentence, with its place in the order it is tried; a long list of words opens with "+n more", and the rule's name is under Details. Tests of one field say "any of the words" or "all of the words".
+- "Run rules" is now "Preview a run": it only ever showed what would change.
+- The page says how a transaction gets its category.
+
 ### Overview page (UI redesign, phase 3)
 - The Dashboard is now the Overview: the amount spent as the headline with a warning under it when statements are missing, then income, invested and left over, then what needs you, the ranked categories, the months, what is left out and the statements imported. On a phone the summary comes first and the long cards fold.
 - Where the income went is shown as a share of income. When more went out than came in, the excess is the part past the 100% line, not a share of its own; with no income only amounts are shown.

@@ -5,37 +5,110 @@
   margin-bottom: 16px;
 }
 
-// What a draft changes: a small mark before the row, and a removed rule struck through.
-.mark {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--ft-raised);
+.card-h .head-tools {
+  align-items: center;
+}
+
+.layout > * {
+  min-width: 0;
+}
+
+.list-h p {
+  margin: 0;
+  font-size: var(--ft-fs-label);
+}
+
+.rule-list {
+  margin: 6px -12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Where the draft is on its way to being used.
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 36px;
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--ft-text-2);
   font-size: var(--ft-fs-small);
-  font-weight: 600;
 
-  &[data-mark='added'] {
-    background: var(--ft-pill-pos-bg);
-    color: var(--ft-income);
-  }
-
-  &[data-mark='changed'] {
-    background: var(--ft-accent-tint);
-    color: var(--ft-accent);
-  }
-
-  &[data-mark='removed'] {
-    background: var(--ft-pill-neg-bg);
-    color: var(--ft-pill-neg-ink);
+  [aria-current] {
+    color: var(--ft-text);
+    font-weight: 600;
   }
 }
 
-[data-mark='removed'] .when,
-[data-mark='removed'] .ref {
-  color: var(--ft-muted);
-  text-decoration: line-through;
+.how {
+  border: 1px solid var(--ft-border);
+  border-radius: var(--ft-radius-nested);
+  background: var(--ft-card);
+}
+
+.how-fold {
+  margin-bottom: 16px;
+  padding: 0 16px;
+
+  summary {
+    min-height: max(44px, var(--ft-touch-min));
+    align-content: center;
+    font-size: var(--ft-fs-label);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  &[open] {
+    padding-bottom: 12px;
+  }
+}
+
+.how-aside {
+  display: none;
+  padding: 16px 18px;
+
+  h2 {
+    margin: 0 0 10px;
+    font-size: var(--ft-fs-label);
+  }
+}
+
+.how-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-label);
+  line-height: var(--ft-lh-label);
+
+  strong {
+    color: var(--ft-text);
+    font-weight: 500;
+  }
+}
+
+@media (min-width: 1180px) {
+  :host {
+    max-width: 1300px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .how-fold {
+    display: none;
+  }
+
+  .how-aside {
+    display: block;
+    position: sticky;
+    top: 76px;
+  }
 }
 
 .draft-actions {
@@ -59,77 +132,14 @@
   margin-bottom: 16px;
 }
 
-// The table keeps the grid under the card-sized breakpoint: each rule is a card with the sentence on the first
-// line and its order, category and actions under it. The raw ID stays in the Change and Edit labels.
+// On a phone the question sits above its two answers.
 @media (max-width: 760px) {
-  table,
-  tbody {
-    display: block;
+  .question {
+    flex-basis: 100%;
   }
 
-  thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  tr.in-use,
-  tr.draft-row {
-    display: grid;
-    gap: 8px 12px;
-    align-items: center;
-    padding: 12px 0;
-    border-top: 1px solid var(--ft-border);
-
-    > td {
-      display: block;
-      min-width: 0;
-      height: auto;
-      padding: 0;
-      border: 0;
-    }
-
-    > td.ref {
-      display: none;
-    }
-
-    > td.when {
-      grid-column: 1 / -1;
-      grid-row: 1;
-    }
-
-    > td.num {
-      color: var(--ft-muted);
-      font-size: var(--ft-fs-small);
-
-      &::before {
-        content: 'Order ';
-      }
-    }
-
-    > td.act {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      justify-content: flex-end;
-    }
-  }
-
-  tr.in-use {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-
-    > td:nth-child(4) {
-      grid-column: 2;
-    }
-  }
-
-  tr.draft-row {
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-
-    > td:nth-child(5) {
-      grid-column: 3;
-    }
+  .top .head-tools {
+    width: 100%;
+    justify-content: space-between;
   }
 }

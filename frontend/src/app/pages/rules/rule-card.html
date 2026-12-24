@@ -1,0 +1,66 @@
+<div class="ord">
+  <b>{{ rule().priority }}</b
+  ><span>Order</span>
+</div>
+<div class="body">
+  <p class="sent">
+    <span>When </span>
+    @for (p of words(); track $index) {
+      @if (p.more; as more) {
+        <span class="more" [id]="id + '-' + $index" [hidden]="!open().has($index)">
+          @for (m of more; track $index) {
+            @if (m.strong) {
+              <b>{{ m.text }}</b>
+            } @else {
+              <span>{{ m.text }}</span>
+            }
+          }
+        </span>
+        <span>&ngsp;</span>
+        <button
+          type="button"
+          class="expand"
+          [attr.aria-expanded]="open().has($index)"
+          [attr.aria-controls]="id + '-' + $index"
+          (click)="toggle($index)"
+        >
+          {{ open().has($index) ? 'Show fewer' : '+' + count(more) + ' more' }}
+        </button>
+      } @else if (p.strong) {
+        <b>{{ p.text }}</b>
+      } @else {
+        <span>{{ p.text }}</span>
+      }
+    }
+    <span class="give"
+      >, give it <app-badge>{{ category() }}</app-badge></span
+    >
+  </p>
+  <p class="tried">{{ tried() }}</p>
+  <details>
+    <summary>Details</summary>
+    <dl>
+      <dt>Name</dt>
+      <dd class="ref">{{ rule().ref }}</dd>
+      <dt>Order</dt>
+      <dd>{{ rule().priority }}</dd>
+      <dt>Refunds</dt>
+      <dd>
+        {{
+          rule().refund_eligible
+            ? 'Money coming back from this merchant is a refund'
+            : 'Not used to recognise refunds'
+        }}
+      </dd>
+    </dl>
+  </details>
+</div>
+<div class="side">
+  @if (mark() !== 'same') {
+    <span class="mk"
+      ><b aria-hidden="true">{{ markSign() }}</b
+      >{{ markWord() }}</span
+    >
+  }
+  <div class="acts"><ng-content /></div>
+</div>

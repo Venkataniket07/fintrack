@@ -1,6 +1,7 @@
 import { Condition } from '../../models/rules';
 import {
   FIELDS,
+  Part,
   describe as words_of,
   paiseToRupees,
   rupeesToPaise,
@@ -9,10 +10,9 @@ import {
   words,
 } from './condition';
 
-const text = (c: Condition) =>
-  words_of(c, (id) => `Account ${id}`)
-    .map((p) => p.text)
-    .join('');
+const flatten = (parts: Part[]): string =>
+  parts.map((p) => p.text + (p.more ? flatten(p.more) : '')).join('');
+const text = (c: Condition) => flatten(words_of(c, (id) => `Account ${id}`));
 
 describe('rupees and paise', () => {
   it('turns an amount into whole paise without a float', () => {
@@ -124,9 +124,9 @@ describe('a condition and its form value', () => {
     expect(toCondition(toValue(nested))).toEqual(nested);
   });
 
-  it('reads "all of" two tests of one field in words as "and"', () => {
+  it('says "all of the words" for tests of one field that must all match', () => {
     expect(text({ op: 'all', items: [swiggy, { ...swiggy, value: 'order' }] })).toBe(
-      'Narration has the word swiggy and Narration has the word order',
+      'Narration has all of the words swiggy, order',
     );
   });
 
@@ -171,12 +171,43 @@ describe('a condition in words', () => {
   it('lists the words of one row and brackets what is nested', () => {
     const w = (v: string): Condition => ({ op: 'contains_word', field: 'narration', value: v });
     expect(text({ op: 'any', items: [w('uber'), w('ola')] })).toBe(
-      'Narration has the word uber, ola',
+      'Narration has any of the words uber, ola',
+    );
+    const phrase = (v: string): Condition => ({ op: 'contains_phrase', field: 'payee', value: v });
+    expect(text({ op: 'any', items: [phrase('a b'), phrase('c d')] })).toBe(
+      'Payee has any of the phrases a b, c d',
     );
     const d: Condition = { op: 'equals', field: 'direction', value: 'debit' };
     expect(text({ op: 'all', items: [{ op: 'any', items: [d, w('x')] }, d] })).toBe(
       '(Direction is debit or Narration has the word x) and Direction is debit',
     );
     expect(text({ op: 'not', item: d })).toBe('not Direction is debit');
+  });
+
+  it('reads words and phrases of one field as one list', () => {
+    const items: Condition[] = [
+      { op: 'contains_word', field: 'subject', value: 'cred' },
+      { op: 'contains_phrase', field: 'subject', value: 'credit card' },
+    ];
+    expect(text({ op: 'any', items })).toBe(
+      'Subject has any of the words or phrases cred, credit card',
+    );
+    expect(toValue({ op: 'any', items }).children.length).toBe(2);
+    expect(
+      text({
+        op: 'any',
+        items: [items[0], { op: 'contains_phrase', field: 'payee', value: 'credit card' }],
+      }),
+    ).toBe('Subject has the word cred or Payee has the phrase credit card');
+  });
+
+  it('holds a long row back after its fourth value', () => {
+    const w = (v: string): Condition => ({ op: 'contains_word', field: 'narration', value: v });
+    const parts = words_of({ op: 'any', items: ['a', 'b', 'c', 'd', 'e', 'f'].map(w) });
+    const held = parts.find((p) => p.more)!;
+    expect(held.more!.filter((p) => p.strong).map((p) => p.text)).toEqual(['e', 'f']);
+    expect(flatten(parts)).toBe('Narration has any of the words a, b, c, d, e, f');
+    const four = words_of({ op: 'any', items: ['a', 'b', 'c', 'd'].map(w) });
+    expect(four.some((p) => p.more)).toBe(false);
   });
 });
