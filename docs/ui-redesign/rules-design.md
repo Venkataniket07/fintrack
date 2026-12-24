@@ -1,6 +1,6 @@
 # Rules mockup (P3-19, gate G-RULES-M)
 
-**Gate status (2026-12-07): G-RULES-M is not yet approved.** The owner chose Option A (approve, subject to visual review and the conditions in section 6); the decisions are recorded there. Design only: a local prototype, no application code. Written for the owner, who approves or rejects it at G-RULES-M. All data is invented. The look comes from the built tokens and the shell as built ([design-system.md](design-system.md)). Decisions D-UI-8 (sentences are display only; the edit dialog stays) and F-8 (rules parity tests unchanged) hold.
+**Gate status (2026-12-24): G-RULES-M is approved** by the owner after the visual review. The conditions are in section 6. Design only: a local prototype, no application code. Written for the owner, who approves or rejects it at G-RULES-M. All data is invented. The look comes from the built tokens and the shell as built ([design-system.md](design-system.md)). Decisions D-UI-8 (sentences are display only; the edit dialog stays) and F-8 (rules parity tests unchanged) hold.
 
 Prototype: `prototypes/rules/` (local, git-ignored). Rebuild with Node 24: `node build.mjs [name]` after `npm run build` in `frontend/`. Every PNG sits beside its `.html`. 90 views: four widths (1440, 820, 390, 320) for the main screens, 1440 and 390 for states. Phone sheets have a second shot `-end.png` scrolled to the bottom.
 
@@ -96,7 +96,7 @@ Out of scope until decided: per-rule counts, overlap, preview rows with transact
 
 ## 6. Owner decisions (G-RULES-M), recorded 2026-12-07
 
-The owner chose **Option A**: approve the mockup, subject to a visual review of the screens and to the conditions below. G-RULES-M is therefore decided in principle and **not yet approved**.
+The owner chose **Option A**: approve the mockup, subject to a visual review of the screens and to the conditions below. G-RULES-M was therefore decided in principle then; **the owner approved it on 2026-12-24** after the visual review below.
 
 1. The mockup (`prototypes/rules/`): Option A, subject to visual review.
 2. The three presentation additions marked Proposed (the explainer panel, the apply confirmation, the order hint with the moves remainder): **approved**. Each is UI only.
@@ -107,5 +107,7 @@ The owner chose **Option A**: approve the mockup, subject to a visual review of 
 7. Findings 1 and 4 become two tasks before P3-20:
    - **P3-19a**: the `all` read back as `any` finding is treated as a possible data-integrity defect and is **not assumed confirmed**. A regression test reproduces or refutes it, and it covers serialisation, deserialisation, editing and persistence, the impact on existing rules, and that an unchanged save keeps its matching semantics. No stored rule or record changes without approval.
    - **P3-19b**: decide whether the `billpay` capture is shipped rule content (`credit_card_payment` lists the word in `backend/categories.yaml`) or an engine or precedence defect. It is deferred only if it is a configuration issue. No user rule or record is modified.
+
+**Visual review (2026-12-24), two rounds, spacing only; then approved.** Fixed in the mockup, and P3-20 and P3-21 are to keep them: card content and buttons are inset from the card and rule edges; on phones History sits at the left and Add a rule at the right; page messages and the running-apply card have space below them; chips marking a new API start their own line; Continue and Undo are spaced; "(expense categories only)" is on its own line; the discard question is above its buttons on phones; a button label that does not fit beside its neighbour takes its own line; a dialog note has space above it; the stale-draft notice is one row with Reload at the right.
 
 Note on the pictures: the top bar in the mockup frame reads "Search or jump to…", from the shell mockup. The built shell says "Search payee or note…", and that is what applies (U2 was settled in the build).
