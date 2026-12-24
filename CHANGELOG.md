@@ -6,6 +6,10 @@ sits under 0.1.0.
 
 ## 0.1.0 (not released)
 
+### Accounts page (UI redesign, phase 4)
+- Each account is a card with its balance, type and statement dates, and a bar that shows and names the days no statement covers.
+- "Is this your name?" comes first while a name is waiting for an answer.
+
 ### Rules page (UI redesign, phase 3)
 - Popups on a phone have round corners at the bottom as well as the top, and the Transaction details no longer draw a box around their title.
 - The rule and category forms ask before Escape, Close, Cancel or a click outside loses what was typed.

@@ -1,6 +1,6 @@
 :host {
   display: block;
-  max-width: 1100px;
+  max-width: 1280px;
 }
 
 // The title with its info icon on the left and the one action on the right.
@@ -24,6 +24,7 @@
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -32,6 +33,11 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+
+  // A card left on its own takes the row.
+  > :only-child {
+    grid-column: 1 / -1;
+  }
 }
 
 @media (max-width: 800px) {
@@ -45,6 +51,12 @@
   border: 1px solid var(--ft-border);
   border-radius: var(--ft-radius-nested);
   background: var(--ft-card);
+}
+
+// A question is waiting for an answer.
+.card.waiting {
+  border-color: var(--ft-accent-edge);
+  background: var(--ft-accent-tint);
 }
 
 .card-h {
@@ -96,34 +108,37 @@ button.quiet {
   margin-top: 12px;
 }
 
-// One account per row: a circle with its initials, its name and what is known of it, and what can be done.
+// One card per account, two side by side from tablet width up.
 .acc-list {
-  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
 
 .acc {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto auto;
-  gap: 14px;
-  align-items: center;
-  min-height: 64px;
-  padding: 10px 0;
-  border-top: 1px solid var(--ft-border);
-
-  &:first-child {
-    border-top: 0;
-  }
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
 
   .actions {
-    grid-column: 4;
-    margin: 0;
+    margin: auto 0 0;
   }
+}
+
+.acc-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .av {
   display: grid;
+  flex: none;
   place-items: center;
   width: 40px;
   height: 40px;
@@ -134,24 +149,82 @@ button.quiet {
   font-weight: var(--ft-fw-strong);
 }
 
-.rmain {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .rt {
+  margin: 0;
   overflow-wrap: anywhere;
+  font-size: var(--ft-fs-body);
   font-weight: var(--ft-fw-medium);
 }
 
-.rs {
-  color: var(--ft-muted);
-  font-size: var(--ft-fs-label);
+.bal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+
+  .faint {
+    font-size: var(--ft-fs-label);
+  }
 }
 
-.balance {
+.sum {
+  font-size: var(--ft-fs-kpi);
   font-variant-numeric: tabular-nums;
+}
+
+// Label over value, two to a row.
+dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  align-self: stretch;
+  margin: 0;
+  font-size: var(--ft-fs-label);
+
+  dt {
+    color: var(--ft-muted);
+    font-size: var(--ft-fs-small);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+// The days with a statement, filled; the days without one, hatched.
+.track {
+  display: block;
+  position: relative;
+  height: 8px;
+  margin: 6px 0;
+  overflow: hidden;
+  border-radius: var(--ft-r-pill);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ft-raised) 0 3px,
+    color-mix(in srgb, var(--ft-muted) 55%, var(--ft-raised)) 3px 4px
+  );
+
+  i {
+    position: absolute;
+    inset-block: 0;
+    background: var(--ft-text-2);
+  }
+}
+
+.cov-note {
+  display: block;
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-small);
+
+  &.short {
+    color: var(--ft-warn);
+  }
 }
 
 // What the statements say of the account, in words; the tint only helps.
@@ -230,18 +303,15 @@ button.quiet {
   margin-top: 12px;
 }
 
-// Under 600 px the buttons go under the account.
-@media (max-width: 600px) {
-  .acc {
-    grid-template-columns: 40px minmax(0, 1fr);
+@media (max-width: 759px) {
+  .acc-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 
-    .pill {
-      grid-column: 2;
-      justify-self: start;
-    }
-
-    .actions {
-      grid-column: 2;
-    }
+// On a phone the answers go under the question, so the account's name keeps the width.
+@media (max-width: 599px) {
+  .mini {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

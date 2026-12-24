@@ -33,42 +33,76 @@
       />
     } @else {
       <div class="stack">
-        <section class="card" aria-labelledby="accounts-title">
+        @if (nameFirst()) {
+          <ng-container [ngTemplateOutlet]="nameCard" />
+        }
+
+        <section class="accounts" aria-labelledby="accounts-title">
           <header class="card-h">
             <h2 id="accounts-title">Your accounts</h2>
             <span class="meta">{{ accountCount() }}</span>
           </header>
           <ul class="acc-list">
             @for (a of svc.accounts(); track a.id) {
-              <li class="acc">
-                <span class="av" aria-hidden="true">{{ initials(a.name) }}</span>
-                <span class="rmain">
-                  <span class="rt">{{ title(a) }}</span>
-                  <span class="rs">
-                    {{ kind(a) }}
-                    @if (a.statements; as st) {
-                      · statements from {{ st.period_from | isoDate }} to {{ st.period_to | isoDate }}
-                    }
-                    ·
-                    @if (a.snapshot; as s) {
-                      <span class="balance"
-                        ><app-money [paise]="abs(s.balance_paise)" />@if (s.balance_paise < 0) {
-                          Dr
-                        }</span
-                      >
-                      as of {{ s.snapshot_date | isoDate }}
-                    } @else {
-                      No balance recorded
-                    }
-                    @if (sweepsFrom(a); as parent) {
-                      · Sweeps from {{ parent }}
-                    }
-                  </span>
-                </span>
+              <li class="card acc">
+                <div class="acc-h">
+                  <span class="av" aria-hidden="true">{{ initials(a.name) }}</span>
+                  <h3 class="rt">{{ title(a) }}</h3>
+                </div>
+                <div class="bal">
+                  @if (a.snapshot; as s) {
+                    <span class="sum"
+                      ><app-money [paise]="abs(s.balance_paise)" />@if (s.balance_paise < 0) {
+                        Dr
+                      }</span
+                    >
+                    &ngsp;
+                    <span class="faint">as of {{ s.snapshot_date | isoDate }}</span>
+                  } @else {
+                    <span class="faint">No balance recorded</span>
+                  }
+                </div>
                 @if (pill(a); as p) {
                   <span class="pill" [attr.data-tone]="p.tone">{{ p.text }}</span>
                 }
-                <span class="actions">
+                <dl>
+                  <div>
+                    <dt>Type</dt>
+                    <dd class="val">{{ kind(a) }}</dd>
+                  </div>
+                  @if (sweepsFrom(a); as parent) {
+                    <div>
+                      <dt>Sweeps from</dt>
+                      <dd class="val">{{ parent }}</dd>
+                    </div>
+                  }
+                  @if (a.statements; as st) {
+                    <div class="wide">
+                      <dt>Statements</dt>
+                      <dd>
+                        <span class="val">{{ st.period_from | isoDate }} to {{ st.period_to | isoDate }}</span>
+                        @if (bars().get(a.id); as b) {
+                          <span class="track" role="img" [attr.aria-label]="b.label">
+                            @for (p of b.parts; track $index) {
+                              <i [style.left.%]="p.left" [style.width.%]="p.width"></i>
+                            }
+                          </span>
+                          <span class="cov-note" [class.short]="b.gaps">
+                            {{ b.gaps ? 'No statement: ' + b.gaps : 'No days missing' }}
+                          </span>
+                        } @else if (svc.coverageFailed()) {
+                          <span class="cov-note">Missing days could not be checked</span>
+                        }
+                      </dd>
+                    </div>
+                  } @else if (a.kind !== 'cash') {
+                    <div class="wide">
+                      <dt>Statements</dt>
+                      <dd class="val">No statement dates</dd>
+                    </div>
+                  }
+                </dl>
+                <div class="actions">
                   <button
                     type="button"
                     [attr.aria-label]="'Import statement for ' + a.name"
@@ -79,59 +113,16 @@
                   <button type="button" class="quiet" [attr.data-edit]="a.id" [attr.aria-label]="'Edit ' + a.name" (click)="open(a)">
                     Edit
                   </button>
-                </span>
+                </div>
               </li>
             }
           </ul>
         </section>
 
         <div class="two">
-          <section class="card" aria-labelledby="own-name">
-            <header class="card-h">
-              <span class="ttl">
-                <h2 id="own-name">Is this your name?</h2>
-                <app-info topic="own-name" />
-              </span>
-              <span class="meta" aria-live="polite">{{ nameCount() }}</span>
-            </header>
-            @for (a of svc.pendingNames(); track a.id) {
-              <div class="mini">
-                <div class="what">
-                  <span class="pn">{{ title(a) }}</span>
-                  <span class="s" [id]="'suggestion-' + a.id">The statement is in the name {{ a.holder_name }}</span>
-                </div>
-                <div class="actions">
-                  <button
-                    type="button"
-                    [disabled]="svc.busyId() === a.id"
-                    [attr.aria-describedby]="'suggestion-' + a.id"
-                    (click)="svc.confirmOwnName(a.id)"
-                  >
-                    Yes, that’s me
-                  </button>
-                  <button
-                    type="button"
-                    [disabled]="svc.busyId() === a.id"
-                    [attr.aria-describedby]="'suggestion-' + a.id"
-                    (click)="svc.rejectOwnName(a.id)"
-                  >
-                    No
-                  </button>
-                </div>
-                @if (svc.actionError()?.id === a.id) {
-                  <p class="error" role="alert">{{ svc.actionError()?.message }}</p>
-                }
-              </div>
-            } @empty {
-              <p class="empty">No suggestions</p>
-            }
-            @if (svc.pendingNames().length) {
-              <p class="faint note">
-                If a name is yours, transfers between your accounts can be suggested from it. Nothing is linked
-                without your say-so.
-              </p>
-            }
-          </section>
+          @if (!nameFirst()) {
+            <ng-container [ngTemplateOutlet]="nameCard" />
+          }
 
           <section class="card" aria-labelledby="cash-title">
             <header class="card-h">
@@ -182,3 +173,52 @@
     }
   }
 }
+
+<ng-template #nameCard>
+  <section class="card" [class.waiting]="svc.pendingNames().length" aria-labelledby="own-name">
+    <header class="card-h">
+      <span class="ttl">
+        <h2 id="own-name">Is this your name?</h2>
+        <app-info topic="own-name" />
+      </span>
+      <span class="meta" aria-live="polite">{{ nameCount() }}</span>
+    </header>
+    @for (a of svc.pendingNames(); track a.id) {
+      <div class="mini">
+        <div class="what">
+          <span class="pn">{{ title(a) }}</span>
+          <span class="s" [id]="'suggestion-' + a.id">The statement is in the name {{ a.holder_name }}</span>
+        </div>
+        <div class="actions">
+          <button
+            type="button"
+            [disabled]="svc.busyId() === a.id"
+            [attr.aria-describedby]="'suggestion-' + a.id"
+            (click)="svc.confirmOwnName(a.id)"
+          >
+            Yes, that’s me
+          </button>
+          <button
+            type="button"
+            [disabled]="svc.busyId() === a.id"
+            [attr.aria-describedby]="'suggestion-' + a.id"
+            (click)="svc.rejectOwnName(a.id)"
+          >
+            No
+          </button>
+        </div>
+        @if (svc.actionError()?.id === a.id) {
+          <p class="error" role="alert">{{ svc.actionError()?.message }}</p>
+        }
+      </div>
+    } @empty {
+      <p class="empty">No suggestions</p>
+    }
+    @if (svc.pendingNames().length) {
+      <p class="faint note">
+        If a name is yours, transfers between your accounts can be suggested from it. Nothing is linked
+        without your say-so.
+      </p>
+    }
+  </section>
+</ng-template>

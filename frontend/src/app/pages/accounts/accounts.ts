@@ -1,12 +1,24 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  untracked,
+} from '@angular/core';
 import { AccountsService } from '../../accounts.service';
 import { Account, AccountValues } from '../../models/account';
+import { AccountCoverage } from '../../models/history';
 import { IsoDatePipe, formatIsoDate } from '../../shared/date';
 import { EmptyState } from '../../shared/empty-state';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { InfoButton } from '../../shared/info';
 import { Money } from '../../shared/money';
+import { daysIn } from '../../shared/range';
 import { initials } from '../../shared/row-text';
 import { AccountDialog, AccountDialogData } from './account-dialog';
 import { KIND_LABEL } from '../../shared/account-form';
@@ -14,9 +26,37 @@ import { OwnPayees } from './own-payees';
 import { ImportLauncher } from '../../shared/open-import';
 import { LoadFailure } from '../../shared/load-failure';
 
+// The days an account's statements cover, as parts of the span from the first to the last, with the gaps in words.
+interface CoverageBar {
+  parts: { left: number; width: number }[];
+  label: string;
+  gaps: string; // empty: no day is missing
+}
+
+function barOf(c: AccountCoverage): CoverageBar {
+  const from = c.ranges[0].period_from;
+  const total = daysIn(from, c.ranges[c.ranges.length - 1].period_to);
+  const pct = (days: number) => Math.round((days / total) * 10_000) / 100;
+  const covered = c.ranges.reduce((n, r) => n + daysIn(r.period_from, r.period_to), 0);
+  return {
+    parts: c.ranges.map((r) => ({
+      left: pct(daysIn(from, r.period_from) - 1),
+      width: pct(daysIn(r.period_from, r.period_to)),
+    })),
+    label: `${c.account_name}: a statement for ${covered} of ${total} days`,
+    gaps: c.gaps
+      .map((g) =>
+        g.period_from === g.period_to
+          ? formatIsoDate(g.period_from)
+          : `${formatIsoDate(g.period_from)} to ${formatIsoDate(g.period_to)}`,
+      )
+      .join('; '),
+  };
+}
+
 @Component({
   selector: 'app-accounts',
-  imports: [LoadFailure, EmptyState, InfoButton, IsoDatePipe, Money, OwnPayees],
+  imports: [LoadFailure, EmptyState, InfoButton, IsoDatePipe, Money, NgTemplateOutlet, OwnPayees],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './accounts.scss',
   templateUrl: './accounts.html',
@@ -39,6 +79,25 @@ export class Accounts implements OnInit {
     return n ? `${n} to answer` : 'None to answer';
   });
   protected readonly initials = initials;
+  protected readonly bars = computed(
+    () =>
+      new Map(
+        (this.svc.coverage() ?? []).filter((c) => c.ranges.length).map((c) => [c.account_id, barOf(c)]),
+      ),
+  );
+  // A waiting name puts its question first. It stays there once answered, so the card does not jump away from
+  // under the person answering.
+  protected readonly nameFirst = linkedSignal<number, boolean>({
+    source: () => this.svc.pendingNames().length,
+    computation: (waiting, before) => waiting > 0 || (before?.value ?? false),
+  });
+
+  constructor() {
+    // Every load of the accounts (an import asks for one) reads the coverage again.
+    effect(() => {
+      if (this.svc.state() === 'ready') untracked(() => this.svc.loadCoverage());
+    });
+  }
 
   ngOnInit() {
     this.svc.load();

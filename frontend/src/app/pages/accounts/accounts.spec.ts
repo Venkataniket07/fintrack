@@ -5,6 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AccountsService } from '../../accounts.service';
 import { Account } from '../../models/account';
+import { AccountCoverage, CoverageGap } from '../../models/history';
 import { OwnPayee } from '../../models/transfer';
 import { Snackbar } from '../../shared/snackbar';
 import { account } from '../../testing/account-fixture';
@@ -39,12 +40,19 @@ describe('Accounts page', () => {
   const rows = () => [...root().querySelectorAll<HTMLElement>('.acc')];
   const card = (title: string) =>
     [...root().querySelectorAll<HTMLElement>('section.card')].find((c) => flat(c.querySelector('h2')) === title)!;
+  const accountsSection = () => root().querySelector<HTMLElement>('.accounts')!;
+  // The label and value pairs of one account card; the coverage drawing is not part of the value.
+  const pairs = (i: number) =>
+    Object.fromEntries(
+      [...rows()[i].querySelectorAll('dl > div')].map((d) => [flat(d.querySelector('dt')), flat(d.querySelector('.val'))]),
+    );
   // The add and edit form is a popup on the page body.
   const popup = () => document.querySelector('app-account-dialog') as HTMLElement | null;
 
-  function show(accounts: Account[], payees: OwnPayee[] = []) {
+  function show(accounts: Account[], payees: OwnPayee[] = [], coverage: AccountCoverage[] = []) {
     http.expectOne('/api/accounts').flush(accounts);
     fixture.detectChanges();
+    for (const r of http.match('/api/imports/coverage')) r.flush(coverage);
     for (const r of http.match('/api/transfers/own-payees')) r.flush({ items: payees });
     for (const r of http.match('/api/people/mine')) r.flush({ items: [] });
     for (const r of http.match('/api/parties')) r.flush({ items: [] });
@@ -111,24 +119,25 @@ describe('Accounts page', () => {
   });
 
   describe('the accounts', () => {
-    it('are a card of rows: a circle, the name with bank and last four digits, what is known, and two buttons', () => {
+    it('are a card each: a circle, the name with bank and last four digits, the balance, the facts and two buttons', () => {
       show([
         account({ id: 1, name: 'Test Savings', bank: 'HDFC', account_no_masked: 'XXXX0001' }),
         account({ id: 2, kind: 'credit_card', name: 'Test Card', bank: null, account_no_masked: null }),
       ]);
-      expect(flat(card('Your accounts').querySelector('.meta'))).toBe('2 accounts');
+      expect(flat(accountsSection().querySelector('.meta'))).toBe('2 accounts');
       expect(rows().length).toBe(2);
       expect(flat(rows()[0].querySelector('.av'))).toBe('TS');
       expect(flat(rows()[0].querySelector('.rt'))).toBe('Test Savings · HDFC ••0001');
-      expect(flat(rows()[0].querySelector('.rs'))).toBe('Savings · No balance recorded');
+      expect(flat(rows()[0].querySelector('.bal'))).toBe('No balance recorded');
+      expect(pairs(0)).toEqual({ Type: 'Savings', Statements: 'No statement dates' });
       expect(flat(rows()[1].querySelector('.rt'))).toBe('Test Card');
-      expect(flat(rows()[1].querySelector('.rs'))).toContain('Credit card');
+      expect(pairs(1)['Type']).toBe('Credit card');
       expect(flat(rows()[0].querySelector('.actions'))).toBe('Import statement Edit');
     });
 
     it('counts one account in the singular', () => {
       show([account()]);
-      expect(flat(card('Your accounts').querySelector('.meta'))).toBe('1 account');
+      expect(flat(accountsSection().querySelector('.meta'))).toBe('1 account');
     });
 
     it('opens the Import popup for the account, naming it', () => {
@@ -142,24 +151,24 @@ describe('Accounts page', () => {
 
     it('show the last balance with its date', () => {
       show([account({ snapshot: { snapshot_date: '2026-03-31', balance_paise: 33_535_000, source: 'statement_header' } })]);
-      expect(flat(rows()[0].querySelector('.rs'))).toBe('Savings · ₹3,35,350.00 as of 31 Mar 2026');
+      expect(flat(rows()[0].querySelector('.bal'))).toBe('₹3,35,350.00 as of 31 Mar 2026');
     });
 
     it('do not invent a balance when none was recorded', () => {
       show([account()]);
-      expect(flat(rows()[0].querySelector('.rs'))).toContain('No balance recorded');
+      expect(flat(rows()[0].querySelector('.bal'))).toBe('No balance recorded');
       expect(rows()[0].textContent).not.toContain('₹');
     });
 
     it('write a negative balance as an amount followed by Dr', () => {
       show([account({ kind: 'credit_card', snapshot: { snapshot_date: '2026-03-31', balance_paise: -15_000, source: 'manual' } })]);
-      expect(flat(rows()[0].querySelector('.rs'))).toContain('₹150.00 Dr as of 31 Mar 2026');
+      expect(flat(rows()[0].querySelector('.bal'))).toBe('₹150.00 Dr as of 31 Mar 2026');
       expect(text()).not.toContain('−');
     });
 
     it('show a zero balance as a balance', () => {
       show([account({ snapshot: { snapshot_date: '2026-03-31', balance_paise: 0, source: 'manual' } })]);
-      expect(flat(rows()[0].querySelector('.rs'))).toContain('₹0.00');
+      expect(flat(rows()[0].querySelector('.bal'))).toContain('₹0.00');
       expect(text()).not.toContain('No balance recorded');
     });
 
@@ -175,7 +184,64 @@ describe('Accounts page', () => {
           snapshot: { snapshot_date: '2026-10-21', balance_paise: 32_000_000, source: 'statement_header' },
         }),
       ]);
-      expect(flat(rows()[1].querySelector('.rs'))).toBe('Deposit · ₹3,20,000.00 as of 21 Oct 2026 · Sweeps from Test SBI Savings');
+      expect(flat(rows()[1].querySelector('.bal'))).toBe('₹3,20,000.00 as of 21 Oct 2026');
+      expect(pairs(1)['Sweeps from']).toBe('Test SBI Savings');
+    });
+  });
+
+  describe('statement coverage', () => {
+    const st = { period_from: '2026-01-01', period_to: '2026-01-10', balance_check: 'pass' as const, behind: false };
+    const gap = (period_from: string, period_to: string): CoverageGap =>
+      ({ period_from, period_to, days: 0, closing_paise: 1, opening_paise: 2, balances_match: false });
+    const cover = (ranges: [string, string][], gaps: CoverageGap[] = []): AccountCoverage => ({
+      account_id: 1,
+      account_name: 'Test Savings',
+      bank: 'HDFC',
+      imports: ranges.length,
+      ranges: ranges.map(([period_from, period_to]) => ({ period_from, period_to })),
+      gaps,
+      jumps: [],
+    });
+    const bar = () => rows()[0].querySelector<HTMLElement>('.track');
+    const note = () => flat(rows()[0].querySelector('.cov-note'));
+
+    it('draws one bar over the dates the statements cover, and says nothing is missing', () => {
+      show([account({ statements: st })], [], [cover([['2026-01-01', '2026-01-10']])]);
+      expect(bar()!.getAttribute('aria-label')).toBe('Test Savings: a statement for 10 of 10 days');
+      expect([...bar()!.querySelectorAll('i')].map((i) => [i.style.left, i.style.width])).toEqual([['0%', '100%']]);
+      expect(note()).toBe('No days missing');
+    });
+
+    it('leaves the missing days out of the bar and names every gap, a single day once', () => {
+      const ranges: [string, string][] = [['2026-01-01', '2026-01-02'], ['2026-01-06', '2026-01-07'], ['2026-01-09', '2026-01-10']];
+      const gaps = [gap('2026-01-03', '2026-01-05'), gap('2026-01-08', '2026-01-08')];
+      show([account({ statements: st })], [], [cover(ranges, gaps)]);
+      expect(bar()!.getAttribute('aria-label')).toBe('Test Savings: a statement for 6 of 10 days');
+      expect([...bar()!.querySelectorAll('i')].map((i) => [i.style.left, i.style.width])).toEqual([
+        ['0%', '20%'],
+        ['50%', '20%'],
+        ['80%', '20%'],
+      ]);
+      expect(note()).toBe('No statement: 03 Jan 2026 to 05 Jan 2026; 08 Jan 2026');
+    });
+
+    it('says so, and claims nothing, when coverage could not be read', () => {
+      http.expectOne('/api/accounts').flush([account({ statements: st })]);
+      fixture.detectChanges();
+      http.expectOne('/api/imports/coverage').flush('down', { status: 500, statusText: 'Server Error' });
+      for (const r of http.match((q) => q.url.startsWith('/api/'))) r.flush({ items: [] });
+      fixture.detectChanges();
+      expect(bar()).toBeNull();
+      expect(note()).toBe('Missing days could not be checked');
+      expect(pairs(0)['Statements']).toContain('01 Jan 2026 to 10 Jan 2026');
+    });
+
+    it('reads coverage again when the accounts are loaded again, as after an import', () => {
+      show([account({ statements: st })], [], [cover([['2026-01-01', '2026-01-10']])]);
+      TestBed.inject(AccountsService).load();
+      fixture.detectChanges();
+      show([account({ statements: st })], [], [cover([['2026-01-01', '2026-01-02']])]);
+      expect(bar()!.getAttribute('aria-label')).toBe('Test Savings: a statement for 2 of 2 days');
     });
   });
 
@@ -183,11 +249,9 @@ describe('Accounts page', () => {
     const st = (over = {}) => ({ period_from: '2025-11-01', period_to: '2026-10-27', balance_check: 'pass' as const, behind: false, ...over });
     const pill = () => rows()[0].querySelector<HTMLElement>('.pill');
 
-    it('names the dates the statements cover, before the balance', () => {
+    it('names the dates the statements cover', () => {
       show([account({ statements: st() })]);
-      expect(flat(rows()[0].querySelector('.rs'))).toBe(
-        'Savings · statements from 01 Nov 2025 to 27 Oct 2026 · No balance recorded',
-      );
+      expect(pairs(0)['Statements']).toBe('01 Nov 2025 to 27 Oct 2026');
     });
 
     it('says the balance matches when every check passed and the account is up to date', () => {
@@ -218,7 +282,7 @@ describe('Accounts page', () => {
       show([account({ id: 1, statements: st({ balance_check: 'not_run' }) }), account({ id: 2 })]);
       expect(rows()[0].querySelector('.pill')).toBeNull();
       expect(rows()[1].querySelector('.pill')).toBeNull();
-      expect(flat(rows()[1].querySelector('.rs'))).not.toContain('statements from');
+      expect(pairs(1)['Statements']).toBe('No statement dates');
     });
   });
 
@@ -429,7 +493,8 @@ describe('Accounts page', () => {
     it('lists a cash account like any other, with no balance invented', () => {
       show([account(), cash()]);
       expect(flat(rows()[1].querySelector('.rt'))).toBe('Test Cash');
-      expect(flat(rows()[1].querySelector('.rs'))).toBe('Cash · No balance recorded');
+      expect(pairs(1)).toEqual({ Type: 'Cash' });
+      expect(flat(rows()[1].querySelector('.bal'))).toBe('No balance recorded');
     });
 
     it('says nothing is suggested while there is more than one cash account', () => {
@@ -446,6 +511,22 @@ describe('Accounts page', () => {
     const asked = () => card('Is this your name?');
     const yes = () => buttonIn(asked(), 'Yes, that’s me')!;
     const no = () => buttonIn(asked(), 'No')!;
+
+    const headings = () => [...root().querySelectorAll('h2')].map((h) => flat(h));
+
+    it('comes first while a name is waiting, and stays there after the answer', () => {
+      show([suggested()]);
+      expect(headings()[0]).toBe('Is this your name?');
+      yes().click();
+      http.expectOne('/api/accounts/1/own-name/confirm').flush({ ...suggested(), holder_name_status: 'confirmed' });
+      fixture.detectChanges();
+      expect(headings()[0]).toBe('Is this your name?');
+    });
+
+    it('comes after the accounts when nothing is waiting', () => {
+      show([account()]);
+      expect(headings().slice(0, 2)).toEqual(['Your accounts', 'Is this your name?']);
+    });
 
     it('asks with the reason, by account, and sends nothing by itself', () => {
       show([suggested()]);

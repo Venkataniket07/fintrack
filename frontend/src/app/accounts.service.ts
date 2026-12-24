@@ -4,6 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { refusalOr } from './api-error';
 import { LoadState } from './load-state';
 import { Account, AccountValues } from './models/account';
+import { AccountCoverage } from './models/history';
 import { Snackbar } from './shared/snackbar';
 
 // Why a decision on the user's own name was not saved; shown beside that account.
@@ -22,6 +23,9 @@ export class AccountsService {
   // The account whose decision is in flight; its buttons stay disabled.
   readonly busyId = signal<number | null>(null);
   readonly actionError = signal<ActionError | null>(null);
+  // Which dates each account's statements cover. Null until it has been read, and after a failed read.
+  readonly coverage = signal<AccountCoverage[] | null>(null);
+  readonly coverageFailed = signal(false);
   readonly pendingNames = computed(() =>
     this.accounts().filter((a) => a.holder_name_status === 'suggested'),
   );
@@ -34,6 +38,18 @@ export class AccountsService {
         this.state.set('ready');
       },
       error: () => this.state.set('error'),
+    });
+  }
+
+  // Only the Accounts page asks; the other pages that load the accounts do not draw coverage.
+  loadCoverage() {
+    this.coverageFailed.set(false);
+    this.http.get<AccountCoverage[]>('/api/imports/coverage').subscribe({
+      next: (coverage) => this.coverage.set(coverage),
+      error: () => {
+        this.coverage.set(null);
+        this.coverageFailed.set(true);
+      },
     });
   }
 

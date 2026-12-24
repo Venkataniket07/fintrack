@@ -58,3 +58,8 @@ The off-scale paddings and gaps the same review saw are advisory only and are le
 
 - Rule sentences leave out `.00` on amounts (`condition.ts`), while D-UI-5 asks for two decimals outside summaries. Nothing is rounded.
 - Pressing the browser's Back button closes the rule or category dialog without the question that Escape, Close, Cancel and a click outside now ask.
+
+## Accounts (P4-01, 2026-12-24)
+
+- Undo on the own-name answer (screen-redesign 4): the API has confirm and reject only.
+- "Balance does not match" should name the first break: `statements` on the accounts API gives pass or fail only.
