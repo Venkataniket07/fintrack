@@ -43,3 +43,13 @@ The must-fix items were done as P3-04a (2026-12-07; [implementation-plan.md](imp
 ## Rules: `billpay` in the card-bill category (closed 2026-12-15, owner decision)
 
 The bare keyword `billpay` is back in `credit_card_payment` (`backend/categories.yaml`, `test_billpay_shipped_rules.py`). The real data had 8 billpay rows, all card bills, and no utility bill, so the narrower phrases of 2026-12-08 matched none of them. Only one risk is left, and it is not scheduled: the category is listed before `bills_utilities`, so a utility bill whose narration has the word `billpay` would land in the card-bill category. Revisit if the data ever shows one (the options were the DSL rule on `billpay dr <bank>`, or moving `bills_utilities` up, which changes precedence for every card keyword). The yaml is read only when no ruleset is active, so existing installations are unchanged by this edit.
+
+## Frontend structure notes (conformance review of 2026-12-24)
+
+Low severity; no behaviour is wrong and none is scheduled.
+- `pages/jobs/jobs.scss` uses the Rules stylesheet (`../rules/_rules-common`) and repeats its `.box.bad` rule.
+- Pure helpers in page folders are imported from outside them: `shared/open-import.ts` imports `pages/imports/import-summary`, and `rules.service.ts` imports `pages/rules/ruleset-edit`.
+- Some components do paise arithmetic (`dash-kpis.ts`, `dash-hero.ts`, `dash-needs.ts`, `dash-trend.ts`, `tx-history.ts`). "Left over" is defined twice, in `dash-kpis.ts` `leftOf` and `dash-math.ts` `splitOf`.
+- `session-warning.scss` writes its own shadow colour (alpha 0.6) where `--ft-shadow-overlay` (alpha 0.5) exists.
+
+The off-scale paddings and gaps the same review saw are advisory only and are left as they are.
