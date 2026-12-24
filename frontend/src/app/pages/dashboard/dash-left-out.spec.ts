@@ -136,6 +136,14 @@ describe('DashLeftOut (what the totals leave out)', () => {
       expect(flat(root().querySelector('.disc'))).toBe('3 lines · ₹10,500 not counted');
     });
 
+    it('adds both sides of a category line, and one side of a confirmed transfer', () => {
+      const lines = [transfer(), { ...marked(), debit_paise: 300_000, credit_paise: 100_000 }];
+      const unknown = { ...marked(), key: 'old', label: 'Old', debit_paise: 50_000, credit_paise: 20_000 };
+      show(summary({ excluded: { count: 5, debit_paise: 550_000, credit_paise: 350_000, lines }, unknown_category: [unknown] }));
+      // 2,500 confirmed transfers, 3,000 + 1,000 self transfer, 500 + 200 unknown, 5,000 taken out of investments
+      expect(flat(root().querySelector('.disc'))).toBe('4 lines · ₹12,200 not counted');
+    });
+
     it('is closed until it is pressed, and says so for a screen reader', () => {
       show();
       const disc = root().querySelector<HTMLButtonElement>('.disc')!;

@@ -8,6 +8,7 @@ import { whole } from './dash-money';
 interface Item {
   label: string;
   amount: number;
+  held: number; // what it adds to the folded line
   note: string;
   waiting: boolean;
   line: ExcludedLine | null; // the rows behind it, when it has some
@@ -43,6 +44,8 @@ export class DashLeftOut {
       {
         label: 'Confirmed transfers',
         amount: moved ? Math.max(moved.debit_paise, moved.credit_paise) : 0,
+        // A transfer's debit and credit are the same money.
+        held: moved ? Math.max(moved.debit_paise, moved.credit_paise) : 0,
         note: moved
           ? `${rows(moved.count)} of money moved between your own accounts${this.filtered() ? ', the side in this account only' : ''}. Left out of spends and income.`
           : 'None confirmed in this range.',
@@ -55,6 +58,7 @@ export class DashLeftOut {
       out.push({
         label: l.label,
         amount: Math.max(l.debit_paise, l.credit_paise),
+        held: l.debit_paise + l.credit_paise,
         note: `${rows(l.count)}${both ? ` · debit ${formatInr(l.debit_paise)} · credit ${formatInr(l.credit_paise)}` : ''}. Left out of spends and income.`,
         waiting: false,
         line: l,
@@ -65,6 +69,7 @@ export class DashLeftOut {
       out.push({
         label: `Unknown category: ${l.label}`,
         amount: Math.max(l.debit_paise, l.credit_paise),
+        held: l.debit_paise + l.credit_paise,
         note: `${rows(l.count)}${both ? ` · debit ${formatInr(l.debit_paise)} · credit ${formatInr(l.credit_paise)}` : ''}. In no total: this category is not in the category file.`,
         waiting: true,
         line: l,
@@ -75,6 +80,7 @@ export class DashLeftOut {
       out.push({
         label: 'Taken out of investments',
         amount: back.total_paise,
+        held: back.total_paise,
         note: `${rows(back.count)}. Not counted as income.`,
         waiting: false,
         line: null,
@@ -85,8 +91,8 @@ export class DashLeftOut {
 
   // The one line a folded card shows: how many lines and how much they hold, debits and credits not netted.
   protected readonly headline = computed(() => {
-    const its = this.items().filter((i) => i.amount > 0);
+    const its = this.items().filter((i) => i.held > 0);
     if (!its.length) return 'Nothing left out';
-    return `${its.length} ${its.length === 1 ? 'line' : 'lines'} · ${whole(its.reduce((t, i) => t + i.amount, 0))} not counted`;
+    return `${its.length} ${its.length === 1 ? 'line' : 'lines'} · ${whole(its.reduce((t, i) => t + i.held, 0))} not counted`;
   });
 }

@@ -13,6 +13,7 @@ sits under 0.1.0.
 - Applying now asks first. A preview says your hand-set categories are not touched and accounts for every move, the rule form says where the rule would be tried, and Preview and History are readable on a phone.
 
 ### Overview page (UI redesign, phase 3)
+- On a phone, the folded "not counted" figure adds both the debits and the credits of a category left out of the totals, not only the larger side.
 - The Dashboard is now the Overview: the amount spent as the headline with a warning under it when statements are missing, then income, invested and left over, then what needs you, the ranked categories, the months, what is left out and the statements imported. On a phone the summary comes first and the long cards fold.
 - Where the income went is shown as a share of income. When more went out than came in, the excess is the part past the 100% line, not a share of its own; with no income only amounts are shown.
 - A change from the earlier period is coloured good or bad only when both periods are fully covered by statements and are the same length, or are whole calendar months (October against November); otherwise it is neutral with the reason, and money put in is never coloured.
