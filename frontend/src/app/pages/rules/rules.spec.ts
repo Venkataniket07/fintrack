@@ -329,6 +329,49 @@ describe('Rules page', () => {
     expect(flat(section('Draft'))).toContain('None open');
   });
 
+  describe('keyboard focus', () => {
+    const focused = () => flat(document.activeElement as HTMLElement);
+    const press = (scope: ParentNode, label: string) => {
+      buttonIn(scope, label)!.focus();
+      click(scope, label);
+      tick();
+    };
+
+    it('stays with the question about discarding, and returns when the draft is kept', () => {
+      show({ draft: ruleset({ rules: COMMON.slice(1) }) });
+      press(section('Draft'), 'Discard the draft');
+      expect(focused()).toBe('Keep it');
+      press(section('Draft'), 'Keep it');
+      expect(focused()).toBe('Discard the draft');
+    });
+
+    it('goes to the Draft heading once the draft is discarded', () => {
+      show({ draft: ruleset({ rules: COMMON.slice(1) }) });
+      press(section('Draft'), 'Discard the draft');
+      press(section('Draft'), 'Yes, discard');
+      http
+        .expectOne({ method: 'DELETE', url: '/api/rules/4' })
+        .flush(null, { status: 204, statusText: 'No Content' });
+      http.expectOne('/api/rules').flush(status());
+      fixture.detectChanges();
+      tick();
+      expect(document.activeElement).toBe(section('Draft').querySelector('h2'));
+    });
+
+    it('goes to the Draft heading when a saved change takes its button away', () => {
+      const one = ruleset({ rules: [rule('taxi', 10)] });
+      show({ active: one, draft: one, view: 'in-use' });
+      press(section('In use'), 'Change');
+      http.expectOne('/api/accounts').flush([]);
+      buttonIn(document.body.querySelector('app-rule-dialog')!, 'Save to the draft')!.click();
+      http.expectOne({ method: 'PUT', url: '/api/rules/4' }).flush(info(4, 'draft', { revision: 2 }));
+      http.expectOne('/api/rules').flush(status({ rulesets: [info(4, 'draft'), info(3, 'active')] }));
+      fixture.detectChanges();
+      tick();
+      expect(document.activeElement).toBe(section('Draft').querySelector('h2'));
+    });
+  });
+
   it('previews a run of the active rules even with an open draft', () => {
     const go = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     show({ draft: ruleset({ rules: COMMON.slice(1) }), view: 'in-use' });

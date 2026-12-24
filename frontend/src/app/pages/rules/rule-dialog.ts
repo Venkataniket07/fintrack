@@ -2,6 +2,7 @@ import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   OnInit,
   computed,
   inject,
@@ -17,6 +18,7 @@ import { Callout } from '../../shared/callout';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
 import { Dropdown } from '../../shared/dropdown';
 import { Snackbar } from '../../shared/snackbar';
+import { UnsavedAsk, guardUnsaved } from '../../shared/unsaved';
 import { CategoryDialog } from './category-dialog';
 import { ConditionGroup } from './condition-group';
 import { Place, RuleForm, placeOf, problemOf, ruleForm, ruleOf } from './rule-form';
@@ -37,7 +39,7 @@ const sentence = (message: string) => message.replace(/^[\w.]+?:\s*/, '');
 // from the rules in use when none is open.
 @Component({
   selector: 'app-rule-dialog',
-  imports: [ReactiveFormsModule, Callout, DialogFrame, ConditionGroup, Dropdown],
+  imports: [ReactiveFormsModule, Callout, DialogFrame, ConditionGroup, Dropdown, UnsavedAsk],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './rule-dialog.scss',
   templateUrl: './rule-dialog.html',
@@ -64,6 +66,16 @@ export class RuleDialog implements OnInit {
     this.data.editing,
   );
   protected readonly problem = problemOf;
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly opened = JSON.stringify(this.form.getRawValue());
+  // A word still in its box is typed input too: it reaches the form only on Enter or on leaving the box.
+  protected readonly guard = guardUnsaved(
+    () =>
+      JSON.stringify(this.form.getRawValue()) !== this.opened ||
+      [...this.host.nativeElement.querySelectorAll<HTMLInputElement>('input.add')].some(
+        (box) => box.value.trim() !== '',
+      ),
+  );
 
   private readonly order = toSignal(this.form.controls.priority.valueChanges, {
     initialValue: this.form.controls.priority.value,

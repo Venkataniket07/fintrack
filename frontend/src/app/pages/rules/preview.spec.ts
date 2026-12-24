@@ -228,6 +228,8 @@ describe('Rules preview page', () => {
     expect(done).toContain('Applied: 12 changed.');
     expect(done).toContain('3 you set yourself were left alone.');
     expect(done).toContain('4 new transactions came in meanwhile and were left as they are.');
+    tick();
+    expect(document.activeElement).toBe(root().querySelector('[data-testid="applied"]'));
   });
 
   describe('when a job walks the apply', () => {

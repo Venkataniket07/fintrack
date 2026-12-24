@@ -87,10 +87,13 @@ export class ReportService {
     });
   }
 
-  loadPrevious(from: string, to: string, account: number | null = null) {
+  // `quiet` keeps the figure on screen while it is read again; a failure still drops it, as it would be out of date.
+  loadPrevious(from: string, to: string, account: number | null = null, quiet = false) {
     this.inflightPrevious?.unsubscribe();
-    this.previous.set(null);
-    this.previousState.set('loading');
+    if (!quiet) {
+      this.previous.set(null);
+      this.previousState.set('loading');
+    }
     const params = range(from, to, account);
     this.inflightPrevious = this.http.get<ReportSummary>('/api/reports/summary', { params }).subscribe({
       next: (s) => {

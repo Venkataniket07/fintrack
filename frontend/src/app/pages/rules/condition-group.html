@@ -1,8 +1,7 @@
 <fieldset class="group" [formGroup]="group()">
   <legend>{{ level() === 1 ? 'A transaction matches when' : 'In this group' }}</legend>
   <div class="mode">
-    <label class="sr-only" [for]="'mode-' + level()">All, any or none</label>
-    <select [id]="'mode-' + level()" formControlName="mode">
+    <select aria-label="All, any or none" formControlName="mode">
       <option value="all">all of these</option>
       <option value="any">any of these</option>
       <option value="none">none of these</option>

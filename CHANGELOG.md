@@ -7,12 +7,15 @@ sits under 0.1.0.
 ## 0.1.0 (not released)
 
 ### Rules page (UI redesign, phase 3)
+- The rule and category forms ask before Escape, Close, Cancel or a click outside loses what was typed.
+- Keyboard focus stays on the page after saving a rule, applying and discarding a draft.
 - Each rule is a card that reads as a sentence, with its place in the order it is tried; a long list of words opens with "+n more", and the rule's name is under Details. Tests of one field say "any of the words" or "all of the words".
 - "Run rules" is now "Preview a run": it only ever showed what would change.
 - The page says how a transaction gets its category.
 - Applying now asks first. A preview says your hand-set categories are not touched and accounts for every move, the rule form says where the rule would be tried, and Preview and History are readable on a phone.
 
 ### Overview page (UI redesign, phase 3)
+- The comparison with the period before is read again after rows are changed from the page, so it no longer goes out of date.
 - On a phone, the folded "not counted" figure adds both the debits and the credits of a category left out of the totals, not only the larger side.
 - The Dashboard is now the Overview: the amount spent as the headline with a warning under it when statements are missing, then income, invested and left over, then what needs you, the ranked categories, the months, what is left out and the statements imported. On a phone the summary comes first and the long cards fold.
 - Where the income went is shown as a share of income. When more went out than came in, the excess is the part past the 100% line, not a share of its own; with no income only amounts are shown.

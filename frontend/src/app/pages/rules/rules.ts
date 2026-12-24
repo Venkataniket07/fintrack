@@ -3,6 +3,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   OnInit,
   computed,
   inject,
@@ -19,6 +21,7 @@ import { Callout } from '../../shared/callout';
 import { formatIsoDate } from '../../shared/date';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
+import { focusNext } from '../../shared/focus';
 import { LoadFailure } from '../../shared/load-failure';
 import { Snackbar } from '../../shared/snackbar';
 import { Part, describe } from './condition';
@@ -69,6 +72,8 @@ export class Rules implements OnInit {
   private readonly dialog = inject(Dialog);
   private readonly router = inject(Router);
   private readonly snack = inject(Snackbar);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
 
   protected readonly tabs = TABS;
   // The view is in the address (`?view=draft`), so coming back from Preview or History lands on the draft.
@@ -191,7 +196,9 @@ export class Rules implements OnInit {
     this.dialog
       .open<boolean>(RuleDialog, { ...FRAME_CONFIG, data, restoreFocus: opener })
       .closed.subscribe((saved) => {
-        if (saved) this.tab.set('draft');
+        if (!saved) return;
+        this.tab.set('draft');
+        this.focusDraft();
       });
   }
 
@@ -210,12 +217,22 @@ export class Rules implements OnInit {
       next: () => {
         this.busy.set(false);
         this.snack.show(done);
+        this.focusDraft();
       },
       error: (e: unknown) => {
         this.busy.set(false);
         this.problem.set(refusalOr(e, 'That did not save. Try again.'));
       },
     });
+  }
+
+  private focusDraft() {
+    focusNext(this.host, this.injector, '#draft-h', true);
+  }
+
+  protected askDiscard(ask: boolean) {
+    this.confirmDiscard.set(ask);
+    focusNext(this.host, this.injector, ask ? '[data-focus="keep"]' : '[data-focus="discard"]');
   }
 
   protected discard() {

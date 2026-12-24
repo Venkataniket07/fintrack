@@ -93,6 +93,7 @@
     }
 
     <div class="foot">
+      <app-unsaved-ask [guard]="guard" />
       @if (inDraft()) {
         <button type="button" class="danger" [disabled]="busy()" (click)="remove()">
           Remove from the draft

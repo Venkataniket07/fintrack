@@ -184,7 +184,7 @@
                 @if (svc.draft(); as draft) {
                   <div class="card-h">
                     <div>
-                      <h2>Draft</h2>
+                      <h2 id="draft-h" tabindex="-1">Draft</h2>
                       <p class="meta">
                         @if (draft.info.parent_version) {
                           Copied from version {{ draft.info.parent_version }} ·
@@ -308,14 +308,15 @@
                         >
                           Yes, discard
                         </button>
-                        <button type="button" (click)="confirmDiscard.set(false)">Keep it</button>
+                        <button type="button" data-focus="keep" (click)="askDiscard(false)">Keep it</button>
                       </span>
                     } @else {
                       <button
                         type="button"
                         class="danger"
                         [disabled]="busy()"
-                        (click)="confirmDiscard.set(true)"
+                        data-focus="discard"
+                        (click)="askDiscard(true)"
                       >
                         Discard the draft
                       </button>
@@ -334,7 +335,7 @@
                   </div>
                 } @else {
                   <div class="card-h">
-                    <h2>Draft</h2>
+                    <h2 id="draft-h" tabindex="-1">Draft</h2>
                     <app-badge>None open</app-badge>
                   </div>
                   <p class="muted">

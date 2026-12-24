@@ -426,6 +426,8 @@ describe('Dashboard page', () => {
       TestBed.inject(Dialog).closeAll();
       tick();
       const r = summaryAsk('2026-10-01', '2026-10-26');
+      // The change may reach the month before too, so that is read again with them.
+      const prev = summaryAsk('2026-09-01', '2026-09-26');
       const [within] = monthsAsks();
       expect(dates(within)).toBe('2026-10-01..2026-10-26');
       fixture.detectChanges();
@@ -438,8 +440,15 @@ describe('Dashboard page', () => {
           ]),
         }),
       );
+      prev.flush(
+        summary({
+          date_from: '2026-09-01',
+          expense: group([{ key: 'groceries', label: 'Groceries', count: 1, amount_paise: 50_000 }]),
+        }),
+      );
       fixture.detectChanges();
       expect(flat(root().querySelector('app-dash-hero .figure'))).toBe('₹2,000');
+      expect(flat(root().querySelector('app-dash-hero'))).toContain('₹1,500.00 more than');
     });
 
     it('keeps the totals when the quiet reload fails, and says from when they are and for what', () => {
@@ -451,6 +460,7 @@ describe('Dashboard page', () => {
         status: 500,
         statusText: 'Server Error',
       });
+      summaryAsk('2026-09-01', '2026-09-26').flush(summary({ date_from: '2026-09-01' }));
       monthsAsks()[0].flush('down', { status: 500, statusText: 'Server Error' }); // the other ask is cancelled with it
       fixture.detectChanges();
       expect(flat(root().querySelector('app-dash-hero .figure'))).toBe('₹5,000');
@@ -466,10 +476,12 @@ describe('Dashboard page', () => {
       TestBed.inject(Dialog).closeAll();
       tick();
       summaryAsk('2026-10-01', '2026-10-26').flush('down', { status: 500, statusText: 'Server Error' });
+      summaryAsk('2026-09-01', '2026-09-26').flush(summary({ date_from: '2026-09-01' }));
       monthsAsks()[0].flush('down', { status: 500, statusText: 'Server Error' });
       fixture.detectChanges();
       buttonIn(root().querySelector('[data-test="stale"]')!, 'Retry')!.click();
       summaryAsk('2026-10-01', '2026-10-26').flush(summary());
+      summaryAsk('2026-09-01', '2026-09-26').flush(summary({ date_from: '2026-09-01' }));
       monthsAsks().forEach((m) => m.flush({ months: [month('2026-10', '2026-10-01', '2026-10-26', 150_000)] }));
       fixture.detectChanges();
       expect(root().querySelector('[data-test="stale"]')).toBeNull();

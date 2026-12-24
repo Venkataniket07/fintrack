@@ -135,10 +135,9 @@ export class Dashboard implements OnInit {
     const from = this.from();
     const to = this.to();
     this.svc.load(from, to, quiet, this.account());
-    if (!quiet) {
-      const before = previousPeriod(from, to);
-      this.svc.loadPrevious(before.from, before.to, this.account());
-    }
+    // Changing rows can reach the period before too ("apply to similar rows" spans every date).
+    const before = previousPeriod(from, to);
+    this.svc.loadPrevious(before.from, before.to, this.account(), quiet);
     this.loadMonths(quiet);
   }
 

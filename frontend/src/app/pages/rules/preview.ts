@@ -2,6 +2,8 @@ import { Dialog } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
   OnInit,
   computed,
   inject,
@@ -14,6 +16,7 @@ import { RulesService, ruleCode } from '../../rules.service';
 import { Badge } from '../../shared/badge';
 import { Callout } from '../../shared/callout';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
+import { focusNext } from '../../shared/focus';
 import { LoadFailure } from '../../shared/load-failure';
 import { ApplyConfirm, ApplyConfirmData } from './apply-confirm';
 import { decidedBy } from './change-label';
@@ -35,6 +38,8 @@ const OUT_OF_DATE = ['preview_stale', 'preview_expired', 'ruleset_changed'];
 export class RulesPreview implements OnInit {
   protected readonly svc = inject(RulesService);
   private readonly dialog = inject(Dialog);
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('runId'));
 
   protected readonly load = signal<Load>('loading');
@@ -114,6 +119,7 @@ export class RulesPreview implements OnInit {
 
   // The job that was walking the apply has ended: the outcome is what the run itself says.
   protected ended(r: Run) {
+    this.focusResult();
     this.following.set(null);
     if (r.state === 'completed') {
       this.outcome.set({
@@ -143,6 +149,11 @@ export class RulesPreview implements OnInit {
       });
   }
 
+  // The Apply button is off or gone by now.
+  private focusResult() {
+    focusNext(this.host, this.injector, '[data-result]');
+  }
+
   private apply(r: Run) {
     if (this.applying()) return;
     this.applying.set(true);
@@ -152,6 +163,7 @@ export class RulesPreview implements OnInit {
         this.applying.set(false);
         if (o.run.state === 'running') this.following.set(o.run.id);
         else this.outcome.set(o);
+        this.focusResult();
       },
       error: (e: unknown) => {
         this.applying.set(false);
@@ -160,6 +172,7 @@ export class RulesPreview implements OnInit {
           message: refusalOr(e, 'The apply did not finish. See History to continue or undo it.'),
           outOfDate: code !== null && OUT_OF_DATE.includes(code),
         });
+        this.focusResult();
       },
     });
   }

@@ -1,0 +1,99 @@
+// On a phone the wide tables read row by row.
+@media (max-width: 760px) {
+  .stacked {
+    display: block;
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody,
+    tr {
+      display: block;
+    }
+
+    tr {
+      padding: 10px 0;
+      border-top: 1px solid var(--ft-border);
+    }
+
+    td {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 12px;
+      height: auto;
+      padding: 2px 0;
+      border: 0;
+      text-align: right;
+      white-space: normal;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label);
+      color: var(--ft-muted);
+      text-align: left;
+    }
+
+    td.act {
+      justify-content: flex-start;
+    }
+
+    td[colspan='7'] {
+      display: block;
+      text-align: left;
+    }
+  }
+
+  // Long lists read as a few lines a row, not a label for every cell.
+  .stacked.changes tr {
+    display: grid;
+    grid-template-columns: 5em minmax(0, 1fr);
+    gap: 0 12px;
+
+    td {
+      display: block;
+      grid-column: 2;
+      text-align: left;
+    }
+
+    td:first-child {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label) ' ';
+    }
+
+    td:nth-child(2)::before {
+      content: none;
+    }
+  }
+
+  .stacked.moves tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 12px;
+
+    td {
+      display: block;
+      grid-column: 1;
+      text-align: left;
+    }
+
+    td.num {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+
+    td[data-label]::before {
+      content: none;
+    }
+  }
+}

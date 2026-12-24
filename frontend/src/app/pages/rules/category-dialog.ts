@@ -12,6 +12,7 @@ import { RuleCategory } from '../../models/rules';
 import { RulesService } from '../../rules.service';
 import { DialogFrame } from '../../shared/dialog-frame';
 import { Snackbar } from '../../shared/snackbar';
+import { UnsavedAsk, guardUnsaved } from '../../shared/unsaved';
 import { problemOf } from './rule-form';
 
 const KEY = /^[a-z][a-z0-9_]*$/;
@@ -35,7 +36,7 @@ export function keyOf(label: string): string {
 // Add a category to the draft, so a rule can give it. The key is made from the name until it is typed over.
 @Component({
   selector: 'app-category-dialog',
-  imports: [ReactiveFormsModule, DialogFrame],
+  imports: [ReactiveFormsModule, DialogFrame, UnsavedAsk],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .form {
@@ -92,6 +93,7 @@ export function keyOf(label: string): string {
           <p class="error" role="alert">{{ error() }}</p>
         }
         <div class="actions">
+          <app-unsaved-ask [guard]="guard" />
           <button type="button" (click)="cancel()">Cancel</button>
           <button type="submit" class="primary" [disabled]="busy()">
             {{ busy() ? 'Adding…' : 'Add to the draft' }}
@@ -125,6 +127,11 @@ export class CategoryDialog {
     kind: new FormControl<RuleCategory['kind']>('expense', { nonNullable: true }),
     exclude_from_spend: new FormControl(false, { nonNullable: true }),
   });
+
+  private readonly opened = JSON.stringify(this.form.getRawValue());
+  protected readonly guard = guardUnsaved(
+    () => JSON.stringify(this.form.getRawValue()) !== this.opened,
+  );
 
   constructor() {
     this.form.controls.label.valueChanges.subscribe((label) => {

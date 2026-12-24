@@ -67,6 +67,61 @@ describe('Rule dialog', () => {
     http.expectNone('/api/rules/drafts');
   });
 
+  describe('closing with something typed', () => {
+    const open_ = () => TestBed.inject(Dialog).openDialogs.length;
+    const escape = () => {
+      input('rule-ref').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
+      tick();
+    };
+    const backdrop = () => {
+      document.querySelector<HTMLElement>('.ft-dialog-backdrop')!.click();
+      tick();
+    };
+    const closers: [string, () => void][] = [
+      ['Cancel', () => buttonIn(body(), 'Cancel')!.click()],
+      ['Close', () => body().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()],
+      ['Escape', escape],
+      ['the backdrop', backdrop],
+    ];
+
+    it.each(closers)('closes on %s at once when nothing was typed', (_, press) => {
+      open();
+      press();
+      tick();
+      expect(open_()).toBe(0);
+    });
+
+    it.each(closers)('asks first on %s, and keeps the form on Keep editing', (_, press) => {
+      open();
+      type(input('rule-ref'), 'taxi');
+      press();
+      tick();
+      expect(flat(body())).toContain('Close and lose what you typed?');
+      buttonIn(body(), 'Keep editing')!.click();
+      tick();
+      expect(open_()).toBe(1);
+      expect(input('rule-ref').value).toBe('taxi');
+      expect(flat(body())).not.toContain('Close and lose');
+    });
+
+    it('closes on Yes, close', () => {
+      open();
+      type(input('rule-ref'), 'taxi');
+      buttonIn(body(), 'Cancel')!.click();
+      tick();
+      buttonIn(body(), 'Yes, close')!.click();
+      tick();
+      expect(open_()).toBe(0);
+    });
+
+    it('counts a word still in its box', () => {
+      open();
+      body().querySelector<HTMLInputElement>('input.add')!.value = 'uber';
+      escape();
+      expect(open_()).toBe(1);
+    });
+  });
+
   it('draws its choices in the shared dropdown, not the native select', () => {
     open();
     const category = body().querySelector<HTMLSelectElement>('#rule-category')!;

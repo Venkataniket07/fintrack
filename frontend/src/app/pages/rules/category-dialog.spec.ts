@@ -45,6 +45,16 @@ describe('Category dialog', () => {
   const input = (id: string) => body().querySelector<HTMLInputElement>(`#${id}`)!;
   const errors = () => [...body().querySelectorAll('.error')].map((e) => flat(e));
 
+  it('asks before Cancel loses a name, and closes at once on Yes', () => {
+    type(input('cat-label'), 'Dining out');
+    buttonIn(body(), 'Cancel')!.click();
+    tick();
+    expect(flat(body())).toContain('Close and lose what you typed?');
+    buttonIn(body(), 'Yes, close')!.click();
+    tick();
+    expect(TestBed.inject(Dialog).openDialogs).toHaveLength(0);
+  });
+
   it('makes the key from the name until the key is typed over', () => {
     type(input('cat-label'), 'Dining out');
     expect(input('cat-key').value).toBe('dining_out');

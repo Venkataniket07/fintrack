@@ -180,18 +180,20 @@
         <section class="card" aria-label="Apply">
           <div class="card-h"><h2>Apply it</h2></div>
           @if (following(); as id) {
-            <app-run-progress [runId]="id" (finished)="ended($event)" />
+            <app-run-progress [runId]="id" (finished)="ended($event)" data-result tabindex="-1" />
           } @else if (stopped()) {
             <app-callout
               tone="bad"
               lead="The apply stopped before it finished."
               data-testid="stopped"
+              data-result
+              tabindex="-1"
             >
               <span>Some transactions are changed and some are not. Nothing is lost.</span>
               <a class="btn" routerLink="/rules/history">Continue or undo it in History</a>
             </app-callout>
           } @else if (outcome(); as o) {
-            <div class="done" role="status" data-testid="applied">
+            <div class="done" role="status" data-testid="applied" data-result tabindex="-1">
               <strong>Applied: {{ o.applied }} changed.</strong>
               <span>
                 {{ o.skipped_manual }} you set yourself
@@ -216,7 +218,7 @@
               You can undo the changes in History.
             </p>
             @if (refusal(); as f) {
-              <p class="error" role="alert">
+              <p class="error" role="alert" data-result tabindex="-1">
                 {{ f.message }}
                 @if (f.outOfDate) {
                   <a routerLink="/rules" [queryParams]="backParams()">{{ backLabel() }}</a> and

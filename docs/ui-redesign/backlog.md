@@ -53,3 +53,8 @@ Low severity; no behaviour is wrong and none is scheduled.
 - `session-warning.scss` writes its own shadow colour (alpha 0.6) where `--ft-shadow-overlay` (alpha 0.5) exists.
 
 The off-scale paddings and gaps the same review saw are advisory only and are left as they are.
+
+## Phase 3 review notes (2026-12-24)
+
+- Rule sentences leave out `.00` on amounts (`condition.ts`), while D-UI-5 asks for two decimals outside summaries. Nothing is rounded.
+- Pressing the browser's Back button closes the rule or category dialog without the question that Escape, Close, Cancel and a click outside now ask.
