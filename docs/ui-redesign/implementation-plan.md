@@ -268,7 +268,7 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 | G-TX-B | **owner approved** 2026-12-24 (Option A, after the visual review; its two findings fixed in `16aae8e`) | condition C1 (Linux CI for the 320px fix) is met: `ui-checks` is green on `main` |
 | G-RULES-M | **owner approved 2026-12-24** | after two rounds of spacing fixes to the mockup (`rules-design.md` section 6) |
 | G-RULES-B | **owner approved 2026-12-24** | the built Rules screens (P3-20, P3-21), from the owner's review |
-| G-P3 | not approved | not reached |
+| G-P3 | **owner approved 2026-12-24** | phase 3 complete; P4 may start |
 | G-PUSH | per push | the PR-based CI approach is approved in principle (2026-12-07); each push still needs its own request showing the outgoing commits and files. On 2026-12-07 `origin/main` contains `4b0ab38` (the 320px fix) but none of the three documentation commits of that day, which are local |
 
 **Standing rule (amended 2026-12-07): CI must be green before any new feature implementation starts, P3-20 included.** Corrective maintenance, regression testing and defect investigation may go ahead despite the documented failures (the two Transactions visual baselines, expected until P3-24a), provided they add no new failure and weaken no check. P3-24a, with its own baseline regeneration and the owner's visual approval of both images, is what unlocks feature work.
@@ -287,7 +287,7 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 | Overview | P3-05, P3-10 to P3-12 | accepted (G-DASH-B, `5a23051`) |
 | Transactions | P3-13 to P3-18 | built (`392a271`, `6590d3b`, `0c96e70`, 320px fix `4b0ab38`); G-TX-B approved 2026-12-24 |
 | Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); P3-19a fixed and P3-19b classified (below); G-RULES-M approved 2026-12-24; G-SHELL-B approved 2026-12-24; P3-20 and P3-21 **done** (2026-12-24), P3-22 **done**, G-RULES-B approved 2026-12-24 |
-| Close-out | P3-23, P3-24a, P3-24b, P3-25 | P3-23 **done** (2026-12-24; one fix to the left-out headline, structure notes in `backlog.md`); P3-24a **done** (2026-12-15, `da499f5`, CI green); P3-24b **done** (2026-12-24, `3d2c02c`, the two Rules images accepted by the owner, CI green); P3-25 **done** (2026-12-24, findings 1 to 5 fixed, one in `backlog.md`); gate G-P3 pending |
+| Close-out | P3-23, P3-24a, P3-24b, P3-25 | P3-23 **done** (2026-12-24; one fix to the left-out headline, structure notes in `backlog.md`); P3-24a **done** (2026-12-15, `da499f5`, CI green); P3-24b **done** (2026-12-24, `3d2c02c`, the two Rules images accepted by the owner, CI green); P3-25 **done** (2026-12-24, findings 1 to 5 fixed, one in `backlog.md`); gate G-P3 approved 2026-12-24 |
 
 **Shell review, 2026-12-07 (one focused Opus `architecture-reviewer` pass; findings were also checked in a browser where noted).**
 - Must fix before approving G-SHELL-B: (1) the skip link: with `<base href="/">` the plain `href="#main"` reloads the app and lands on `/dashboard#main` from any other route (**reproduced in a browser**; the one existing test reads the attribute and never presses the link); (2) no route change moves focus to `main` (P3-04 required it); (3) the session warning takes focus from an open dialog or the Transactions inspector and returns it blindly.
