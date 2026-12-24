@@ -75,15 +75,18 @@ export function guardUnsaved(dirty: () => boolean): UnsavedGuard {
   template: `
     @if (guard().asking()) {
       <div role="alert">
-        <span>Close and lose what you typed?</span>
-        <button type="button" class="danger" (click)="guard().close()">Yes, close</button>
-        <button #stay type="button" (click)="guard().keep()">Keep editing</button>
+        <span>{{ question() }}</span>
+        <button type="button" class="danger" (click)="guard().close()">{{ leave() }}</button>
+        <button #stay type="button" (click)="guard().keep()">{{ keep() }}</button>
       </div>
     }
   `,
 })
 export class UnsavedAsk {
   readonly guard = input.required<UnsavedGuard>();
+  readonly question = input('Close and lose what you typed?');
+  readonly leave = input('Yes, close');
+  readonly keep = input('Keep editing');
   private readonly stay = viewChild<ElementRef<HTMLButtonElement>>('stay');
 
   constructor() {

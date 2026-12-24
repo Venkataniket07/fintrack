@@ -126,3 +126,16 @@ describe('importSummary (what the popup says after statements are imported)', ()
     expect(r.body).toContain('1 of them did not pass the balance check.');
   });
 });
+
+describe('importSummary: undo and the step it is on', () => {
+  it('offers to undo the one import, on the history page', () => {
+    const r = importSummary([done({ result: commitResult({ import_id: 7 }) })], 0);
+    expect(r.undo).toEqual({ label: 'Undo import', path: '/imports/history?undo=7' });
+    expect(r.steps).toEqual({ names: ['Choose', 'Check', 'Confirm'], current: 2 });
+  });
+
+  it('sends several imports to the history, where each is undone', () => {
+    const r = importSummary([done(), done()], 0);
+    expect(r.undo).toEqual({ label: 'Undo in Import history', path: '/imports/history' });
+  });
+});

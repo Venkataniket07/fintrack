@@ -21,6 +21,9 @@ function stepsSentence(results: CommitResult[]): string | null {
   return results.some((r) => r.steps === 'running') ? STEPS_RUNNING : null;
 }
 
+export const IMPORT_STEPS = ['Choose', 'Check', 'Confirm'];
+const CONFIRM = { names: IMPORT_STEPS, current: 2 };
+
 const rows = (n: number) => `${n} new ${n === 1 ? 'row' : 'rows'}`;
 
 function balanceSentence(r: CommitResult): string {
@@ -62,7 +65,8 @@ export function importSummary(list: Imported[], review: number): Result {
     const steps = stepsSentence([r]);
     if (steps) parts.push(steps);
     if (look) parts.push(look);
-    return { found: true, title: 'Statement imported', body: parts.join(' '), goTo };
+    const undo = { label: 'Undo import', path: `/imports/history?undo=${r.import_id}` };
+    return { found: true, title: 'Statement imported', body: parts.join(' '), goTo, undo, steps: CONFIRM };
   }
   const added = list.reduce((n, d) => n + d.result.rows_new, 0);
   const names = [...new Set(list.map((d) => d.account))];
@@ -78,5 +82,6 @@ export function importSummary(list: Imported[], review: number): Result {
   const steps = stepsSentence(list.map((d) => d.result));
   if (steps) parts.push(steps);
   if (look) parts.push(look);
-  return { found: true, title: 'Statements imported', body: parts.join(' '), goTo };
+  const undo = { label: 'Undo in Import history', path: '/imports/history' };
+  return { found: true, title: 'Statements imported', body: parts.join(' '), goTo, undo, steps: CONFIRM };
 }

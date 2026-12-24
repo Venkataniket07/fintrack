@@ -29,6 +29,9 @@ describe('Import a statement popup', () => {
   let fixture: ComponentFixture<ImportDialog>;
   let data: ImportData;
   let close: ReturnType<typeof vi.fn>;
+  let ref: { close: unknown; config: { closePredicate?: (result?: unknown) => boolean }; overlayRef: unknown };
+  // What Escape, Close and the backdrop ask before the popup goes.
+  const mayClose = () => ref.config.closePredicate!(undefined);
 
   async function open(from: number | null = null) {
     data = { account: from, done: [], saving: 0 };
@@ -37,7 +40,7 @@ describe('Import a statement popup', () => {
       imports: [ImportDialog],
       providers: [
         { provide: DIALOG_DATA, useValue: data },
-        { provide: DialogRef, useValue: { close } },
+        { provide: DialogRef, useValue: (ref = { close, config: {}, overlayRef: { hasAttached: () => true, overlayElement: document.body } }) },
         provideRouter([{ path: 'imports/history', children: [] }]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -93,6 +96,89 @@ describe('Import a statement popup', () => {
       .flush([account({ id: 1, name: 'Test Savings' }), account({ id: 2, name: 'Test Current' })]);
     fixture.detectChanges();
   }
+
+  const current = () => root().querySelector('[aria-current="step"]')?.textContent?.trim();
+
+  describe('steps', () => {
+    beforeEach(() => open());
+
+    it('names the three steps and marks where the popup is', () => {
+      expect([...root().querySelectorAll('app-stepper li')].map((l) => l.textContent?.trim())).toEqual([
+        'Choose',
+        'Check',
+        'Confirm',
+      ]);
+      expect(current()).toBe('Choose');
+      expect(button('Back')).toBeUndefined();
+      choose('one.xlsx');
+      previewReq();
+      expect(current()).toBe('Check');
+    });
+
+    it('goes back to choosing, stopping the read, with nothing to ask about', () => {
+      choose('one.xlsx');
+      const read = previewReq();
+      button('Back')!.click();
+      fixture.detectChanges();
+      expect(read.cancelled).toBe(true);
+      expect(current()).toBe('Choose');
+      expect(cards().length).toBe(0);
+      expect(button('Import and check')!.disabled).toBe(true);
+    });
+
+    it('asks before Back loses a file that waits for an answer, and keeps it on Stay', () => {
+      choose('one.xlsx');
+      flush(previewReq(), choosing());
+      button('Back')!.click();
+      fixture.detectChanges();
+      expect(text()).toContain('lose the files still waiting');
+      expect(cards().length).toBe(1);
+      button('Keep checking')!.click();
+      fixture.detectChanges();
+      expect(cards().length).toBe(1);
+      button('Back')!.click();
+      fixture.detectChanges();
+      button('Yes, go back')!.click();
+      fixture.detectChanges();
+      expect(cards().length).toBe(0);
+      expect(current()).toBe('Choose');
+    });
+
+    it('asks before closing only while a file waits for an answer', () => {
+      expect(mayClose()).toBe(true);
+      choose('one.xlsx');
+      const read = previewReq();
+      expect(mayClose()).toBe(true);
+      flush(read, choosing());
+      expect(mayClose()).toBe(false);
+      fixture.detectChanges();
+      expect(text()).toContain('Close and lose the files still waiting?');
+    });
+  });
+
+  describe('dropping files', () => {
+    beforeEach(() => open());
+
+    const drop = (...names: string[]) => {
+      const event = new Event('drop', { cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { files: names.map((n) => new File(['x'], n)) } });
+      root().querySelector('form')!.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    it('takes dropped files, names them, and reads nothing before Import and check', () => {
+      expect(drop('one.csv', 'two.pdf').defaultPrevented).toBe(true);
+      expect(text()).toContain('one.csv, two.pdf');
+      expect(button('Import and check')!.disabled).toBe(false);
+      http.expectNone('/api/imports/preview');
+    });
+
+    it('takes no more than twenty, and says so', () => {
+      drop(...Array.from({ length: 21 }, (_, i) => `f${i}.csv`));
+      expect(text()).toContain('1 were left out');
+    });
+  });
 
   describe('before a file is chosen', () => {
     beforeEach(() => open());

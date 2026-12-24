@@ -21,6 +21,10 @@ import { Icon } from './icon';
       border-color: var(--ft-expense);
       background: var(--ft-pill-neg-bg);
     }
+    :host([data-tone='warn']) {
+      border-color: var(--ft-warn);
+      background: var(--ft-pill-warn-bg);
+    }
     app-icon {
       flex: none;
     }
@@ -34,15 +38,15 @@ import { Icon } from './icon';
     }
   `,
   template: `
-    <app-icon [name]="tone() === 'bad' ? 'alert' : 'info'" />
+    <app-icon [name]="tone() === 'info' ? 'info' : 'alert'" />
     <div class="body">
-      <strong>{{ lead() }}</strong>
+      <strong>{{ lead() }}</strong>&ngsp;
       <ng-content />
     </div>
   `,
 })
 export class Callout {
   readonly lead = input.required<string>();
-  readonly tone = input<'info' | 'bad'>('info');
-  protected readonly role = computed(() => (this.tone() === 'bad' ? 'alert' : 'note'));
+  readonly tone = input<'info' | 'warn' | 'bad'>('info');
+  protected readonly role = computed(() => ({ info: 'note', warn: 'status', bad: 'alert' })[this.tone()]);
 }

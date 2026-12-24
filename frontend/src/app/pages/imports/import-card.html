@@ -41,13 +41,13 @@
     @case ('done') {
       @if (entry().result; as r) {
         @if (r.counts_changed) {
-          <p class="warn" role="status">
+          <app-callout tone="warn" lead="The count changed.">
             The new-row count changed since the preview
             @if (entry().preview?.rows_new != null) {
               (you saw {{ entry().preview?.rows_new }}).
             }
             {{ r.rows_new }} {{ plural(r.rows_new, 'new row was', 'new rows were') }} added.
-          </p>
+          </app-callout>
         }
         <p class="done">
           Imported {{ r.rows_new }} new {{ plural(r.rows_new, 'row', 'rows') }} into
@@ -84,83 +84,15 @@
     }
     @default {
       @if (preview(); as p) {
-        @if (p.layout_changed; as bank) {
-          <p class="warn layout-warning" role="status">
-            This looks like an {{ bank }} statement, but its columns don't match the
-            {{ bank }} layout. Check the rows before importing.
-          </p>
-        }
-
-        @if (p.already_imported; as again) {
-          <p class="warn" role="status">
-            This exact file was already imported on {{ day(again.created_at) | isoDate }}.
-            Importing it again adds no rows that are already there.
-          </p>
-        }
-
-        <div class="field bank">
-          <label [for]="'bank-' + entry().id">Bank</label>
-          <select [id]="'bank-' + entry().id" [value]="p.bank ?? ''" (change)="chooseBank($event)">
-            @if (p.bank === null) {
-              <option value="" selected>Choose a bank…</option>
-            }
-            @for (b of p.known_banks; track b) {
-              <option [value]="b" [selected]="b === p.bank">{{ b }}</option>
-            }
-          </select>
-          <span class="hint">
-            @if (p.bank === null) {
-              No bank was detected in this file. Choose the bank the statement is from.
-            } @else if (p.bank_source === 'user') {
-              Bank chosen by you.
-            } @else {
-              Bank detected from the file, confidence {{ p.bank_confidence }} of 100.
-            }
-          </span>
-        </div>
-
-        <dl class="facts">
-          <div>
-            <dt>Period</dt>
-            <dd>{{ p.period_from | isoDate }} to {{ p.period_to | isoDate }}</dd>
-          </div>
-          <div>
-            <dt>Rows</dt>
-            <dd>
-              {{ p.rows }} {{ plural(p.rows, 'row', 'rows') }} ({{ p.totals.debit_count }}
-              {{ plural(p.totals.debit_count, 'debit', 'debits') }}, {{ p.totals.credit_count }}
-              {{ plural(p.totals.credit_count, 'credit', 'credits') }})
-            </dd>
-          </div>
-          <div>
-            <dt>Debits</dt>
-            <dd><app-money [paise]="p.totals.debit_paise" /></dd>
-          </div>
-          <div>
-            <dt>Credits</dt>
-            <dd><app-money [paise]="p.totals.credit_paise" /></dd>
-          </div>
-          @if (p.totals.opening_paise !== null) {
-            <div>
-              <dt>Opening balance</dt>
-              <dd><app-money [paise]="p.totals.opening_paise" /></dd>
-            </div>
-          }
-          @if (p.totals.closing_paise !== null) {
-            <div>
-              <dt>Closing balance</dt>
-              <dd><app-money [paise]="p.totals.closing_paise" /></dd>
-            </div>
-          }
-        </dl>
-
-        <section class="check" [class.failed]="fail()" aria-label="Balance check">
+        <section class="check" [attr.data-status]="p.balance.status" aria-label="Balance check">
           @switch (p.balance.status) {
             @case ('pass') {
-              <p class="verdict">Balance check passed: every row follows from the one before it.</p>
+              <p class="verdict">
+                <app-icon name="check" />Balance check passed: every row follows from the one before it.</p>
             }
             @case ('fail') {
               <p class="verdict">
+                <app-icon name="alert" />
                 Balance check failed: {{ p.balance.problem_count }}
                 {{ plural(p.balance.problem_count, 'problem', 'problems') }} found. Nothing is
                 imported unless you choose Import anyway.
@@ -168,6 +100,7 @@
             }
             @default {
               <p class="verdict">
+                <app-icon name="info" />
                 Balance check not run: the statement has no balance column, so continuity could not
                 be checked.
               </p>
@@ -191,6 +124,7 @@
           }
 
           @if (p.balance.breaks.length) {
+            <div class="scroll">
             <table class="breaks">
               <caption class="sr-only">
                 Rows where the balance does not follow from the row before
@@ -224,6 +158,7 @@
                 }
               </tbody>
             </table>
+            </div>
             @if (p.balance.breaks.length > shownBreaks().length) {
               <button type="button" class="link" (click)="allBreaks.set(true)">
                 Show all {{ p.balance.breaks.length }}
@@ -240,6 +175,79 @@
             </ul>
           }
         </section>
+
+        @if (p.layout_changed; as bank) {
+          <app-callout
+            class="layout-warning"
+            tone="warn"
+            [lead]="'This looks like an ' + bank + ' statement, but its columns don\'t match the ' + bank + ' layout.'"
+          >
+            Check the rows before importing.
+          </app-callout>
+        }
+
+        @if (p.already_imported; as again) {
+          <app-callout tone="warn" lead="Already imported.">
+            This exact file was already imported on {{ day(again.created_at) | isoDate }}.
+            Importing it again adds no rows that are already there.
+          </app-callout>
+        }
+
+        <div class="field bank">
+          <label [for]="'bank-' + entry().id">Bank</label>
+          <select [id]="'bank-' + entry().id" [value]="p.bank ?? ''" (change)="chooseBank($event)">
+            @if (p.bank === null) {
+              <option value="" selected>Choose a bank…</option>
+            }
+            @for (b of p.known_banks; track b) {
+              <option [value]="b" [selected]="b === p.bank">{{ b }}</option>
+            }
+          </select>
+          <span class="hint">
+            @if (p.bank === null) {
+              No bank was detected in this file. Choose the bank the statement is from.
+            } @else if (p.bank_source === 'user') {
+              Bank chosen by you.
+            } @else {
+              Bank detected from the file, confidence {{ p.bank_confidence }} of 100.
+            }
+          </span>
+        </div>
+
+        <dl class="facts">
+          @if (p.totals.opening_paise !== null) {
+            <div>
+              <dt>Opening balance</dt>
+              <dd><app-money [paise]="p.totals.opening_paise" /></dd>
+            </div>
+          }
+          <div>
+            <dt>Debits</dt>
+            <dd><app-money [paise]="p.totals.debit_paise" /></dd>
+          </div>
+          <div>
+            <dt>Credits</dt>
+            <dd><app-money [paise]="p.totals.credit_paise" /></dd>
+          </div>
+          @if (p.totals.closing_paise !== null) {
+            <div>
+              <dt>Closing balance</dt>
+              <dd><app-money [paise]="p.totals.closing_paise" /></dd>
+            </div>
+          }
+          <div>
+            <dt>Period</dt>
+            <dd>{{ p.period_from | isoDate }} to {{ p.period_to | isoDate }}</dd>
+          </div>
+          <div>
+            <dt>Rows</dt>
+            <dd>
+              {{ p.rows }} {{ plural(p.rows, 'row', 'rows') }} ({{ p.totals.debit_count }}
+              {{ plural(p.totals.debit_count, 'debit', 'debits') }}, {{ p.totals.credit_count }}
+              {{ plural(p.totals.credit_count, 'credit', 'credits') }})
+            </dd>
+          </div>
+        </dl>
 
         <section class="account" aria-label="Account">
           @if (p.bank === null) {

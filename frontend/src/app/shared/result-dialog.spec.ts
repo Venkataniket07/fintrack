@@ -71,6 +71,28 @@ describe('ResultService', () => {
     ]);
   });
 
+  it('offers an undo beside the other actions, and shows the steps when given them', async () => {
+    results.show({
+      found: true,
+      title: 't',
+      body: 'b',
+      steps: { names: ['Choose', 'Check', 'Confirm'], current: 2 },
+      goTo: { label: 'Show them', path: '/transfers' },
+      undo: { label: 'Undo import', path: '/transfers?undo=1' },
+    });
+    tick();
+    expect(box()!.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe('Confirm');
+    expect([...box()!.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+      'Show them',
+      'Undo import',
+      'Close',
+    ]);
+    buttonIn(box()!, 'Undo import')!.click();
+    tick();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(TestBed.inject(Router).url).toBe('/transfers?undo=1');
+  });
+
   it('says in words, not only in its icon, whether something was found', () => {
     results.show({ found: false, title: 'No new repeats found', body: 'b' });
     tick();

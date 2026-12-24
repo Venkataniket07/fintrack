@@ -7,8 +7,12 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { Dialog } from '@angular/cdk/dialog';
 import { HistoryService } from '../../history.service';
 import { importFailure } from '../../api-error';
@@ -52,14 +56,42 @@ export class ImportHistory implements OnInit {
   protected readonly notice = signal(''); // announced after an action
   private readonly cancelButton = viewChild<ElementRef<HTMLButtonElement>>('cancel');
   private opener: HTMLElement | null = null;
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  // The import the address asks to undo, as "Undo import" after an import does.
+  private readonly asked = toSignal(this.route.queryParamMap.pipe(map((q) => Number(q.get('undo')))), {
+    initialValue: 0,
+  });
 
   constructor() {
     // A panel that opens takes the focus, on the safe choice.
     effect(() => this.cancelButton()?.nativeElement.focus());
+    // Once the list is in, ask the usual question; nothing is undone without the answer.
+    effect(() => {
+      const id = this.asked();
+      if (!id || this.svc.state() !== 'ready') return;
+      untracked(() => this.undoAsked(id));
+    });
   }
 
   ngOnInit() {
     this.svc.load();
+  }
+
+  private undoAsked(id: number) {
+    const item = this.svc.items().find((i) => i.id === id && i.status === 'active');
+    if (item) {
+      this.open('undo', item);
+      return;
+    }
+    this.notice.set('That import was already undone, or is no longer listed.');
+    this.forgetAsked();
+  }
+
+  // The request stays in the address while its question is open: an import's later steps rebuild the page, which
+  // then asks again instead of dropping it.
+  private forgetAsked() {
+    if (this.asked()) void this.router.navigate([], { relativeTo: this.route, queryParams: {}, replaceUrl: true });
   }
 
   protected check(i: HistoryItem): string {
@@ -141,6 +173,7 @@ export class ImportHistory implements OnInit {
 
   protected close() {
     this.dialog.set(null);
+    this.forgetAsked();
     const back = this.opener;
     this.opener = null;
     if (back?.isConnected) back.focus();

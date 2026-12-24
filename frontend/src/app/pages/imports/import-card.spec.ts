@@ -385,6 +385,27 @@ describe('ImportCard', () => {
     expect(root().querySelectorAll('table.breaks tbody tr').length).toBe(25);
   });
 
+  describe('the balance check comes first', () => {
+    it.each([
+      ['pass', 'Balance check passed'],
+      ['fail', 'Balance check failed'],
+      ['not_run', 'Balance check not run'],
+    ] as const)('for a %s result, right under the file name', (status, words) => {
+      ready({ layout_changed: 'HDFC', balance: { status, breaks: [], footer: [], unreadable: [], problem_count: 0 } });
+      const second = root().querySelector('article h3')!.nextElementSibling!;
+      expect(second.getAttribute('aria-label')).toBe('Balance check');
+      expect(second.getAttribute('data-status')).toBe(status);
+      expect(second.textContent).toContain(words);
+    });
+
+    it('lists opening, debits, credits and closing before the period and rows', () => {
+      ready({});
+      const terms = [...root().querySelectorAll('.facts dt')].map((d) => d.textContent?.trim());
+      expect(terms.slice(-2)).toEqual(['Period', 'Rows']);
+      expect(terms.indexOf('Opening balance')).toBeLessThan(terms.indexOf('Debits'));
+    });
+  });
+
   describe('a bank whose layout has changed', () => {
     it('says which bank and asks for a check of the rows', () => {
       ready({ layout_changed: 'HDFC' });
@@ -393,6 +414,7 @@ describe('ImportCard', () => {
       expect(note?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
         "This looks like an HDFC statement, but its columns don't match the HDFC layout. Check the rows before importing.",
       );
+      expect(note?.tagName).toBe('APP-CALLOUT');
     });
 
     it('shows nothing for a file a profile read', () => {
@@ -407,7 +429,7 @@ describe('ImportCard', () => {
 
     it('can show together with the already-imported note', () => {
       ready({ layout_changed: 'SBI', already_imported: { id: 3, account_id: 1, created_at: '2026-10-20T08:15:00Z' } });
-      expect(root().querySelectorAll('.warn').length).toBe(2);
+      expect(root().querySelectorAll('app-callout[data-tone="warn"]').length).toBe(2);
     });
   });
 

@@ -2,7 +2,8 @@ import { Dialog } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { AccountCoverage, HistoryItem } from '../../models/history';
 import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
 import { UndoPreview } from '../../models/history';
@@ -516,5 +517,48 @@ describe('Import history page', () => {
       show([item({ period_from: null, period_to: null })], []);
       expect(text()).not.toContain('Statement coverage');
     });
+  });
+});
+
+describe('Import history, asked to undo an import by the address', () => {
+  async function at(url: string, items: HistoryItem[]) {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'imports/history', component: ImportHistory }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    const harness = await RouterTestingHarness.create(url);
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/imports').flush(items);
+    http.expectOne('/api/imports/coverage').flush([]);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    return { http, root: harness.routeNativeElement as HTMLElement };
+  }
+
+  it('asks the usual undo question for that import and undoes nothing', async () => {
+    const { http, root } = await at('/imports/history?undo=4', [item({ id: 4 })]);
+    http.expectOne('/api/imports/4/undo-preview').flush(undoPreview());
+    http.expectNone('/api/imports/4/undo');
+    expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Undo this import?');
+    // Kept until the question is answered, so a page rebuilt under it asks again.
+    expect(TestBed.inject(Router).url).toBe('/imports/history?undo=4');
+    [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancel')!.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(TestBed.inject(Router).url).toBe('/imports/history');
+    http.verify();
+  });
+
+  it('says so when that import is already undone', async () => {
+    const { http, root } = await at('/imports/history?undo=4', [
+      item({ id: 4, status: 'undone', undone_at: '2026-10-22T10:00:00Z' }),
+    ]);
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+    expect(root.textContent).toContain('already undone');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(TestBed.inject(Router).url).toBe('/imports/history');
+    http.verify();
   });
 });

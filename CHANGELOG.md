@@ -6,6 +6,11 @@ sits under 0.1.0.
 
 ## 0.1.0 (not released)
 
+### Import a statement (UI redesign, phase 4)
+- The popup shows three steps, takes dropped files, has a Back button and asks before losing a file that is waiting for your answer.
+- Each file shows its balance check first. The result has "Undo import", which asks before removing anything.
+- On a phone the table of rows that break the balance is no longer cut off.
+
 ### Accounts page (UI redesign, phase 4)
 - Each account is a card with its balance, type and statement dates, and a bar that shows and names the days no statement covers.
 - "Is this your name?" comes first while a name is waiting for an answer.

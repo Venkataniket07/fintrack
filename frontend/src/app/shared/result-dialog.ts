@@ -2,6 +2,7 @@ import { Dialog, DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
 import { ChangeDetectionStrategy, Component, Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Icon } from './icon';
+import { Stepper } from './stepper';
 
 export interface Result {
   // Something was found or done; false for "nothing new". The icon says it too, but the title always does in words.
@@ -9,6 +10,10 @@ export interface Result {
   title: string;
   body: string;
   goTo?: { label: string; path: string };
+  // Where to take back what was just done, when it can be.
+  undo?: { label: string; path: string };
+  // For the answer that ends a task of several steps.
+  steps?: { names: string[]; current: number };
 }
 
 // The answer to a button such as "Find transfers": what was found, or that nothing new was. It is a popup and
@@ -31,7 +36,7 @@ export class ResultService {
 
 @Component({
   selector: 'app-result-dialog',
-  imports: [Icon],
+  imports: [Icon, Stepper],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host {
@@ -39,7 +44,7 @@ export class ResultService {
       gap: 8px;
       justify-items: start;
       box-sizing: border-box;
-      width: min(420px, calc(100vw - 32px));
+      width: min(460px, calc(100vw - 32px));
       padding: 26px 24px 22px;
     }
     .icon {
@@ -65,10 +70,17 @@ export class ResultService {
       color: var(--ft-text-2);
     }
     .actions {
+      flex-wrap: wrap;
       margin-top: 14px;
+    }
+    app-stepper {
+      margin-bottom: 8px;
     }
   `,
   template: `
+    @if (result.steps; as s) {
+      <app-stepper [names]="s.names" [current]="s.current" />
+    }
     <span class="icon" [class.found]="result.found" aria-hidden="true">
       <app-icon [name]="result.found ? 'check' : 'minus'" />
     </span>
@@ -77,6 +89,9 @@ export class ResultService {
     <div class="actions">
       @if (result.goTo; as go) {
         <button type="button" class="primary" (click)="show(go.path)">{{ go.label }}</button>
+      }
+      @if (result.undo; as undo) {
+        <button type="button" (click)="show(undo.path)">{{ undo.label }}</button>
       }
       <button type="button" (click)="ref.close()">Close</button>
     </div>

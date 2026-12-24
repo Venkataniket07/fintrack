@@ -15,6 +15,8 @@ import { FooterCheck } from '../../models/import';
 import { IsoDatePipe, localDay } from '../../shared/date';
 import { Dropdown } from '../../shared/dropdown';
 import { Money } from '../../shared/money';
+import { Callout } from '../../shared/callout';
+import { Icon } from '../../shared/icon';
 import { AccountForm } from '../../shared/account-form';
 import { CommitChoice, Entry } from './entry';
 
@@ -37,7 +39,7 @@ interface NewAccount {
 // emits the decision and the page does the request.
 @Component({
   selector: 'app-import-card',
-  imports: [AccountForm, Dropdown, IsoDatePipe, Money, RouterLink],
+  imports: [AccountForm, Callout, Dropdown, Icon, IsoDatePipe, Money, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './import-card.scss',
   templateUrl: './import-card.html',

@@ -24,11 +24,34 @@
   font-size: var(--ft-fs-small);
 }
 
-.warn {
+app-stepper {
+  margin-bottom: 16px;
+}
+
+.drop {
+  padding: 16px;
+  border: 1px dashed var(--ft-control);
+  border-radius: var(--ft-radius-nested);
+}
+
+.chosen {
+  overflow-wrap: anywhere;
+}
+
+app-callout {
   margin: 0;
-  padding: 8px 12px;
-  border-left: 3px solid var(--ft-warn);
-  background: var(--ft-raised);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+
+  app-unsaved-ask {
+    flex: 1;
+  }
 }
 
 .actions {

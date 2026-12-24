@@ -16,14 +16,17 @@ import {
 import { RouterLink } from '@angular/router';
 import { Subscription, TimeoutError } from 'rxjs';
 import { AccountsService } from '../../accounts.service';
+import { Callout } from '../../shared/callout';
 import { importFailure } from '../../api-error';
 import { ImportsService } from '../../imports.service';
 import { ImportFailure } from '../../models/import';
 import { DialogFrame } from '../../shared/dialog-frame';
 import { Dropdown } from '../../shared/dropdown';
+import { Stepper } from '../../shared/stepper';
+import { UnsavedAsk, UnsavedGuard, guardUnsaved } from '../../shared/unsaved';
 import { CommitChoice, Entry, autoChoice } from './entry';
 import { ImportCard } from './import-card';
-import { Imported } from './import-summary';
+import { IMPORT_STEPS, Imported } from './import-summary';
 
 const MAX_FILES = 20;
 
@@ -46,10 +49,10 @@ function readFailure(failure: ImportFailure): string {
 // Import a statement: choose the account and the files, then Import and check reads each one and checks it against
 // its running balance. A statement with nothing left to decide is imported at once; any other waits on its card for the
 // user's choice (the bank, the account, a failed check, a new account). The popup closes when every file is in, and
-// the opener answers with what was added.
+// the opener answers with what was added. Back and Close ask first while a read file still waits for an answer.
 @Component({
   selector: 'app-import-dialog',
-  imports: [DialogFrame, Dropdown, ImportCard, RouterLink],
+  imports: [Callout, DialogFrame, Dropdown, ImportCard, RouterLink, Stepper, UnsavedAsk],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './import-dialog.scss',
   templateUrl: './import-dialog.html',
@@ -63,6 +66,8 @@ export class ImportDialog implements OnInit {
   private gone = false;
   private readonly injector = inject(Injector);
   private readonly cards = viewChild<ElementRef<HTMLElement>>('cards');
+  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('files');
+  private readonly backButton = viewChild<ElementRef<HTMLButtonElement>>('backButtonEl');
 
   // The account chosen above the files: used for a statement that could go into several, never over what the file
   // itself matched.
@@ -71,6 +76,9 @@ export class ImportDialog implements OnInit {
   protected readonly entries = signal<Entry[]>([]);
   protected readonly leftOut = signal('');
   protected readonly maxFiles = MAX_FILES;
+  protected readonly steps = IMPORT_STEPS;
+  // Files that were dropped rather than picked: the file field cannot name them itself.
+  protected readonly dropped = signal('');
   private nextId = 1;
   // The reads in flight, so that removing a file or closing the popup stops them instead of leaving the server parsing.
   private readonly reads = new Map<number, Subscription>();
@@ -78,9 +86,18 @@ export class ImportDialog implements OnInit {
   private readonly byItself = new Set<number>();
 
   protected readonly checking = computed(() => this.entries().length > 0);
-  protected readonly working = computed(() =>
-    this.entries().some((e) => e.status === 'reading' || e.status === 'waiting'),
-  );
+  protected readonly saving = computed(() => this.entries().some((e) => e.status === 'saving'));
+
+  protected readonly guard = guardUnsaved(() => this.waitingForYou());
+  private readonly backAsking = signal(false);
+  protected readonly backGuard: UnsavedGuard = {
+    asking: this.backAsking,
+    close: () => this.startOver(),
+    keep: () => {
+      this.backAsking.set(false);
+      this.backButton()?.nativeElement.focus();
+    },
+  };
 
   ngOnInit() {
     this.accounts.load();
@@ -91,8 +108,22 @@ export class ImportDialog implements OnInit {
   }
 
   protected pick(event: Event) {
-    const input = event.target as HTMLInputElement;
-    const files = Array.from(input.files ?? []);
+    this.dropped.set('');
+    this.take(Array.from((event.target as HTMLInputElement).files ?? []));
+  }
+
+  protected drop(event: DragEvent) {
+    // Without this the browser opens the file and leaves the app.
+    event.preventDefault();
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    if (!files.length) return;
+    const field = this.fileInput()?.nativeElement;
+    if (field) field.value = '';
+    this.take(files);
+    this.dropped.set(this.chosen().map((f) => f.name).join(', '));
+  }
+
+  private take(files: File[]) {
     const taken = files.slice(0, MAX_FILES);
     this.leftOut.set(
       files.length > taken.length
@@ -112,6 +143,7 @@ export class ImportDialog implements OnInit {
     const files = this.chosen();
     if (!files.length) return;
     this.chosen.set([]);
+    this.dropped.set('');
     this.entries.set(
       files.map((file): Entry => ({
         id: this.nextId++,
@@ -129,6 +161,29 @@ export class ImportDialog implements OnInit {
     afterNextRender(() => (this.cards()?.nativeElement.querySelector<HTMLElement>('h3') ?? this.cards()?.nativeElement)?.focus(), {
       injector: this.injector,
     });
+  }
+
+  // A file that has been read, or needs its password, and that only the user can settle.
+  private waitingForYou(): boolean {
+    return this.entries().some(
+      (e) => e.status === 'password' || (e.status === 'ready' && !this.quietly(e) && e.preview?.rows_new !== 0),
+    );
+  }
+
+  protected back() {
+    if (this.waitingForYou()) this.backAsking.set(true);
+    else this.startOver();
+  }
+
+  // Back to choosing. What was already imported stays imported, and is still reported when the popup closes.
+  private startOver() {
+    this.backAsking.set(false);
+    this.reads.forEach((read) => read.unsubscribe());
+    this.reads.clear();
+    this.byItself.clear();
+    this.entries.set([]);
+    this.leftOut.set('');
+    afterNextRender(() => this.fileInput()?.nativeElement.focus(), { injector: this.injector });
   }
 
   // Start the next waiting file unless one is being read.

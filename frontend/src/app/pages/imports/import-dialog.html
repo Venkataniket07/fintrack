@@ -1,6 +1,8 @@
 <app-dialog-frame title="Import a statement" [wide]="checking()">
+  <app-stepper [names]="steps" [current]="checking() ? 1 : 0" />
+  <app-unsaved-ask [guard]="guard" question="Close and lose the files still waiting?" keep="Keep checking" />
   @if (!checking()) {
-    <form class="form" (submit)="start($event)">
+    <form class="form" (submit)="start($event)" (dragover)="$event.preventDefault()" (drop)="drop($event)">
       <div class="field">
         <label for="import-account">Account</label>
         <select id="import-account" (change)="setAccount($event)">
@@ -13,9 +15,10 @@
         </select>
         <span class="hint">Used when the statement could belong to more than one account.</span>
       </div>
-      <div class="field">
+      <div class="field drop">
         <label for="import-files">Statement file</label>
         <input
+          #files
           id="import-files"
           type="file"
           multiple
@@ -23,9 +26,11 @@
           (change)="pick($event)"
         />
         <span class="hint">PDF, Excel or CSV from your bank. Up to {{ maxFiles }} files at a time.</span>
+        <span class="hint">You can also drop the files here.</span>
+        <span class="chosen" role="status">{{ dropped() }}</span>
       </div>
       @if (leftOut()) {
-        <p class="warn" role="status">{{ leftOut() }}</p>
+        <app-callout tone="warn" lead="Too many files.">{{ leftOut() }}</app-callout>
       }
       <div class="actions">
         <button type="submit" class="primary" [disabled]="chosen().length === 0">Import and check</button>
@@ -34,6 +39,15 @@
       </div>
     </form>
   } @else {
+    <div class="toolbar">
+      <button #backButtonEl type="button" class="quiet" [disabled]="saving()" (click)="back()">Back</button>
+      <app-unsaved-ask
+        [guard]="backGuard"
+        question="Go back and lose the files still waiting?"
+        leave="Yes, go back"
+        keep="Keep checking"
+      />
+    </div>
     <div #cards class="cards" aria-live="polite" tabindex="-1">
       @for (e of entries(); track e.id) {
         @if (quietly(e)) {

@@ -270,6 +270,7 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 | G-RULES-B | **owner approved 2026-12-24** | the built Rules screens (P3-20, P3-21), from the owner's review |
 | G-P3 | **owner approved 2026-12-24** | phase 3 complete; P4 may start |
 | P4-01 (Accounts) | **done** (2026-12-24) | not built, each needs a backend change: Undo on the own-name answer, naming the first balance break (`backlog.md`) |
+| P4-02 (Import) | **done** (2026-12-24) | PDF, OCR, locked and failed states with invented PDFs are P4-03 |
 | G-PUSH | per push | the PR-based CI approach is approved in principle (2026-12-07); each push still needs its own request showing the outgoing commits and files. On 2026-12-07 `origin/main` contains `4b0ab38` (the 320px fix) but none of the three documentation commits of that day, which are local |
 
 **Standing rule (amended 2026-12-07): CI must be green before any new feature implementation starts, P3-20 included.** Corrective maintenance, regression testing and defect investigation may go ahead despite the documented failures (the two Transactions visual baselines, expected until P3-24a), provided they add no new failure and weaken no check. P3-24a, with its own baseline regeneration and the owner's visual approval of both images, is what unlocks feature work.
