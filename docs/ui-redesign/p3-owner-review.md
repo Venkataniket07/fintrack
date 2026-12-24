@@ -28,6 +28,8 @@ Written 2026-12-05, **amended 2026-12-07**. Written for the owner. This pack pre
 
 ## 2. G-SHELL-B: the built shell (P3-04, built in `041c4ec`)
 
+**Owner decision 2026-12-24: G-SHELL-B: approved**, after the visual review of the shell pictures (section 5). The record below was written before it.
+
 **You approve:** the built shell as it renders. Your approval of the Overview "inside" it (`5a23051`) is not an approval of the shell itself.
 
 | Picture | Where | Size | Note |
@@ -101,7 +103,7 @@ Not captured fresh: 820 versions of filters-open, filtered-empty, loading and er
 
 | # | Item | Gate | Blocks the gate? | Who and what |
 |---|---|---|---|---|
-| 1 | Final approval from your visual review of the pictures in sections 1 to 3 | G-SHELL-B, G-TX-B | **yes** | you |
+| 1 | Final approval from your visual review of the pictures in sections 1 to 3 | G-SHELL-B, G-TX-B | **yes**, for G-TX-B only (G-SHELL-B approved 2026-12-24) | you |
 | 2 | Shell focus fixes, P3-04a (section 2) | G-SHELL-B | no longer: **implemented and validated**, local commit | none |
 | 3 | Linux CI result for the 320px fix (T-2 at 320); `4b0ab38` is already on `origin/main` | G-TX-B (condition C1) | no: **met** | read 2026-12-15 with `gh`: T-2 at 320 passed on Linux (run 47783172703) |
 | 4 | The two Transactions visual baselines regenerated (P3-24a) | none | no: expected failure, not a defect | after G-TX-B and the push; delivers green CI. **Done 2026-12-15** (`da499f5`, three images, CI green) |
