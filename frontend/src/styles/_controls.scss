@@ -312,16 +312,12 @@ details.fold {
   }
 }
 
-// A popup that is a bottom sheet on a phone: it sits on the bottom edge with round top corners.
+// A popup on a phone is a full-width card. The CDK centres it, clear of the screen's edges, so all its corners are round.
 @media (max-width: 640px) {
-  .cdk-global-overlay-wrapper:has(.ft-sheet) {
-    align-items: flex-end;
-  }
-
   .ft-sheet.ft-dialog {
     width: 100vw;
     max-height: 90dvh;
-    border-radius: 16px 16px 0 0;
+    border-radius: 16px;
   }
 
   // The second popup (all payments to a payee) fills the screen, so it stands in for the row's popup.

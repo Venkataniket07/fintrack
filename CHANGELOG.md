@@ -7,6 +7,7 @@ sits under 0.1.0.
 ## 0.1.0 (not released)
 
 ### Rules page (UI redesign, phase 3)
+- Popups on a phone have round corners at the bottom as well as the top, and the Transaction details no longer draw a box around their title.
 - The rule and category forms ask before Escape, Close, Cancel or a click outside loses what was typed.
 - Keyboard focus stays on the page after saving a rule, applying and discarding a draft.
 - Each rule is a card that reads as a sentence, with its place in the order it is tried; a long list of words opens with "+n more", and the rule's name is under Details. Tests of one field say "any of the words" or "all of the words".

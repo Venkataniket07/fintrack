@@ -44,6 +44,10 @@ export const FRAME_CONFIG: Pick<DialogConfig, 'panelClass' | 'backdropClass' | '
       font-size: var(--ft-fs-title);
       line-height: var(--ft-lh-title);
     }
+    // The title takes focus when the details open beside the list, to start a reader there; it is not a control.
+    h2:focus {
+      outline: none;
+    }
     .close {
       width: 40px;
       padding: 0;
