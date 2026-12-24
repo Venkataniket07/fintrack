@@ -15,6 +15,7 @@ import { refusalOr } from '../../api-error';
 import { Rule, Run } from '../../models/rules';
 import { RulesService } from '../../rules.service';
 import { Badge } from '../../shared/badge';
+import { Callout } from '../../shared/callout';
 import { formatIsoDate } from '../../shared/date';
 import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { EmptyState } from '../../shared/empty-state';
@@ -48,7 +49,16 @@ const TABS: readonly { key: Tab; label: string }[] = [
 // the draft. Nothing counts until the draft is previewed and applied.
 @Component({
   selector: 'app-rules',
-  imports: [NgTemplateOutlet, RouterLink, Badge, EmptyState, LoadFailure, RuleCard, RunProgress],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    Badge,
+    Callout,
+    EmptyState,
+    LoadFailure,
+    RuleCard,
+    RunProgress,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './rules.scss',
   templateUrl: './rules.html',

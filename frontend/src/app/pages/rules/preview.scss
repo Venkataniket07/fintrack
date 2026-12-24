@@ -26,6 +26,21 @@
   font-weight: var(--ft-fw-strong);
 }
 
+.protected {
+  margin: 12px 0 0;
+  color: var(--ft-text-2);
+  font-size: var(--ft-fs-label);
+
+  strong {
+    color: var(--ft-text);
+    font-weight: 500;
+  }
+}
+
+.after {
+  margin: 12px 0 0;
+}
+
 .actions {
   margin-top: 12px;
 }

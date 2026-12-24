@@ -285,7 +285,7 @@ The task inventory (`task-breakdown.md`) and the evidence folders are local only
 | Primitives | P3-02, P3-03, P3-06 to P3-09 | P3-02 deferred to P5; the rest superseded |
 | Overview | P3-05, P3-10 to P3-12 | accepted (G-DASH-B, `5a23051`) |
 | Transactions | P3-13 to P3-18 | built (`392a271`, `6590d3b`, `0c96e70`, 320px fix `4b0ab38`); G-TX-B pending |
-| Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); P3-19a fixed and P3-19b classified (below); G-RULES-M approved 2026-12-24; G-SHELL-B approved 2026-12-24; P3-20 **done** (2026-12-24), P3-21 and P3-22 next |
+| Rules | P3-19 to P3-22 | mockup delivered (`rules-design.md`); P3-19a fixed and P3-19b classified (below); G-RULES-M approved 2026-12-24; G-SHELL-B approved 2026-12-24; P3-20 and P3-21 **done** (2026-12-24), P3-22 (built review, G-RULES-B) next |
 | Close-out | P3-23, P3-24a, P3-24b, P3-25 | P3-24a **done** (2026-12-15, `da499f5`, CI green); the rest pending |
 
 **Shell review, 2026-12-07 (one focused Opus `architecture-reviewer` pass; findings were also checked in a browser where noted).**

@@ -11,6 +11,7 @@ import { Observable } from 'rxjs';
 import { refusalOr } from '../../api-error';
 import { Change, Outcome, Run, RunState, RulesetInfo } from '../../models/rules';
 import { RulesService } from '../../rules.service';
+import { Callout } from '../../shared/callout';
 import { Badge, BadgeTone } from '../../shared/badge';
 import { formatIsoDate } from '../../shared/date';
 import { LoadFailure } from '../../shared/load-failure';
@@ -39,7 +40,7 @@ const SOURCE: Record<RulesetInfo['source'], string> = {
 // Applied changes, newest first, with what each did and the way back; and the earlier versions, to copy into the draft.
 @Component({
   selector: 'app-rules-history',
-  imports: [RouterLink, Badge, LoadFailure, RunProgress],
+  imports: [Callout, RouterLink, Badge, LoadFailure, RunProgress],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './history.scss',
   templateUrl: './history.html',
@@ -90,7 +91,9 @@ export class RulesHistory implements OnInit {
         this.load.set('ready');
         // A page opened while a job is walking a run picks it up.
         if (this.following() === null) {
-          this.following.set(runs.find((r) => r.state === 'running' && r.kind !== 'dry_run')?.id ?? null);
+          this.following.set(
+            runs.find((r) => r.state === 'running' && r.kind !== 'dry_run')?.id ?? null,
+          );
         }
       },
       error: () => {
@@ -215,7 +218,9 @@ export class RulesHistory implements OnInit {
     this.snack.show(
       r.state === 'failed' || r.state === 'cancelled'
         ? 'It stopped before it finished. You can continue it below.'
-        : r.kind === 'undo' ? 'Undone.' : 'Finished.',
+        : r.kind === 'undo'
+          ? 'Undone.'
+          : 'Finished.',
     );
     this.fetch(true);
   }

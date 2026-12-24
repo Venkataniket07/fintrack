@@ -5,11 +5,10 @@
     </p>
 
     @if (stale()) {
-      <div class="notice-box" role="alert">
-        <strong>The draft changed somewhere else.</strong>
+      <app-callout tone="bad" lead="The draft changed somewhere else.">
         <span>Read it again, then save once more.</span>
-        <button type="button" (click)="reload()">Reload</button>
-      </div>
+        <button type="button" class="end" (click)="reload()">Reload</button>
+      </app-callout>
     }
 
     <div class="grid">
@@ -38,6 +37,9 @@
         />
         @if (shown(form.controls.priority) && problem(form.controls.priority); as p) {
           <p class="error" role="alert">{{ p }}</p>
+        }
+        @if (around(); as where) {
+          <p class="around" data-testid="around">{{ where }}</p>
         }
       </div>
 

@@ -119,12 +119,14 @@
                 </div>
 
                 @if (!inSync()) {
-                  <div class="box" role="note" data-testid="not-in-sync">
-                    <strong>Stored transactions are not on this version yet.</strong>
+                  <app-callout
+                    data-testid="not-in-sync"
+                    lead="Stored transactions are not on this version yet."
+                  >
                     <span
                       >New ones use it. Old ones keep the category they have until you apply.</span
                     >
-                  </div>
+                  </app-callout>
                 }
 
                 @if (inUseCount() === 0) {

@@ -42,22 +42,23 @@
         }
 
         @if (stopped(); as s) {
-          <div class="box bad" role="alert" data-testid="stopped">
-            <strong
-              >The {{ s.kind === 'undo' ? 'undo' : 'apply' }} of version {{ version(s) }} stopped
-              part way.</strong
-            >
+          <app-callout
+            tone="bad"
+            data-testid="stopped"
+            [lead]="
+              'The ' +
+              (s.kind === 'undo' ? 'undo' : 'apply') +
+              ' of version ' +
+              version(s) +
+              ' stopped part way.'
+            "
+          >
             <span
               >Some transactions are changed and some are not. Nothing is lost: continue to finish,
               or undo what it did.</span
             >
             <span class="row-actions">
-              <button
-                type="button"
-                class="primary"
-                [disabled]="busy()"
-                (click)="resume(s)"
-              >
+              <button type="button" class="primary" [disabled]="busy()" (click)="resume(s)">
                 Continue
               </button>
               @if (canUndo(s)) {
@@ -66,14 +67,14 @@
                 </button>
               }
             </span>
-          </div>
+          </app-callout>
         }
 
         @if (runs().length === 0) {
           <p class="muted">Nothing has been applied yet.</p>
         } @else {
           <div class="table-scroll">
-            <table>
+            <table class="stacked">
               <thead>
                 <tr>
                   <th>What</th>
@@ -88,14 +89,14 @@
               <tbody>
                 @for (r of runs(); track r.id) {
                   <tr class="run">
-                    <td>{{ what(r) }}</td>
-                    <td>{{ version(r) }}</td>
-                    <td>{{ day(r.created_at) }}</td>
-                    <td>
+                    <td data-label="What">{{ what(r) }}</td>
+                    <td data-label="Version">{{ version(r) }}</td>
+                    <td data-label="When">{{ day(r.created_at) }}</td>
+                    <td data-label="Status">
                       <app-badge [tone]="state[r.state].tone">{{ state[r.state].word }}</app-badge>
                     </td>
-                    <td class="num">{{ r.rows_changed }}</td>
-                    <td class="num">{{ r.skipped_manual }}</td>
+                    <td class="num" data-label="Changed">{{ r.rows_changed }}</td>
+                    <td class="num" data-label="Left alone">{{ r.skipped_manual }}</td>
                     <td class="act">
                       <button
                         type="button"
@@ -116,9 +117,7 @@
                         </button>
                       }
                       @if (canUndo(r) && r.state === 'completed') {
-                        <button type="button" [disabled]="busy()" (click)="askUndo(r)">
-                          Undo
-                        </button>
+                        <button type="button" [disabled]="busy()" (click)="askUndo(r)">Undo</button>
                       }
                     </td>
                   </tr>
@@ -175,7 +174,7 @@
                               <p class="muted">Nothing was changed.</p>
                             } @else {
                               <div class="table-scroll">
-                                <table>
+                                <table class="stacked changes">
                                   <thead>
                                     <tr>
                                       <th class="num">Row</th>
@@ -187,10 +186,10 @@
                                   <tbody>
                                     @for (c of changes(); track c.txn_id) {
                                       <tr>
-                                        <td class="num">{{ c.txn_id }}</td>
-                                        <td>{{ label(c.before_key) }}</td>
-                                        <td>{{ label(c.after_key) }}</td>
-                                        <td>{{ decidedBy(c) }}</td>
+                                        <td class="num" data-label="Row">{{ c.txn_id }}</td>
+                                        <td data-label="Was">{{ label(c.before_key) }}</td>
+                                        <td data-label="Became">{{ label(c.after_key) }}</td>
+                                        <td data-label="Decided by">{{ decidedBy(c) }}</td>
                                       </tr>
                                     }
                                   </tbody>
@@ -228,7 +227,7 @@
           </div>
         </div>
         <div class="table-scroll">
-          <table>
+          <table class="stacked">
             <thead>
               <tr>
                 <th>Version</th>
@@ -240,14 +239,14 @@
             <tbody>
               @for (v of earlier(); track v.id) {
                 <tr class="version">
-                  <td>
+                  <td data-label="Version">
                     {{ v.version }}
                     @if (v.state === 'active') {
                       <app-badge tone="healthy">In use</app-badge>
                     }
                   </td>
-                  <td>{{ made(v) }}</td>
-                  <td>{{ used(v) }}</td>
+                  <td data-label="Made by">{{ made(v) }}</td>
+                  <td data-label="Used">{{ used(v) }}</td>
                   <td class="act">
                     @if (v.state === 'retired') {
                       <button

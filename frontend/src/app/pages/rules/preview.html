@@ -57,18 +57,30 @@
               ><span class="kv" data-testid="unknown">{{ unknownKeyRows() }}</span>
             </div>
           </div>
+          @if (r.skipped_manual > 0) {
+            <p class="protected" data-testid="protected">
+              <strong>
+                {{ r.skipped_manual }}
+                {{ r.skipped_manual === 1 ? 'transaction' : 'transactions' }} you categorised
+                yourself {{ r.skipped_manual === 1 ? 'is' : 'are' }} not touched.
+              </strong>
+              A preview and an apply both leave them as you set them.
+            </p>
+          }
           @if (unknownKeyRows() > 0) {
-            <div class="box" role="note">
-              <strong
-                >{{ unknownKeyRows() }}
-                {{ unknownKeyRows() === 1 ? 'transaction has' : 'transactions have' }} a category
-                {{ activePreview() ? "the rules in use don't have." : "the draft doesn't have." }}</strong
-              >
-              <span
-                >They keep it, but no report counts them until you add the category or move
-                them.</span
-              >
-            </div>
+            <app-callout
+              class="after"
+              [lead]="
+                unknownKeyRows() +
+                (unknownKeyRows() === 1 ? ' transaction has' : ' transactions have') +
+                ' a category ' +
+                (activePreview() ? 'the rules in use don\'t have.' : 'the draft doesn\'t have.')
+              "
+            >
+              <span>
+                They keep it, but no report counts them until you add the category or move them.
+              </span>
+            </app-callout>
           }
         </section>
 
@@ -83,7 +95,7 @@
             <p class="muted">No transaction would change.</p>
           } @else {
             <div class="table-scroll">
-              <table>
+              <table class="stacked moves">
                 <thead>
                   <tr>
                     <th>From</th>
@@ -94,13 +106,19 @@
                 <tbody>
                   @for (m of moves(); track $index) {
                     <tr>
-                      <td>
+                      <td data-label="From">
                         <app-badge>{{ label(m[0]) }}</app-badge>
                       </td>
-                      <td>
+                      <td data-label="To">
                         → <app-badge>{{ label(m[1]) }}</app-badge>
                       </td>
-                      <td class="num">{{ m[2] }}</td>
+                      <td class="num" data-label="Transactions">{{ m[2] }}</td>
+                    </tr>
+                  }
+                  @if (remainder() > 0) {
+                    <tr data-testid="rest">
+                      <td colspan="2">And more moves</td>
+                      <td class="num" data-label="Transactions">{{ remainder() }}</td>
                     </tr>
                   }
                 </tbody>
@@ -125,7 +143,7 @@
                   Row numbers and categories only. Amounts and narrations are not listed.
                 </p>
                 <div class="table-scroll">
-                  <table>
+                  <table class="stacked changes">
                     <thead>
                       <tr>
                         <th class="num">Row</th>
@@ -137,10 +155,10 @@
                     <tbody>
                       @for (c of changes(); track c.txn_id) {
                         <tr>
-                          <td class="num">{{ c.txn_id }}</td>
-                          <td>{{ label(c.before_key ?? 'none') }}</td>
-                          <td>{{ label(c.after_key ?? 'none') }}</td>
-                          <td>{{ decidedBy(c) }}</td>
+                          <td class="num" data-label="Row">{{ c.txn_id }}</td>
+                          <td data-label="Was">{{ label(c.before_key ?? 'none') }}</td>
+                          <td data-label="Becomes">{{ label(c.after_key ?? 'none') }}</td>
+                          <td data-label="Decided by">{{ decidedBy(c) }}</td>
                         </tr>
                       }
                     </tbody>
@@ -164,11 +182,14 @@
           @if (following(); as id) {
             <app-run-progress [runId]="id" (finished)="ended($event)" />
           } @else if (stopped()) {
-            <div class="box bad" role="alert" data-testid="stopped">
-              <strong>The apply stopped before it finished.</strong>
+            <app-callout
+              tone="bad"
+              lead="The apply stopped before it finished."
+              data-testid="stopped"
+            >
               <span>Some transactions are changed and some are not. Nothing is lost.</span>
               <a class="btn" routerLink="/rules/history">Continue or undo it in History</a>
-            </div>
+            </app-callout>
           } @else if (outcome(); as o) {
             <div class="done" role="status" data-testid="applied">
               <strong>Applied: {{ o.applied }} changed.</strong>
@@ -205,10 +226,11 @@
             }
             <div class="actions">
               <button
+                #applyButton
                 type="button"
                 class="primary"
                 [disabled]="applying() || r.state !== 'completed'"
-                (click)="apply()"
+                (click)="confirm(applyButton)"
               >
                 {{ applying() ? 'Applying…' : 'Apply to my transactions' }}
               </button>

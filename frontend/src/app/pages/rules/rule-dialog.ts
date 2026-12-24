@@ -7,11 +7,13 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule } from '@angular/forms';
 import { refusalOr } from '../../api-error';
 import { AccountsService } from '../../accounts.service';
 import { Rule, Ruleset } from '../../models/rules';
 import { RulesService, ruleCode } from '../../rules.service';
+import { Callout } from '../../shared/callout';
 import { DialogFrame, FRAME_CONFIG } from '../../shared/dialog-frame';
 import { Dropdown } from '../../shared/dropdown';
 import { Snackbar } from '../../shared/snackbar';
@@ -35,7 +37,7 @@ const sentence = (message: string) => message.replace(/^[\w.]+?:\s*/, '');
 // from the rules in use when none is open.
 @Component({
   selector: 'app-rule-dialog',
-  imports: [ReactiveFormsModule, DialogFrame, ConditionGroup, Dropdown],
+  imports: [ReactiveFormsModule, Callout, DialogFrame, ConditionGroup, Dropdown],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './rule-dialog.scss',
   templateUrl: './rule-dialog.html',
@@ -62,6 +64,25 @@ export class RuleDialog implements OnInit {
     this.data.editing,
   );
   protected readonly problem = problemOf;
+
+  private readonly order = toSignal(this.form.controls.priority.valueChanges, {
+    initialValue: this.form.controls.priority.value,
+  });
+  // Where the typed order puts the rule among the others, in words; empty when it is not a free whole number.
+  protected readonly around = computed(() => {
+    const order = Number(this.order());
+    const others = this.base()
+      .rules.filter((r) => r.ref !== this.data.editing)
+      .sort((a, b) => a.priority - b.priority);
+    if (!Number.isInteger(order) || order < 1 || others.some((r) => r.priority === order))
+      return '';
+    const before = others.filter((r) => r.priority < order).at(-1);
+    const after = others.find((r) => r.priority > order);
+    const name = (r: Rule) => `${r.priority} ${r.ref}`;
+    if (before && after) return `Tried after ${name(before)} and before ${name(after)}.`;
+    if (before) return `Tried last, after ${name(before)}.`;
+    return after ? `Tried first, before ${name(after)}.` : '';
+  });
 
   protected readonly busy = signal(false);
   protected readonly error = signal('');

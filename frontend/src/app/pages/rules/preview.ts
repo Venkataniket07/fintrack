@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,7 +12,10 @@ import { refusalOr } from '../../api-error';
 import { Change, Outcome, Run } from '../../models/rules';
 import { RulesService, ruleCode } from '../../rules.service';
 import { Badge } from '../../shared/badge';
+import { Callout } from '../../shared/callout';
+import { FRAME_CONFIG } from '../../shared/dialog-frame';
 import { LoadFailure } from '../../shared/load-failure';
+import { ApplyConfirm, ApplyConfirmData } from './apply-confirm';
 import { decidedBy } from './change-label';
 import { RunProgress } from './run-progress';
 
@@ -23,13 +27,14 @@ const OUT_OF_DATE = ['preview_stale', 'preview_expired', 'ruleset_changed'];
 // A preview of how a ruleset would categorize stored transactions.
 @Component({
   selector: 'app-rules-preview',
-  imports: [RouterLink, Badge, LoadFailure, RunProgress],
+  imports: [RouterLink, Badge, Callout, LoadFailure, RunProgress],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './preview.scss',
   templateUrl: './preview.html',
 })
 export class RulesPreview implements OnInit {
   protected readonly svc = inject(RulesService);
+  private readonly dialog = inject(Dialog);
   private readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('runId'));
 
   protected readonly load = signal<Load>('loading');
@@ -49,10 +54,18 @@ export class RulesPreview implements OnInit {
     const r = this.run();
     return r !== null && r.ruleset_id === r.from_ruleset_id;
   });
-  protected readonly backLabel = computed(() => (this.activePreview() ? 'Back to Rules' : 'Back to the draft'));
+  protected readonly backLabel = computed(() =>
+    this.activePreview() ? 'Back to Rules' : 'Back to the draft',
+  );
   protected readonly backParams = computed(() => (this.activePreview() ? {} : { view: 'draft' }));
   protected readonly moves = computed(() => this.run()?.summary?.moves ?? []);
   protected readonly unknownKeyRows = computed(() => this.run()?.summary?.unknown_key_rows ?? 0);
+
+  // The list of moves stops at the most common; this is what it leaves out.
+  protected readonly remainder = computed(() => {
+    const changed = this.run()?.rows_changed ?? 0;
+    return this.moves().reduce((left, m) => left - m[2], changed);
+  });
 
   ngOnInit() {
     if (this.svc.state() !== 'ready') this.svc.load();
@@ -73,7 +86,7 @@ export class RulesPreview implements OnInit {
   protected label(key: string): string {
     if (key === 'none') return 'No category';
     const active = this.svc.active();
-    const version = this.activePreview() ? active : this.svc.draft() ?? active;
+    const version = this.activePreview() ? active : (this.svc.draft() ?? active);
     const cats = version?.ruleset.categories ?? [];
     return cats.find((c) => c.key === key)?.label ?? key;
   }
@@ -115,9 +128,23 @@ export class RulesPreview implements OnInit {
     }
   }
 
-  protected apply() {
+  protected confirm(opener: HTMLElement) {
     const r = this.run();
     if (!r || this.applying()) return;
+    const data: ApplyConfirmData = {
+      changed: r.rows_changed,
+      skipped: r.skipped_manual,
+      version: this.activePreview() ? null : (this.svc.draft()?.info.version ?? null),
+    };
+    this.dialog
+      .open<boolean>(ApplyConfirm, { ...FRAME_CONFIG, data, restoreFocus: opener })
+      .closed.subscribe((yes) => {
+        if (yes) this.apply(r);
+      });
+  }
+
+  private apply(r: Run) {
+    if (this.applying()) return;
     this.applying.set(true);
     this.refusal.set(null);
     this.svc.apply(r.id).subscribe({

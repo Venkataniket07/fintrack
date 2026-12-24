@@ -184,20 +184,33 @@ describe('Rule dialog', () => {
     choose(body().querySelector<HTMLSelectElement>('#rule-category')!, 'food');
     addWord('uber');
     save();
-    http
-      .expectOne('/api/rules/4')
-      .flush(
-        {
-          detail: {
-            code: 'invalid_ruleset',
-            message: "rules.2.category: unknown category 'dining'",
-          },
+    http.expectOne('/api/rules/4').flush(
+      {
+        detail: {
+          code: 'invalid_ruleset',
+          message: "rules.2.category: unknown category 'dining'",
         },
-        { status: 422, statusText: 'x' },
-      );
+      },
+      { status: 422, statusText: 'x' },
+    );
     tick();
     expect(errors()).toContain("unknown category 'dining'");
     expect(closed).toEqual([]);
+  });
+
+  it('says where in the order the rule would be tried', () => {
+    open();
+    const around = () => flat(body().querySelector('[data-testid="around"]'));
+    expect(around()).toBe('Tried last, after 20 bigbasket.');
+    type(input('rule-priority'), '15');
+    tick();
+    expect(around()).toBe('Tried after 10 swiggy and before 20 bigbasket.');
+    type(input('rule-priority'), '5');
+    tick();
+    expect(around()).toBe('Tried first, before 10 swiggy.');
+    type(input('rule-priority'), '10');
+    tick();
+    expect(body().querySelector('[data-testid="around"]')).toBeNull();
   });
 
   it('says the draft changed elsewhere and reads it again on Reload', () => {

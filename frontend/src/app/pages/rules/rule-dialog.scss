@@ -32,15 +32,23 @@
   color: var(--ft-text-2);
 }
 
-.notice-box {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--ft-accent-edge);
-  border-radius: var(--ft-radius-nested);
-  background: var(--ft-accent-tint);
+app-callout {
+  margin: 0;
+}
+
+.end {
+  margin-left: auto;
+}
+
+.around {
+  margin: 0;
+  color: var(--ft-muted);
+  font-size: var(--ft-fs-small);
+}
+
+// The refund tick's condition is a line of its own.
+.check .sub {
+  flex-basis: 100%;
 }
 
 .foot {
@@ -49,6 +57,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+// On a phone the form is a sheet that scrolls, so its buttons stay at the bottom edge.
+@media (max-width: 640px) {
+  .foot {
+    position: sticky;
+    bottom: 0;
+    margin: 0 -24px -24px;
+    padding: 12px 24px;
+    border-top: 1px solid var(--ft-border);
+    background: var(--ft-card);
+  }
 }
 
 .danger {

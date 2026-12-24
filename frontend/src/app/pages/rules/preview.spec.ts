@@ -2,10 +2,11 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { Dialog } from '@angular/cdk/dialog';
 import { vi } from 'vitest';
 import { Run } from '../../models/rules';
 import { RulesService } from '../../rules.service';
-import { buttonIn, flat } from '../../testing/dialog-helpers';
+import { buttonIn, flat, tick } from '../../testing/dialog-helpers';
 import { full, info, ruleset, run, status } from '../../testing/rules-fixture';
 import { RulesPreview } from './preview';
 
@@ -39,6 +40,7 @@ describe('Rules preview page', () => {
   });
 
   afterEach(() => {
+    TestBed.inject(Dialog).closeAll();
     fixture.destroy();
     http.verify();
     vi.useRealTimers();
@@ -53,6 +55,17 @@ describe('Rules preview page', () => {
   const click = (label: string) => {
     buttonIn(root(), label)!.click();
     fixture.detectChanges();
+  };
+  const confirmation = () => document.body.querySelector<HTMLElement>('app-apply-confirm')!;
+  const answer = (label: string) => {
+    buttonIn(confirmation(), label)!.click();
+    tick();
+    fixture.detectChanges();
+  };
+  const apply = () => {
+    click('Apply to my transactions');
+    tick();
+    answer('Apply to my transactions');
   };
   const kpi = (id: string) => flat(root().querySelector(`[data-testid="${id}"]`));
 
@@ -102,6 +115,39 @@ describe('Rules preview page', () => {
       ['No category', 'Food', '100'],
       ['Food', 'Groceries', '42'],
     ]);
+  });
+
+  it('adds what the biggest moves leave out, so they sum to the count', () => {
+    shows(
+      run(9, { rows_changed: 44, summary: { moves: [['none', 'food', 41]], unknown_key_rows: 0 } }),
+    );
+    const rest = root().querySelector('[data-testid="rest"]')!;
+    expect(flat(rest)).toContain('And more moves');
+    expect(flat(rest.lastElementChild!)).toBe('3');
+  });
+
+  it('says the transactions set by hand are not touched', () => {
+    shows(run(9, { skipped_manual: 36 }));
+    expect(flat(root().querySelector('[data-testid="protected"]'))).toContain(
+      '36 transactions you categorised yourself are not touched.',
+    );
+  });
+
+  it('asks before applying, and sends nothing on Cancel', () => {
+    shows(run(9, { rows_changed: 44, skipped_manual: 36 }));
+    click('Apply to my transactions');
+    tick();
+    const asked = flat(confirmation());
+    expect(asked).toContain('Apply the draft?');
+    expect(asked).toContain(
+      '44 transactions move onto version 4, which becomes the version in use.',
+    );
+    expect(asked).toContain('36 you set yourself stay as they are.');
+    expect(asked).toContain('The last 20 applies can be undone.');
+    http.expectNone('/api/rules/apply');
+    answer('Cancel');
+    http.expectNone('/api/rules/apply');
+    expect(buttonIn(root(), 'Apply to my transactions')!.disabled).toBe(false);
   });
 
   it('says so when nothing would change', () => {
@@ -165,7 +211,7 @@ describe('Rules preview page', () => {
   it('applies the preview and says what happened', () => {
     svc.status.set(status());
     shows(run(9, { rows_changed: 12 }));
-    click('Apply to my transactions');
+    apply();
     const post = http.expectOne({ method: 'POST', url: '/api/rules/apply' });
     expect(post.request.body).toEqual({ dry_run_id: 9 });
     post.flush({
@@ -187,7 +233,7 @@ describe('Rules preview page', () => {
   describe('when a job walks the apply', () => {
     const start = () => {
       shows(run(9, { rows_changed: 12 }));
-      click('Apply to my transactions');
+      apply();
       http.expectOne('/api/rules/apply').flush({
         run: run(10, {
           kind: 'apply',
@@ -204,17 +250,15 @@ describe('Rules preview page', () => {
       http.expectOne('/api/rules').flush(status());
       http.expectOne('/api/rules/3').flush(full(info(3, 'active'), ruleset()));
       fixture.detectChanges(); // the progress is there now and reads the run
-      http
-        .expectOne('/api/rules/runs/10')
-        .flush(
-          run(10, {
-            kind: 'apply',
-            state: 'running',
-            dry_run_id: 9,
-            rows_seen: 80,
-            rows_changed: 5,
-          }),
-        );
+      http.expectOne('/api/rules/runs/10').flush(
+        run(10, {
+          kind: 'apply',
+          state: 'running',
+          dry_run_id: 9,
+          rows_seen: 80,
+          rows_changed: 5,
+        }),
+      );
       http.expectOne('/api/rules/runs/9').flush(run(9, { rows_seen: 200 }));
       fixture.detectChanges();
     };
@@ -249,17 +293,15 @@ describe('Rules preview page', () => {
     it('sends the person to History when the apply stopped before it finished, and offers no second apply', () => {
       start();
       vi.advanceTimersByTime(1000);
-      http
-        .expectOne('/api/rules/runs/10')
-        .flush(
-          run(10, {
-            kind: 'apply',
-            state: 'failed',
-            dry_run_id: 9,
-            rows_seen: 80,
-            error: 'OperationalError',
-          }),
-        );
+      http.expectOne('/api/rules/runs/10').flush(
+        run(10, {
+          kind: 'apply',
+          state: 'failed',
+          dry_run_id: 9,
+          rows_seen: 80,
+          error: 'OperationalError',
+        }),
+      );
       fixture.detectChanges();
       const box = flat(root().querySelector('[data-testid="stopped"]'));
       expect(box).toContain('The apply stopped before it finished.');
@@ -273,7 +315,7 @@ describe('Rules preview page', () => {
   it('says when the preview is out of date and sends the person back to the draft', () => {
     svc.status.set(status());
     shows(run(9));
-    click('Apply to my transactions');
+    apply();
     http
       .expectOne('/api/rules/apply')
       .flush(
