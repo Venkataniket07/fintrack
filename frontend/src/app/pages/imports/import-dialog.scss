@@ -4,6 +4,8 @@
 
 .form {
   display: grid;
+  // A file input's min-content width is wider than a phone dialog and would stretch the column.
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -16,6 +18,12 @@
     color: var(--ft-text-2);
     font-size: var(--ft-fs-small);
     font-weight: var(--ft-fw-medium);
+  }
+
+  > input,
+  > select {
+    min-width: 0;
+    max-width: 100%;
   }
 }
 
