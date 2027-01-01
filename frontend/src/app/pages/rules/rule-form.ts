@@ -8,7 +8,7 @@ import {
 import { Rule, Ruleset } from '../../models/rules';
 import { GroupForm, groupForm, valueOf } from './condition-form';
 import { emptyGroup, toCondition, toValue } from './condition';
-import { nextPriority, priorityTaken, refTaken } from './ruleset-edit';
+import { nextPriority, priorityTaken, refTaken } from '../../shared/ruleset-edit';
 
 export const REF = /^[a-z0-9][a-z0-9_.-]{0,63}$/;
 export const MAX_PRIORITY = 1_000_000;

@@ -22,6 +22,10 @@ Findings that are not part of an approved phase. Nothing here is scheduled.
 
 **Until then.** Deferred technical debt, recorded 2026-12-07 with the 320px fix; see [transactions-design.md](transactions-design.md) and [p3-owner-review.md](p3-owner-review.md).
 
+**PRs raised (2027-01-01, pending merge):**
+- `refactor/tx-list-scss-split` (`2d14c16`): splits state and pane styles out of `tx-list.scss`.
+- `fix/tx-list-payee-wrapping` (`04ee205`): wraps unbroken payee names below 400px in `tx-list`.
+
 ## Transactions: balance difference and mark-as-checked (U1)
 
 **Problem.** A row flagged for a balance break cannot say by how much, because a row does not carry the previous balance; and there is no "mark as checked", so the flag keeps the row in Review until something changes it.
@@ -33,7 +37,7 @@ Findings that are not part of an approved phase. Nothing here is scheduled.
 ## Shell: focus and session notes (focused review of 2026-12-07)
 
 The must-fix items were done as P3-04a (2026-12-07; [implementation-plan.md](implementation-plan.md) section 9), and so were the phone tab order and the expiry paths below. The rest are notes, none scheduled:
-- The More button has no `aria-expanded` (`design-system.md` asks for it).
+- The More button has no `aria-expanded` (`design-system.md` asks for it). **PR raised:** `fix/more-button-aria-expanded` (`7cb4b6f`, pending merge).
 - The rail tooltip has `pointer-events: none`, so it vanishes when the pointer moves onto it (WCAG 1.4.13); it is `aria-hidden` rather than `role="tooltip"`, acceptable because it repeats the accessible name.
 - The profile menu uses `role="menu"` but moves no focus and has no arrow keys; a disclosure or the full menu pattern would be consistent.
 - Resizing across 760px drops focus when the focused rail link or More button is hidden.
@@ -47,17 +51,17 @@ The bare keyword `billpay` is back in `credit_card_payment` (`backend/categories
 ## Frontend structure notes (conformance review of 2026-12-24)
 
 Low severity; no behaviour is wrong and none is scheduled.
-- `pages/jobs/jobs.scss` uses the Rules stylesheet (`../rules/_rules-common`) and repeats its `.box.bad` rule.
-- Pure helpers in page folders are imported from outside them: `shared/open-import.ts` imports `pages/imports/import-summary`, and `rules.service.ts` imports `pages/rules/ruleset-edit`.
-- Some components do paise arithmetic (`dash-kpis.ts`, `dash-hero.ts`, `dash-needs.ts`, `dash-trend.ts`, `tx-history.ts`). "Left over" is defined twice, in `dash-kpis.ts` `leftOf` and `dash-math.ts` `splitOf`.
-- `session-warning.scss` writes its own shadow colour (alpha 0.6) where `--ft-shadow-overlay` (alpha 0.5) exists.
+- `pages/jobs/jobs.scss` uses the Rules stylesheet (`../rules/_rules-common`) and repeats its `.box.bad` rule. **PR raised:** `fix/jobs-scss-cleanup` (`515bc48`, pending merge) removes the duplicate `.box.bad` rule; the `_rules-common` import remains.
+- Pure helpers in page folders were moved to `shared/` (`shared/import-summary.ts` and `shared/ruleset-edit.ts`), removing the cross-folder imports from `shared/open-import.ts` and `rules.service.ts`. (Resolved)
+- Some components do paise arithmetic (`dash-hero.ts`, `dash-needs.ts`, `dash-trend.ts`, `tx-history.ts`). "Left over" (`leftOf` in `dash-kpis.ts`) was consolidated into `dash-math.ts` alongside `splitOf`.
+- `session-warning.scss` writes its own shadow colour (alpha 0.6) where `--ft-shadow-overlay` (alpha 0.5) exists. **PR raised:** `fix/session-warning-shadow-token` (`574af50`, pending merge).
 
 The off-scale paddings and gaps the same review saw are advisory only and are left as they are.
 
 ## Phase 3 review notes (2026-12-24)
 
-- Rule sentences leave out `.00` on amounts (`condition.ts`), while D-UI-5 asks for two decimals outside summaries. Nothing is rounded.
-- Pressing the browser's Back button closes the rule or category dialog without the question that Escape, Close, Cancel and a click outside now ask.
+- Rule sentences leave out `.00` on amounts (`condition.ts`), while D-UI-5 asks for two decimals outside summaries. Nothing is rounded. **PR raised:** `fix/rule-amount-decimals` (`f042a6c`, `f1e8da3`, pending merge).
+- Pressing the browser's Back button closes the rule or category dialog without the question that Escape, Close, Cancel and a click outside now ask. **PR raised:** `fix/rules-dialog-back-confirm` (`be62b44`, `d2067e4`, pending merge).
 
 ## Accounts (P4-01, 2026-12-24)
 

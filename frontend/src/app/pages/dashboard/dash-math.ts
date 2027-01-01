@@ -83,6 +83,11 @@ export interface Split {
   over: number; // what went out beyond income; 0 when it did not
 }
 
+// Signed paise left over after spends and investments (negative when outgoings exceed income).
+export function leftOf(s: ReportSummary): number {
+  return s.income.total_paise - s.expense.total_paise - s.investment.invested.total_paise;
+}
+
 // Where the income went. Every share is of income, so each period reads against the same base; when spends and
 // investments passed it, the excess is not a part of its own: it is `over`, the portion beyond the 100% income line.
 // With no income only the amounts are known (shares read "—") and what went out is the whole deficit.
@@ -94,8 +99,9 @@ export function splitOf(income: number, spend: number, invested: number): Split 
     { name: 'Spends', paise: spend },
     { name: 'Invested', paise: invested },
   ];
-  if (base - out > 0) parts.push({ name: 'Left over', paise: base - out });
-  return { parts, income: base, out, over: Math.max(0, out - base) };
+  const left = base - out;
+  if (left > 0) parts.push({ name: 'Left over', paise: left });
+  return { parts, income: base, out, over: Math.max(0, -left) };
 }
 
 export interface RingPart extends ReportLine {

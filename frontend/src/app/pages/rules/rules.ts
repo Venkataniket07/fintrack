@@ -25,7 +25,7 @@ import { focusNext } from '../../shared/focus';
 import { LoadFailure } from '../../shared/load-failure';
 import { Snackbar } from '../../shared/snackbar';
 import { Part, describe } from './condition';
-import { changeCount } from './ruleset-edit';
+import { changeCount } from '../../shared/ruleset-edit';
 import { Mark, RuleCard } from './rule-card';
 import { RuleDialog, RuleDialogData } from './rule-dialog';
 import { RunProgress } from './run-progress';

@@ -1,9 +1,10 @@
-import { summary } from '../../testing/report-fixture';
+import { group, investedGroup, summary } from '../../testing/report-fixture';
 import {
   compare,
   coverOf,
   coverageBars,
   deltaOf,
+  leftOf,
   previousLabel,
   previousPeriod,
   ringParts,
@@ -77,6 +78,20 @@ describe('deltaOf', () => {
   it('is neutral, in either direction, for a figure with no good direction', () => {
     expect(deltaOf(null, 1200, 1000)).toEqual({ tone: 'neutral', paise: 200, sign: '+' });
     expect(deltaOf(null, 800, 1000)).toEqual({ tone: 'neutral', paise: 200, sign: '−' });
+  });
+});
+
+describe('leftOf', () => {
+  const mk = (income: number, expense: number, invested: number) =>
+    summary({
+      income: group([{ key: 'i', label: 'I', count: 1, amount_paise: income }]),
+      expense: group([{ key: 'e', label: 'E', count: 1, amount_paise: expense }]),
+      investment: { invested: investedGroup([{ key: 'v', label: 'V', count: 1, amount_paise: invested }]), redeemed: group() },
+    });
+
+  it('returns signed paise left over after spends and investments', () => {
+    expect(leftOf(mk(100_000, 60_000, 15_000))).toBe(25_000);
+    expect(leftOf(mk(100_000, 80_000, 40_000))).toBe(-20_000);
   });
 });
 

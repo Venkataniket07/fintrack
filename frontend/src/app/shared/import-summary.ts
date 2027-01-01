@@ -1,5 +1,5 @@
-import { CommitResult } from '../../models/import';
-import { Result } from '../../shared/result-dialog';
+import { CommitResult } from '../models/import';
+import { Result } from './result-dialog';
 
 // One statement that was imported: what it was called, where it went and the days it covers.
 export interface Imported {

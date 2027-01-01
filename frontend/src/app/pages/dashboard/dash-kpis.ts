@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { ReportSummary } from '../../models/report';
 import { formatInr } from '../../shared/inr';
 import { whole } from './dash-money';
-import { Comparison, deltaOf, share, splitOf } from './dash-math';
+import { Comparison, deltaOf, leftOf, share, splitOf } from './dash-math';
 
 export type Kind = 'spend' | 'income' | 'invest';
 
@@ -32,14 +32,10 @@ export class DashKpis {
   readonly previousLabel = input('');
   readonly comparison = input<Comparison | null>(null);
 
-  private static leftOf(s: ReportSummary): number {
-    return s.income.total_paise - s.expense.total_paise - s.investment.invested.total_paise;
-  }
-
   protected readonly tiles = computed<Tile[]>(() => {
     const s = this.summary();
     const p = this.previous();
-    const left = DashKpis.leftOf(s);
+    const left = leftOf(s);
     return [
       {
         id: 'income',
@@ -63,7 +59,7 @@ export class DashKpis {
         paise: Math.abs(left),
         value: left,
         goodUp: true,
-        before: p ? DashKpis.leftOf(p) : null,
+        before: p ? leftOf(p) : null,
       },
     ];
   });

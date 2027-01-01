@@ -14,7 +14,7 @@ import {
   RulesetFull,
   RulesetInfo,
 } from './models/rules';
-import { diff, withCategory, withRule, withoutRule } from './pages/rules/ruleset-edit';
+import { diff, withCategory, withRule, withoutRule } from './shared/ruleset-edit';
 
 // The API's refusal code for a failed call (`draft_exists`, `stale_ruleset`, `invalid_ruleset`, ...), or null.
 export function ruleCode(e: unknown): string | null {

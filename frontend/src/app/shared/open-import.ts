@@ -3,7 +3,7 @@ import { EnvironmentInjector, Injectable, inject } from '@angular/core';
 import { catchError, forkJoin, of } from 'rxjs';
 import { ImportsService } from '../imports.service';
 import type { ImportData } from '../pages/imports/import-dialog';
-import { STEPS_UNFINISHED, importSummary } from '../pages/imports/import-summary';
+import { STEPS_UNFINISHED, importSummary } from './import-summary';
 import { NO_FILTER, TransactionsService } from '../transactions.service';
 import { WaitingService } from '../waiting.service';
 import { FRAME_CONFIG } from './dialog-frame';

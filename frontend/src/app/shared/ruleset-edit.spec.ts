@@ -1,4 +1,4 @@
-import { category, rule, ruleset } from '../../testing/rules-fixture';
+import { category, rule, ruleset } from '../testing/rules-fixture';
 import {
   changeCount,
   diff,

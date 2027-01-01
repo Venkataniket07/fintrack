@@ -1,4 +1,4 @@
-import { commitResult } from '../../testing/import-fixture';
+import { commitResult } from '../testing/import-fixture';
 import { Imported, importSummary } from './import-summary';
 
 const done = (over: Partial<Imported> = {}): Imported => ({

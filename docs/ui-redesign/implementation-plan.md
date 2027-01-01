@@ -69,7 +69,7 @@ Kept apart from the visual work on purpose. Each is a normal change with its own
 | F1 | Review the shipped `credit_card_payment` rule (it contains `billpay`, which the audit's fixture saw capture an electricity bill) and the default that sends unmatched NEFT debits to `fund_transfers` | proposed | 1–2 | changes categorisation; rules parity tests apply |
 | F2 | Investigate why own-account pairs in the audit's invented data were not suggested as transfers | proposed | 1–2 | matching logic; needs a fixture and a trace first |
 | F3 | **Filtered transaction totals** (D-UI-6, approved as an enhancement) | semantics open (D-UI-15) | 3–5 | a new computed value and a definition of which rows count; the prototype's first draft counted a transfer as income |
-| F4 | Setup form: validate length and mismatch together, per-field errors, focus the first failure | proposed, small | 0.5–1 | form behaviour with tests (`login.spec.ts`, `setup.spec.ts` assert the sequential behaviour today); can run next to P1 as its own commits |
+| F4 | Setup form: validate length and mismatch together, per-field errors, focus the first failure | PR raised (`feat/f4-setup-validation`, `2efe0db`, pending merge) | 0.5–1 | form behaviour with tests (`login.spec.ts`, `setup.spec.ts` assert the sequential behaviour today); can run next to P1 as its own commits |
 | F5 | Rule sentence editor | **deferred** (D-UI-8) | n/a | a feature |
 | F6 | Recurring: "Accept selected" with Undo | proposed | 2–4 | new action and undo semantics; suggestions must never apply themselves |
 | F7 | Payee display casing | **deferred** (D-UI-7) | n/a | policy |

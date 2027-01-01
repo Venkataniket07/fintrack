@@ -1,4 +1,4 @@
-import { Rule, RuleCategory, Ruleset } from '../../models/rules';
+import { Rule, RuleCategory, Ruleset } from '../models/rules';
 
 // What a draft changes from the rules in use, by the rule's name (`ref`). Renaming a rule is a removal and an addition.
 export interface Diff {

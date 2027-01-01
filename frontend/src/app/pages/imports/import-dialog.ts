@@ -26,7 +26,7 @@ import { Stepper } from '../../shared/stepper';
 import { UnsavedAsk, UnsavedGuard, guardUnsaved } from '../../shared/unsaved';
 import { CommitChoice, Entry, autoChoice } from './entry';
 import { ImportCard } from './import-card';
-import { IMPORT_STEPS, Imported } from './import-summary';
+import { IMPORT_STEPS, Imported } from '../../shared/import-summary';
 
 const MAX_FILES = 20;
 
