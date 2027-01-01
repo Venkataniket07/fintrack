@@ -123,7 +123,11 @@ export class RuleDialog implements OnInit {
   }
 
   protected newCategory(opener: HTMLElement) {
-    const ref = this.dialog.open<string>(CategoryDialog, { ...FRAME_CONFIG, restoreFocus: opener });
+    const ref = this.dialog.open<string>(CategoryDialog, {
+      ...FRAME_CONFIG,
+      closeOnNavigation: false,
+      restoreFocus: opener,
+    });
     ref.closed.subscribe((key) => {
       if (key) this.form.controls.category.setValue(key);
     });

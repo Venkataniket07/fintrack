@@ -31,7 +31,10 @@ describe('Category dialog', () => {
     svc.draft.set(full(info(4, 'draft'), ruleset()));
     svc.status.set(status());
     closed = [];
-    const ref = TestBed.inject(Dialog).open<string>(CategoryDialog, { ...FRAME_CONFIG });
+    const ref = TestBed.inject(Dialog).open<string>(CategoryDialog, {
+      ...FRAME_CONFIG,
+      closeOnNavigation: false,
+    });
     ref.closed.subscribe((v) => closed.push(v));
     tick();
   });
@@ -53,6 +56,28 @@ describe('Category dialog', () => {
     buttonIn(body(), 'Yes, close')!.click();
     tick();
     expect(TestBed.inject(Dialog).openDialogs).toHaveLength(0);
+  });
+
+  it('closes on browser Back when pristine and asks when dirty', () => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    tick();
+    expect(TestBed.inject(Dialog).openDialogs).toHaveLength(0);
+
+    const ref = TestBed.inject(Dialog).open<string>(CategoryDialog, {
+      ...FRAME_CONFIG,
+      closeOnNavigation: false,
+    });
+    tick();
+    type(input('cat-label'), 'Dining out');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    tick();
+    expect(TestBed.inject(Dialog).openDialogs).toHaveLength(1);
+    expect(flat(body())).toContain('Close and lose what you typed?');
+    buttonIn(body(), 'Keep editing')!.click();
+    tick();
+    expect(TestBed.inject(Dialog).openDialogs).toHaveLength(1);
+    expect(flat(body())).not.toContain('Close and lose');
+    ref.close();
   });
 
   it('makes the key from the name until the key is typed over', () => {

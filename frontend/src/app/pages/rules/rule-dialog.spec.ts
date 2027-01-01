@@ -32,7 +32,11 @@ describe('Rule dialog', () => {
   });
 
   function open(data: RuleDialogData = { rule: null, editing: null }) {
-    const ref = TestBed.inject(Dialog).open<boolean>(RuleDialog, { ...FRAME_CONFIG, data });
+    const ref = TestBed.inject(Dialog).open<boolean>(RuleDialog, {
+      ...FRAME_CONFIG,
+      closeOnNavigation: false,
+      data,
+    });
     ref.closed.subscribe((v) => closed.push(v));
     tick();
     http.expectOne('/api/accounts').flush([{ id: 1, name: 'Test Account One' }]);
@@ -77,11 +81,16 @@ describe('Rule dialog', () => {
       document.querySelector<HTMLElement>('.ft-dialog-backdrop')!.click();
       tick();
     };
+    const back = () => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      tick();
+    };
     const closers: [string, () => void][] = [
       ['Cancel', () => buttonIn(body(), 'Cancel')!.click()],
       ['Close', () => body().querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()],
       ['Escape', escape],
       ['the backdrop', backdrop],
+      ['browser Back', back],
     ];
 
     it.each(closers)('closes on %s at once when nothing was typed', (_, press) => {
