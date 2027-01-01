@@ -13,7 +13,7 @@
   padding: 16px 18px;
   border-radius: 16px;
   background: var(--ft-raised);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--ft-shadow-overlay);
 }
 
 h3 {
