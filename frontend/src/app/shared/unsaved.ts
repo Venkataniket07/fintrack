@@ -3,6 +3,7 @@ import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   effect,
   inject,
@@ -29,7 +30,7 @@ export function guardUnsaved(dirty: () => boolean): UnsavedGuard {
   const nav = location.subscribe(() => {
     ref.close();
   });
-  ref.closed.subscribe(() => nav.unsubscribe());
+  inject(DestroyRef).onDestroy(() => nav.unsubscribe());
   ref.config.closePredicate = (result: unknown) => {
     // A detached overlay (Back was pressed) is already off the screen, so there is nothing left to ask on.
     if (result || confirmed || !ref.overlayRef.hasAttached() || !dirty()) return true;
