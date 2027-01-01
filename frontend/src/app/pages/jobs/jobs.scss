@@ -1,10 +1,5 @@
 @use '../rules/rules-common';
 
-.box.bad {
-  border-color: var(--ft-expense);
-  background: var(--ft-pill-neg-bg);
-}
-
 .kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
