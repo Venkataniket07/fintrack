@@ -26,6 +26,9 @@ export class Setup {
   private readonly pw = viewChild.required<ElementRef<HTMLInputElement>>('pw');
   private readonly again = viewChild.required<ElementRef<HTMLInputElement>>('again');
 
+  protected readonly codeError = signal('');
+  protected readonly pwError = signal('');
+  protected readonly againError = signal('');
   protected readonly error = signal('');
   protected readonly busy = signal(false);
 
@@ -39,23 +42,28 @@ export class Setup {
     const code = this.code().nativeElement;
     const first = this.pw().nativeElement;
     const second = this.again().nativeElement;
-    if (!code.value.trim()) {
-      this.error.set('Enter the setup code from the window where FinTrack was started.');
-      code.focus();
-      return;
-    }
-    if (first.value.length < MIN_LENGTH || first.value.length > MAX_LENGTH) {
-      this.error.set(`Use ${MIN_LENGTH} to ${MAX_LENGTH} characters.`);
-      first.focus();
-      return;
-    }
-    if (first.value !== second.value) {
-      this.error.set('The two entries differ.');
-      second.focus();
-      return;
-    }
-    this.busy.set(true);
+
+    const codeErr = !code.value.trim()
+      ? 'Enter the setup code from the window where FinTrack was started.'
+      : '';
+    const pwErr =
+      first.value.length < MIN_LENGTH || first.value.length > MAX_LENGTH
+        ? `Use ${MIN_LENGTH} to ${MAX_LENGTH} characters.`
+        : '';
+    const againErr = first.value !== second.value ? 'The two entries differ.' : '';
+
+    this.codeError.set(codeErr);
+    this.pwError.set(pwErr);
+    this.againError.set(againErr);
     this.error.set('');
+
+    const invalid = codeErr ? code : pwErr ? first : againErr ? second : null;
+    if (invalid) {
+      invalid.focus();
+      return;
+    }
+
+    this.busy.set(true);
     this.auth.setup(first.value, code.value.trim()).subscribe({
       next: () => {
         code.value = '';

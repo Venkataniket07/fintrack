@@ -37,6 +37,7 @@ describe('Setup page', () => {
   const root = () => harness.routeNativeElement as HTMLElement;
   const field = (id: string) => root().querySelector(`#${id}`) as HTMLInputElement;
   const alert = () => root().querySelector('[role="alert"]')?.textContent?.trim();
+  const fieldError = (id: string) => root().querySelector(`#${id}`)?.textContent?.trim();
 
   function submit(first: string, second: string, code = 'TEST-CODE') {
     field('code').value = code;
@@ -55,17 +56,34 @@ describe('Setup page', () => {
 
   it('asks for the setup code before anything else, without asking the API', () => {
     submit('a good password', 'a good password', '  ');
-    expect(alert()).toContain('setup code');
+    expect(fieldError('code-error')).toContain('setup code');
+    expect(field('code').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field('code'));
   });
 
   it('refuses a short password without asking the API', () => {
     submit('short', 'short');
-    expect(alert()).toBe('Use 12 to 256 characters.');
+    expect(fieldError('pw-error')).toBe('Use 12 to 256 characters.');
+    expect(fieldError('again-error')).toBeUndefined();
+    expect(field('password').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field('password'));
   });
 
-  it('refuses two entries that differ', () => {
+  it('refuses two entries that differ and focuses the second entry', () => {
     submit('long enough one', 'long enough two');
-    expect(alert()).toBe('The two entries differ.');
+    expect(fieldError('pw-error')).toBeUndefined();
+    expect(fieldError('again-error')).toBe('The two entries differ.');
+    expect(field('again').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field('again'));
+  });
+
+  it('validates length and mismatch together and focuses the first invalid field', () => {
+    submit('short', 'different');
+    expect(fieldError('pw-error')).toBe('Use 12 to 256 characters.');
+    expect(fieldError('again-error')).toBe('The two entries differ.');
+    expect(field('password').getAttribute('aria-invalid')).toBe('true');
+    expect(field('again').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(field('password'));
   });
 
   it('sets the password, logs in and goes to the app', async () => {

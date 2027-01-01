@@ -9,17 +9,49 @@
   <form (submit)="submit($event)">
     <div class="field">
       <label for="code">Setup code</label>
-      <input #code id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-hint" />
+      <input
+        #code
+        id="code"
+        type="text"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        [attr.aria-invalid]="codeError() ? 'true' : null"
+        [attr.aria-describedby]="codeError() ? 'code-error code-hint' : 'code-hint'"
+      />
+      @if (codeError()) {
+        <p id="code-error" class="error" role="alert">{{ codeError() }}</p>
+      }
       <span id="code-hint" class="hint">Shown in the window where FinTrack was started.</span>
     </div>
     <div class="field">
       <label for="password">Password</label>
-      <input #pw id="password" type="password" autocomplete="new-password" aria-describedby="rule" />
+      <input
+        #pw
+        id="password"
+        type="password"
+        autocomplete="new-password"
+        [attr.aria-invalid]="pwError() ? 'true' : null"
+        [attr.aria-describedby]="pwError() ? 'pw-error rule' : 'rule'"
+      />
+      @if (pwError()) {
+        <p id="pw-error" class="error" role="alert">{{ pwError() }}</p>
+      }
       <span id="rule" class="hint">12 to 256 characters.</span>
     </div>
     <div class="field">
       <label for="again">Password again</label>
-      <input #again id="again" type="password" autocomplete="new-password" />
+      <input
+        #again
+        id="again"
+        type="password"
+        autocomplete="new-password"
+        [attr.aria-invalid]="againError() ? 'true' : null"
+        [attr.aria-describedby]="againError() ? 'again-error' : null"
+      />
+      @if (againError()) {
+        <p id="again-error" class="error" role="alert">{{ againError() }}</p>
+      }
     </div>
     <p id="setup-error" class="error" role="alert">{{ error() }}</p>
     <button type="submit" class="primary" [disabled]="busy()">Set password</button>
