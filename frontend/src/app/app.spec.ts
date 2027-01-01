@@ -76,6 +76,7 @@ describe('App shell', () => {
     const more = bar.querySelector('button')!;
     expect(more.textContent?.trim()).toBe('More');
     expect(more.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
     http.expectOne('/api/health');
   });
 
@@ -408,12 +409,14 @@ describe('App shell', () => {
       moreButton(root).focus();
       moreButton(root).click();
       tick();
+      expect(moreButton(root).getAttribute('aria-expanded')).toBe('true');
       // The CDK reads the key code, not the key name.
       sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true }));
       tick();
       await fixture.whenStable();
       await new Promise((resolve) => setTimeout(resolve));
       expect(sheet()).toBeNull();
+      expect(moreButton(root).getAttribute('aria-expanded')).toBe('false');
       expect(document.activeElement).toBe(moreButton(root));
       root.remove();
       http.expectOne('/api/health');
