@@ -56,7 +56,7 @@ const SKELETONS = [0, 1, 2, 3, 4, 5];
     '[class.split]': 'paneOpen()',
     '[class.filtered-empty]': 'filteredEmpty()',
   },
-  styleUrl: './tx-list.scss',
+  styleUrls: ['./tx-list.scss', './tx-list-states.scss'],
   templateUrl: './tx-list.html',
 })
 export class TxList implements OnInit {
