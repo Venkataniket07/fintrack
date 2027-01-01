@@ -126,6 +126,11 @@ The app writes to its window and to `logs/fintrack.log` (1 MB a file, the last 3
 
 Module notes for contributors: [backend/app](backend/app/README.md) (core parsing and rules), [backend/app/repo](backend/app/repo/README.md) (all SQL), [backend/app/services](backend/app/services/README.md) (business rules), [backend/app/api](backend/app/api/README.md) (HTTP routers), [backend/app/tools](backend/app/tools/README.md) (command-line tools), [backend/tests](backend/tests/README.md) (test suites), [backend/data](backend/data/README.md) (the leaked-password filter), [frontend](frontend/README.md) (screens), [frontend/e2e](frontend/e2e/README.md) (browser smoke test). What changed and when: [CHANGELOG.md](CHANGELOG.md).
 
+### AI-assisted development
+
+- **Skills:** Project-shared skills live in `.agents/skills/` (including `discernment-nudge`) and `.claude/skills/` (`financial-invariants`, `verify-change`).
+- **Graphify (optional code & doc graph):** For cross-layer impact and caller analysis without broad file grepping, you can install [Graphify](https://github.com/Graphify-Labs/graphify) locally (`uv tool install graphify`, then `graphify install`) and index `backend/`, `frontend/src/`, and `docs/`. Keep `graphify-out/` untracked (git-ignored) and **never** index `test-data/`, `uploads/`, `backups/`, or any `*.db` file.
+
 ### Stored statement space
 
 Original statements have a 1 GiB total storage limit by default. Set `FINTRACK_UPLOAD_QUOTA_BYTES` to a non-negative integer byte count before starting FinTrack to change it. Identical files count once. Lowering the limit never deletes existing statements; it blocks new unique files until space is available.

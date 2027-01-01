@@ -44,3 +44,4 @@ logs/
 skills-lock.json
 .claude/settings.local.json
 .taste-skill/
+graphify-out/
