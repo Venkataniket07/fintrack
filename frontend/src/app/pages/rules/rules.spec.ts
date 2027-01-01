@@ -119,7 +119,7 @@ describe('Rules page', () => {
       }),
     });
     expect(flat(cards('In use')[0].querySelector('.sent'))).toBe(
-      'When Payee is exactly asha and Amount is at least ₹18,000, give it Food',
+      'When Payee is exactly asha and Amount is at least ₹18,000.00, give it Food',
     );
   });
 
