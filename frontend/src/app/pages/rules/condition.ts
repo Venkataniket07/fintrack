@@ -232,7 +232,7 @@ export type AccountName = (id: number) => string;
 
 function valueText(field: string, v: string | number, accountName: AccountName): string {
   const kind = FIELDS[field]?.kind;
-  if (kind === 'paise' && typeof v === 'number') return formatInr(v, { whole: true });
+  if (kind === 'paise' && typeof v === 'number') return formatInr(v);
   if (kind === 'id') return accountName(Number(v));
   return String(v);
 }

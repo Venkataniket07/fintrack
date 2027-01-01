@@ -160,7 +160,7 @@ describe('a condition in words', () => {
       'Narration has the word swiggy',
     );
     expect(text({ op: 'between', field: 'amount', low: 10000, high: 500000 })).toBe(
-      'Amount is between ₹100 and ₹5,000',
+      'Amount is between ₹100.00 and ₹5,000.00',
     );
     expect(text({ op: 'equals', field: 'direction', value: 'credit' })).toBe('Direction is credit');
     expect(text({ op: 'in', field: 'account', values: [1, 2] })).toBe(
