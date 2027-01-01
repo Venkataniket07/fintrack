@@ -194,7 +194,12 @@ export class Rules implements OnInit {
   private open(data: RuleDialogData, opener: HTMLElement) {
     this.problem.set('');
     this.dialog
-      .open<boolean>(RuleDialog, { ...FRAME_CONFIG, data, restoreFocus: opener })
+      .open<boolean>(RuleDialog, {
+        ...FRAME_CONFIG,
+        closeOnNavigation: false,
+        data,
+        restoreFocus: opener,
+      })
       .closed.subscribe((saved) => {
         if (!saved) return;
         this.tab.set('draft');

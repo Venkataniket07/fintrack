@@ -1,7 +1,9 @@
 import { DialogRef } from '@angular/cdk/dialog';
+import { Location } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   effect,
   inject,
@@ -20,9 +22,15 @@ export interface UnsavedGuard {
 // what was typed; closing with a result (the form was saved) does not.
 export function guardUnsaved(dirty: () => boolean): UnsavedGuard {
   const ref = inject<DialogRef<unknown>>(DialogRef);
+  const location = inject(Location);
   const asking = signal(false);
   let confirmed = false;
   let from: HTMLElement | null = null;
+  // When opened with closeOnNavigation: false, Back triggers popstate here instead of detaching the overlay.
+  const nav = location.subscribe(() => {
+    ref.close();
+  });
+  inject(DestroyRef).onDestroy(() => nav.unsubscribe());
   ref.config.closePredicate = (result: unknown) => {
     // A detached overlay (Back was pressed) is already off the screen, so there is nothing left to ask on.
     if (result || confirmed || !ref.overlayRef.hasAttached() || !dirty()) return true;
