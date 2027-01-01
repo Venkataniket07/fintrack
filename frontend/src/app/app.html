@@ -81,7 +81,12 @@
         <span>{{ item.label }}</span>
       </a>
     }
-    <button type="button" aria-haspopup="dialog" (click)="openSheet($event)">
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      [attr.aria-expanded]="sheetOpen()"
+      (click)="openSheet($event)"
+    >
       <app-icon name="menu" />
       <span>More</span>
     </button>

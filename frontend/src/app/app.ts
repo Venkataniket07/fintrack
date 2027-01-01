@@ -74,6 +74,7 @@ export class App implements OnInit {
 
   protected readonly tabs = [NAV[0], NAV[1], NAV_SETUP[1]]; // Overview, Transactions, Rules; the rest are in More
   protected readonly profileOpen = signal(false);
+  protected readonly sheetOpen = signal(false);
   protected readonly searching = signal(false); // on a phone the search box takes the top bar
   protected readonly pageTitle = signal(titleFor(this.router.url));
   private readonly onAuthPage = signal(isAuthPage(this.router.url));
@@ -199,6 +200,7 @@ export class App implements OnInit {
   // focus is back on the More button first.
   protected openSheet(e: Event) {
     const opener = e.currentTarget as HTMLElement;
+    this.sheetOpen.set(true);
     const ref = this.dialog.open<SheetAction | undefined>(NavSheet, {
       panelClass: ['ft-dialog', 'ft-sheet'],
       backdropClass: 'ft-dialog-backdrop',
@@ -206,6 +208,7 @@ export class App implements OnInit {
       restoreFocus: opener,
     });
     ref.closed.subscribe((action) => {
+      this.sheetOpen.set(false);
       if (action === 'import') void this.importer.open(opener);
       else if (action === 'settings') void openSettings(this.dialog, this.bar, 'security', opener);
       else if (action === 'logout') this.logout();
